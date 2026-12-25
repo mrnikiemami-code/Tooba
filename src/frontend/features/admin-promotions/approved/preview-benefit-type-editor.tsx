@@ -5,9 +5,8 @@
 import { useState } from "react";
 import { Field, Input, Select } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
-import { resolveRegistryFixtureLabel } from "../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
-import { PREVIEW_SHARED_BUNDLE, previewRewardRepeatable } from "./preview-model-final-preview.ts";
+import { previewRewardRepeatable } from "./preview-model-final-preview.ts";
 import type { PreviewEdition } from "./preview-model-final-preview.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewLocale } from "./preview-model.ts";
@@ -74,7 +73,6 @@ export function PreviewBenefitTypeEditor({
 }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
-  const bundleLabel = resolveRegistryFixtureLabel(PREVIEW_SHARED_BUNDLE.labels, registry, m.spBundle);
 
   const admit = (next: PreviewReward): PreviewReward => {
     if (next.kind === "line-target-price") {

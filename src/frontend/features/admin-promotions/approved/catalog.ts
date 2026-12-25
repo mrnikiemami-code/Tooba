@@ -78,7 +78,7 @@ let templateSeedProvider: (patternId: string, campaignId: string) => PreviewCamp
 let carts: readonly PreviewCartFixture[] = EMPTY_CARTS;
 let cartProvider: (cartId: string) => PreviewCartFixture = () => EMPTY_CART;
 let offerRowsProvider: (locale: string) => ApprovedOfferRow[] = () => [];
-let offerRowsQueryProvider: (search: string, page: number, locale: string) => Promise<{ rows: ApprovedOfferRow[]; total: number }> = async (search, page, locale) => {
+const defaultOfferRowsQuery = async (search: string, page: number, locale: string): Promise<{ rows: ApprovedOfferRow[]; total: number }> => {
   const term = search.trim().toLocaleLowerCase();
   const matches = offerRowsProvider(locale).filter((row) => [
     row.productTitle, row.variantLabel, row.sellerName, row.sellerSku, row.marketLabel, row.priceLabel,
@@ -86,6 +86,7 @@ let offerRowsQueryProvider: (search: string, page: number, locale: string) => Pr
   const start = (page - 1) * 20;
   return { rows: matches.slice(start, start + 20), total: matches.length };
 };
+let offerRowsQueryProvider = defaultOfferRowsQuery;
 let offerSelectorOptionsProvider: (field: SelectorField, locale: string) => OwnerRef[] = () => [];
 let giftAdapterProvider: (culture: string) => ApprovedGiftAdapter = () => {
   throw new Error("gift-sample-unavailable");
@@ -196,6 +197,16 @@ export function configureApprovedCatalog(config: ApprovedCatalogConfig): void {
   // preview routes cannot share mutable fixture state; an operational config that genuinely supplies
   // one of these still overrides it below.
   if (config.operational === true) {
+    PREVIEW_SELLERS = sellers = EMPTY_ENTRIES;
+    PREVIEW_MEMBERSHIP_LEVELS = membershipLevels = EMPTY_ENTRIES;
+    PREVIEW_CUSTOMER_GROUPS = customerGroups = EMPTY_ENTRIES;
+    PREVIEW_CATEGORIES = categories = EMPTY_ENTRIES;
+    PREVIEW_BRANDS = brands = EMPTY_ENTRIES;
+    PREVIEW_OFFERS = offers = EMPTY_OFFERS;
+    PREVIEW_FIELD_OPTIONS = fieldOptions = {};
+    offerRowsProvider = () => [];
+    offerRowsQueryProvider = async () => { throw new Error("reference-unavailable"); };
+    partnerSearchRequestInstance = null;
     PREVIEW_ORGANIZATIONS = organizations = EMPTY_ENTRIES;
     PREVIEW_TEMPLATE_CONFIGS = templateConfigs = EMPTY_TEMPLATE_CONFIGS;
     // Sample campaigns configured by the design preview must not become the operational default
@@ -218,19 +229,24 @@ export function configureApprovedCatalog(config: ApprovedCatalogConfig): void {
   if (config.offers) PREVIEW_OFFERS = offers = config.offers;
   if (config.organizations) PREVIEW_ORGANIZATIONS = organizations = config.organizations;
   if (config.fieldOptions) PREVIEW_FIELD_OPTIONS = fieldOptions = config.fieldOptions;
-  if (config.campaigns) PREVIEW_CAMPAIGNS = campaigns = config.campaigns;
-  if (config.templateConfigs) PREVIEW_TEMPLATE_CONFIGS = templateConfigs = config.templateConfigs;
-  if (config.patternDependency) patternDependencyProvider = config.patternDependency;
-  if (config.templateSeed) templateSeedProvider = config.templateSeed;
-  if (config.carts) carts = config.carts;
-  if (config.cart) cartProvider = config.cart;
+  const operational = config.operational ?? (config.giftDesignSampleAdapter ? false : operationalCatalog);
+  if (!operational && config.campaigns) PREVIEW_CAMPAIGNS = campaigns = config.campaigns;
+  if (!operational && config.templateConfigs) PREVIEW_TEMPLATE_CONFIGS = templateConfigs = config.templateConfigs;
+  if (!operational && config.patternDependency) patternDependencyProvider = config.patternDependency;
+  if (!operational && config.templateSeed) templateSeedProvider = config.templateSeed;
+  if (!operational && config.carts) carts = config.carts;
+  if (!operational && config.cart) cartProvider = config.cart;
   if (config.offerRows) offerRowsProvider = config.offerRows;
   if (config.queryOfferRows) offerRowsQueryProvider = config.queryOfferRows;
-  if (config.offerSelectorOptions) offerSelectorOptionsProvider = config.offerSelectorOptions;
-  if (config.giftDesignSampleAdapter) giftAdapterProvider = config.giftDesignSampleAdapter;
+  else if (!operational) offerRowsQueryProvider = defaultOfferRowsQuery;
+  if (!operational && config.offerSelectorOptions) offerSelectorOptionsProvider = config.offerSelectorOptions;
+  if (!operational && config.giftDesignSampleAdapter) giftAdapterProvider = config.giftDesignSampleAdapter;
   if (typeof config.operational === "boolean") operationalCatalog = config.operational;
   else if (config.giftDesignSampleAdapter) operationalCatalog = false;
-  if (config.giftSelectionAdapter) giftSelectionAdapterInstance = config.giftSelectionAdapter();
+  if (config.giftSelectionAdapter) {
+    const adapter = config.giftSelectionAdapter();
+    giftSelectionAdapterInstance = operational && adapter.labelledFixture ? null : adapter;
+  }
   else if (config.giftDesignSampleAdapter) giftSelectionAdapterInstance = null;
   if (config.partnerSearchRequest) partnerSearchRequestInstance = config.partnerSearchRequest;
   else if (config.giftDesignSampleAdapter || config.operational === false) partnerSearchRequestInstance = null;

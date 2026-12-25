@@ -89,7 +89,7 @@ export function PreviewOptionChecks({
   messages: PreviewMessages;
   onChange: (values: string[]) => void;
 }) {
-  const { previewFieldOptions } = useApprovedCatalog();
+  const { previewFieldOptions, operational } = useApprovedCatalog();
   const options = previewFieldOptions(field);
   if (options.length === 0) {
     return <p className="text-[11px] text-muted">{messages.leafNoValues}</p>;
@@ -99,7 +99,7 @@ export function PreviewOptionChecks({
     <SearchableSelect label={messages.leafValues} placeholder={promotionPreviewOwnerText(locale, "searchAndAdd")} searchLabel={promotionPreviewOwnerText(locale, "searchNameOrCode")} emptyLabel={promotionPreviewOwnerText(locale, "noResults")} fitViewport value="" options={options.filter(o=>!values.includes(o.id)).map(o=>({value:o.id,label:previewOptionLabel(o.labels,locale),searchText:previewOptionLabel(o.labels,locale)+" "+o.id}))} onChange={id=>{if(id&&!values.includes(id))onChange([...values,id]);}}/>
     <div className="flex flex-wrap gap-1">{values.map(id=><Button key={id} type="button" tone="secondary" className="px-2 text-xs" onClick={()=>onChange(values.filter(v=>v!==id))}>{options.find(o=>o.id===id)?previewOptionLabel(options.find(o=>o.id===id)!.labels,locale):id} ×</Button>)}</div>
     {values.length>0?<Button type="button" tone="ghost" className="px-2 text-xs" onClick={()=>onChange([])}>{messages.leafClear}</Button>:null}
-    <p className="text-xs text-muted">{promotionPreviewOwnerText(locale, "boundedSampleOptionsServerBulkSelectionIs")}</p>
+    {!operational ? <p className="text-xs text-muted">{promotionPreviewOwnerText(locale, "boundedSampleOptionsServerBulkSelectionIs")}</p> : null}
   </div>;
 }
 

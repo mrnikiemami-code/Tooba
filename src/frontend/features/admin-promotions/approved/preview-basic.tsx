@@ -3,6 +3,7 @@
 import { promotionCurrencyReferenceLabel } from "../../../lib/i18n/promotion-resource-resolver.ts";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { useState } from "react";
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { Badge, Button, Card, Field, Input, SearchableSelect, Select, Textarea } from "../../../design-system";
 import { JalaliDatePicker } from "../../../design-system/app-data-grid/jalali-date-picker";
 import dayjs from "dayjs";
@@ -93,6 +94,7 @@ export function PreviewBasic({campaign, description, locale, messages, onPatch, 
  ownerContext:PreviewOwnerContext; ownerLocked?:boolean; currencies:readonly AdminOfferCurrencyOption[]; currencyStatus:"loading"|"ready"|"unavailable"; onRetryCurrencies:()=>void;
 }) {
   const registry=useRegistryLocale();
+  const { operational } = useApprovedCatalog();
   const previewMessagesForRegistry=promotionPreviewMessagesFor(registry.locale.culture);
   const languages=registry.languages.filter(row=>row.active);
   const languageKey=previewRegistryLanguageKey;
@@ -106,7 +108,7 @@ export function PreviewBasic({campaign, description, locale, messages, onPatch, 
     if(!editingLanguage)return;
     onPatch({names:previewRegistryNamePatch(campaign.names,editingLanguage,value)});
   };
-  const currency=campaign.currencyCode??PREVIEW_STORE_CURRENCY;
+  const currency=campaign.currencyCode??(operational ? "" : PREVIEW_STORE_CURRENCY);
   const currencyLocked=previewCampaignCurrencyLocked(campaign);
   return <section className="min-w-0" data-testid="promotion-preview-basic">
     <Card className="!p-4">
@@ -141,7 +143,7 @@ export function PreviewBasic({campaign, description, locale, messages, onPatch, 
           <p className="text-xs text-muted">{previewMessagesForRegistry.basicCurrencyHint}</p>
           {currencyLocked?<p className="text-xs text-muted" data-testid="promotion-preview-currency-locked">{previewMessagesForRegistry.basicCurrencyLocked}</p>:null}
           {currencyStatus==="unavailable"?<div className="flex items-center gap-2 text-xs text-muted"><span>{promotionPreviewOwnerText(locale, "currencyReferenceUnavailable")}</span><Button type="button" tone="ghost" onClick={onRetryCurrencies}>{promotionPreviewOwnerText(locale, "retry")}</Button></div>:null}
-          {currency&&currency!==PREVIEW_STORE_CURRENCY?<p className="text-xs text-muted">{promotionPreviewOwnerText(locale, "sampleCartsAreIRROtherCurrenciesRequire")}</p>:null}
+          {!operational&&currency&&currency!==PREVIEW_STORE_CURRENCY?<p className="text-xs text-muted">{promotionPreviewOwnerText(locale, "sampleCartsAreIRROtherCurrenciesRequire")}</p>:null}
         </div>
         {!ownerLocked&&ownerContext.kind==="marketplace-admin"?<CampaignOwnerScopeField ownerId={campaign.ownerSellerId??null} locale={locale} messages={messages} onOwnerChange={ownerSellerId=>onPatch({ownerSellerId})} previewMessages={previewMessagesForRegistry} />:<FixedOwnerField kind={ownerContext.kind} sellerId={ownerLocked?campaign.ownerSellerId??null:ownerContext.kind==="marketplace-seller"?ownerContext.sellerId:null} locale={locale} messages={messages} previewMessages={previewMessagesForRegistry} />}
         <PreviewDateTime id="preview-start" label={messages.startLabel+" *"} value={campaign.validFrom} jalali={registry.locale.calendar==="jalali"} onChange={validFrom=>onPatch({validFrom})}/>

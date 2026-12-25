@@ -330,7 +330,8 @@ export function previewParticipationConsequence(campaign: PreviewCampaign, editi
   if (scope.mode === "seller-owned" && scope.sellerId) {
     // The authenticated owner participates implicitly for its own authorized role only.
     accepted.push(scope.sellerId);
-  } else if (scope.mode === "platform") {
+  } else if (scope.mode === "platform" && !catalog.operational) {
+    // Simulated response records and the fixed preview clock never represent actual consent.
     const deadline = campaign.participation?.responseDeadline?.trim() ?? "";
     const deadlineAt = Date.parse(deadline);
     const nowAt = Date.parse(nowIso);

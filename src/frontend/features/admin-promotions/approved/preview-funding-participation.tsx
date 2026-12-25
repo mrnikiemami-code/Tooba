@@ -15,6 +15,7 @@ import type { PreviewCampaign } from "./preview-model.ts";
 import { PARTICIPATION_PAGE_SIZE, PARTICIPATION_ISSUE_KEYS, ROLE_KEYS, STATUS_KEYS, candidateLabel, statusTone } from "./preview-funding-labels.ts";
 import type { Messages, CandidateStatus } from "./preview-funding-labels.ts";
 import { useApprovedCatalog } from "./catalog-context.tsx";
+import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import { OperationalParticipationMonitor } from "./operational-participation-monitor.tsx";
 
 type Registry = ReturnType<typeof useRegistryLocale>;
@@ -56,6 +57,9 @@ function ParticipationSellerDialog({ candidates, consequence, requestSent, roste
   fmt: Intl.NumberFormat;
 }) {
   const locale = useLocale();
+  const runtime = usePromotionPartnerRuntime();
+  const catalog = useApprovedCatalog();
+  const request = runtime.kind === "operational" ? runtime.request : catalog.operational ? null : undefined;
   const { culture, direction, languageId } = registry.locale;
   const ref = promotionReferenceMessagesFor(culture);
   const columns = useMemo<GridColumnDef<SellerViewRow>[]>(() => [
@@ -81,7 +85,8 @@ function ParticipationSellerDialog({ candidates, consequence, requestSent, roste
     if (consequence.candidatesPending || (consequence.candidateTotal ?? candidates.length) > candidates.length || realIds.length > REFERENCE_PAGE_SIZE) {
       throw new Error(messages.participationRosterIncomplete);
     }
-    const refs = await resolveOwnerReferencePage("seller", realIds, culture, languageId);
+    if (request === null) throw new Error(messages.participationRosterNamesUnavailable);
+    const refs = await resolveOwnerReferencePage("seller", realIds, culture, languageId, undefined, request);
     const names = Object.fromEntries(refs.map(row => [row.id, row.label]));
     // No repeated fictional "name unavailable" rows for a broken live reference directory.
     if (realIds.some(id => !names[id]?.trim())) throw new Error(messages.participationRosterNamesUnavailable);
@@ -94,7 +99,7 @@ function ParticipationSellerDialog({ candidates, consequence, requestSent, roste
     })).filter(row => !term || [row.name, row.role, row.status ? messages[STATUS_KEYS[row.status]] : ""].some(value => value.toLocaleLowerCase(culture).includes(term)));
     const start = Math.max(0, query.page - 1) * query.pageSize;
     return { rows: rows.slice(start, start + query.pageSize), total: rows.length };
-  }, [candidates, consequence, culture, languageId, messages, registry, requestSent, rosterQuery]);
+  }, [candidates, consequence, culture, languageId, messages, registry, requestSent, rosterQuery, request]);
   return <AppGridSelectionDialog<SellerViewRow>
     open onClose={onClose} onConfirm={() => undefined}
     title={messages.participationViewSellers}

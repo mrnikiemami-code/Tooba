@@ -9,6 +9,7 @@ import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { resolveRegistryFixtureLabel } from "../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
 import { previewRegistryChoiceOptions } from "./preview-choice.tsx";
+import { previewShippingMethodEntries } from "./preview-shipping-methods.ts";
 import {
   PREVIEW_SHARED_BUNDLE, previewGiftChoiceIssues, previewRewardRepeatable,
   type PreviewGiftOption,
@@ -143,11 +144,9 @@ export function PreviewShippingFields({ reward, currencyLabel, currencyDecimals 
   const [invalidInput, setInvalidInput] = useState(false);
   useEffect(() => { onInvalidChange?.(invalidInput); }, [invalidInput, onInvalidChange]);
   const methodMode = reward.design?.methodMode ?? (reward.targetMethods.length ? "selected" : "all");
-  const methods = previewRegistryChoiceOptions([
-    { id: "express", labels: { "lang-fa": "پست پیشتاز", "lang-en": "Express post", "lang-ru": "Экспресс-почта" } },
-    { id: "standard", labels: { "lang-fa": "پست عادی", "lang-en": "Standard post", "lang-ru": "Обычная почта" } },
-    { id: "pickup", labels: { "lang-fa": "تحویل حضوری", "lang-en": "Pickup", "lang-ru": "Самовывоз" } },
-  ], registry);
+  const catalog = useApprovedCatalog();
+  const methods = previewRegistryChoiceOptions(previewShippingMethodEntries(catalog), registry);
+  const unavailable = catalog.operational ? reward.targetMethods.filter(id => !methods.some(method => method.value === id)) : [];
   const segmentClass = (active: boolean) => "relative flex min-h-10 cursor-pointer items-center justify-center rounded-lg px-2 py-2 text-center text-sm transition-colors focus-within:ring-2 focus-within:ring-primary " + (active ? "bg-surface text-primary font-semibold shadow-sm" : "text-muted hover:text-foreground");
   return (
     <div className="space-y-4 text-start" data-testid="promotion-preview-shipping">
@@ -196,7 +195,10 @@ export function PreviewShippingFields({ reward, currencyLabel, currencyDecimals 
               {methods.map(method => <Checkbox key={method.value} label={method.label} checked={reward.targetMethods.includes(method.value)}
                 onChange={event => onChange({...reward,targetMethods:event.target.checked ? [...new Set([...reward.targetMethods,method.value])] : reward.targetMethods.filter(id => id !== method.value)})} />)}
             </div>
-            <p className="text-xs text-muted">{m.shipSampleMethodsNote}</p>
+            {unavailable.map(id => <Checkbox key={id} label={`${m.fundingUnavailable} · ${id}`} checked
+              onChange={event => { if (!event.target.checked) onChange({...reward,targetMethods:reward.targetMethods.filter(code => code !== id)}); }} />)}
+            {catalog.operational ? (!methods.length || unavailable.length > 0 ? <p role="alert" className="text-xs text-muted">{m.scopeInvalidReference}</p> : null)
+              : <p className="text-xs text-muted">{m.shipSampleMethodsNote}</p>}
           </div>
         ) : null}
       </fieldset>

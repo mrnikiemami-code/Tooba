@@ -221,3 +221,13 @@ test("F06: historical qualifying quantity is readable with a blocking mapping is
   assert.equal(historical.ownerCondition?.from, "2");
   assert.equal(historical.ownerCondition?.productQuantities, null);
 });
+
+test("F08: a sample-tagged GUID is never admitted to the operational Offer condition", () => {
+  for (const operator of ["any", "eq", "none"] as const) {
+    const mapped = mapPreviewConditionTree(rootGroup([predicate("p1", condition("offer", {
+      operator, refs: [{ ...ref(OFFER_A), source: "sample" }],
+    }))]));
+    assert.equal(mapped.ok, false);
+    if (!mapped.ok) assert.ok(mapped.issues.some(issue => issue.code === "condition.invalid-target"));
+  }
+});

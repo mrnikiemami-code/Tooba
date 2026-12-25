@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createApprovedCatalogSnapshot, catalogForScope } from "./catalog-snapshot.ts";
+import { createGiftDesignSampleAdapter as designGiftAdapter } from "./preview-gift-design-samples.ts";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -8,6 +9,10 @@ import {
   configureApprovedCatalog,
   isOperationalCatalog,
   PREVIEW_CAMPAIGNS,
+  PREVIEW_OFFERS,
+  PREVIEW_SELLERS,
+  queryOfferRows,
+  operationalPartnerSearchRequest,
   previewCart,
   previewFieldOptions,
   previewPatternDependency,
@@ -88,4 +93,46 @@ test("independent snapshots never share preview or actor data", () => {
   assert.deepEqual(next?.PREVIEW_CUSTOMER_GROUPS, []);
   assert.deepEqual(next?.previewFieldOptions("membershipTier"), []);
   assert.deepEqual(a.PREVIEW_CUSTOMER_GROUPS.map(row => row.id), ["group-a"]);
+});
+
+test("F08: operational snapshots reject preview-only configuration and a fixture-labelled adapter", async () => {
+  const contamination = {
+    campaigns: [{ id: "sample-campaign" } as never],
+    templateConfigs: { sample: {} as never },
+    patternDependency: () => ({ code: "sample", labels: {} }),
+    templateSeed: () => ({ id: "sample-campaign" } as never),
+    carts: [{ id: "sample-cart" } as never],
+    cart: () => ({ id: "sample-cart" } as never),
+    giftSelectionAdapter: () => designGiftAdapter("en-US"),
+  };
+  const preview = createApprovedCatalogSnapshot(contamination);
+  assert.equal(preview.previewCart("sample-cart").id, "sample-cart");
+  assert.equal(preview.giftSelectionAdapter?.labelledFixture, true);
+  const operational = createApprovedCatalogSnapshot({ ...contamination, operational: true });
+  assert.deepEqual(operational.PREVIEW_CAMPAIGNS, []);
+  assert.deepEqual(operational.PREVIEW_TEMPLATE_CONFIGS, {});
+  assert.equal(operational.previewPatternDependency("sample"), null);
+  assert.equal(operational.previewTemplateSeed("sample", "sample-campaign"), null);
+  assert.equal(operational.previewCart("sample-cart").id, "");
+  assert.equal(operational.giftSelectionAdapter, null);
+  await assert.rejects(operational.queryOfferRows("", 1, "en-US"), /reference-unavailable/);
+  const runtime = {};
+  assert.equal(catalogForScope({ runtime, campaignId: null, catalog: preview, failed: false }, runtime, null), null);
+});
+
+test("F08: an explicit operational legacy reconfiguration clears prior preview directory and request state", async () => {
+  configureApprovedCatalog({
+    operational: false,
+    sellers: [{ id: "sample-seller", labels: {} }],
+    offers: [{ id: "sample-offer", labels: {} } as never],
+    fieldOptions: { shippingMethod: [{ id: "sample-method", labels: {} }] },
+    queryOfferRows: async () => ({ rows: [{} as never], total: 1 }),
+    partnerSearchRequest: async () => { throw new Error("sample request"); },
+  });
+  configureApprovedCatalog({ operational: true });
+  assert.deepEqual(PREVIEW_SELLERS, []);
+  assert.deepEqual(PREVIEW_OFFERS, []);
+  assert.deepEqual(previewFieldOptions("shippingMethod"), []);
+  assert.equal(operationalPartnerSearchRequest(), null);
+  await assert.rejects(queryOfferRows("", 1, "en-US"), /reference-unavailable/);
 });

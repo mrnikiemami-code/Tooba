@@ -143,12 +143,12 @@ function historyFields(condition: OwnerCondition, fact: "history_order_count" | 
   return null;
 }
 
-function ownerRefs(condition: OwnerCondition, single: boolean, allowSample = false): string[] | null {
+function ownerRefs(condition: OwnerCondition, single: boolean): string[] | null {
   const refs = condition.refs;
   if (refs.length < 1 || refs.length > 200 || (single && refs.length !== 1)) return null;
   const ids: string[] = [];
   for (const ref of refs) {
-    if (!ref || (ref.source !== "reference" && !(allowSample && ref.source === "sample"))) return null;
+    if (!ref || ref.source !== "reference") return null;
     const id = ref.id.trim();
     if (!id || !ref.label.trim()) return null;
     ids.push(id);
@@ -197,7 +197,7 @@ function mapOwnerCondition(nodeId: string, condition: OwnerCondition): LeafResul
   if (condition.type === "offer" || condition.type === "variant" || condition.type === "brand" || condition.type === "category" || condition.type === "seller") {
     if (condition.mode === "dynamic") return { issue: "condition.dynamic-selector-unsupported", nodeId };
     const single = condition.operator === "eq" || condition.operator === "ne";
-    const ids = ownerRefs(condition, single, offer && condition.operator !== "all");
+    const ids = ownerRefs(condition, single);
     const operator = offer
       ? (condition.operator === "any" ? "in" : condition.operator === "all" ? "all_of" : condition.operator === "none" ? "not_in" : condition.operator === "eq" ? "eq" : condition.operator === "ne" ? "neq" : null)
       : selectionOperator(condition.operator);

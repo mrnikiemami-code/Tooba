@@ -1,4 +1,5 @@
 import { useApprovedCatalog } from "./catalog-context.tsx";
+import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import { useMemo } from "react";
 import { previewNewGroup, previewCampaignFromTemplate, previewEmptyLimits } from "./preview-model.ts";
 import type { PreviewCampaign } from "./preview-model-campaign.ts";
@@ -41,6 +42,8 @@ export function usePreviewParticipationDerived(input: {
 }) {
   const { draft, edition, byRuleId, scopeCurrency, culture, sellerPreviewId } = input;
   const catalog = useApprovedCatalog();
+  const runtime = usePromotionPartnerRuntime();
+  const request = runtime.kind === "operational" ? runtime.request : catalog.operational ? null : undefined;
   const resolvedParticipation = useMemo(() => {
     if (!draft || !Array.isArray(draft.rules)) return undefined;
     const sellerIds: string[] = [];
@@ -99,9 +102,9 @@ export function usePreviewParticipationDerived(input: {
     const rule = previewActiveRule(draft);
     const scope = rule?.itemScope;
     if (!scope) return undefined;
-    return buildParticipationRosterQuery(itemScopeSpecForRule({ itemScope: scope }), scopeCurrency, culture, sellerPreviewId);
+    return buildParticipationRosterQuery(itemScopeSpecForRule({ itemScope: scope }), scopeCurrency, culture, sellerPreviewId, request);
     // Serialized scope identity owns the reader; the currency/locale/seller identity tighten the key.
-  }, [draft, resolvedParticipation, scopeCurrency, culture, sellerPreviewId]);
+  }, [draft, resolvedParticipation, scopeCurrency, culture, sellerPreviewId, request]);
 
   return { resolvedParticipation, simulatorParticipation, participationRosterQuery };
 }

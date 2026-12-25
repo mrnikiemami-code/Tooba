@@ -97,6 +97,7 @@ export function createOperationalGiftSelectionAdapter(request?: PromotionReferen
     contractStatus: UNIFIED_GIFT_CONTRACT,
     labelledFixture: false,
     readPage: async (query: PreviewGiftCandidateQuery): Promise<PreviewGiftCandidatePage> => {
+      if (!request) throw new Error("reference-unavailable");
       const page = Number.isSafeInteger(query.page) && query.page >= 1 ? query.page : 1;
       const pageSize = clampPageSize(query.pageSize);
       const result = query.source === "bundle"
@@ -108,6 +109,7 @@ export function createOperationalGiftSelectionAdapter(request?: PromotionReferen
       return { status: "ready", source: query.source, rows, total: result.total, page, pageSize };
     },
     resolveSelected: async (keys) => {
+      if (!request) return { status: "unavailable", rows: [], code: "reference-unavailable" };
       try {
         const offerIds = keys.filter((key) => key.startsWith("offer:")).map((key) => key.slice("offer:".length)).filter(Boolean);
         const bundleIds = [...new Set(keys
@@ -136,6 +138,6 @@ export function createOperationalGiftSelectionAdapter(request?: PromotionReferen
         return { status: "unavailable", rows: [], code: "gift-candidate-not-found" };
       }
     },
-    validateSelection: (candidates, options) => previewGiftSelectionValidate(candidates, { fixtureAllowed: options?.fixtureAllowed === true }),
+    validateSelection: (candidates) => previewGiftSelectionValidate(candidates, { fixtureAllowed: false }),
   };
 }

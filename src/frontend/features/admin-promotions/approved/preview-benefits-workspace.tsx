@@ -23,6 +23,7 @@ import {
   PREVIEW_BENEFIT_CATALOG, previewBenefitBlockingDesignIssues, previewBenefitBlockingIssues, previewBenefitUiType, previewNewBenefitDraft,
 } from "./preview-model-benefits-v2.ts";
 import { PreviewBenefitTypeEditor } from "./preview-benefit-type-editor.tsx";
+import { operationalShippingSelectionValid } from "./preview-shipping-methods.ts";
 import { previewRuleSelectsItems } from "./preview-model-final-preview.ts";
 import { previewCombinationRowsValid, previewFixedCombinationAvailability, previewFixedLegacyAggregate } from "./preview-fixed-combination.ts";
 import { previewTierQuantitySupport } from "./preview-tier-v2.ts";
@@ -100,7 +101,8 @@ export function PreviewBenefitsWorkspace({
   onItemScopeChange?: (scope: PreviewItemScope) => void;
   onEditorInvalidChange?: (invalid: boolean) => void;
 }) {
-  const { PREVIEW_OFFERS, operational } = useApprovedCatalog();
+  const catalog = useApprovedCatalog();
+  const { PREVIEW_OFFERS, operational } = catalog;
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
   const culture = registry.locale.culture;
@@ -285,6 +287,9 @@ export function PreviewBenefitsWorkspace({
   };
   const validateDraft = (draft: PreviewReward): boolean => {
     if (moneyInvalid) { setBlocked(m.moneyInvalidInput); return false; }
+    if (draft.kind === "shipping" && !operationalShippingSelectionValid(draft, catalog)) {
+      setBlocked(m.scopeInvalidReference); return false;
+    }
     const matchedInvalid = !scopeManaged && (draft as { design?: { targetMode?: string } }).design?.targetMode === "matched" && !matchedAvailable;
     const issues = previewBenefitBlockingIssues(draft, { currency, sellerId, scopeManaged, quantitySupport: previewTierQuantitySupport(itemScope, scopeState) });
     if ((draft.kind === "line-fixed" || draft.kind === "cart-fixed") && draft.design?.fixedMode === "combination") {

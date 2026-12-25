@@ -8,6 +8,7 @@
  */
 
 import { useApprovedCatalog } from "./catalog-context.tsx";
+import { catalogReferenceNumber } from "../components/catalog-reference-display.ts";
 import type { ApprovedCatalogSnapshot } from "./catalog-snapshot.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { legacyResourceLocaleForCulture } from "../../../lib/i18n/locale.ts";
@@ -67,6 +68,10 @@ export function PreviewReadOnly({ campaign, locale, messages }: { campaign: Prev
   const catalog = useApprovedCatalog();
   const registry = useRegistryLocale();
   const scopes = [campaign.qualifyingScope, campaign.benefitScope].filter(Boolean);
+  const currency = campaign.currencyCode ?? (catalog.operational ? "" : PREVIEW_STORE_CURRENCY);
+  const money = (value: number) => catalog.operational
+    ? currency ? `${catalogReferenceNumber(value, registry.locale.culture, messages.dash)} ${currency}` : messages.dash
+    : formatPreviewMoney(value, locale, currency);
   return (
     <section className="space-y-3" data-testid="promotion-preview-readonly">
       <p role="note" className="rounded-ds border border-border bg-secondary/50 px-3 py-2 text-xs text-muted">{messages.readOnlyNote}</p>
@@ -78,7 +83,7 @@ export function PreviewReadOnly({ campaign, locale, messages }: { campaign: Prev
           <span className="text-[11px] text-muted">v{campaign.version}</span>
         </div>
         <div className="mt-2 grid gap-2 text-xs sm:grid-cols-3">
-          <p><span className="text-muted">{messages.currencyLabel}: </span>{(campaign.currencyCode ?? PREVIEW_STORE_CURRENCY) || messages.dash}</p>
+          <p><span className="text-muted">{messages.currencyLabel}: </span>{currency || messages.dash}</p>
           <p><span className="text-muted">{messages.startLabel}: </span>{formatJalaliDateTime(campaign.validFrom,legacyResourceLocaleForCulture(locale))}</p>
           <p><span className="text-muted">{messages.endLabel}: </span>{formatJalaliDateTime(campaign.validTo,legacyResourceLocaleForCulture(locale))}</p>
           <p><span className="text-muted">{messages.activationLabel}: </span>{campaign.claimPolicy === "code" ? campaign.couponCode ?? messages.activationCoupon : messages.activationAuto}</p>
@@ -125,18 +130,18 @@ export function PreviewReadOnly({ campaign, locale, messages }: { campaign: Prev
       <Card className="!p-3">
         <h3 className="text-sm font-black text-foreground">{messages.fundingTitle}</h3>
         <div className="mt-2 grid gap-1 text-xs sm:grid-cols-2">
-          <p>{messages.budgetAmount}: {campaign.limits.budgetMinor === null ? messages.noBudget : formatPreviewMoney(campaign.limits.budgetMinor, locale)}</p>
-          <p>{messages.budgetConsumed}: {formatPreviewMoney(campaign.limits.consumedMinor, locale)}</p>
+          <p>{messages.budgetAmount}: {campaign.limits.budgetMinor === null ? messages.noBudget : money(campaign.limits.budgetMinor)}</p>
+          <p>{messages.budgetConsumed}: {catalog.operational ? messages.dash : money(campaign.limits.consumedMinor)}</p>
           <p>{messages.quotaTotal}: {campaign.limits.totalRedemptionsCap ?? messages.unlimited}</p>
-          <p>{messages.quotaUsed}: {campaign.limits.usedTotal}</p>
-          <p>{messages.minPriceFloor}: {campaign.limits.minPriceFloorMinor === null ? messages.noCap : formatPreviewMoney(campaign.limits.minPriceFloorMinor, locale)}</p>
+          <p>{messages.quotaUsed}: {catalog.operational ? messages.dash : campaign.limits.usedTotal}</p>
+          <p>{messages.minPriceFloor}: {campaign.limits.minPriceFloorMinor === null ? messages.noCap : money(campaign.limits.minPriceFloorMinor)}</p>
           <p>{messages.stacking}: {campaign.stacking}</p>
           <p>{messages.priority}: {campaign.priority}</p>
           <p>{messages.claimPolicyLabel}: {campaign.claimPolicy === "code" ? messages.claimCode : messages.claimAuto}</p>
         </div>
         {scopes.length > 0 ? <p className="mt-2 text-[11px] text-muted">{messages.scopeSummaryFilter}: {scopes.map((scope) => (scope ? (scope.mode === "all" ? messages.scopeSummaryAll : scope.mode === "filter" ? messages.scopeSummaryFilter : messages.scopeSummaryDirect) : messages.scopeSummaryNone)).join(" · ")}</p> : null}
         <p className="mt-1 text-[11px] text-muted">{messages.reviewGate}</p>
-        <p className="mt-1 text-[11px] text-muted">{messages.simHypotheticalNote}</p>
+        {!catalog.operational ? <p className="mt-1 text-[11px] text-muted">{messages.simHypotheticalNote}</p> : null}
       </Card>
     </section>
   );
