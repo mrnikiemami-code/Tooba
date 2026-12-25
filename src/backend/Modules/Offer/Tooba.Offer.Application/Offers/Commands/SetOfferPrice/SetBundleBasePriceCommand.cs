@@ -25,7 +25,8 @@ internal sealed class SetBundleBasePriceCommandHandler(IBundlePriceDirectory pri
     {
         var context = commerce.Current;
         if (context is null || string.IsNullOrWhiteSpace(context.Market)
-            || !Enum.TryParse<SalesChannel>(context.SalesChannel, true, out var channel) || !Enum.IsDefined(channel))
+            || !Enum.TryParse<SalesChannel>(context.SalesChannel, true, out var channel) || !Enum.IsDefined(channel)
+            || !string.Equals(context.SalesChannel, channel.ToString(), StringComparison.OrdinalIgnoreCase))
             return Result.Failure<BundleBasePriceQuote>(new SemanticError(OfferErrorCodes.NotFound));
         return Result.Success(await prices.AuthorAsync(new(request.OperationId, request.ActorUserId,
             new(request.BundleId, request.BundleRevision), request.SellerPartyId, context.Market, channel,
@@ -36,7 +37,8 @@ internal sealed class SetBundleBasePriceCommandHandler(IBundlePriceDirectory pri
     {
         var context = commerce.Current;
         if (context is null || string.IsNullOrWhiteSpace(context.Market)
-            || !Enum.TryParse<SalesChannel>(context.SalesChannel, true, out var channel) || !Enum.IsDefined(channel))
+            || !Enum.TryParse<SalesChannel>(context.SalesChannel, true, out var channel) || !Enum.IsDefined(channel)
+            || !string.Equals(context.SalesChannel, channel.ToString(), StringComparison.OrdinalIgnoreCase))
             return Result.Failure<BundleBasePriceQuote>(new SemanticError(OfferErrorCodes.NotFound));
         return Result.Success(await prices.RetireAsync(new(request.PriceId, request.ActorUserId,
             request.SellerPartyId, context.Market, channel), token));

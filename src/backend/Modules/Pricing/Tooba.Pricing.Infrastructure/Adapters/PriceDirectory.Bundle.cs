@@ -46,7 +46,7 @@ public sealed partial class PriceDirectory
 
         var readiness = await _bundles.GetSaleReadinessBatchAsync(
             new([request.Key], request.SellerPartyId, request.Currency, request.Channel), token);
-        if (!readiness.TryGetValue(request.Key, out var fact) || fact.Key != request.Key || !fact.SaleCapable
+        if (readiness is null || !readiness.TryGetValue(request.Key, out var fact) || fact is null || fact.Key != request.Key || !fact.SaleCapable
             || !AuthoredBundlePrice.IsFingerprint(fact.CompositionFingerprint))
             throw BundlePriceInvalid(PricingErrorCodes.OfferMissing);
         // Stock can be zero without revoking the right to author a base price.
@@ -87,6 +87,22 @@ public sealed partial class PriceDirectory
         await _db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
         return ToBundleQuote(price);
+    }
+
+    /// <inheritdoc />
+    public async Task<BundleBasePriceQuote?> ReadAuthoredBundlePriceAsync(AuthoredBundlePriceRead request,
+        CancellationToken token)
+    {
+        if (request is null || request.PriceId == Guid.Empty || request.SellerPartyId == Guid.Empty
+            || !HasTrustedBundleContext(request.Market, request.Channel)) return null;
+
+        var channel = ToPriceChannel(request.Channel);
+        var price = await _db.BundlePrices.AsNoTracking().SingleOrDefaultAsync(x => x.PriceId == request.PriceId
+            && x.SellerPartyId == request.SellerPartyId && x.Market == request.Market
+            && x.Channel == channel, token);
+        // Historical authored terms are not a live price quote and do not consult mutable
+        // currency/capability/stock owners. Read only the exact original Pricing row.
+        return price is null ? null : ToBundleQuote(price);
     }
 
     /// <inheritdoc />
@@ -146,7 +162,8 @@ public sealed partial class PriceDirectory
         MarketCode.TryParse(market, out var canonical, out _) && canonical.Value == market
         && _storeCommerce?.Current is { } current && current.Market == market
         && Enum.IsDefined(channel) && Enum.TryParse<SalesChannel>(current.SalesChannel, true, out var currentChannel)
-        && currentChannel == channel;
+        && currentChannel == channel
+        && string.Equals(current.SalesChannel, channel.ToString(), StringComparison.OrdinalIgnoreCase);
 
     private async Task<int?> BundleCurrencyScaleAsync(string currency, CancellationToken token)
     {

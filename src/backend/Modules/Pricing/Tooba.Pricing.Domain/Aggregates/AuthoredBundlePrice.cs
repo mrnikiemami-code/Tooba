@@ -81,7 +81,9 @@ public sealed class AuthoredBundlePrice
     {
         if (actor == Guid.Empty) throw new SemanticException(new SemanticError(PricingErrorCodes.OfferMissing));
         if (RetiredAt is not null) return;
-        RetiredAt = now.ToUniversalTime();
+        // Persist at PostgreSQL microsecond precision so command receipt and fresh read agree.
+        var utc = now.ToUniversalTime();
+        RetiredAt = new DateTimeOffset(utc.Ticks - utc.Ticks % 10, TimeSpan.Zero);
         RetiredBy = actor;
     }
 }

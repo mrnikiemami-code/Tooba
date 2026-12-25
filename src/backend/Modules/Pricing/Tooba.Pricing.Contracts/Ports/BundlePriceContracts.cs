@@ -11,6 +11,9 @@ public sealed record AuthorBundleBasePrice(Guid OperationId, Guid ActorUserId, B
 public sealed record RetireBundleBasePrice(Guid PriceId, Guid ActorUserId, Guid SellerPartyId,
     string Market, SalesChannel Channel);
 
+/// <summary>Exact immutable authored price read in an already-authorized seller and commerce context.</summary>
+public sealed record AuthoredBundlePriceRead(Guid PriceId, Guid SellerPartyId, string Market, SalesChannel Channel);
+
 /// <summary>Pricing-owned exact bundle price, independently authored in major currency units.</summary>
 public sealed record BundleBasePriceQuote(Guid PriceId, BundleRevisionKey Key, Guid SellerPartyId,
     string Market, SalesChannel Channel, string Currency, int CurrencyScale, decimal Amount,
@@ -36,6 +39,13 @@ public interface IBundlePriceDirectory
 /// <summary>Internal Pricing read boundary. Missing, ambiguous or stale composition quotes are omitted.</summary>
 public interface IBundlePriceLookupGateway
 {
+    /// <summary>
+    /// Reads one original authored price in the authorized context, including scheduled or retired rows.
+    /// Returns null for missing/out-of-scope identities. This is not an effective price or sale authorization.
+    /// </summary>
+    Task<BundleBasePriceQuote?> ReadAuthoredBundlePriceAsync(AuthoredBundlePriceRead request, CancellationToken token) =>
+        Task.FromResult<BundleBasePriceQuote?>(null);
+
     /// <summary>Reads at most sixty exact typed bundle targets; invalid requests return no quotes.</summary>
     Task<IReadOnlyDictionary<BundleRevisionKey, BundleBasePriceQuote>> ResolveBundlePricesBatchAsync(
         BundlePriceResolution request, CancellationToken token);
