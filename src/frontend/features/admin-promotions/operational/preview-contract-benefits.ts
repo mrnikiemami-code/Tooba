@@ -194,7 +194,8 @@ function mapTieredBenefit(
   base.tierBasis = basis;
   base.tierMode = previewTierV2Mode(reward);
   base.quantityPrecision = basis === "quantity" ? previewTierV2QuantityPrecision(reward) : null;
-  base.receiptMode = "once";
+  // Tiered benefits have no single-receipt or repeat discriminator in the owning contract.
+  base.receiptMode = null;
   const ids = idsOf(campaign.id, reward.id);
   const v2 = previewIsLimitsV2(campaign.limitsV2) ? campaign.limitsV2 : null;
   const capsByTier = v2 ? v2.tierCaps[reward.id] : undefined;
@@ -493,14 +494,15 @@ export function mapBenefit(
       base.shippingDiscountKind = reward.mode;
       const methods = [...new Set(reward.targetMethods.map(method => method.trim()).filter(Boolean))];
       const methodMode = design?.methodMode ?? (methods.length > 0 ? "selected" : "all");
-      if (methodMode === "selected" || methods.length > 0) {
+      if (methodMode === "selected") {
         base.shippingMethodScope = "selected";
         if (methods.length === 0) issues.push({ code: "benefit.shipping-methods-empty", detail: reward.id });
         if (methods.length > 200) issues.push({ code: "benefit.shipping-methods-limit", detail: reward.id });
         if (methods.some(method => method.length > 64)) issues.push({ code: "benefit.shipping-method-invalid", detail: reward.id });
         base.shippingMethods = methods.slice(0, 200).filter(method => method.length <= 64);
       } else {
-        base.shippingMethodScope = "all";
+        // Inactive selected methods must not narrow the explicitly chosen all-authorized scope.
+        base.shippingMethodScope = "all_authorized";
         base.shippingMethods = [];
       }
       if (reward.mode === "percentage") {

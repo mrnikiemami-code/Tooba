@@ -97,15 +97,37 @@ test("F06: set-price unit benefit round-trips every offer target with its specia
 });
 
 test("F06: shipping discount round-trips kind and selected methods", () => {
-  const { reward } = roundTrip({
+  const input = {
     kind: "shipping", id: REWARD, funding, mode: "percentage", percentageBps: 2000, amountMinor: null,
     targetMethods: ["post", "tipax"], design: { methodMode: "selected" },
-  } as unknown as PreviewReward);
+  } as unknown as PreviewReward;
+  const sent = forward(input);
+  assert.equal(sent.issues.length, 0);
+  assert.equal(sent.benefit?.shippingMethodScope, "selected");
+  const { reward } = roundTrip(input);
   assert.equal(reward.kind, "shipping");
   const shipping = reward as Extract<PreviewReward, { kind: "shipping" }>;
   assert.equal(shipping.mode, "percentage");
   assert.equal(shipping.percentageBps, 2000);
   assert.deepEqual([...shipping.targetMethods].sort(), ["post", "tipax"]);
+});
+
+test("F06: all-authorized shipping uses the exact server discriminator, not stale selected methods", () => {
+  const input = {
+    kind: "shipping", id: REWARD, funding, mode: "free", percentageBps: null, amountMinor: null,
+    targetMethods: ["post"], design: { methodMode: "all" },
+  } as unknown as PreviewReward;
+  const sent = forward(input);
+  assert.deepEqual(sent.issues, []);
+  assert.equal(sent.benefit?.shippingMethodScope, "all_authorized");
+  assert.deepEqual(sent.benefit?.shippingMethods, []);
+  const { reward, issues } = roundTrip(input);
+  assert.deepEqual(issues, []);
+  assert.equal(reward.kind, "shipping");
+  if (reward.kind === "shipping") {
+    assert.equal(reward.design?.methodMode, "all");
+    assert.deepEqual(reward.targetMethods, []);
+  }
 });
 
 test("F06: cashback (deferred-credit) round-trips amount and expiry", () => {
@@ -141,10 +163,17 @@ test("F06: tiered quantity benefit round-trips components AND keeps the offer ti
       { kind: "gift-pack", percentageBps: null, amountMinor: null, giftOfferId: OFFER, giftQty: 2 },
     ],
   };
-  const { reward, issues } = roundTrip({
+  const input = {
     kind: "quantity-tier", id: REWARD, funding, mode: "final", target: { kind: "all" },
     tiers: [tier], design: { tierVersion: 2, quantityPrecision: 0 },
-  } as unknown as PreviewReward);
+  } as unknown as PreviewReward;
+  const sent = forward(input);
+  assert.deepEqual(sent.issues, []);
+  assert.equal(sent.benefit?.form, "tiered");
+  assert.equal(sent.benefit?.receiptMode, null);
+  assert.equal(sent.benefit?.repeatStep, null);
+  assert.equal(sent.benefit?.repeatCap, null);
+  const { reward, issues } = roundTrip(input);
   assert.equal(issues.length, 0, JSON.stringify(issues));
   assert.equal(reward.kind, "quantity-tier");
   const tiers = (reward as Extract<PreviewReward, { kind: "quantity-tier" }>).tiers;
