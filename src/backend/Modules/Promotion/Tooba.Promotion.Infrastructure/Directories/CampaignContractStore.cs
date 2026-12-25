@@ -122,7 +122,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             var terms = new CampaignParticipationTerms(revision.RevisionId, revision.RevisionNumber,
                 revision.Lifecycle, revision.Currency, revision.Market, revision.EffectiveFrom,
                 revision.EffectiveTo, revision.ParticipationDeadline, revision.TermsFingerprint,
-                document, metadata.Groups, metadata.Conditions);
+                document, metadata.Groups, metadata.Conditions, metadata.ConditionSemanticFingerprint);
             if (readTx is not null) await readTx.CommitAsync(token);
             return terms;
         }
@@ -431,8 +431,10 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                     var persistedScope = qualificationScope ?? await BuildPersistedScopeAsync(campaign, token, expectedCurrency: revision.Currency);
                     var recipients = await ResolveParticipationRecipientsAsync(campaign, revision, document,
                         references, persistedScope, token);
+                    var conditionSemanticFingerprint = qualificationScope is null ? null
+                        : await ReadConditionSemanticFingerprintAsync(campaign.CampaignId, token);
                     await CampaignConsentScopeStore.FreezeAsync(db, revision, verifiedScopeMaterial!,
-                        persistedScope.Groups, persistedScope.Conditions, token);
+                        persistedScope.Groups, persistedScope.Conditions, token, conditionSemanticFingerprint);
                     // Confirmation binds consent to the frozen contract revision number, deadline, terms
                     // fingerprint and the server-resolved recipient set; the browser supplies none of them.
                     campaign.ConfirmContract(expectedRevision, revision.RevisionNumber, responseDeadline,

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
@@ -13,11 +14,12 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal static class CampaignConsentScopeStore
 {
     internal sealed record Metadata(IReadOnlyList<CampaignParticipationScopeGroup> Groups,
-        CampaignParticipationConditionSummary Conditions);
+        CampaignParticipationConditionSummary Conditions,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ConditionSemanticFingerprint = null);
 
     internal static async Task FreezeAsync(PromotionDbContext db, CampaignContractRevision revision,
         string scopeMaterial, IReadOnlyList<CampaignParticipationScopeGroup> groups,
-        CampaignParticipationConditionSummary conditions, CancellationToken token)
+        CampaignParticipationConditionSummary conditions, CancellationToken token, string? conditionSemanticFingerprint = null)
     {
         if (db.Database.IsRelational() && db.Database.CurrentTransaction is null) throw Conflict();
         if (groups.Sum(g => g.Ids.Count) > 20
@@ -29,7 +31,7 @@ internal static class CampaignConsentScopeStore
         if (!HasCompleteConditions(conditions, scopeMaterial, revision.Currency)) throw Conflict();
         var revisionId = revision.RevisionId;
         var header = CampaignConsentScopeSnapshot.Create(revisionId, revision.TermsFingerprint,
-            scopeMaterial, JsonSerializer.Serialize(new Metadata(groups, conditions)));
+            scopeMaterial, JsonSerializer.Serialize(new Metadata(groups, conditions, conditionSemanticFingerprint)));
         db.Add(header);
         await db.SaveChangesAsync(token);
 
@@ -140,10 +142,16 @@ internal static class CampaignConsentScopeStore
             if (conditions.Mode == "all_items" ? conditions.Root is not null
                 : conditions.Mode != "conditions" || conditions.Root is null || !Visit(conditions.Root)) return false;
             var lines = scopeMaterial.Split('\n').Select(line => line.Split('|')).ToArray();
-            var expectedQuantities = lines.Where(x => x.Length == 4 && x[0] == "pq1")
+            // The historical material includes all rule versions, but this summary is the
+            // one confirmed draft version. Do not demand superseded operands in the letter.
+            var drafts = lines.Where(x => x.Length == 6 && x[0] == "rv" && x[4] == "draft")
+                .Select(x => x[1]).ToHashSet(StringComparer.Ordinal);
+            var draftNodes = lines.Where(x => x.Length > 3 && x[0] == "rn" && drafts.Contains(x[2]))
+                .Select(x => x[1]).ToHashSet(StringComparer.Ordinal);
+            var expectedQuantities = lines.Where(x => x.Length == 4 && x[0] == "pq1" && draftNodes.Contains(x[1]))
                 .GroupBy(x => x[1]).Select(group => string.Join(";", group.Select(x => x[2] + "|" + x[3])
                     .OrderBy(x => x, StringComparer.Ordinal))).OrderBy(x => x, StringComparer.Ordinal);
-            var expectedPrices = lines.Where(x => x.Length == 6 && x[0] == "sp1")
+            var expectedPrices = lines.Where(x => x.Length == 6 && x[0] == "sp1" && draftNodes.Contains(x[1]))
                 .Select(x => string.Join("|", x.Skip(2))).OrderBy(x => x, StringComparer.Ordinal);
             return quantities.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(expectedQuantities)
                 && prices.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(expectedPrices);

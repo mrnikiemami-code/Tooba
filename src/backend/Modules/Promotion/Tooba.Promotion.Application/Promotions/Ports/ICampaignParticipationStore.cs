@@ -62,7 +62,7 @@ public sealed record CampaignParticipationTerms(
     DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo, DateTimeOffset? ParticipationDeadline,
     string TermsFingerprint, CampaignContractDocument Document,
     IReadOnlyList<CampaignParticipationScopeGroup> ItemScope,
-    CampaignParticipationConditionSummary Conditions);
+    CampaignParticipationConditionSummary Conditions, string? ConditionSemanticFingerprint = null);
 
 /// <summary>One seller inbox row for the authenticated recipient.</summary>
 public sealed record SellerParticipationInboxRow(
