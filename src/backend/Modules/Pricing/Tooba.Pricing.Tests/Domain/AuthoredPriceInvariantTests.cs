@@ -29,6 +29,16 @@ public sealed class AuthoredPriceInvariantTests
         Assert.Contains(price.DomainEvents, e => e is PriceCreatedDomainEvent);
     }
 
+    [Theory]
+    [InlineData("IRR", "1")]
+    [InlineData("USD", "1.23")]
+    [InlineData("KWD", "1.234")]
+    public void Money_uses_canonical_authored_minor_unit_scale(string currency, string expected)
+    {
+        Assert.Equal(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture),
+            Money.Create(1.234m, currency).Amount);
+    }
+
     [Fact]
     public void Money_rejects_negative_amount()
     {

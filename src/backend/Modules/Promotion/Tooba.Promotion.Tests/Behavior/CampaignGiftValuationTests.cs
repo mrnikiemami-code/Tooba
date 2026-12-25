@@ -308,6 +308,11 @@ public sealed class CampaignGiftReferenceOfferTests
         Assert.Equal(expectedMinor, commitment.UnitPriceMinor);
         Assert.Equal(expectedMinor, commitment.TotalMinor);
         Assert.Equal(0L, commitment.CustomerChargeMinor);
+        Assert.Equal(scale, commitment.CurrencyDecimalPlaces);
+        facts.Currencies.Clear();
+        var frozen = Assert.Single((await store.GetAsync(scope, default, draft.RevisionId)).GiftCommitments!);
+        Assert.Equal(scale, frozen.CurrencyDecimalPlaces);
+        Assert.Equal(expectedMinor.ToString(System.Globalization.CultureInfo.InvariantCulture), frozen.UnitPriceMinor);
     }
 
     [Fact]

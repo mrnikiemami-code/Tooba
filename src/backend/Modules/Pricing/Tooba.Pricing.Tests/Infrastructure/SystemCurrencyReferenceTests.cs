@@ -53,6 +53,15 @@ public sealed class SystemCurrencyReferenceTests
     }
 
     [Fact]
+    public async Task Configured_three_decimal_currency_retains_canonical_precision()
+    {
+        var reference = Reference(Entry("KWD", 3));
+        var row = Assert.Single(await reference.ListActiveAsync(CancellationToken.None));
+        Assert.Equal(3, row.DecimalPlaces);
+        Assert.Throws<InvalidOperationException>(() => Reference(Entry("KWD", 2)));
+    }
+
+    [Fact]
     public void Precision_must_match_the_pricing_money_policy()
     {
         Assert.Throws<InvalidOperationException>(() => Reference(Entry("USD", 3)));

@@ -7,7 +7,7 @@ import { benefitTitle, giftTitle, giftStatusLabel, partnerLabel, type Messages }
 import type { PreviewCampaign } from "./preview-model.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 
-/** Exact formatting of 64-bit minor amounts using the active currency registry's precision. */
+/** Exact formatting of 64-bit minor amounts using the persisted commitment precision. */
 function formatMinor(value: string, scale: number, culture: string): string {
   const digits = value.padStart(scale + 1, "0");
   const whole = scale ? digits.slice(0, -scale) : digits;
@@ -19,7 +19,7 @@ function formatMinor(value: string, scale: number, culture: string): string {
   return integer + separator + digits.slice(-scale).split("").map(digit => fractionFormat.format(Number(digit))).join("");
 }
 
-export function OperationalGiftCommitments({ campaign, rewards, messages, culture, currency, currencyDecimals }: {
+export function OperationalGiftCommitments({ campaign, rewards, messages, culture }: {
   campaign: PreviewCampaign; rewards: PreviewReward[]; messages: Messages; culture: string; currency: string; currencyDecimals: number;
 }) {
   const registry = useRegistryLocale();
@@ -27,8 +27,8 @@ export function OperationalGiftCommitments({ campaign, rewards, messages, cultur
   const rows = campaign.status === "draft" ? [] : campaign.giftCommitments ?? [];
   const sellerNames = useSellerDisplayNames([...new Set(rows.map(row => row.supplierPartyId))], culture);
   const partnerNames = usePartnerDisplayNames([...new Set(rows.flatMap(row => row.shares.flatMap(share => share.partyType === "partner" && share.partyId ? [share.partyId] : [])))], culture);
-  const valueLabel = (value: string, code: string) => code === currency && Number.isSafeInteger(currencyDecimals) && currencyDecimals >= 0 && currencyDecimals <= 28
-    ? formatMinor(value, currencyDecimals, culture) + " " + code : messages.fundingUnavailable;
+  const valueLabel = (value: string, row: Pick<NonNullable<PreviewCampaign["giftCommitments"]>[number], "currency" | "currencyDecimalPlaces">) =>
+    formatMinor(value, row.currencyDecimalPlaces, culture) + " " + row.currency;
   return <div className="min-w-0 space-y-2" data-testid="gift-valuation">
     <h2 className="text-lg font-black">{messages.giftValuationTitle}</h2>
     {rows.length === 0 ? <p className="text-xs text-warning" data-testid="gift-valuation-pending">{messages.fundingGiftUnvalued}</p> :
@@ -51,12 +51,12 @@ export function OperationalGiftCommitments({ campaign, rewards, messages, cultur
             <td className="px-1.5 py-1.5"><Badge tone="success">{giftStatusLabel("valued", messages)}</Badge></td>
             <td className="px-1.5 py-1.5">{row.authority === "marketplace" ? messages.fundingPayerPlatform : messages.giftValuationSupplier}</td>
             <td className="px-1.5 py-1.5 tabular-nums" data-price-id={row.priceId} data-reference-offer-id={row.referenceOfferId}>
-              <span className="block">{valueLabel(row.totalMinor, row.currency)}</span>
-              <span className="text-muted">{valueLabel(row.unitPriceMinor, row.currency)} × {new Intl.NumberFormat(culture, { maximumFractionDigits: 6 }).format(row.quantity)}</span>
+              <span className="block">{valueLabel(row.totalMinor, row)}</span>
+              <span className="text-muted">{valueLabel(row.unitPriceMinor, row)} × {new Intl.NumberFormat(culture, { maximumFractionDigits: 6 }).format(row.quantity)}</span>
             </td>
             <td className="px-1.5 py-1.5"><ul className="space-y-1">{row.shares.map(share => <li key={share.allocationId} className="flex justify-between gap-2">
               <span>{share.partyType === "platform" ? messages.fundingPayerPlatform : share.partyType === "seller" ? messages.fundingPayerSeller : partnerLabel(share.partyId ?? "", registry, messages, partnerNames, true)}</span>
-              <span>{valueLabel(share.shareAmountMinor, row.currency)}</span>
+              <span>{valueLabel(share.shareAmountMinor, row)}</span>
             </li>)}</ul></td>
           </tr>;
         })}</tbody>

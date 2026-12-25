@@ -38,7 +38,7 @@ public sealed record CampaignContractSnapshot(
 public sealed record CampaignGiftCommitmentView(Guid CommitmentId, Guid RevisionId, Guid BenefitId,
     Guid? GiftItemId, Guid? TierGiftId, string RowKind, Guid ReferenceOfferId, Guid? BundleId,
     long? BundleRevision, decimal Quantity, Guid SupplierPartyId, string Authority, Guid PlanId,
-    string Market, string Currency, int SalesChannel, Guid PriceId, string UnitPriceMinor,
+    string Market, string Currency, int CurrencyDecimalPlaces, int SalesChannel, Guid PriceId, string UnitPriceMinor,
     string TotalMinor, string CustomerChargeMinor, DateTimeOffset CommittedAt,
     IReadOnlyList<CampaignGiftCommitmentShareView> Shares);
 

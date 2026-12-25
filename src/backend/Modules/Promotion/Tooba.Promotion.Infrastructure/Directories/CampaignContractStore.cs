@@ -1668,7 +1668,9 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         return headers.Select(row => new CampaignGiftCommitmentView(row.CommitmentId, row.RevisionId,
             row.BenefitId, row.GiftItemId, row.TierGiftId, row.RowKind, row.ReferenceOfferId, row.BundleId,
             row.BundleRevision, row.Quantity, row.SupplierPartyId, row.Authority, row.PlanId, row.Market,
-            row.Currency, row.SalesChannel, row.PriceId, row.UnitPriceMinor.ToString(CultureInfo.InvariantCulture),
+            // Legacy records were produced by the former fixed 0/2-scale writer, before this field.
+            row.Currency, row.CurrencyDecimalPlaces ?? (row.Currency is "IRR" or "JPY" or "KRW" ? 0 : 2),
+            row.SalesChannel, row.PriceId, row.UnitPriceMinor.ToString(CultureInfo.InvariantCulture),
             row.TotalMinor.ToString(CultureInfo.InvariantCulture), row.CustomerChargeMinor.ToString(CultureInfo.InvariantCulture),
             row.CommittedAt, grouped[row.CommitmentId].Select(share => new CampaignGiftCommitmentShareView(
                 share.AllocationId, share.PartyType, share.PartyId, share.ShareBps,
@@ -1812,7 +1814,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         if (currencyReferences is null) throw ConfirmRejected();
         var configured = await currencyReferences.ListActiveAsync(token);
         var matched = configured.Where(row => string.Equals(row.Code, currency, StringComparison.Ordinal)).ToArray();
-        if (matched.Length != 1 || matched[0].DecimalPlaces is < 0 or > 28) throw ConfirmRejected();
+        if (matched.Length != 1 || matched[0].DecimalPlaces is < 0 or > 4) throw ConfirmRejected();
         var decimalPlaces = matched[0].DecimalPlaces;
 
         var quotes = new Dictionary<Guid, PriceQuote>();
@@ -1872,7 +1874,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 row.IsTier ? null : row.Row.RowId, row.IsTier ? (Guid?)row.Row.RowId : null, row.Row.RowKind,
                 offerId, row.Row.BundleId, row.Row.BundleRevision, row.Row.Quantity, supplier, row.Authority,
                 row.Plan.PlanId, market, currency, (int)offerRef.Channel, quote.PriceId, unitMinor, totalMinor,
-                now));
+                now, decimalPlaces));
             var planAllocations = row.Plan.Allocations ?? [];
             for (var index = 0; index < planAllocations.Count; index++)
             {

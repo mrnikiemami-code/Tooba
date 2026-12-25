@@ -5,7 +5,7 @@ export type CampaignGiftCommitment = {
   commitmentId: string; revisionId: string; benefitId: string; giftItemId: string | null; tierGiftId: string | null;
   rowKind: "offer" | "bundle"; referenceOfferId: string; bundleId: string | null; bundleRevision: number | null;
   quantity: number; supplierPartyId: string; authority: "marketplace" | "supplier"; planId: string;
-  market: string; currency: string; salesChannel: number; priceId: string;
+  market: string; currency: string; currencyDecimalPlaces: number; salesChannel: number; priceId: string;
   unitPriceMinor: string; totalMinor: string; customerChargeMinor: string; committedAt: string;
   shares: { allocationId: string; partyType: "platform" | "seller" | "partner"; partyId: string | null;
     shareBps: number; shareAmountMinor: string }[];
@@ -37,6 +37,8 @@ export function readGiftCommitments(raw: unknown, revisionId: string | null): Ca
       || (row.authority !== "marketplace" && row.authority !== "supplier")
       || typeof row.market !== "string" || !row.market.trim()
       || typeof row.currency !== "string" || !/^[A-Z]{3}$/.test(row.currency)
+      || typeof row.currencyDecimalPlaces !== "number" || !Number.isInteger(row.currencyDecimalPlaces)
+      || row.currencyDecimalPlaces < 0 || row.currencyDecimalPlaces > 4
       || typeof row.salesChannel !== "number" || !Number.isInteger(row.salesChannel) || row.salesChannel < 0 || row.salesChannel > 5
       || typeof row.committedAt !== "string" || !Number.isFinite(Date.parse(row.committedAt))
       || !Array.isArray(row.shares) || row.shares.length === 0) return invalid();
@@ -58,7 +60,7 @@ export function readGiftCommitments(raw: unknown, revisionId: string | null): Ca
     return { commitmentId, revisionId: rowRevision, benefitId: id(row.benefitId), giftItemId, tierGiftId,
       rowKind: row.rowKind, referenceOfferId: id(row.referenceOfferId), bundleId, bundleRevision: bundleRevision as number | null,
       quantity: row.quantity, supplierPartyId: id(row.supplierPartyId), authority: row.authority, planId: id(row.planId),
-      market: row.market, currency: row.currency, salesChannel: row.salesChannel, priceId: id(row.priceId),
+      market: row.market, currency: row.currency, currencyDecimalPlaces: row.currencyDecimalPlaces, salesChannel: row.salesChannel, priceId: id(row.priceId),
       unitPriceMinor, totalMinor, customerChargeMinor, committedAt: row.committedAt, shares };
   });
 }
