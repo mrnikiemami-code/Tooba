@@ -123,7 +123,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             var terms = new CampaignParticipationTerms(revision.RevisionId, revision.RevisionNumber,
                 revision.Lifecycle, revision.Currency, revision.Market, revision.EffectiveFrom,
                 revision.EffectiveTo, revision.ParticipationDeadline, revision.TermsFingerprint,
-                document, metadata.Groups, metadata.Conditions, metadata.ConditionSemanticFingerprint);
+                document, metadata.Groups, metadata.Conditions, metadata.ConditionSemanticFingerprint, metadata.SemanticTermsFingerprint);
             if (readTx is not null) await readTx.CommitAsync(token);
             return terms;
         }
@@ -411,8 +411,19 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             var advancingTerms = nextStatus is CampaignContractLifecycles.Confirmed
                 or CampaignContractLifecycles.Published or CampaignContractLifecycles.Active;
             var verifiedScopeMaterial = advancingTerms ? await BuildScopeMaterialAsync(revision.CampaignId, token) : null;
+            string? conditionSemanticFingerprint = null;
+            string? semanticScope = null;
+            string? semanticTermsFingerprint = null;
+            if (nextStatus == CampaignContractLifecycles.Confirmed && RequiresSellerParticipation(campaign))
+            {
+                var ruleSemantics = await ReadConditionSemanticFingerprintAsync(campaign.CampaignId, token);
+                conditionSemanticFingerprint = ruleSemantics.Conditions;
+                var customerSemanticFingerprint = await ReadCustomerSemanticFingerprintAsync(campaign.CampaignId, token);
+                semanticScope = $"scope-semantic-v1|{ruleSemantics.Rules}|{customerSemanticFingerprint}";
+            }
             var document = await ReadDocumentAsync(revision, token, verifyFingerprint: advancingTerms,
-                verifiedScopeMaterial: verifiedScopeMaterial);
+                verifiedScopeMaterial: verifiedScopeMaterial, semanticScopeMaterial: semanticScope,
+                captureSemanticFingerprint: result => semanticTermsFingerprint = result);
             var participationConfirmation = false;
             List<CampaignGiftCommitment>? giftCommitments = null;
             List<CampaignGiftCommitmentShare>? giftCommitmentShares = null;
@@ -426,17 +437,19 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 await RequireTierQuantityPrecisionAsync(campaign, document, token);
                 await RequireScopedPriceMatrixAsync(campaign, document, confirming: true, token);
                 var references = await ValidateFrozenReferencesAsync(revision, document, token);
+                (giftCommitments, giftCommitmentShares) = await PrepareGiftCommitmentsAsync(revision,
+                    campaign, document, references, now, token);
+                if (semanticTermsFingerprint is not null)
+                    semanticTermsFingerprint = CompareFrozenCommitmentTerms(semanticTermsFingerprint, giftCommitments, giftCommitmentShares);
                 if (RequiresSellerParticipation(campaign))
                 {
                     var responseDeadline = revision.ParticipationDeadline!.Value;
                     var persistedScope = qualificationScope ?? await BuildPersistedScopeAsync(campaign, token, expectedCurrency: revision.Currency);
                     var recipients = await ResolveParticipationRecipientsAsync(campaign, revision, document,
                         references, persistedScope, token);
-                    var conditionSemanticFingerprint = qualificationScope is null ? null
-                        : await ReadConditionSemanticFingerprintAsync(campaign.CampaignId, token);
                     var frozenConditions = await FreezeConditionProductLabelsAsync(persistedScope.Conditions, token);
                     await CampaignConsentScopeStore.FreezeAsync(db, revision, verifiedScopeMaterial!,
-                        persistedScope.Groups, frozenConditions, token, conditionSemanticFingerprint);
+                        persistedScope.Groups, frozenConditions, token, conditionSemanticFingerprint, semanticTermsFingerprint);
                     // Confirmation binds consent to the frozen contract revision number, deadline, terms
                     // fingerprint and the server-resolved recipient set; the browser supplies none of them.
                     campaign.ConfirmContract(expectedRevision, revision.RevisionNumber, responseDeadline,
@@ -456,8 +469,6 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                     }
                     participationConfirmation = true;
                 }
-                (giftCommitments, giftCommitmentShares) = await PrepareGiftCommitmentsAsync(revision,
-                    campaign, document, references, now, token);
             }
             // Contract confirmation freezes terms, but does not manufacture seller consent.
             // The existing participation workflow cannot yet accept these contract terms; keep its
@@ -1257,7 +1268,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
     }
 
     private async Task<CampaignContractDocument> ReadDocumentAsync(CampaignContractRevision revision,
-        CancellationToken token, bool verifyFingerprint = false, string? verifiedScopeMaterial = null)
+        CancellationToken token, bool verifyFingerprint = false, string? verifiedScopeMaterial = null,
+        string? semanticScopeMaterial = null, Action<string>? captureSemanticFingerprint = null)
     {
         var revisionId = revision.RevisionId;
         var benefits = await db.Set<CampaignBenefit>().AsNoTracking().Where(x => x.RevisionId == revisionId)
@@ -1304,6 +1316,10 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             if (!string.Equals(current, revision.TermsFingerprint, StringComparison.Ordinal))
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
         }
+        if (semanticScopeMaterial is not null && captureSemanticFingerprint is not null)
+            captureSemanticFingerprint(CampaignContractFingerprint.Compute(semanticScopeMaterial, revision, benefits,
+                giftItems, targetItems, comboItems, shippingMethods, tiers, tierComponents, tierGifts, plans,
+                allocations, valuations, limits, benefitCaps, tierCaps, funderLimits, semanticComparison: true));
         return BuildDocument(revision.Currency, revision.ParticipationDeadline, benefits, giftItems, targetItems,
             comboItems, shippingMethods, tiers, tierComponents, tierGifts, plans, allocations, limits,
             benefitCaps, tierCaps, funderLimits);

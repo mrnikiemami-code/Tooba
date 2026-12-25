@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Domain.Policies;
@@ -10,12 +11,13 @@ internal sealed partial class CampaignContractStore
 {
     // Confirmation-only diagnostic: stream exact membership from its owning table in
     // the same transaction. Existing consent and historical scope bytes are unchanged.
-    private async Task<string> ReadConditionSemanticFingerprintAsync(Guid campaignId, CancellationToken token)
+    private async Task<(string Conditions, string Rules)> ReadConditionSemanticFingerprintAsync(Guid campaignId, CancellationToken token)
     {
-        var versions = await (from version in db.Set<PromotionVersion>().AsNoTracking()
+        var draftRules = await (from version in db.Set<PromotionVersion>().AsNoTracking()
                               join rule in db.Promotions.AsNoTracking() on version.PromotionId equals rule.PromotionId
                               where rule.CampaignId == campaignId && rule.RuleSchemaVersion == 1 && version.State == "draft"
-                              select version.PromotionVersionId).ToArrayAsync(token);
+                              select new { VersionId = version.PromotionVersionId, Rule = rule }).ToArrayAsync(token);
+        var versions = draftRules.Select(x => x.VersionId).ToArray();
         var nodes = await db.Set<PromotionConditionNode>().AsNoTracking()
             .Where(n => versions.Contains(n.PromotionVersionId)).ToArrayAsync(token);
         var quantities = await ReadProductQuantityOperandsAsync(nodes.Where(n =>
@@ -42,7 +44,24 @@ internal sealed partial class CampaignContractStore
             if (count != set.MemberCount) throw ScopeRejected();
             digests.Add(node.NodeId, Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
         }
-        return CampaignConditionSemanticFingerprint.Combine(nodes.GroupBy(n => n.PromotionVersionId)
-            .Select(group => CampaignConditionSemanticFingerprint.Compute(group.ToArray(), digests, quantities)));
+        var trees = nodes.GroupBy(n => n.PromotionVersionId).ToDictionary(group => group.Key,
+            group => CampaignConditionSemanticFingerprint.Compute(group.ToArray(), digests, quantities));
+        var conditions = CampaignConditionSemanticFingerprint.Combine(trees.Values);
+        // Keep each rule's actual business predicates/header paired with its structural tree.
+        // The original condition-only v1 digest is unchanged.
+        var ruleTerms = draftRules.Select(row =>
+        {
+            var rule = row.Rule;
+            return JsonSerializer.Serialize(new
+            {
+                rule.RuleSchemaVersion, rule.Status, rule.Priority, EffectiveFrom = rule.EffectiveFrom,
+                rule.EffectiveTo, rule.StackingPolicy, rule.DiscountKind, rule.PercentageRate,
+                rule.FixedAmount, rule.FixedAmountCurrency, rule.CouponCode, rule.OfferId,
+                rule.CatalogVariantId, rule.CategoryId, rule.SellerPartyId, rule.Market,
+                rule.SalesChannel, rule.Currency, rule.CustomerPartyId, rule.OrganizationPartyId,
+                rule.MinimumQuantity, rule.MinimumSubtotal, Tree = trees.GetValueOrDefault(row.VersionId),
+            });
+        });
+        return (conditions, CampaignConditionSemanticFingerprint.Combine(ruleTerms));
     }
 }
