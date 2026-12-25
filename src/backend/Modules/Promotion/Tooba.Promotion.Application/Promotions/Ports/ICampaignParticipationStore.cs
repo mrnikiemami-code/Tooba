@@ -43,7 +43,9 @@ public sealed record SellerParticipationScopePage(Guid RevisionId, string TermsF
 /// <summary>Readable condition tree node exposed to sellers so inclusion/exclusion logic is explicit.</summary>
 public sealed record CampaignParticipationConditionNode(
     string Kind, string? Operator, bool Excluding, string? Fact, bool IncludeDescendants,
-    int MemberCount, IReadOnlyList<CampaignParticipationConditionNode> Children);
+    int MemberCount, IReadOnlyList<CampaignParticipationConditionNode> Children,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PromotionProductQuantityOperands? ProductQuantities = null);
 
 /// <summary>Campaign scope mode for sellers: "all_items" or a persisted condition tree.</summary>
 public sealed record CampaignParticipationConditionSummary(

@@ -252,6 +252,10 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
             (set, version, node, _) = await LoadEditContextAsync(scope, session, true, token);
             EnsureBaseRevision(session, version, set);
+            // A standalone committed scope edit cannot bypass the workspace product population proof.
+            if (await db.Set<PromotionConditionNode>().AsNoTracking().AnyAsync(x =>
+                x.PromotionVersionId == version.PromotionVersionId
+                && x.PredicateFamily == PromotionConditionNode.ProductQuantityFamily, token)) Invalid();
 
             var added = await db.Database.SqlQuery<int>($"""
                 SELECT count(*)::integer AS "Value"

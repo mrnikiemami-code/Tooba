@@ -20,7 +20,7 @@ using Tooba.Promotion.Infrastructure.Persistence;
 namespace Tooba.Promotion.Infrastructure.Directories;
 
 /// <summary>Durable S11 contract revision store: frozen document persistence, lifecycle and scope digest.</summary>
-internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
+internal sealed partial class CampaignContractStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
     IPromotionUseCaseGuard guard, ICommercialPartnerRegistry partners,
     IOfferGiftEligibilityLookup giftEligibility, IOfferLookupGateway offers,
     IOfferBundleLookup bundles, IPriceLookupGateway prices, IPromotionItemScopeResolver scopeResolver,
@@ -196,6 +196,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             // keys, including all internal references, rather than replaying the old primary keys.
             if (latest is not { IsDraft: true })
                 normalized = CampaignContractRevisionIdentity.Clone(normalized, ids.NewId);
+            await RequireProductQuantityScopeAsync(campaign, normalized.Currency, token);
             var scopeMaterial = await BuildScopeMaterialAsync(campaign.CampaignId, token);
 
             var targetRevisionId = latest switch
@@ -415,11 +416,12 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                     && (revision.ParticipationDeadline is not { } deadline
                         || deadline <= now || deadline >= revision.EffectiveFrom))
                     throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
+                var qualificationScope = await RequireProductQuantityScopeAsync(campaign, revision.Currency, token);
                 var references = await ValidateFrozenReferencesAsync(revision, document, token);
                 if (RequiresSellerParticipation(campaign))
                 {
                     var responseDeadline = revision.ParticipationDeadline!.Value;
-                    var persistedScope = await BuildPersistedScopeAsync(campaign, token);
+                    var persistedScope = qualificationScope ?? await BuildPersistedScopeAsync(campaign, token);
                     var recipients = await ResolveParticipationRecipientsAsync(campaign, revision, document,
                         references, persistedScope, token);
                     await CampaignConsentScopeStore.FreezeAsync(db, revision, verifiedScopeMaterial!,
@@ -729,7 +731,12 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             && top[0].NodeKind == "group" && top[1].NodeKind == "group";
         var scopeRoot = approvedEnvelope ? top[0] : root;
         var scopeChildren = childrenByParent.GetValueOrDefault(scopeRoot.NodeId) ?? [];
-        var conditions = BuildConditionSummary(root, childrenByParent, excluding: false);
+        var productNodes = nodes.Where(x => x.PredicateFamily == PromotionConditionNode.ProductQuantityFamily).ToArray();
+        if (productNodes.Length > 0 && (!approvedEnvelope || productNodes.Any(x =>
+            x.PromotionVersionId != versionId || !AncestorChain(x, byId).Any(a => a.NodeId == top[1].NodeId))))
+            throw ScopeRejected();
+        var productQuantities = await ReadProductQuantityOperandsAsync(productNodes, token);
+        var conditions = BuildConditionSummary(root, childrenByParent, excluding: false, productQuantities: productQuantities);
         if (approvedEnvelope && scopeChildren.Length == 0)
         {
             if (scopeRoot.GroupOperator != "all") throw ScopeRejected();
@@ -1040,7 +1047,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
     private static CampaignParticipationConditionSummary BuildConditionSummary(
         PromotionConditionNode root,
         IReadOnlyDictionary<Guid, PromotionConditionNode[]> childrenByParent,
-        bool excluding)
+        bool excluding, IReadOnlyDictionary<Guid, PromotionProductQuantityOperands>? productQuantities = null)
     {
         CampaignParticipationConditionNode BuildNode(PromotionConditionNode node, bool parentExcluding)
         {
@@ -1054,9 +1061,10 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                     null, false, childViews.Sum(child => child.MemberCount), childViews);
             }
             var excludes = parentExcluding || node.ComparisonOperator is "not_in" or "neq";
+            var quantities = productQuantities?.GetValueOrDefault(node.NodeId);
             return new CampaignParticipationConditionNode("predicate", node.ComparisonOperator, excludes,
-                node.PredicateFact, node.IncludeDescendants, node.MemberCount,
-                Array.Empty<CampaignParticipationConditionNode>());
+                node.PredicateFact, node.IncludeDescendants, quantities?.Rows.Count ?? node.MemberCount,
+                Array.Empty<CampaignParticipationConditionNode>(), quantities);
         }
         return new CampaignParticipationConditionSummary("conditions", BuildNode(root, excluding));
     }
@@ -1325,6 +1333,14 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                     : string.Join(",", n.PaymentMethodIds.Select(x => x.ToString("D"))
                         .OrderBy(x => x, StringComparer.Ordinal)))
                 .Append('\n');
+        // New typed operands extend the fingerprint only when present. Old canonical material
+        // remains byte-identical, including legacy aggregate conditions and frozen F05 history.
+        var productQuantities = await ReadProductQuantityOperandsAsync(nodes.Where(n =>
+            n.PredicateFamily == PromotionConditionNode.ProductQuantityFamily).ToArray(), token);
+        foreach (var entry in productQuantities.OrderBy(x => x.Key))
+            foreach (var row in entry.Value.Rows.OrderBy(x => x.ProductId))
+                b.Append("pq1|").Append(Id(entry.Key)).Append('|').Append(Id(row.ProductId))
+                    .Append('|').Append(Int(row.RequiredQuantity)).Append('\n');
         foreach (var s in conditionSets)
             b.Append("rs|").Append(Id(s.SelectionSetId)).Append('|').Append(Id(s.PromotionVersionId)).Append('|')
                 .Append(Id(s.NodeId)).Append('|').Append(s.ReferenceKind).Append('|').Append(Int(s.MemberCount))
