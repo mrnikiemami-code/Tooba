@@ -232,6 +232,36 @@ public sealed class CampaignGiftReferenceOfferTests
         Assert.Empty(await db.Set<CampaignGiftCommitmentShare>().AsNoTracking().ToArrayAsync());
     }
 
+    [Fact]
+    public async Task Choice_stock_is_alternative_and_confirmation_does_not_reserve_or_require_stock()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts();
+        SeedBundleFacts(facts);
+        facts.Offers[Offer] = OfferReference(Offer, Seller);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
+        facts.GiftAvailability[Offer] = new OfferGiftAvailabilityFact(Offer, true, true, false, 0m);
+        facts.Prices[Offer] = new PriceQuote(Guid.NewGuid(), Offer, "IR", SalesChannel.Marketplace, 45000m, "IRR", true, true);
+        facts.Prices[ComponentOne] = new PriceQuote(Guid.NewGuid(), ComponentOne, "IR", SalesChannel.Marketplace, 5000m, "IRR", true, true);
+        var store = Store(db, facts);
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+        var benefit = GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, 1m) with
+        {
+            Family = "gift_choice", ChooseCount = 1,
+            GiftItems = [new GiftRowInput(Guid.NewGuid(), "offer", Offer, null, null, 1m),
+                new GiftRowInput(Guid.NewGuid(), "offer", ComponentOne, null, null, 1m)],
+        };
+        var draft = await store.SaveDraftAsync(scope, 1, "Choice", Now.AddMinutes(-1), null, "IR",
+            Document(benefit), default);
+        await store.ValidateExternalFactsAsync(draft.Document!, default);
+        facts.GiftAvailability[ComponentOne] = new OfferGiftAvailabilityFact(ComponentOne, true, true, false, 0m);
+        await ExpectCode(() => store.ValidateExternalFactsAsync(draft.Document!, default), PromotionErrorCodes.CampaignValidation);
+        await store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default);
+        Assert.Equal(2, await db.Set<CampaignGiftCommitment>().AsNoTracking().CountAsync());
+    }
+
     private static void SeedBundleFacts(Facts facts)
     {
         var key = new BundleRevisionKey(BundleId, 1);

@@ -1145,55 +1145,102 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
 
     internal async Task ValidateExternalFactsAsync(CampaignContractDocument document, CancellationToken token)
     {
+        // Publication/activation only: stock is not reserved and confirmation freezes valuation,
+        // not an award. Mutually exclusive tiers/choices are not simultaneous quantities.
+        var benefits = document.Benefits ?? [];
+        var giftRows = benefits.SelectMany(b => (b.GiftItems ?? [])
+            .Concat((b.Tiers ?? []).SelectMany(t => t.Gifts ?? []))).ToArray();
         var giftOfferIds = new HashSet<Guid>();
         var bundleKeys = new HashSet<BundleRevisionKey>();
-        var requiredGiftQuantity = new Dictionary<Guid, decimal>();
-        var requiredBundleQuantity = new Dictionary<BundleRevisionKey, decimal>();
-        foreach (var b in document.Benefits ?? [])
-        {
-            foreach (var g in b.GiftItems ?? [])
-                CollectGiftRow(g, giftOfferIds, bundleKeys, requiredGiftQuantity, requiredBundleQuantity);
-            foreach (var t in b.Tiers ?? [])
-                foreach (var g in t.Gifts ?? [])
-                    CollectGiftRow(g, giftOfferIds, bundleKeys, requiredGiftQuantity, requiredBundleQuantity);
-            if (b.Family == "set_price" && b.SetPriceVariant == "bundle" && b.BundleId is { } bundleId
-                && b.BundleRevision is { } bundleRevision)
-                bundleKeys.Add(new BundleRevisionKey(bundleId, bundleRevision));
-        }
+        foreach (var row in giftRows) CollectGiftRow(row, giftOfferIds, bundleKeys);
+        var setPriceKeys = benefits.Where(b => b.Family == "set_price" && b.SetPriceVariant == "bundle"
+                && b.BundleId.HasValue && b.BundleRevision.HasValue)
+            .Select(b => new BundleRevisionKey(b.BundleId!.Value, b.BundleRevision!.Value)).ToHashSet();
+        bundleKeys.UnionWith(setPriceKeys);
+        var definitions = bundleKeys.Count == 0
+            ? new Dictionary<BundleRevisionKey, BundleDefinitionReference>()
+            : await bundles.FindBundlesBatchAsync(bundleKeys.ToArray(), token)
+                ?? new Dictionary<BundleRevisionKey, BundleDefinitionReference>();
+        var completeUnits = new Dictionary<BundleRevisionKey, decimal>();
         foreach (var key in bundleKeys)
         {
-            var definitions = await bundles.FindBundlesBatchAsync([key], token)
-                ?? new Dictionary<BundleRevisionKey, BundleDefinitionReference>();
-            if (!definitions.TryGetValue(key, out var definition) || definition is null || !definition.IsPublishable)
-                Invalid();
+            if (!definitions.TryGetValue(key, out var definition) || definition is null
+                || definition.BundleId != key.BundleId || definition.BundleRevision != key.BundleRevision
+                || !definition.IsPublishable || definition.CompositionMode != BundleCompositionMode.FixedAllOf
+                || definition.Components is not { Count: > 0 }) Invalid();
             var availability = await bundles.GetBundleAvailabilityAsync(key.BundleId, key.BundleRevision, token);
-            if (availability is null || !availability.Exists || !availability.Available
-                || availability.MaximumCompleteBundleUnits < requiredBundleQuantity.GetValueOrDefault(key, 1m)) Invalid();
-            if (requiredBundleQuantity.TryGetValue(key, out var units))
+            completeUnits[key] = availability is not null && availability.BundleId == key.BundleId
+                && availability.BundleRevision == key.BundleRevision && availability.Exists && availability.Available
+                ? availability.MaximumCompleteBundleUnits : 0m;
+            if (setPriceKeys.Contains(key) && completeUnits[key] < 1m) Invalid();
+        }
+
+        var giftBundleKeys = giftRows.Where(row => row.RowKind == "bundle")
+            .Select(row => new BundleRevisionKey(row.BundleId!.Value, row.BundleRevision!.Value)).Distinct().ToArray();
+        await ValidateGiftBundleComponentsAsync(giftBundleKeys.Select(key => definitions[key]).ToArray(), token);
+        foreach (var key in giftBundleKeys)
+            foreach (var component in definitions[key].Components) giftOfferIds.Add(component.OfferId);
+
+        var quantities = new Dictionary<Guid, decimal>();
+        var facts = giftOfferIds.Count == 0 ? new Dictionary<Guid, OfferGiftEligibilityFact>()
+            : await giftEligibility.GetOfferGiftEligibilityBatchAsync(giftOfferIds.ToArray(), token)
+                ?? new Dictionary<Guid, OfferGiftEligibilityFact>();
+        foreach (var offerId in giftOfferIds)
+        {
+            if (!facts.TryGetValue(offerId, out var fact) || fact is null || fact.OfferId != offerId
+                || !fact.Exists || !fact.GiftCapable || !fact.EligibleForGift) Invalid();
+            var availability = await giftEligibility.GetOfferGiftAvailabilityAsync(offerId, token);
+            quantities[offerId] = availability is not null && availability.OfferId == offerId
+                && availability.Exists && availability.GiftCapable && availability.Available
+                ? availability.AvailableQuantity : 0m;
+        }
+
+        Dictionary<Guid, decimal>? Demand(IEnumerable<GiftRowInput> rows)
+        {
+            var demand = new Dictionary<Guid, decimal>();
+            var bundleDemand = new Dictionary<BundleRevisionKey, decimal>();
+            foreach (var row in rows)
             {
-                foreach (var component in definition.Components)
+                if (row.RowKind == "offer" && row.OfferId is { } offerId)
+                    demand[offerId] = demand.GetValueOrDefault(offerId) + row.Quantity;
+                else if (row.RowKind == "bundle" && row.BundleId is { } bundleId && row.BundleRevision is { } revision)
                 {
-                    giftOfferIds.Add(component.OfferId);
-                    requiredGiftQuantity[component.OfferId] = requiredGiftQuantity.GetValueOrDefault(component.OfferId)
-                        + units * component.Quantity;
+                    var key = new BundleRevisionKey(bundleId, revision);
+                    bundleDemand[key] = bundleDemand.GetValueOrDefault(key) + row.Quantity;
+                    foreach (var component in definitions[key].Components)
+                        demand[component.OfferId] = demand.GetValueOrDefault(component.OfferId)
+                            + row.Quantity * component.Quantity;
                 }
             }
+            return bundleDemand.Any(pair => completeUnits.GetValueOrDefault(pair.Key) < pair.Value) ? null : demand;
         }
-        if (giftOfferIds.Count > 0)
+
+        var mandatory = Demand(benefits.Where(b => b.Family != "gift_choice")
+            .SelectMany(b => b.GiftItems ?? [])) ?? throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        foreach (var benefit in benefits)
         {
-            var facts = await giftEligibility.GetOfferGiftEligibilityBatchAsync(giftOfferIds.ToArray(), token)
-                ?? new Dictionary<Guid, OfferGiftEligibilityFact>();
-            foreach (var offerId in giftOfferIds)
+            // A receipt matches one tier; take the maximum demand per Offer after expanding
+            // each tier's complete bundle components, rather than adding alternatives.
+            var maximum = new Dictionary<Guid, decimal>();
+            foreach (var tier in benefit.Tiers ?? [])
             {
-                if (!facts.TryGetValue(offerId, out var fact) || !fact.Exists || !fact.GiftCapable
-                    || !fact.EligibleForGift)
-                    Invalid();
-                var availability = await giftEligibility.GetOfferGiftAvailabilityAsync(offerId, token);
-                if (availability is null || !availability.Exists || !availability.GiftCapable
-                    || !availability.Available
-                    || availability.AvailableQuantity < requiredGiftQuantity.GetValueOrDefault(offerId))
-                    Invalid();
+                var tierDemand = Demand(tier.Gifts ?? []);
+                if (tierDemand is null) Invalid();
+                foreach (var pair in tierDemand!)
+                    maximum[pair.Key] = Math.Max(maximum.GetValueOrDefault(pair.Key), pair.Value);
             }
+            foreach (var pair in maximum)
+                mandatory[pair.Key] = mandatory.GetValueOrDefault(pair.Key) + pair.Value;
+        }
+        if (mandatory.Any(pair => quantities.GetValueOrDefault(pair.Key) < pair.Value)) Invalid();
+
+        // Check availability of at least one entire candidate per choice. This is only
+        // lifecycle validation; the actual chosen row must be revalidated at fulfillment.
+        foreach (var choice in benefits.Where(b => b.Family == "gift_choice"))
+        {
+            if (!(choice.GiftItems ?? []).Any(row => Demand([row]) is { } demand
+                && demand.All(pair => quantities.GetValueOrDefault(pair.Key)
+                    >= mandatory.GetValueOrDefault(pair.Key) + pair.Value))) Invalid();
         }
     }
 
@@ -1951,21 +1998,6 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         else if (row.RowKind == "bundle" && row.BundleId is { } bundleId
             && row.BundleRevision is { } bundleRevision)
             bundleKeys.Add(new BundleRevisionKey(bundleId, bundleRevision));
-    }
-
-    private static void CollectGiftRow(GiftRowInput row, HashSet<Guid> offerIds,
-        HashSet<BundleRevisionKey> bundleKeys, Dictionary<Guid, decimal> quantities,
-        Dictionary<BundleRevisionKey, decimal> bundleQuantities)
-    {
-        CollectGiftRow(row, offerIds, bundleKeys);
-        if (row.RowKind == "offer" && row.OfferId is { } offerId)
-            quantities[offerId] = quantities.TryGetValue(offerId, out var current)
-                ? current + row.Quantity : row.Quantity;
-        else if (row.RowKind == "bundle" && row.BundleId is { } bundleId && row.BundleRevision is { } revision)
-        {
-            var key = new BundleRevisionKey(bundleId, revision);
-            bundleQuantities[key] = bundleQuantities.GetValueOrDefault(key) + row.Quantity;
-        }
     }
 
     private static HashSet<Guid> PartnerIdsOf(CampaignContractDocument document)
