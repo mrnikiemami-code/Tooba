@@ -83,14 +83,26 @@ test("F04: exact bundle revision/supplier/currency/composition is required; othe
     { offerId: other, quantity: 2, sellerPartyId: foreign },
   ];
   const catalog: PromotionReferenceRow = { id: bundleId, label: "Bundle", source: "reference", bundle: {
-    bundleRevision: 2, sellerPartyId: seller, currency: "IRR", components,
+    bundleRevision: 2, sellerPartyId: seller, currency: "IRR", compositionMode: "fixed_all_of", isPublishable: true, components,
   } };
   const expected = { bundleId, revision: 2, sellerId: seller, currency: "IRR", components: [...components].reverse() };
-  assert.deepEqual(exactBundleReferenceConstraint(catalog, expected), { sellerId: seller, includeIds: [member] });
+  assert.equal(exactBundleReferenceConstraint(catalog, expected), null);
+  const validComponents = components.map(component => ({ ...component, sellerPartyId: seller }));
+  const valid = { ...catalog, bundle: { ...catalog.bundle!, components: validComponents } };
+  assert.deepEqual(exactBundleReferenceConstraint(valid, { ...expected, components: validComponents }), { sellerId: seller, includeIds: [member, other] });
+  for (const invalid of [
+    { ...valid, bundle: { ...valid.bundle, compositionMode: "choose_n" } },
+    { ...valid, bundle: { ...valid.bundle, isPublishable: false } },
+    { ...valid, bundle: { ...valid.bundle, components: [validComponents[0]!, validComponents[0]!] } },
+    { ...valid, bundle: { ...valid.bundle, components: [{ ...validComponents[0]!, quantity: 0 }] } },
+  ]) assert.equal(exactBundleReferenceConstraint(invalid, { ...expected, components: undefined }), null);
   for (const mismatch of [
-    { ...expected, bundleId: makeId(99) }, { ...expected, revision: 1 }, { ...expected, currency: "USD" },
-    { ...expected, sellerId: foreign }, { ...expected, components: [{ ...components[0]!, quantity: 3 }, components[1]!] },
-  ]) assert.equal(exactBundleReferenceConstraint(catalog, mismatch), null);
+    { ...expected, components: validComponents, bundleId: makeId(99) },
+    { ...expected, components: validComponents, revision: 1 },
+    { ...expected, components: validComponents, currency: "USD" },
+    { ...expected, components: validComponents, sellerId: foreign },
+    { ...expected, components: [{ ...validComponents[0]!, quantity: 3 }, validComponents[1]!] },
+  ]) assert.equal(exactBundleReferenceConstraint(valid, mismatch), null);
   assert.equal(exactBundleReferenceConstraint(undefined, expected), null);
 });
 

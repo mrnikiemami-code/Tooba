@@ -5,11 +5,11 @@
  * Availability is a current observation, not reservation or confirmation authority.
  */
 import {
-  loadPromotionReferencePage, loadBundleReferenceRevisions, PROMOTION_REFERENCE_PAGE_SIZE,
+  loadPromotionReferencePage, loadBundleReferenceRevisions,
   type PromotionOfferPurpose, type PromotionPagedReferenceKind, type PromotionReferencePage,
   type PromotionReferenceRow, type PromotionReferenceRequest,
 } from "../api/condition-reference-api.ts";
-import { bundleCompositionLabel, componentNamesFromOffers, readExactOfferReferences, referenceIdentity } from "../api/campaign-reference-admission.ts";
+import { bundleCompositionLabel, componentNamesFromOffers, readExactOfferReferences, referenceIdentity, supportedGiftBundle } from "../api/campaign-reference-admission.ts";
 import { loadSellerReferencePage } from "../api/seller-promotion-reference-api.ts";
 import {
   PREVIEW_GIFT_CANDIDATE_PAGE_SIZE,
@@ -67,10 +67,7 @@ function bundleCandidateOf(row: PromotionReferenceRow, facts: ReadonlyMap<string
   if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 1) return null;
   if (!sellerId || !title || !Array.isArray(bundle.components) || bundle.components.length === 0) return null;
   const componentIds = bundle.components.map(component => referenceIdentity(component.offerId));
-  const supported = bundle.compositionMode === "fixed_all_of" && bundle.isPublishable === true
-    && /^[A-Z]{3}$/.test(bundle.currency ?? "")
-    && new Set(componentIds).size === componentIds.length
-    && bundle.components.every(component => referenceIdentity(component.sellerPartyId) === referenceIdentity(sellerId));
+  const supported = supportedGiftBundle(row) && /^[A-Z]{3}$/.test(bundle.currency ?? "");
   const componentFacts = componentIds.map(id => facts.get(id));
   const authorized = supported && componentFacts.every(fact => fact && offerCandidateOf(fact)
     && referenceIdentity(fact.price?.sellerId ?? "") === referenceIdentity(sellerId));
@@ -112,17 +109,6 @@ function readReferencePage(kind: PromotionPagedReferenceKind, search: string, pa
   return loadSellerReferencePage(kind, search, page, ids, purpose, request, { sellerId: options.sellerId });
 }
 
-async function loadByIds(kind: "offer" | "bundle", ids: readonly string[], request?: PromotionReferenceRequest,
-  options: GiftAdapterOptions = {}): Promise<PromotionReferenceRow[]> {
-  const rows: PromotionReferenceRow[] = [];
-  for (let index = 0; index < ids.length; index += PROMOTION_REFERENCE_PAGE_SIZE) {
-    const chunk = ids.slice(index, index + PROMOTION_REFERENCE_PAGE_SIZE);
-    const page = await readReferencePage(kind, "", 1, chunk, "gift", request, options);
-    rows.push(...page.rows);
-  }
-  return rows;
-}
-
 async function bundleCandidates(rows: readonly PromotionReferenceRow[], request: PromotionReferenceRequest,
   options: GiftAdapterOptions): Promise<PreviewGiftBundleCandidate[]> {
   const ids = rows.flatMap(row => row.bundle?.components?.map(component => component.offerId) ?? []);
@@ -161,7 +147,7 @@ export function createOperationalGiftSelectionAdapter(request?: PromotionReferen
           .filter((key) => key.startsWith("bundle:"))
           .map((key) => key.slice("bundle:".length)))];
         const candidates = new Map<string, PreviewGiftCandidate>();
-        for (const row of await loadByIds("offer", offerIds, request, options)) {
+        for (const row of await readExactOfferReferences(offerIds, "gift", request, options.lane, options.sellerId)) {
           const candidate = offerCandidateOf(row);
           if (candidate) candidates.set(candidate.key, candidate);
         }

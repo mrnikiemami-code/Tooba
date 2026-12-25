@@ -13,7 +13,7 @@ import {
   type PromotionOfferPurpose, type PromotionPagedReferenceKind, type PromotionReferenceRow, type PromotionReferenceRequest,
 } from "../api/condition-reference-api.ts";
 import { loadSellerReferencePage } from "../api/seller-promotion-reference-api.ts";
-import { admittedOfferSelection, componentReferenceKey, enrichBundleComponentNames, readExactOfferReferences, referenceOfferEligible, uniqueReferenceIds, type BundleReferencePresentationRow } from "../api/campaign-reference-admission.ts";
+import { admittedOfferSelection, componentReferenceKey, enrichBundleComponentNames, readExactOfferReferences, referenceOfferEligible, supportedGiftBundle, uniqueReferenceIds, type BundleReferencePresentationRow } from "../api/campaign-reference-admission.ts";
 
 export type CampaignCatalogReferencePickerProps = {
   kind: PromotionPagedReferenceKind;
@@ -130,7 +130,8 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
       && (!requiredCurrency || bundle.currency === requiredCurrency)
       && Boolean(bundle.sellerPartyId)
       && (lane !== "seller" || !sellerId || bundle.sellerPartyId?.toLowerCase() === sellerId.toLowerCase())
-      && Array.isArray(bundle.components) && bundle.components.length > 0;
+      && Array.isArray(bundle.components) && bundle.components.length > 0
+      && (offerPurpose !== "gift" || supportedGiftBundle(row));
   };
   const rowValid = (row: PromotionReferenceRow) => kind === "offer" ? offerValid(row)
     : kind === "bundle" ? bundleValid(row) : true;

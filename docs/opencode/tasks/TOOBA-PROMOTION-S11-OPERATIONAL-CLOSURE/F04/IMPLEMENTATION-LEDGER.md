@@ -62,3 +62,7 @@ Added purpose-specific Catalog-owned actual product title/variant code/attribute
 ## F04-04 follow-up — current authoritative availability presentation
 
 Offer owner read models now use bounded Inventory batch facts for active gift-capable offers, distinguishing known zero from unknown (missing/unavailable source or mismatched identity). Operational gift picker shows a localized stock status; exact bundle candidate requires every actual component quantity for one complete unit, never partial components. Out-of-stock/unknown candidates retain gift eligibility and authoring selection; no reservation or execution gate is changed. Confirmation continues to freeze actual financial terms and revalidate capability, while existing gated publication/activation checks actual stock demand. DEV provider test and end-to-end award proof remain NOT_RUN.
+
+## F04-03 follow-up — strict shared selected revision constraint
+
+Both approved gift adapter and shared/legacy reference picker now reject unsupported incomplete, duplicate, invalid-quantity, cross-supplier and nonpublishable bundle compositions instead of silently selecting a subset of members. Exact selected Offer rehydration verifies response identity and count, and quantity metadata does not add absent keys to labelled fixture shapes. Test cases updated for valid complete membership and explicit unsupported negative lanes (NOT_RUN).

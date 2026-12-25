@@ -430,8 +430,8 @@ export function previewGiftItemFromCandidate(
       ...base,
       offerId: candidate.offerId,
       quantityPrecision: candidate.quantityPrecision ?? null,
-      quantityStep: candidate.quantityStep ?? null,
-      quantityMetadataPending: candidate.quantityMetadataPending,
+      ...(candidate.quantityStep !== undefined ? { quantityStep: candidate.quantityStep } : {}),
+      ...(candidate.quantityMetadataPending !== undefined ? { quantityMetadataPending: candidate.quantityMetadataPending } : {}),
     };
   }
   return {
@@ -464,7 +464,7 @@ export function previewGiftCandidateFromItem(
     ...(item.fixtureLabel ? { fixtureLabel: item.fixtureLabel } : {}),
   };
   if (item.kind === "offer") {
-    return { ...base, kind: "offer", offerId: item.offerId ?? "", variantLabel: item.variantLabel ?? "", quantityPrecision: item.quantityPrecision ?? null, quantityStep: item.quantityStep ?? null, quantityMetadataPending: item.quantityMetadataPending };
+    return { ...base, kind: "offer", offerId: item.offerId ?? "", variantLabel: item.variantLabel ?? "", quantityPrecision: item.quantityPrecision ?? null, ...(item.quantityStep !== undefined ? { quantityStep: item.quantityStep } : {}), ...(item.quantityMetadataPending !== undefined ? { quantityMetadataPending: item.quantityMetadataPending } : {}) };
   }
   return {
     ...base,

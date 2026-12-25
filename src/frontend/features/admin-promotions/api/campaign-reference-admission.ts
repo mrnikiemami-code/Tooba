@@ -83,7 +83,19 @@ type Member = { offerId: string; quantity: number };
 const composition = (components: readonly Member[]): string =>
   JSON.stringify(components.map(component => JSON.stringify([referenceIdentity(component.offerId), component.quantity])).sort());
 
-/** Catalog references describe the current revision. Never substitute it for an older selected revision. */
+/** Structural admission specific to gifts; generic Catalog/SetPrice composition policy is unchanged. */
+export function supportedGiftBundle(row: PromotionReferenceRow): boolean {
+  const bundle = row.bundle;
+  if (row.source !== "reference" || !bundle || bundle.compositionMode !== "fixed_all_of"
+      || bundle.isPublishable !== true || !bundle.sellerPartyId?.trim()
+      || !Array.isArray(bundle.components) || bundle.components.length === 0) return false;
+  const ids = bundle.components.map(component => referenceIdentity(component.offerId));
+  return ids.every(Boolean) && new Set(ids).size === ids.length
+    && bundle.components.every(component => referenceIdentity(component.sellerPartyId) === referenceIdentity(bundle.sellerPartyId!)
+      && Number.isFinite(component.quantity) && component.quantity > 0);
+}
+
+/** Catalog references describe the exact requested revision. Never substitute a newer one. */
 export function exactBundleReferenceConstraint(
   row: PromotionReferenceRow | undefined,
   expected: { bundleId: string; revision: number | null | undefined; currency: string; sellerId?: string; components?: readonly Member[] },
@@ -98,10 +110,8 @@ export function exactBundleReferenceConstraint(
       || !Array.isArray(bundle.components) || bundle.components.length === 0) return null;
   if (expected.components !== undefined && composition(bundle.components) !== composition(expected.components)) return null;
   const sellerId = bundle.sellerPartyId;
-  const includeIds = uniqueReferenceIds(bundle.components.filter(component =>
-    referenceIdentity(component.sellerPartyId) === referenceIdentity(sellerId)
-      && Number.isFinite(component.quantity) && component.quantity > 0).map(component => component.offerId));
-  return includeIds.length > 0 ? { sellerId, includeIds } : null;
+  if (!supportedGiftBundle(row)) return null;
+  return { sellerId, includeIds: uniqueReferenceIds(bundle.components.map(component => component.offerId)) };
 }
 
 /** Display-only enrichment; never attaches a price or authorization to the Catalog component. */
