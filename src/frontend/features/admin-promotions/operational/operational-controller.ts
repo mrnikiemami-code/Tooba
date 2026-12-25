@@ -42,6 +42,7 @@ import { previewEmptyCustomerTarget } from "../approved/preview-model-customers.
 import { previewEmptyItemScope } from "../approved/preview-model-item-scope.ts";
 import type { PreviewEdition } from "../approved/preview-model-final-preview.ts";
 import { isGuid } from "./preview-ids.ts";
+import { matchesOperationalBundleReadback } from "./operational-bundle-readback.ts";
 import { assembleOperationalCampaign, previewStatusOfLifecycle } from "./preview-campaign-assembler.ts";
 import { mapPreviewCampaignToContractDocument, type ContractReverseOptions } from "./preview-contract-mapper.ts";
 import { mapPreviewCustomerTarget, type DirectCustomerCriterion } from "./preview-customer-mapper.ts";
@@ -583,6 +584,8 @@ export async function saveOperationalCampaign(
     });
     const reread = await loadOperationalCampaign(runtime, campaignId);
     if (reread.campaign && reread.campaign.version !== saved.campaignRevision)
+      return { campaign: reread.campaign, issues: [...reread.issues, "contract.stale"], writeCommitted: true };
+    if (!matchesOperationalBundleReadback(campaign, mappedContract.document, reread.campaign, reread.opened?.contract.document ?? null))
       return { campaign: reread.campaign, issues: [...reread.issues, "contract.stale"], writeCommitted: true };
     return { ...reread, writeCommitted: true };
   } catch (error) {

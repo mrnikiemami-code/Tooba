@@ -320,7 +320,7 @@ export function previewBenefitDesignIssues(reward: PreviewReward, completeForDis
   if ((reward.kind === "line-percentage" || reward.kind === "line-fixed" || reward.kind === "deferred-credit") &&
       previewRewardTargetMode(reward) === "selected" && !reward.design?.targetSelectionPreview && "target" in reward && (reward.target.kind === "all" || (reward.target as { ids?: string[] }).ids?.length === 0))
     issues.add("target-incomplete");
-  if (reward.kind === "line-target-price" && (reward.design?.offerPrices ?? []).some((row) =>
+  if (reward.kind === "line-target-price" && [...(reward.design?.offerPrices ?? []), ...(reward.design?.bundlePrices ?? [])].some((row) =>
       (!scopedPriceRestored(reward) || row.currentMinor !== undefined) && row.priceMinor > (row.currentMinor ?? 0)))
     issues.add("price-increase");
   if (!unifiedGift && reward.kind === "gift-line" && (reward.giftMode === "choice" || (reward.design?.choiceOptions?.length ?? 0) > 0)

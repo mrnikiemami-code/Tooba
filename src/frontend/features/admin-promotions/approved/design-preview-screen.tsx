@@ -52,7 +52,7 @@ import { useCampaignItemScopeResolutions, buildParticipationRosterQuery, itemSco
 import { previewCombinationRowsValid, previewFixedCombinationAvailability, previewFixedLegacyAggregate, previewSyncCombinationRows } from "./preview-fixed-combination.ts";
 import { previewTierIsV2, previewTierQuantitySupport, previewTierV2Issues } from "./preview-tier-v2.ts";
 import { previewGiftIsV2, previewGiftV2Issues } from "./preview-gift-candidates.ts";
-import { scopedPriceAvailable, scopedPriceTargetCount, scopedBundleIds, scopedPriceRestored } from "./preview-scoped-price-model.ts";
+import { scopedPriceAvailable, scopedPriceTargetCount, scopedBundleIds, scopedBundleKeys, scopedBundleMatrixMatches, scopedPriceRestored } from "./preview-scoped-price-model.ts";
 import { scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 import {
   previewParticipationConsequence,
@@ -362,6 +362,7 @@ export function PromotionDesignPreviewScreen({
         errors.push(...previewConditionValidationMessages(rule.condition, edition === "single-store", m));
         const state = scopeResolutions.byRuleId[rule.id];
         if (scopedBundleIds(rule.itemScope).length > 0) errors.push(`${name}: ${pm.spBundlePreviewOnly}`);
+        if (scopedBundleKeys(rule.itemScope).length && !rule.rewards.some(reward => scopedBundleMatrixMatches(rule.itemScope, reward))) errors.push(`${name}: ${pm.spScopeChanged}`);
         for (const reward of rule.rewards) {
           if (reward.kind === "line-target-price" && reward.design?.specialPriceQtyCap != null) {
             const support = previewTierQuantitySupport(rule.itemScope, state);
@@ -421,8 +422,8 @@ export function PromotionDesignPreviewScreen({
             }
           }
           if (reward.kind !== "line-target-price" && reward.kind !== "bundle-price") continue;
-          if (!scopedPriceAvailable(rule.itemScope, state)) errors.push(`${name}: ${pm.spScopeLimit60}`);
-          else if (reward.kind !== "line-target-price" || (!scopedPriceRestored(reward) && reward.design?.scopedPriceScopeKey !== scopedPriceScopeKey(rule.itemScope, draft.currencyCode ?? "", sellerPreviewId ?? null)) || (reward.design?.offerPrices?.length ?? 0) + (reward.design?.bundlePrices?.length ?? 0) !== scopedPriceTargetCount(rule.itemScope, state)) errors.push(`${name}: ${pm.spScopeChanged}`);
+          if (!scopedPriceAvailable(rule.itemScope, state, !operational)) errors.push(`${name}: ${pm.spScopeLimit60}`);
+          else if (reward.kind !== "line-target-price" || !scopedBundleMatrixMatches(rule.itemScope, reward) || (!scopedPriceRestored(reward) && reward.design?.scopedPriceScopeKey !== scopedPriceScopeKey(rule.itemScope, draft.currencyCode ?? "", sellerPreviewId ?? null)) || (reward.design?.offerPrices?.length ?? 0) + (reward.design?.bundlePrices?.length ?? 0) !== scopedPriceTargetCount(rule.itemScope, state)) errors.push(`${name}: ${pm.spScopeChanged}`);
         }
         if (!state || state.status === "loading") continue;
         if (state.status === "unconfigured") {

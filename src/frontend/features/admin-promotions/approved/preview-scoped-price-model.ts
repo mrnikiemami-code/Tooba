@@ -1,5 +1,5 @@
 /** Owner UAT-02: a special-price row is an actual Offer or a versioned bundle, never a catalog product alone. */
-import { parsePaidBundleKeys } from "../api/campaign-bundle-revisions.ts";
+import { bundleRevisionKey, type CampaignBundleRevisionKey, parsePaidBundleKeys } from "../api/campaign-bundle-revisions.ts";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
@@ -22,6 +22,9 @@ export type ScopedBundlePrice = { bundleId: string; version: number; targetId?: 
 
 export function scopedBundleIds(scope?: PreviewItemScope | null): string[] {
   return scope?.mode === "direct" ? [...new Set(scope.bundleIds ?? [])].sort() : [];
+}
+export function scopedBundleKeys(scope?: PreviewItemScope | null): CampaignBundleRevisionKey[] {
+  return scope?.mode === "direct" ? [...(scope.bundleRevisions ?? [])].sort((a, b) => bundleRevisionKey(a).localeCompare(bundleRevisionKey(b))) : [];
 }
 export function scopedHasOrdinarySelection(scope?: PreviewItemScope | null): boolean {
   if (!scope || scope.mode === "none") return false;
@@ -74,6 +77,16 @@ export function scopedPriceInputMajor(minor: number | null, decimalPlaces: numbe
   const token = scopedPriceMajorToken(minor, decimalPlaces);
   const major = Number(token);
   return token && scopedPriceMinor(String(major), decimalPlaces) === minor ? major : null;
+}
+/** All exact typed bundle rows must belong to this Items scope, not another revision. */
+export function scopedBundleMatrixMatches(scope: PreviewItemScope | undefined, reward: PreviewReward): boolean {
+  const keys = scopedBundleKeys(scope);
+  const rows = reward.design?.bundlePrices ?? [];
+  if (!keys.length) return rows.length === 0 || scopedBundleIds(scope).length > 0;
+  const expected = new Set(keys.map(bundleRevisionKey));
+  return reward.kind === "line-target-price" && reward.design?.scopedPriceMode === "items"
+    && keys.length === expected.size && rows.length === expected.size
+    && rows.every(row => expected.delete(bundleRevisionKey({ bundleId: row.bundleId, bundleRevision: row.version })));
 }
 export function scopedPriceRestored(reward: PreviewReward): boolean {
   return reward.kind === "line-target-price" && reward.design?.scopedPriceMode === "items"
