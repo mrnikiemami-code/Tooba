@@ -14,8 +14,10 @@ import {
   loadPromotionReferencePage,
   type PromotionOfferPurpose,
   type PromotionPagedReferenceKind,
+  type PromotionReferencePage,
   type PromotionReferenceRow,
 } from "../api/condition-reference-api.ts";
+import { loadSellerOfferCurrencies, loadSellerReferencePage } from "../api/seller-promotion-reference-api.ts";
 import { createCampaignAudienceReferenceApi } from "../api/campaign-audience-reference-api.ts";
 import type { CampaignCustomerOwner } from "../api/campaign-customer-selection-api.ts";
 import { promotionCurrencyReferenceLabel, promotionWeekdayReferences } from "../../../lib/i18n/promotion-resource-resolver.ts";
@@ -30,6 +32,10 @@ export type OperationalCatalogRuntime = {
   locale: string;
   languageId?: string;
   campaignId?: string;
+  /** Owner lane: seller lane reads only server-authenticated seller routes. */
+  lane?: "admin" | "seller";
+  /** Authenticated seller identity (from the existing seller server scope), used for seller-lane labels. */
+  sellerId?: string;
   /** Cancellation guard: when it returns true the run was superseded and must not mutate the provider. */
   isCancelled?: () => boolean;
 };
@@ -76,21 +82,26 @@ function offerRowOf(row: PromotionReferenceRow, locale: string): ApprovedOfferRo
 }
 
 async function boundedPages(
-  request: OperationalCatalogRuntime["request"], kind: PromotionPagedReferenceKind,
-  purpose?: PromotionOfferPurpose,
+  loadPage: (kind: PromotionPagedReferenceKind, search: string, page: number,
+    ids: readonly string[] | undefined, purpose?: PromotionOfferPurpose) => Promise<PromotionReferencePage>,
+  kind: PromotionPagedReferenceKind, purpose?: PromotionOfferPurpose,
 ): Promise<PromotionReferenceRow[]> {
   const results = await Promise.all(
     Array.from({ length: BOUNDED_PAGES }, (_, index) =>
-      loadPromotionReferencePage(kind, "", index + 1, undefined, purpose, request).then((page) => page.rows).catch(() => [] as PromotionReferenceRow[])),
+      loadPage(kind, "", index + 1, undefined, purpose).then((page) => page.rows).catch(() => [] as PromotionReferenceRow[])),
   );
   const byId = new Map<string, PromotionReferenceRow>();
   results.forEach((batch) => batch.forEach((row) => { if (!byId.has(row.id)) byId.set(row.id, row); }));
   return [...byId.values()];
 }
 
-async function loadOfferRows(search: string, page: number, locale: string, request: OperationalCatalogRuntime["request"]): Promise<{ rows: ApprovedOfferRow[]; total: number }> {
+async function loadOfferRows(
+  loadPage: (kind: PromotionPagedReferenceKind, search: string, page: number,
+    ids: readonly string[] | undefined, purpose?: PromotionOfferPurpose) => Promise<PromotionReferencePage>,
+  search: string, page: number, locale: string,
+): Promise<{ rows: ApprovedOfferRow[]; total: number }> {
   try {
-    const result = await loadPromotionReferencePage("offer", search, page, undefined, "sale", request);
+    const result = await loadPage("offer", search, page, undefined, "sale");
     return { rows: result.rows.map((row) => offerRowOf(row, locale)), total: result.total };
   } catch {
     return { rows: [], total: 0 };
@@ -98,14 +109,21 @@ async function loadOfferRows(search: string, page: number, locale: string, reque
 }
 
 export async function loadOperationalCatalog(runtime: OperationalCatalogRuntime): Promise<ApprovedCatalogSnapshot | null> {
+  const lane = runtime.lane ?? (runtime.owner.kind === "seller" ? "seller" : "admin");
+  const loadPage = (kind: PromotionPagedReferenceKind, search: string, page: number,
+    ids: readonly string[] | undefined, purpose?: PromotionOfferPurpose): Promise<PromotionReferencePage> =>
+    lane === "seller"
+      ? loadSellerReferencePage(kind, search, page, ids, purpose ?? "gift", runtime.request,
+          { sellerId: runtime.sellerId, locale: runtime.locale })
+      : loadPromotionReferencePage(kind, search, page, ids, purpose, runtime.request);
   const [sellerRows, categoryRows, brandRows, marketRows, variantRows, saleOfferRows, giftOfferRows] = await Promise.all([
-    boundedPages(runtime.request, "seller"),
-    boundedPages(runtime.request, "category"),
-    boundedPages(runtime.request, "brand"),
-    boundedPages(runtime.request, "market"),
-    boundedPages(runtime.request, "variant"),
-    boundedPages(runtime.request, "offer", "sale"),
-    boundedPages(runtime.request, "offer", "gift"),
+    boundedPages(loadPage, "seller"),
+    boundedPages(loadPage, "category"),
+    boundedPages(loadPage, "brand"),
+    boundedPages(loadPage, "market"),
+    boundedPages(loadPage, "variant"),
+    boundedPages(loadPage, "offer", "sale"),
+    boundedPages(loadPage, "offer", "gift"),
   ]);
 
   const sellerEntries = sellerRows.map(entryOf);
@@ -119,34 +137,41 @@ export async function loadOperationalCatalog(runtime: OperationalCatalogRuntime)
   const offerEntries = [...offerRowsById.values()].map(offerEntryOf);
   const firstSaleOfferRows = saleOfferRows.map((row) => offerRowOf(row, runtime.locale));
 
-  const currencies = await loadAdminOfferCurrencies().catch(() => []);
+  const currencies = (lane === "seller"
+    ? await loadSellerOfferCurrencies(runtime.request).catch(() => [])
+    : await loadAdminOfferCurrencies().catch(() => []));
   const currencyEntries: ApprovedCatalogEntry[] = currencies.map((row) => ({
     id: row.code,
     labels: labelsOf(promotionCurrencyReferenceLabel(runtime.locale, row) + " · " + row.code),
   }));
 
   let shippingEntries: ApprovedCatalogEntry[] = [];
-  try {
-    const catalog = await loadOneLevelCatalog();
-    if (catalog.state === "ok" && catalog.data) {
-      const fallbackLanguage = catalog.data.activeLanguageId;
-      shippingEntries = catalog.data.methods.filter((method) => method.isActive).flatMap((method) => {
-        const name = method.translations.find((t) => t.languageId === (runtime.languageId ?? fallbackLanguage))?.name
-          ?? method.translations.find((t) => t.languageId === fallbackLanguage)?.name;
-        return name ? [{ id: method.methodCode, labels: labelsOf(name + " · " + method.methodCode) }] : [];
-      });
+  if (lane !== "seller") {
+    try {
+      const catalog = await loadOneLevelCatalog();
+      if (catalog.state === "ok" && catalog.data) {
+        const fallbackLanguage = catalog.data.activeLanguageId;
+        shippingEntries = catalog.data.methods.filter((method) => method.isActive).flatMap((method) => {
+          const name = method.translations.find((t) => t.languageId === (runtime.languageId ?? fallbackLanguage))?.name
+            ?? method.translations.find((t) => t.languageId === fallbackLanguage)?.name;
+          return name ? [{ id: method.methodCode, labels: labelsOf(name + " · " + method.methodCode) }] : [];
+        });
+      }
+    } catch {
+      shippingEntries = [];
     }
-  } catch {
-    shippingEntries = [];
   }
 
-  const paymentResult = await loadPaymentMethods(false).catch(() => null);
-  const paymentEntries: ApprovedCatalogEntry[] = paymentResult && paymentResult.ok
-    ? paymentResult.data.filter((row) => row.isActive).map((row) => ({
-        id: row.id,
-        labels: labelsOf((row.translations.find((t) => t.languageId === runtime.languageId)?.name ?? row.name) + " · " + row.code),
-      }))
-    : [];
+  let paymentEntries: ApprovedCatalogEntry[] = [];
+  if (lane !== "seller") {
+    const paymentResult = await loadPaymentMethods(false).catch(() => null);
+    paymentEntries = paymentResult && paymentResult.ok
+      ? paymentResult.data.filter((row) => row.isActive).map((row) => ({
+          id: row.id,
+          labels: labelsOf((row.translations.find((t) => t.languageId === runtime.languageId)?.name ?? row.name) + " · " + row.code),
+        }))
+      : [];
+  }
 
   const weekdayEntries: ApprovedCatalogEntry[] = promotionWeekdayReferences(runtime.locale).map((row) => ({
     id: row.id,
@@ -202,8 +227,8 @@ export async function loadOperationalCatalog(runtime: OperationalCatalogRuntime)
     customerGroups,
     fieldOptions,
     offerRows: () => firstSaleOfferRows,
-    queryOfferRows: (search, page, locale) => loadOfferRows(search, page, locale, runtime.request),
-    giftSelectionAdapter: () => createOperationalGiftSelectionAdapter(runtime.request),
+    queryOfferRows: (search, page, locale) => loadOfferRows(loadPage, search, page, locale),
+    giftSelectionAdapter: () => createOperationalGiftSelectionAdapter(runtime.request, { lane, sellerId: runtime.sellerId }),
     partnerSearchRequest: runtime.request,
   });
 }

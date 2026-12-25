@@ -25,7 +25,10 @@ import {
 } from "../index.ts";
 import { createBenefitOfferSelectionAdapter, type BenefitOfferSelectionCommit } from "../index.ts";
 import { resolvePreviewSelectionScope } from "../index.ts";
+import type { PromotionReferenceRequest } from "../api/condition-reference-api.ts";
+import { loadSellerReferencePage } from "../api/seller-promotion-reference-api.ts";
 import { useSetPriceEligibility, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
+import { operationalLane, usePromotionPartnerRuntime, type PromotionPartnerLane } from "./partner-runtime-context.tsx";
 import { PreviewScopedPriceEditor } from "./preview-scoped-price-editor.tsx";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import {
@@ -49,20 +52,21 @@ function integer(raw:string):number|undefined {
 
 type ScopeState = { status: "ready"; scope: BenefitOfferSelectionScope } | { status: "loading" } | { status: "unavailable" };
 
-function useSelectionScope(sellerId?: string): ScopeState {
-  const [state, setState] = useState<ScopeState>(() => !sellerId
-    ? { status: "ready", scope: { kind: "platform" } }
-    : { status: "loading" });
+function useSelectionScope(sellerId?: string, request?: PromotionReferenceRequest | null, lane: PromotionPartnerLane = "admin"): ScopeState {
+  const key = JSON.stringify([sellerId ?? null, lane]);
+  const [snapshot, setSnapshot] = useState<{ key: string; request: typeof request; state: ScopeState } | null>(null);
   useEffect(() => {
     let alive = true;
-    if (!sellerId) { setState({ status: "ready", scope: { kind: "platform" } }); return () => { alive = false; }; }
+    const setState = (state: ScopeState) => setSnapshot({ key, request, state });
+    if (request === null) { setState({ status: "unavailable" }); return; }
+    if (!sellerId && lane !== "seller") { setState({ status: "ready", scope: { kind: "platform" } }); return () => { alive = false; }; }
     setState({ status: "loading" });
-    void resolvePreviewSelectionScope(sellerId).then((scope) => {
+    void resolvePreviewSelectionScope(sellerId ?? null, lane).then((scope) => {
       if (alive) setState(scope ? { status: "ready", scope } : { status: "unavailable" });
     });
     return () => { alive = false; };
-  }, [sellerId]);
-  return state;
+  }, [sellerId, lane, request]);
+  return useMemo<ScopeState>(() => request === null ? { status: "unavailable" } : snapshot?.key === key && snapshot.request === request ? snapshot.state : { status: "loading" }, [snapshot, key, request]);
 }
 
 function UnitCommonPrice({ reward, currency, currencyLabel, sellerId, locale, onChange, m, refM, fmt, money, registry }:
@@ -70,16 +74,23 @@ function UnitCommonPrice({ reward, currency, currencyLabel, sellerId, locale, on
     onChange: (reward: PreviewReward) => void; m: ReturnType<typeof promotionPreviewMessagesFor>;
     refM: ReturnType<typeof promotionReferenceMessagesFor>;
     fmt: Intl.NumberFormat; money: (n: number) => string; registry: ReturnType<typeof useRegistryLocale> }) {
+  const runtime = usePromotionPartnerRuntime();
+  const lane = operationalLane(runtime);
+  const catalog = useApprovedCatalog();
+  const request = runtime.kind === "operational" ? runtime.request : catalog.operational ? null : undefined;
+  const sellerScopeId = runtime.kind === "operational" ? runtime.sellerId ?? undefined : undefined;
   const price = reward.kind === "line-target-price" ? reward.priceMinor : 0;
   const selection = reward.kind === "line-target-price" ? reward.design?.offerSelection ?? null : null;
   const legacy = reward.kind === "line-target-price" && !selection && (reward.design?.offerPrices?.length ?? 0) > 0;
-  const scopeState = useSelectionScope(sellerId);
-  const scopeKey = scopeState.status === "ready" ? (scopeState.scope.kind === "platform" ? "platform" : scopeState.scope.sellerPartyId) : "";
+  const scopeState = useSelectionScope(sellerId, request, lane);
+  const scopeKey = scopeState.status === "ready"
+    ? (scopeState.scope.kind === "platform" ? "platform" : scopeState.scope.kind === "seller-self" ? "seller-self" : scopeState.scope.sellerPartyId)
+    : "";
 
   useEffect(() => {
-    if (legacy || !selection || scopeState.status !== "ready") return;
+    if (request === null || legacy || !selection || scopeState.status !== "ready") return;
     let alive = true;
-    const api = createBenefitOfferSelectionApi(scopeState.scope);
+    const api = createBenefitOfferSelectionApi(scopeState.scope, request);
     void api.getSet(selection.selectionSetId).then((set) => {
       if (!alive) return;
       if (set.revision !== selection.setRevision || set.memberCount !== selection.memberCount || set.currency !== selection.currency) {
@@ -91,17 +102,20 @@ function UnitCommonPrice({ reward, currency, currencyLabel, sellerId, locale, on
     return () => { alive = false; };
     // Only the server identity drives the metadata refresh; the reward object is read at effect time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [legacy, selection?.selectionSetId, scopeKey]);
+  }, [legacy, selection?.selectionSetId, scopeKey, request]);
 
-  const canSelect = !legacy && price > 0 && currency.length === 3 && scopeState.status === "ready";
+  const canSelect = request !== null && !legacy && price > 0 && currency.length === 3 && scopeState.status === "ready";
 
   const buildBinding = () => {
-    if (!canSelect || scopeState.status !== "ready" || legacy || reward.kind !== "line-target-price") return null;
-    const api = createBenefitOfferSelectionApi(scopeState.scope);
+    if (request === null || !canSelect || scopeState.status !== "ready" || legacy || reward.kind !== "line-target-price") return null;
+    const api = createBenefitOfferSelectionApi(scopeState.scope, request);
     const resolveRows = async (ids: readonly string[]): Promise<OwnerRef[]> => {
       if (ids.length === 0) return [];
+      if (lane === "seller" && !request) return ids.map((id): OwnerRef => ({ id, label: refM.refUnavailablePrefix + id, source: "unavailable" }));
       try {
-        const page = await loadPromotionReferencePage("offer", "", 1, [...ids]);
+        const page = lane === "seller"
+          ? await loadSellerReferencePage("offer", "", 1, [...ids], "gift", request as PromotionReferenceRequest, { sellerId: sellerScopeId ?? sellerId })
+          : await loadPromotionReferencePage("offer", "", 1, [...ids], "gift", request);
         const byId = new Map(page.rows.map((row) => [row.id, row]));
         return ids.map((id): OwnerRef => {
           const row = byId.get(id);

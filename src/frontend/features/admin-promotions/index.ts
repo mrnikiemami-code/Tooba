@@ -48,5 +48,7 @@ export { loadOperationalCatalog, type OperationalCatalogRuntime } from "./operat
 export { createPromotionWorkspaceController, loadOperationalCampaign, listOperationalCampaigns, createOperationalCampaign, saveOperationalCampaign, OperationalMappingError, type OperationalRuntime } from "./operational/operational-controller.ts";
 
 export { ApprovedCatalogContext } from "./approved/catalog-context.tsx";
-export { createApprovedCatalogSnapshot } from "./approved/catalog-snapshot.ts";
+export { createApprovedCatalogSnapshot, catalogForScope, type ApprovedCatalogSnapshot, type CatalogLoad } from "./approved/catalog-snapshot.ts";
 export type { PreviewOwnerContext } from "./approved/preview-basic.tsx";
+export { PromotionPartnerRuntimeContext, usePromotionPartnerRuntime, operationalLane, type PromotionPartnerLane, type PartnerRuntime } from "./approved/partner-runtime-context.tsx";
+export { loadSellerOfferCurrencies, loadSellerReferencePage, type SellerReferenceOptions } from "./api/seller-promotion-reference-api.ts";

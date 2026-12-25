@@ -61,8 +61,18 @@ export type OperationalRuntime = {
   edition?: PreviewEdition;
   sellerAuthorized?: boolean;
   authenticatedSellerPartyId?: string;
+  /** Owner lane: seller lane resolves reference labels only through server-authenticated seller routes. */
+  lane?: "admin" | "seller";
   now?: () => string;
 };
+
+function referenceOptions(runtime: OperationalRuntime) {
+  return {
+    lane: runtime.lane ?? (runtime.owner.kind === "seller" ? "seller" as const : "admin" as const),
+    sellerId: runtime.authenticatedSellerPartyId,
+    locale: runtime.locale,
+  };
+}
 
 type OpenedWorkspace = {
   contract: CampaignContractSnapshot;
@@ -281,15 +291,16 @@ export async function loadOperationalCampaign(
     for (const id of bundleIds) wanted.bundles.add(id);
     if (contract.sellerPartyId && isGuid(contract.sellerPartyId)) wanted.sellers.add(contract.sellerPartyId);
 
+    const refs = referenceOptions(runtime);
     const [offers, products, variants, sellers, brands, categories, bundles, markets] = await Promise.all([
-      loadReferenceRows("offer", [...wanted.offers], runtime.request),
-      loadReferenceRows("product", [...wanted.products], runtime.request),
-      loadReferenceRows("variant", [...wanted.variants], runtime.request),
-      loadReferenceRows("seller", [...wanted.sellers], runtime.request),
-      loadReferenceRows("brand", [...wanted.brands], runtime.request),
-      loadReferenceRows("category", [...wanted.categories], runtime.request),
-      loadReferenceRows("bundle", [...wanted.bundles], runtime.request),
-      loadReferenceRows("market", [...wanted.markets], runtime.request),
+      loadReferenceRows("offer", [...wanted.offers], runtime.request, "gift", refs),
+      loadReferenceRows("product", [...wanted.products], runtime.request, "gift", refs),
+      loadReferenceRows("variant", [...wanted.variants], runtime.request, "gift", refs),
+      loadReferenceRows("seller", [...wanted.sellers], runtime.request, "gift", refs),
+      loadReferenceRows("brand", [...wanted.brands], runtime.request, "gift", refs),
+      loadReferenceRows("category", [...wanted.categories], runtime.request, "gift", refs),
+      loadReferenceRows("bundle", [...wanted.bundles], runtime.request, "gift", refs),
+      loadReferenceRows("market", [...wanted.markets], runtime.request, "gift", refs),
     ]);
     const lookup = buildReferenceLookup({ offers, products, variants, sellers, brands, categories, bundles, markets });
     const directMembers = await readDirectCustomers(runtime, campaignId, customerTree);
@@ -517,7 +528,7 @@ export async function saveOperationalCampaign(
     const ownerSellerId = contract.sellerPartyId ?? campaign.ownerSellerId ?? null;
     const bundleIds = collectCampaignBundleIds(campaign);
     const bundles = bundleIds.length > 0
-      ? await loadReferenceRows("bundle", bundleIds, runtime.request)
+      ? await loadReferenceRows("bundle", bundleIds, runtime.request, "gift", referenceOptions(runtime))
       : new Map<string, PromotionReferenceRow>();
     const mappedContract = mapPreviewCampaignToContractDocument(
       { ...campaign, description: description ?? campaign.description ?? "" },

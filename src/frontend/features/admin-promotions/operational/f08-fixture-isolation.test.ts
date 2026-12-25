@@ -74,3 +74,20 @@ test("F08: participation roster reads through the captured request, never the am
   assert.ok(unavailable);
   await assert.rejects(unavailable({ search: "", page: 1, pageSize: 8 }));
 });
+
+test("F02/F08: seller roster uses authenticated seller lane and refuses missing seller transport", async () => {
+  const seller = "11111111-1111-4111-8111-111111111111";
+  const seen: string[] = [];
+  const query = buildParticipationRosterQuery({ mode: "all" }, "IRR", "fa-IR", seller, async path => {
+    seen.push(path);
+    return new Response(JSON.stringify({ status: "valid", rows: [{ sellerId: seller, displayName: "Actual seller", roles: ["selling"] }], totalCount: 1, page: 1, pageSize: 8 }));
+  }, "seller");
+  assert.ok(query);
+  await query({ search: "", page: 1, pageSize: 8 });
+  assert.deepEqual(seen, ["/v1/seller/promotion-item-scopes/seller-roster"]);
+  for (const request of [null, undefined]) {
+    const unavailable = buildParticipationRosterQuery({ mode: "all" }, "IRR", "fa-IR", seller, request, "seller");
+    assert.ok(unavailable);
+    await assert.rejects(unavailable({ search: "", page: 1, pageSize: 8 }), /scope-unavailable/);
+  }
+});

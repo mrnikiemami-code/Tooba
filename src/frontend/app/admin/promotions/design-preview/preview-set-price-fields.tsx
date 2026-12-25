@@ -74,7 +74,7 @@ function UnitCommonPrice({ reward, currency, currencyLabel, sellerId, locale, on
   const selection = reward.kind === "line-target-price" ? reward.design?.offerSelection ?? null : null;
   const legacy = reward.kind === "line-target-price" && !selection && (reward.design?.offerPrices?.length ?? 0) > 0;
   const scopeState = useSelectionScope(sellerId);
-  const scopeKey = scopeState.status === "ready" ? (scopeState.scope.kind === "platform" ? "platform" : scopeState.scope.sellerPartyId) : "";
+  const scopeKey = scopeState.status === "ready" ? (scopeState.scope.kind === "platform" ? "platform" : scopeState.scope.kind === "seller-self" ? "seller-self" : scopeState.scope.sellerPartyId) : "";
 
   useEffect(() => {
     if (legacy || !selection || scopeState.status !== "ready") return;

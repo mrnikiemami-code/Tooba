@@ -29,7 +29,8 @@ import { PreviewCampaignList } from "./preview-campaign-list.tsx";
 import { previewCampaignCurrencyLocked, previewCampaignCurrencyMismatch } from "./preview-currency-model.ts";
 import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
 import { PreviewBasic, type PreviewOwnerContext } from "./preview-basic.tsx";
-import { loadAdminOfferCurrencies, type AdminOfferCurrencyOption } from "../../../app/admin/offers/admin-offer-api";
+import { type AdminOfferCurrencyOption } from "../../../app/admin/offers/admin-offer-api";
+import { operationalLane, partnerReferenceRequest, previewOfferCurrencies, usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import { PreviewTargetCustomers } from "./preview-target-customers.tsx";
 import { PreviewConditionBuilder, previewConditionValidationMessages } from "./preview-condition-builder.tsx";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
@@ -99,12 +100,14 @@ export function PromotionDesignPreviewScreen({
   const catalog = useApprovedCatalog();
   const { PREVIEW_CAMPAIGNS, previewTemplateSeed } = catalog;
   const operational = controller !== undefined;
+  const partnerRuntime = usePromotionPartnerRuntime();
+  const lane = operationalLane(partnerRuntime), referenceRequest = partnerReferenceRequest(partnerRuntime);
   useEffect(()=>{const root=document.documentElement;const previous=root.style.scrollbarGutter;root.style.scrollbarGutter="stable";return()=>{root.style.scrollbarGutter=previous;};},[]);
   useEffect(()=>{ controller?.reloadList(); }, [controller]);
   const [currencies,setCurrencies]=useState<AdminOfferCurrencyOption[]>([]);
   const [currencyStatus,setCurrencyStatus]=useState<"loading"|"ready"|"unavailable">("loading");
   const [currencyAttempt,setCurrencyAttempt]=useState(0);
-  useEffect(()=>{let current=true;setCurrencyStatus("loading");void loadAdminOfferCurrencies().then(rows=>{if(current){setCurrencies(rows);setCurrencyStatus(rows.length?"ready":"unavailable");}}).catch(()=>{if(current){setCurrencies([]);setCurrencyStatus("unavailable");}});return()=>{current=false;};},[currencyAttempt]);
+  useEffect(()=>{let current=true;setCurrencyStatus("loading");void previewOfferCurrencies(lane,referenceRequest).then(rows=>{if(current){setCurrencies(rows);setCurrencyStatus(rows.length?"ready":"unavailable");}}).catch(()=>{if(current){setCurrencies([]);setCurrencyStatus("unavailable");}});return()=>{current=false;};},[currencyAttempt,lane,referenceRequest]);
   // The active registry is the interface-language authority; the legacy fa/en dictionaries are fallback text only.
   const registry = useRegistryLocale();
   const locale: PreviewLocale = registry.locale.culture;

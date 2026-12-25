@@ -29,6 +29,7 @@ import { previewCombinationRowsValid, previewFixedCombinationAvailability, previ
 import { previewTierQuantitySupport } from "./preview-tier-v2.ts";
 import { BenefitOfferSelectionApiError, createBenefitOfferSelectionApi, type BenefitOfferSelectionRevalidation, type BenefitOfferSelectionScope } from "../index.ts";
 import { resolvePreviewSelectionScope } from "../index.ts";
+import { operationalLane, usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 
 type PreviewSelectionStale = {
   draft: PreviewReward;
@@ -104,6 +105,9 @@ export function PreviewBenefitsWorkspace({
   const catalog = useApprovedCatalog();
   const { PREVIEW_OFFERS, operational } = catalog;
   const registry = useRegistryLocale();
+  const runtime = usePromotionPartnerRuntime();
+  const lane = operationalLane(runtime);
+  const request = runtime.kind === "operational" ? runtime.request : operational ? null : undefined;
   const m = promotionPreviewMessagesFor(registry.locale.culture);
   const culture = registry.locale.culture;
   const scopeManaged = itemScope !== undefined && onItemScopeChange !== undefined;
@@ -362,7 +366,7 @@ export function PreviewBenefitsWorkspace({
       if (!validateDraft(draft)) return;
       setSaving(true);
       try {
-        const rows = await readScopedPriceRows(itemScope, currency, culture, sellerId ?? null, { allowPreviewBundles: !operational });
+        const rows = await readScopedPriceRows(itemScope, currency, culture, sellerId ?? null, { allowPreviewBundles: !operational, request, lane });
         if (!scopedPriceDraftMatches(draft, rows, scopedPriceScopeKey(itemScope, currency, sellerId))) {
           setBlocked(m.spScopeChanged);
           return;
@@ -374,9 +378,10 @@ export function PreviewBenefitsWorkspace({
   };
   const resolveStale = async () => {
     if (!stale || saving) return;
+    if (request === null) { setBlocked(m.spSelectionError); return; }
     setSaving(true);
     try {
-      const api = createBenefitOfferSelectionApi(stale.scope);
+      const api = createBenefitOfferSelectionApi(stale.scope, request);
       const updatedSet = await api.removeInvalid(stale.selection.selectionSetId, stale.selection.setRevision, stale.price, crypto.randomUUID());
       const baseScope = stale.itemScope ?? itemScope;
       if (!baseScope || !onItemScopeChange) { setStale(null); setBlocked(m.spSelectionError); return; }

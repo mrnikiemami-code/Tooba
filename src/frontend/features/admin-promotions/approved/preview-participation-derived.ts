@@ -1,5 +1,4 @@
 import { useApprovedCatalog } from "./catalog-context.tsx";
-import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import { useMemo } from "react";
 import { previewNewGroup, previewCampaignFromTemplate, previewEmptyLimits } from "./preview-model.ts";
 import type { PreviewCampaign } from "./preview-model-campaign.ts";
@@ -9,6 +8,7 @@ import { previewEmptyItemScope } from "./preview-model-item-scope.ts";
 import { previewParticipationConsequence, previewMaterialTermsFingerprint } from "./preview-model-participation.ts";
 import { previewDefaultLimitsV2 } from "./preview-limits-model.ts";
 import { buildParticipationRosterQuery, itemScopeSpecForRule, type ScopeResolutionMap } from "./preview-item-scope-resolution.ts";
+import { operationalLane, usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 
 export function blankCampaign(id: string, nameFa: string, nameEn: string, patternId: string): PreviewCampaign {
   const ruleId = `${id}-r1`;
@@ -43,6 +43,7 @@ export function usePreviewParticipationDerived(input: {
   const { draft, edition, byRuleId, scopeCurrency, culture, sellerPreviewId } = input;
   const catalog = useApprovedCatalog();
   const runtime = usePromotionPartnerRuntime();
+  const lane = operationalLane(runtime);
   const request = runtime.kind === "operational" ? runtime.request : catalog.operational ? null : undefined;
   const resolvedParticipation = useMemo(() => {
     if (!draft || !Array.isArray(draft.rules)) return undefined;
@@ -102,9 +103,9 @@ export function usePreviewParticipationDerived(input: {
     const rule = previewActiveRule(draft);
     const scope = rule?.itemScope;
     if (!scope) return undefined;
-    return buildParticipationRosterQuery(itemScopeSpecForRule({ itemScope: scope }), scopeCurrency, culture, sellerPreviewId, request);
+    return buildParticipationRosterQuery(itemScopeSpecForRule({ itemScope: scope }), scopeCurrency, culture, sellerPreviewId, request, lane);
     // Serialized scope identity owns the reader; the currency/locale/seller identity tighten the key.
-  }, [draft, resolvedParticipation, scopeCurrency, culture, sellerPreviewId, request]);
+  }, [draft, resolvedParticipation, scopeCurrency, culture, sellerPreviewId, request, lane]);
 
   return { resolvedParticipation, simulatorParticipation, participationRosterQuery };
 }

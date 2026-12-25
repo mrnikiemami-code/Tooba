@@ -11,22 +11,26 @@ import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.t
 import { previewBundleDefinition } from "./preview-model-set-price.ts";
 import { scopedBundlesSupported, scopedPriceAvailable, scopedPriceDraft, scopedPriceKey, scopedPriceValid, scopedRewardPriceMap, type ScopedPriceRow } from "./preview-scoped-price-model.ts";
 import { readScopedPriceRows, scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
+import { operationalLane, usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 
 const PAGE_SIZE = 20;
-type Loaded = { key: string; rows: ScopedPriceRow[] | null; failed: boolean };
+type Loaded = { request?: import("../api/condition-reference-api.ts").PromotionReferenceRequest | null; key: string; rows: ScopedPriceRow[] | null; failed: boolean };
 export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, currencyLabel, decimalPlaces = 0, sellerId, onChange, onInvalidChange }: {
   reward: PreviewReward; scope?: PreviewItemScope; scopeState?: ItemScopeResolutionState; currency: string; currencyLabel: string;
   decimalPlaces?: number; sellerId?: string | null; onChange: (reward: PreviewReward) => void; onInvalidChange?: (invalid: boolean) => void;
 }) {
   const { PREVIEW_SELLERS, operational } = useApprovedCatalog();
   const registry = useRegistryLocale();
+  const runtime = usePromotionPartnerRuntime();
+  const lane = operationalLane(runtime);
+  const request = runtime.kind === "operational" ? runtime.request : operational ? null : undefined;
   const m = promotionPreviewMessagesFor(registry.locale.culture);
   const fmt = new Intl.NumberFormat(registry.locale.culture);
   const scopeKey = scopedPriceScopeKey(scope, currency, sellerId);
   const bundlesSupported = scopedBundlesSupported(scope, !operational);
   const available = scopedPriceAvailable(scope, scopeState, !operational);
   const fingerprint = scopeState?.status === "ready" ? scopeState.result.fingerprint : "";
-  const loadKey = JSON.stringify([scopeKey, fingerprint, registry.locale.culture, operational]);
+  const loadKey = JSON.stringify([scopeKey, fingerprint, registry.locale.culture, operational, lane]);
   const [loaded, setLoaded] = useState<Loaded>({ key: "", rows: null, failed: false });
   const [groupPrice, setGroupPrice] = useState<number | null>(null);
   const [page, setPage] = useState(0);
@@ -42,21 +46,21 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
     setPage(0);
   }, [loadKey]);
   useEffect(() => {
-    if (!available) return;
+    if (!available || request === null) return;
     const controller = new AbortController();
     let alive = true;
-    void readScopedPriceRows(scope, currency, registry.locale.culture, sellerId, { state: scopeState, signal: controller.signal, allowPreviewBundles: !operational }).then(rows => {
-      if (alive) setLoaded({ key: loadKey, rows, failed: false });
+    void readScopedPriceRows(scope, currency, registry.locale.culture, sellerId, { state: scopeState, signal: controller.signal, allowPreviewBundles: !operational, request, lane }).then(rows => {
+      if (alive) setLoaded({ request, key: loadKey, rows, failed: false });
     }).catch(() => {
-      if (alive) setLoaded({ key: loadKey, rows: null, failed: true });
+      if (alive) setLoaded({ request, key: loadKey, rows: null, failed: true });
     });
     return () => { alive = false; controller.abort(); };
     // Only commercial scope identity and culture control the read; price keystrokes and paging never reload rows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadKey, available]);
+  }, [loadKey, available, request]);
   if (!bundlesSupported) return <p role="note" className="text-sm text-muted">{m.spOperationalBundleUnavailable}</p>;
   if (!available) return <p role="status" className="text-sm text-muted">{m.spScopeLimit60}</p>;
-  if (loaded.key !== loadKey || !loaded.rows) return <p role="status" className="text-sm text-muted">{loaded.key === loadKey && loaded.failed ? m.scopeUnavailable : m.itemsLoading}</p>;
+  if (request === null || loaded.request !== request || loaded.key !== loadKey || !loaded.rows) return <p role="status" className="text-sm text-muted">{request === null || (loaded.request === request && loaded.key === loadKey && loaded.failed) ? m.scopeUnavailable : m.itemsLoading}</p>;
   const rows = loaded.rows;
   const values = scopedRewardPriceMap(reward);
   const update = (next: Record<string, number>) => onChange(scopedPriceDraft(reward, rows, next, scopeKey));

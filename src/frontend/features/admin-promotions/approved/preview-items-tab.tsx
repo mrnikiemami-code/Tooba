@@ -29,8 +29,11 @@ import {
 import { createItemScopeSelectionAdapter, type ItemScopeSelectionCommit } from "../index.ts";
 import { resolvePreviewSelectionScope } from "../index.ts";
 import { loadPromotionReferencePage } from "../index.ts";
+import type { PromotionReferenceRequest } from "../api/condition-reference-api.ts";
+import { loadSellerReferencePage } from "../api/seller-promotion-reference-api.ts";
 import type { OwnerRef } from "./preview-owner-conditions.ts";
 import { itemScopeSpecFor, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
+import { operationalLane, usePromotionPartnerRuntime, type PromotionPartnerLane } from "./partner-runtime-context.tsx";
 
 type SelectionKind = "offer" | "product" | "variant";
 type BundlePickerRow = { id: string; label: string };
@@ -46,10 +49,14 @@ function rowLabel(page: { rows: OwnerRef[] }, ids: readonly string[]): OwnerRef[
   return ids.map(id => byId.get(id)).filter((row): row is OwnerRef => Boolean(row));
 }
 
-async function resolveSelectionRows(kind: SelectionKind, ids: readonly string[]): Promise<OwnerRef[]> {
+async function resolveSelectionRows(kind: SelectionKind, ids: readonly string[], request?: PromotionReferenceRequest | null,
+  lane: PromotionPartnerLane = "admin", sellerId?: string): Promise<OwnerRef[]> {
   if (ids.length === 0) return [];
+  if (request === null || (lane === "seller" && !request)) return ids.map(id => ({ id, label: id, source: "unavailable" as const }));
   try {
-    const page = await loadPromotionReferencePage(kind, "", 1, [...ids]);
+    const page = lane === "seller"
+      ? await loadSellerReferencePage(kind, "", 1, [...ids], "gift", request as PromotionReferenceRequest, { sellerId })
+      : await loadPromotionReferencePage(kind, "", 1, [...ids], "gift", request);
     const found = rowLabel(page, ids);
     if (found.length === ids.length) return found;
     const present = new Set(found.map(row => row.id));
@@ -73,18 +80,21 @@ function selectionErrorText(error: unknown, pm: Central): string {
   }
 }
 
-function usePreviewScope(sellerPreviewId: string | null | undefined) {
-  const [state, setState] = useState<{ status: "loading" } | { status: "ready"; scope: Awaited<ReturnType<typeof resolvePreviewSelectionScope>> }>({ status: "loading" });
-  const key = sellerPreviewId ?? "";
+function usePreviewScope(sellerPreviewId: string | null | undefined, request: PromotionReferenceRequest | null | undefined, lane: PromotionPartnerLane) {
+  type ScopeState = { status: "loading" } | { status: "ready"; scope: Awaited<ReturnType<typeof resolvePreviewSelectionScope>> };
+  const [snapshot, setSnapshot] = useState<{ key: string; request: typeof request; state: ScopeState } | null>(null);
+  const key = JSON.stringify([sellerPreviewId ?? null, lane]);
   useEffect(() => {
     let alive = true;
+    const setState = (state: ScopeState) => setSnapshot({ key, request, state });
+    if (request === null) { setState({ status: "ready", scope: null }); return; }
     setState({ status: "loading" });
-    void resolvePreviewSelectionScope(sellerPreviewId ?? null).then(scope => {
+    void resolvePreviewSelectionScope(sellerPreviewId ?? null, lane).then(scope => {
       if (alive) setState({ status: "ready", scope });
     });
     return () => { alive = false; };
-  }, [key]);
-  return state;
+  }, [key, lane, request]);
+  return useMemo<ScopeState>(() => snapshot?.key === key && snapshot.request === request ? snapshot.state : { status: "loading" }, [snapshot, key, request]);
 }
 
 function DirectSelectionDialog({
@@ -100,11 +110,18 @@ function DirectSelectionDialog({
   onCommitted: (ref: PreviewItemScopeSelectionRef) => void;
 }) {
   const registry = useRegistryLocale();
+  const runtime = usePromotionPartnerRuntime();
+  const lane = operationalLane(runtime);
+  const catalog = useApprovedCatalog();
+  const request = runtime.kind === "operational" ? runtime.request : catalog.operational ? null : undefined;
+  const sellerId = runtime.kind === "operational" ? runtime.sellerId ?? undefined : undefined;
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const refM = promotionReferenceMessagesFor(registry.locale.culture);
   const fmt = useMemo(() => new Intl.NumberFormat(registry.locale.culture), [registry.locale.culture]);
-  const scopeState = usePreviewScope(sellerPreviewId);
+  const scopeState = usePreviewScope(sellerPreviewId, request, lane);
   const [binding, setBinding] = useState<null | {
+    request: typeof request;
+    scopeState: typeof scopeState;
     adapter: AppGridServerSelectionAdapter<OwnerRef>;
     queryAdapter: (query: GridServerQuery) => Promise<{ rows: OwnerRef[]; total: number }>;
     columns: GridColumnDef<OwnerRef>[];
@@ -112,15 +129,15 @@ function DirectSelectionDialog({
   }>(null);
 
   useEffect(() => {
-    if (scopeState.status !== "ready" || !scopeState.scope) return;
+    if (request === null || scopeState.status !== "ready" || !scopeState.scope) return;
     let alive = true;
-    const api = createItemScopeSelectionApi(scopeState.scope);
+    const api = createItemScopeSelectionApi(scopeState.scope, request);
     const created = createItemScopeSelectionAdapter(api, {
       selectionSetId: setRef?.selectionSetId ?? null,
       expectedSetRevision: setRef?.setRevision ?? null,
       kind,
       currency,
-    }, ids => resolveSelectionRows(kind, ids));
+    }, ids => resolveSelectionRows(kind, ids, request, lane, sellerId));
     const columns: GridColumnDef<OwnerRef>[] = [
       { id: "label", header: refM.refColumn, accessor: row => row.label, width: 460, minWidth: 180,
         sortable: false, filterable: true, filterKind: "text", hideable: false, resizable: false, reorderable: false },
@@ -141,16 +158,16 @@ function DirectSelectionDialog({
       clearLabel: refM.refClear, errorLabel: pm.spSelectionError, sessionErrorLabel: pm.spSessionError,
       resolveError: error => selectionErrorText(error, pm), retryLabel: pm.spRetry,
     };
-    setBinding({ adapter: created.adapter, queryAdapter: created.queryAdapter, columns, labels });
+    setBinding({ request, scopeState, adapter: created.adapter, queryAdapter: created.queryAdapter, columns, labels });
     return () => { alive = false; void alive; };
-  }, [scopeState, kind, currency, setRef?.selectionSetId, setRef?.setRevision, locale, pm, refM, fmt]);
+  }, [scopeState, kind, currency, setRef?.selectionSetId, setRef?.setRevision, locale, pm, refM, fmt, request, lane, sellerId]);
 
   const title = kind === "offer" ? pm.itemsSelectOffers : kind === "product" ? pm.itemsSelectProducts : pm.itemsSelectVariants;
   if (scopeState.status === "ready" && !scopeState.scope) {
     return <MessageBox open title={title} text={pm.scopeUnavailable} testId={`item-scope-picker-${kind}-unavailable`} onClose={onClose}
       actions={<Button type="button" tone="secondary" onClick={onClose}>{refM.refCancel}</Button>} />;
   }
-  if (!binding) {
+  if (!binding || binding.request !== request || binding.scopeState !== scopeState) {
     return <MessageBox open title={title} text={pm.itemsLoading} testId={`item-scope-picker-${kind}-loading`} onClose={onClose}
       actions={<Button type="button" tone="secondary" onClick={onClose}>{refM.refCancel}</Button>} />;
   }
@@ -229,6 +246,10 @@ function MatchedItemsDialog({
   onClose: () => void;
 }) {
   const registry = useRegistryLocale();
+  const runtime = usePromotionPartnerRuntime();
+  const lane = operationalLane(runtime);
+  const catalog = useApprovedCatalog();
+  const request = runtime.kind === "operational" ? runtime.request : catalog.operational ? null : undefined;
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const fmt = useMemo(() => new Intl.NumberFormat(registry.locale.culture), [registry.locale.culture]);
   const spec = useMemo(() => itemScopeSpecFor(scope), [scope]);
@@ -243,19 +264,20 @@ function MatchedItemsDialog({
       sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
   ], [pm, fmt]);
   const queryAdapter = useMemo(() => async (query: GridServerQuery) => {
+    if (request === null) throw new ItemScopeRequestError(0, "scope-unavailable");
     if (query.pageSize > 20) throw new RangeError("invalid-page-size");
-    const scopeRef = await resolvePreviewSelectionScope(sellerPreviewId ?? null);
+    const scopeRef = await resolvePreviewSelectionScope(sellerPreviewId ?? null, lane);
     if (!scopeRef) throw new ItemScopeRequestError(0, "scope-unavailable");
     const result = await queryItemScopeMatched(scopeRef, {
       currency, locale, scope: spec,
       search: (query.search ?? "").trim() || undefined,
       page: Math.max(1, query.page),
-    });
+    }, { request });
     return {
       rows: result.rows.map(row => ({ ...row, id: row.offerId })),
       total: result.totalCount,
     };
-  }, [currency, locale, sellerPreviewId, spec]);
+  }, [currency, locale, sellerPreviewId, spec, lane, request]);
   return (
     <AppGridSelectionDialog<MatchedGridRow>
       open={open}

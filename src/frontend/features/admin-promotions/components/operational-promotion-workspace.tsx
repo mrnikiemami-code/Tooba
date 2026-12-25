@@ -84,7 +84,7 @@ export function OperationalPromotionWorkspace() {
   return (
     <ApprovedCatalogContext.Provider value={catalog}>
     {active?.failed ? <p role="alert">{promotionPreviewOwnerText(locale.culture, "operationalOpenError")}</p> : null}
-    <PromotionPartnerRuntimeContext.Provider value={{ kind: "operational", request: runtime.request }}>
+    <PromotionPartnerRuntimeContext.Provider value={{ kind: "operational", request: runtime.request, lane: "admin" }}>
       <PromotionDesignPreviewScreen
         key={ownerSellerId ?? "platform"}
         ownerContext={{ kind: "marketplace-admin" }}

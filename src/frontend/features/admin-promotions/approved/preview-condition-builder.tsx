@@ -16,6 +16,7 @@ import { legacyResourceLocaleForCulture } from "../../../lib/i18n/locale.ts";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { createContext, useContext, useEffect, useState } from "react";
 import { loadPaymentMethods, type PaymentMethodRow } from "../../admin-payment-methods";
+import { operationalLane, usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context";
 import { AppConditionBuilder, AppConditionOperator, Button, Input, Select, SearchableSelect, type AppConditionTreeGroup, type AppConditionTreeNode } from "../../../design-system";
 import {
@@ -373,10 +374,14 @@ export function PreviewConditionBuilder({
   onRepairQuantity?: (predicateId: string) => void;
 }) {
   const registry = useRegistryLocale();
+  const runtime = usePromotionPartnerRuntime();
+  const lane = operationalLane(runtime);
   const [paymentRows, setPaymentRows] = useState<PaymentMethodRow[]>([]);
   const [paymentReady, setPaymentReady] = useState(false);
   useEffect(() => {
     let alive = true;
+    // Payment-method reference is an administrator catalog; a seller lane never calls it.
+    if (lane === "seller") { setPaymentRows([]); setPaymentReady(false); return () => { alive = false; }; }
     void loadPaymentMethods(false).then((result) => {
       if (alive) {
         setPaymentRows(result.ok ? result.data : []);
@@ -384,7 +389,7 @@ export function PreviewConditionBuilder({
       }
     });
     return () => { alive = false; };
-  }, []);
+  }, [lane]);
 
   const root = campaign.condition;
   const currency=campaign.currencyCode??"IRR";

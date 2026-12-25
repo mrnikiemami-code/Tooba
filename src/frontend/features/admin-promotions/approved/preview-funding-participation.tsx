@@ -10,12 +10,12 @@ import { promotionPreviewText } from "../../../lib/i18n/promotion-preview-messag
 import { promotionReferenceMessagesFor } from "../../../lib/i18n/messages.ts";
 import { isItemScopeGuid } from "../index.ts";
 import { resolveOwnerReferencePage, REFERENCE_PAGE_SIZE } from "./preview-owner-reference-api.ts";
+import { operationalLane, usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import type { PreviewParticipationCandidate, PreviewParticipationConsequence, PreviewParticipationIssueCode } from "./preview-model-participation.ts";
 import type { PreviewCampaign } from "./preview-model.ts";
 import { PARTICIPATION_PAGE_SIZE, PARTICIPATION_ISSUE_KEYS, ROLE_KEYS, STATUS_KEYS, candidateLabel, statusTone } from "./preview-funding-labels.ts";
 import type { Messages, CandidateStatus } from "./preview-funding-labels.ts";
 import { useApprovedCatalog } from "./catalog-context.tsx";
-import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import { OperationalParticipationMonitor } from "./operational-participation-monitor.tsx";
 
 type Registry = ReturnType<typeof useRegistryLocale>;
@@ -59,7 +59,9 @@ function ParticipationSellerDialog({ candidates, consequence, requestSent, roste
   const locale = useLocale();
   const runtime = usePromotionPartnerRuntime();
   const catalog = useApprovedCatalog();
+  const lane = operationalLane(runtime);
   const request = runtime.kind === "operational" ? runtime.request : catalog.operational ? null : undefined;
+  const sellerId = runtime.kind === "operational" ? runtime.sellerId ?? undefined : undefined;
   const { culture, direction, languageId } = registry.locale;
   const ref = promotionReferenceMessagesFor(culture);
   const columns = useMemo<GridColumnDef<SellerViewRow>[]>(() => [
@@ -86,7 +88,7 @@ function ParticipationSellerDialog({ candidates, consequence, requestSent, roste
       throw new Error(messages.participationRosterIncomplete);
     }
     if (request === null) throw new Error(messages.participationRosterNamesUnavailable);
-    const refs = await resolveOwnerReferencePage("seller", realIds, culture, languageId, undefined, request);
+    const refs = await resolveOwnerReferencePage("seller", realIds, culture, languageId, undefined, request, lane, sellerId);
     const names = Object.fromEntries(refs.map(row => [row.id, row.label]));
     // No repeated fictional "name unavailable" rows for a broken live reference directory.
     if (realIds.some(id => !names[id]?.trim())) throw new Error(messages.participationRosterNamesUnavailable);
@@ -99,7 +101,7 @@ function ParticipationSellerDialog({ candidates, consequence, requestSent, roste
     })).filter(row => !term || [row.name, row.role, row.status ? messages[STATUS_KEYS[row.status]] : ""].some(value => value.toLocaleLowerCase(culture).includes(term)));
     const start = Math.max(0, query.page - 1) * query.pageSize;
     return { rows: rows.slice(start, start + query.pageSize), total: rows.length };
-  }, [candidates, consequence, culture, languageId, messages, registry, requestSent, rosterQuery, request]);
+  }, [candidates, consequence, culture, languageId, messages, registry, requestSent, rosterQuery, request, lane, sellerId]);
   return <AppGridSelectionDialog<SellerViewRow>
     open onClose={onClose} onConfirm={() => undefined}
     title={messages.participationViewSellers}

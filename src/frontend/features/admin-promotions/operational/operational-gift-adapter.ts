@@ -6,8 +6,10 @@
  */
 import {
   loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE,
+  type PromotionOfferPurpose, type PromotionPagedReferenceKind, type PromotionReferencePage,
   type PromotionReferenceRow, type PromotionReferenceRequest,
 } from "../api/condition-reference-api.ts";
+import { loadSellerReferencePage } from "../api/seller-promotion-reference-api.ts";
 import {
   PREVIEW_GIFT_CANDIDATE_PAGE_SIZE,
   UNIFIED_GIFT_CONTRACT,
@@ -80,19 +82,29 @@ function bundleCandidateOf(row: PromotionReferenceRow): PreviewGiftBundleCandida
   };
 }
 
-async function loadByIds(kind: "offer" | "bundle", ids: readonly string[], request?: PromotionReferenceRequest): Promise<PromotionReferenceRow[]> {
+export type GiftAdapterOptions = { lane?: "admin" | "seller"; sellerId?: string };
+
+function readReferencePage(kind: PromotionPagedReferenceKind, search: string, page: number,
+  ids: readonly string[] | undefined, purpose: PromotionOfferPurpose, request?: PromotionReferenceRequest,
+  options: GiftAdapterOptions = {}): Promise<PromotionReferencePage> {
+  if (options.lane !== "seller") return loadPromotionReferencePage(kind, search, page, ids, purpose, request);
+  if (!request) throw new Error("reference-unavailable");
+  return loadSellerReferencePage(kind, search, page, ids, purpose, request, { sellerId: options.sellerId });
+}
+
+async function loadByIds(kind: "offer" | "bundle", ids: readonly string[], request?: PromotionReferenceRequest,
+  options: GiftAdapterOptions = {}): Promise<PromotionReferenceRow[]> {
   const rows: PromotionReferenceRow[] = [];
   for (let index = 0; index < ids.length; index += PROMOTION_REFERENCE_PAGE_SIZE) {
     const chunk = ids.slice(index, index + PROMOTION_REFERENCE_PAGE_SIZE);
-    const page = kind === "offer"
-      ? await loadPromotionReferencePage("offer", "", 1, chunk, "gift", request)
-      : await loadPromotionReferencePage("bundle", "", 1, chunk, "gift", request);
+    const page = await readReferencePage(kind, "", 1, chunk, "gift", request, options);
     rows.push(...page.rows);
   }
   return rows;
 }
 
-export function createOperationalGiftSelectionAdapter(request?: PromotionReferenceRequest): PreviewGiftSelectionAdapter {
+export function createOperationalGiftSelectionAdapter(request?: PromotionReferenceRequest,
+  options: GiftAdapterOptions = {}): PreviewGiftSelectionAdapter {
   return {
     contractStatus: UNIFIED_GIFT_CONTRACT,
     labelledFixture: false,
@@ -100,9 +112,7 @@ export function createOperationalGiftSelectionAdapter(request?: PromotionReferen
       if (!request) throw new Error("reference-unavailable");
       const page = Number.isSafeInteger(query.page) && query.page >= 1 ? query.page : 1;
       const pageSize = clampPageSize(query.pageSize);
-      const result = query.source === "bundle"
-        ? await loadPromotionReferencePage("bundle", query.search, page, undefined, "gift", request)
-        : await loadPromotionReferencePage("offer", query.search, page, undefined, "gift", request);
+      const result = await readReferencePage(query.source, query.search, page, undefined, "gift", request, options);
       const rows = result.rows
         .map((row): PreviewGiftCandidate | null => query.source === "bundle" ? bundleCandidateOf(row) : offerCandidateOf(row))
         .filter((row): row is PreviewGiftCandidate => row !== null);
@@ -117,11 +127,11 @@ export function createOperationalGiftSelectionAdapter(request?: PromotionReferen
           .map((key) => key.slice("bundle:".length).split("@")[0] ?? "")
           .filter(Boolean))];
         const candidates = new Map<string, PreviewGiftCandidate>();
-        for (const row of await loadByIds("offer", offerIds, request)) {
+        for (const row of await loadByIds("offer", offerIds, request, options)) {
           const candidate = offerCandidateOf(row);
           if (candidate) candidates.set(candidate.key, candidate);
         }
-        for (const row of await loadByIds("bundle", bundleIds, request)) {
+        for (const row of await loadByIds("bundle", bundleIds, request, options)) {
           const candidate = bundleCandidateOf(row);
           if (candidate) candidates.set(candidate.key, candidate);
         }

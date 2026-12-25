@@ -1,5 +1,5 @@
 import { ItemScopeRequestError, queryItemScopeSellerRoster, type ItemScopeSpecPayload } from "../api/item-scope-api.ts";
-import { resolvePreviewSelectionScope } from "../api/benefit-offer-selection-scope.ts";
+import { resolvePreviewSelectionScope, type SelectionScopeLane } from "../api/benefit-offer-selection-scope.ts";
 import type { PromotionReferenceRequest } from "../api/condition-reference-api.ts";
 import type { ParticipationRosterQuery } from "./preview-funding-participation.tsx";
 
@@ -16,12 +16,13 @@ export function buildParticipationRosterQuery(
   locale: string,
   sellerPreviewId?: string | null,
   request?: PromotionReferenceRequest | null,
+  lane: SelectionScopeLane = "admin",
 ): ParticipationRosterQuery | undefined {
   if (spec.mode === "none") return undefined;
   return async ({ search, page, pageSize }) => {
     void pageSize; // the owning module fixes the roster page size (8 rows)
-    const scope = await resolvePreviewSelectionScope(sellerPreviewId ?? null);
-    if (!scope || request === null) throw new ItemScopeRequestError(0, "scope-unavailable");
+    const scope = await resolvePreviewSelectionScope(sellerPreviewId ?? null, lane);
+    if (!scope || request === null || (lane === "seller" && !request)) throw new ItemScopeRequestError(0, "scope-unavailable");
     const result = await queryItemScopeSellerRoster(scope, {
       currency, locale, scope: spec, search: search || undefined, page,
     }, { request });
