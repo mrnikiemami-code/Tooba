@@ -292,6 +292,9 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
         try
         {
             var campaign = await RequireCampaignAsync(scope, tracked: true, token);
+            // Platform scope is exact ownership, not the wildcard used for internal lookups.
+            if (campaign.SellerPartyId != scope.EffectiveOwnerSellerId)
+                throw new ContractOperationException(PromotionErrorCodes.Missing);
             var request = await db.CampaignParticipationRequests
                 .SingleOrDefaultAsync(x => x.CampaignId == campaign.CampaignId
                     && x.CampaignRevision == campaignRevision && x.SellerPartyId == sellerPartyId, token)

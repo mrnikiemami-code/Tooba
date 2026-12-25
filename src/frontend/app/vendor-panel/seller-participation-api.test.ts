@@ -48,7 +48,7 @@ test("participation letter derives canRespond strictly from server flag", () => 
   assert.equal(open?.canAccept, false);
   assert.equal(open?.termsStale, false);
   assert.equal(open?.terms, null);
-  assert.equal(mapSellerParticipationLetter({ requestId: "r1", canRespond: true, canAccept: true })?.canAccept, true);
+  assert.equal(mapSellerParticipationLetter({ requestId: "r1", canRespond: true, canAccept: true })?.canAccept, false);
   assert.equal(mapSellerParticipationLetter({ requestId: "r1", canRespond: false, canAccept: true })?.canAccept, false);
   const closed = mapSellerParticipationLetter({ requestId: "r1", status: "pending", canRespond: false });
   assert.equal(closed?.canRespond, false);
@@ -100,6 +100,8 @@ test("participation letter maps immutable terms and stale marker", () => {
     },
   });
   assert.equal(letter?.termsStale, true);
+  assert.equal(letter?.canRespond, false);
+  assert.equal(letter?.canAccept, false);
   assert.equal(letter?.terms?.revisionNumber, 3);
   assert.equal(letter?.terms?.document.currency, "IRR");
   assert.equal(letter?.terms?.document.benefits[0].percentageBps, 1500);
@@ -134,6 +136,7 @@ test("F07 large seller letter is metadata only; malformed snapshot identity bloc
   const letter = makeLetter([group]);
   assert.deepEqual(letter?.terms?.itemScope, [group]);
   assert.equal(letter?.canAccept, true);
+  assert.equal(mapSellerParticipationLetter({ ...letter, canRespond: true, canAccept: true, termsStale: true })?.canAccept, false);
   assert.equal(makeLetter([{ ...group, selections: [{ ...selection, setRevision: 0 }] }])?.canAccept, false);
   assert.equal(makeLetter([{ ...group, selections: [{ ...selection, memberCount: 500001 }] }])?.terms, null);
   assert.equal(makeLetter([{ ...group, ids: Array(21).fill("id") }])?.terms, null);

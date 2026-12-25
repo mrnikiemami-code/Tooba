@@ -542,12 +542,14 @@ export function mapSellerParticipationLetter(payload: unknown): SellerParticipat
   const raw = readProp(item, "canRespond", "CanRespond");
   const rawTerms = readProp(item, "terms", "Terms");
   const terms = mapTerms(rawTerms);
+  const termsStale = readProp(item, "termsStale", "TermsStale") === true;
+  const canRespond = raw === true && !termsStale;
   return {
     ...row,
-    canRespond: raw === true,
-    canAccept: raw === true && readProp(item, "canAccept", "CanAccept") === true && (rawTerms == null || terms !== null),
+    canRespond,
+    canAccept: canRespond && readProp(item, "canAccept", "CanAccept") === true && terms !== null,
     terms,
-    termsStale: readProp(item, "termsStale", "TermsStale") === true,
+    termsStale,
   };
 }
 

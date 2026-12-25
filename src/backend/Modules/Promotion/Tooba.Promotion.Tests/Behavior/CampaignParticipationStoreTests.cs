@@ -300,6 +300,25 @@ public sealed class CampaignParticipationStoreTests
     }
 
     [Fact]
+    public async Task Platform_exclusion_cannot_address_a_seller_owned_campaign()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        db.Add(CommercialCampaign.CreateDraft(campaignId, SellerA, "Seller consent",
+            EffectiveFrom, EffectiveTo, Now, "IR"));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var resolver = new ScopeResolver { Sellers = [SellerB] };
+        var participation = new CampaignParticipationStore(db, new FixedClock(), new SeqIds(),
+            new AllowGuard(), resolver, Store(db, new Facts(), resolver));
+
+        var foreign = await Assert.ThrowsAsync<ContractOperationException>(() =>
+            participation.ExcludeAsync(new PromotionCampaignScope(campaignId, null), 1, SellerB, default));
+        Assert.Equal(PromotionErrorCodes.Missing, foreign.Code);
+        Assert.Empty(await db.Set<CampaignParticipationRequest>().AsNoTracking().ToArrayAsync());
+    }
+
+    [Fact]
     public async Task Exclusion_targets_one_seller_requires_current_revision_and_resave_stales_open_terms()
     {
         await using var db = new PromotionDbContext(Db());
