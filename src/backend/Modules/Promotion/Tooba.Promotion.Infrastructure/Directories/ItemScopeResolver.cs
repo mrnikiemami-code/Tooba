@@ -414,9 +414,9 @@ internal sealed class ItemScopeResolver(
             if (setRef is null) return;
             try
             {
-                var set = await selections.GetSetAsync(new PromotionItemScopeSelectionOwner(ownerSellerId), setRef.SelectionSetId, token);
-                if (set.Kind != kind || set.Revision != setRef.SetRevision) { if (!issues.Contains("scope-invalid-reference")) issues.Add("scope-invalid-reference"); return; }
-                foreach (var id in await selections.GetSetMemberIdsAsync(ownerSellerId, setRef.SelectionSetId, kind, token)) target.Add(id);
+                var committedMembers = await ItemScopeCommittedReferenceReader.ReadAsync(
+                    selections, ownerSellerId, ctx.Market, ctx.Currency, kind, setRef, token);
+                target.UnionWith(committedMembers);
             }
             catch (ContractOperationException)
             {

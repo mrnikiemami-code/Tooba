@@ -25,3 +25,7 @@ Paths beginning `approved/` and `operational/` are relative to `src/frontend/fea
 ## Integration safety
 
 Do not change Claude's F01/F02 scope or move its ref. After Claude pushes, compare branch lineages and changed paths, inspect semantic dependencies (especially atomic save and historical scope). Transfer only specifically reviewed commits when both sides are ready; do not merge automatically or import unrelated changes. Recheck original TASK/AQ and original S11.01–12 before final acceptance. Keep S12 gated.
+
+## F07 — exact committed direct selection admission (second checkpoint)
+
+Source correction: `ItemScopeCommittedReferenceReader` is called from the existing `ItemScopeResolver.BuildDirectOutcomeAsync` direct-set read. It validates actual set ID, owner, kind, market, currency, revision and member count before the membership read. A second metadata read refuses a set changed during member enumeration, including same-count changes; returned member count must match and empty GUIDs fail closed. Existing valid empty committed sets are preserved. No scope semantics, guard, route, persistence schema, Host or worker F01/F02 code altered. Eleven focused cases (exact reference, seven context/identity mismatches, same-count revision race, count mismatch, valid empty selection) exercise the actual reader with a controlled store. The actual provider still needs runtime proof; full materialization and paged frozen recipient/list summaries remain open. Tests/Graphify/build/DEV `NOT_RUN`. This is an isolated source candidate, not F07 acceptance.
