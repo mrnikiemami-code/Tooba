@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Tooba.BuildingBlocks;
+using Tooba.Catalog.Contracts.Ports;
 using Tooba.Offer.Contracts.Errors;
 using Tooba.Offer.Application.Offers.Mappings;
 using Tooba.Offer.Application.Offers.Ports;
@@ -14,7 +15,7 @@ using DomainOfferStatus = Tooba.Offer.Domain.ValueObjects.OfferStatus;
 namespace Tooba.Offer.Infrastructure.Adapters;
 
 /// <summary>EF-backed persistence adapter for Offer aggregates and Host read queries.</summary>
-public sealed partial class OfferStore(OfferDbContext db)
+public sealed partial class OfferStore(OfferDbContext db, ICatalogGiftOfferSearchLookup? giftSearch = null)
     : IOfferStore, IOfferQueryGateway, Tooba.Offer.Contracts.Ports.IOfferFulfillmentAssignmentLookup,
       Tooba.Offer.Application.Offers.Ports.IOfferListQueryPort,
       Tooba.Offer.Application.Offers.Ports.IOfferShippingMethodStore

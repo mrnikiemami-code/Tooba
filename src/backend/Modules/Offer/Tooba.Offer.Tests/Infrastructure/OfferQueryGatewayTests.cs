@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
+using Tooba.Catalog.Contracts.Ports;
+using Tooba.Offer.Application.Offers.Ports;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Offer.Domain.Aggregates;
@@ -89,6 +91,51 @@ public sealed class OfferQueryGatewayTests
         Assert.Equal(activeA.OfferId, (await gateway.FindBySellerSkuAsync("A-1", CancellationToken.None))!.OfferId);
         var prefixed = await gateway.ListOfferIdsBySellerSkuPrefixAsync("A-", CancellationToken.None);
         Assert.Equal(2, prefixed.Count);
+    }
+
+    [Fact]
+    public async Task Gift_search_combines_catalog_title_and_sku_before_scoped_count_and_page()
+    {
+        await using var db = CreateDb();
+        var now = DateTimeOffset.Parse("2026-09-21T00:00:00Z");
+        var owner = Guid.NewGuid(); var foreign = Guid.NewGuid();
+        var productVariant = Guid.NewGuid(); var skuVariant = Guid.NewGuid();
+        SellerOffer Make(Guid variant, Guid seller, string sku, bool gift)
+        {
+            var offer = SellerOffer.Create(Guid.NewGuid(), variant, seller, DomainChannel.Marketplace, sku, now);
+            Assert.True(offer.SetGiftCapability(!gift, gift, now).IsSuccess);
+            Assert.True(offer.Activate(now).IsSuccess);
+            return offer;
+        }
+        var byTitle = Make(productVariant, owner, "not-the-query", true);
+        var bySku = Make(skuVariant, owner, "matching-sku", true);
+        var wrongOwner = Make(productVariant, foreign, "matching", true);
+        var saleOnly = Make(Guid.NewGuid(), owner, "matching-sale", false);
+        db.Offers.AddRange(byTitle, bySku, wrongOwner, saleOnly);
+        await db.SaveChangesAsync();
+        var search = new GiftSearch(productVariant);
+        var store = new OfferStore(db, search);
+        var criteria = new OfferListCriteria(owner, "matching", null, 1, 1, null, false, GiftCapableOnly: true);
+        var first = await store.QueryAsync(criteria, default);
+        var second = await store.QueryAsync(criteria with { Page = 2 }, default);
+        Assert.Equal(2, first.TotalCount);
+        Assert.Equal(2, second.TotalCount);
+        Assert.Equal(new[] { byTitle.OfferId, bySku.OfferId }.OrderBy(id => id),
+            first.Items.Concat(second.Items).Select(row => row.OfferId).OrderBy(id => id));
+        Assert.Equal(2, search.LastScope!.Count);
+        Assert.Contains(productVariant, search.LastScope);
+        Assert.Contains(skuVariant, search.LastScope);
+    }
+
+    private sealed class GiftSearch(Guid variant) : ICatalogGiftOfferSearchLookup
+    {
+        public IReadOnlyCollection<Guid>? LastScope { get; private set; }
+        public Task<IReadOnlyList<Guid>?> FindMatchingVariantIdsAsync(string search,
+            IReadOnlyCollection<Guid>? scopedVariantIds, CancellationToken cancellationToken)
+        {
+            LastScope = scopedVariantIds;
+            return Task.FromResult<IReadOnlyList<Guid>?>([variant]);
+        }
     }
 
     [Fact]
