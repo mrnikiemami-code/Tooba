@@ -878,7 +878,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
               selectedRowIds={gridSelectedIds}
               defaultQuery={pickerOptions ? pickerQuery : undefined}
               capabilities={pickerOptions ? pickerCapabilities : undefined}
-              refreshToken={serverSelection ? (serverSelection.stableCandidatePage ? candidateRefresh : serverSession?.revision) : undefined}
+              refreshToken={readOnly?.refreshToken ?? (serverSelection ? (serverSelection.stableCandidatePage ? candidateRefresh : serverSession?.revision) : undefined)}
               pickerOptions={effectivePickerOptions}
               onUserSelectionChanged={!readOnly && pickerOptions ? onQueryPageSelection : undefined}
               onSelectionChanged={!readOnly && !pickerOptions ? onSelectionChanged : undefined}

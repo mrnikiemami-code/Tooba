@@ -39,6 +39,8 @@ internal static class CommercialCampaignEndpoints
         // It exists only on the administrator surfaces; a seller never confirms on a campaign it does not own.
         group.MapPost(item + "/confirm", Confirm).WithMetadata(new CampaignCustomerRouteAuthority(owner));
         group.MapGet(item + "/participation", Participation).WithMetadata(new CampaignCustomerRouteAuthority(owner));
+        group.MapGet(item + "/participation/recipients", ParticipationRoster)
+            .WithMetadata(new CampaignCustomerRouteAuthority(owner));
         group.MapPost(item + "/participation/exclude", Exclude)
             .WithMetadata(new CampaignCustomerRouteAuthority(owner));
     }
@@ -115,6 +117,14 @@ internal static class CommercialCampaignEndpoints
         var authorized = await access.RequireAsync(context, campaignId, false, token);
         var scope = authorized.Scope.Campaign;
         return api.From(await sender.Send(new GetCampaignParticipationSummaryQuery(scope), token));
+    }
+
+    private static async Task<IResult> ParticipationRoster(Guid campaignId, long revision, int? page, string? search,
+        CampaignCustomerAccess access, ISender sender, ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        var authorized = await access.RequireAsync(context, campaignId, false, token);
+        return api.From(await sender.Send(new GetCampaignParticipationRosterQuery(
+            authorized.Scope.Campaign, revision, page ?? 1, search), token));
     }
 
     private static async Task<IResult> Exclude(Guid campaignId, ExcludeCampaignParticipantBody body,

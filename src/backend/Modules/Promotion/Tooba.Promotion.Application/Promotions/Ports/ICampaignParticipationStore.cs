@@ -21,6 +21,14 @@ public sealed record CampaignParticipationSummary(
     int TotalRecipients, int Pending, int Accepted, int Declined, int Expired, int Superseded,
     int Excluded = 0);
 
+/// <summary>One confirmed recipient, with current persisted response and optional Party display name.</summary>
+public sealed record CampaignParticipationRosterRow(Guid SellerPartyId, string? DisplayName,
+    IReadOnlyList<string> Roles, string Status, bool CanExclude);
+
+/// <summary>Exactly one current confirmed revision; history is not included in the roster totals.</summary>
+public sealed record CampaignParticipationRosterPage(Guid CampaignId, long ConfirmedRevision, int Page,
+    int PageSize, int TotalCount, IReadOnlyList<CampaignParticipationRosterRow> Rows);
+
 /// <summary>One persisted item-scope reference group bound to the frozen contract revision.</summary>
 public sealed record CampaignParticipationScopeReference(Guid SelectionSetId, Guid NodeId, long SetRevision, int MemberCount);
 
@@ -81,6 +89,10 @@ public interface ICampaignParticipationStore
 
     /// <summary>Admin monitoring snapshot; null-safe for a not-yet-confirmed campaign.</summary>
     Task<CampaignParticipationSummary> GetSummaryAsync(PromotionCampaignScope scope, CancellationToken token);
+
+    /// <summary>Current revision's persisted recipients, optionally restricted by a bounded Party search.</summary>
+    Task<CampaignParticipationRosterPage> GetRosterAsync(PromotionCampaignScope scope, long revision, int page,
+        IReadOnlyCollection<Guid>? matchingSellerIds, CancellationToken token);
 
     /// <summary>Paged participation inbox for the authenticated seller only.</summary>
     Task<SellerParticipationInboxPage> ListForSellerAsync(Guid sellerPartyId, string? statusFilter, int page,

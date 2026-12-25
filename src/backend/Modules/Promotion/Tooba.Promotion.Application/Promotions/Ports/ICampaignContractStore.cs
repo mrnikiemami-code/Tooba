@@ -64,4 +64,8 @@ public interface ICampaignContractStore
     /// </summary>
     Task<CampaignParticipationTerms?> GetParticipationTermsAsync(Guid campaignId, long revisionNumber,
         CancellationToken token);
+
+    /// <summary>Checks current live scope and fingerprint, never snapshot-only response authority.</summary>
+    Task<CampaignParticipationTerms?> GetCurrentParticipationTermsAsync(Guid campaignId, long revisionNumber,
+        CancellationToken token);
 }

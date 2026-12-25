@@ -119,6 +119,12 @@ public sealed class CampaignParticipationStoreTests
             .OrderBy(x => x.SellerPartyId).ToArrayAsync();
         Assert.Equal(2, requests.Length);
         Assert.Equal([SellerA, SellerB], requests.Select(x => x.SellerPartyId).OrderBy(x => x).ToArray());
+        var frozen = await db.Set<CampaignConsentScopeSnapshot>().AsNoTracking().SingleAsync();
+        Assert.Equal(draft.RevisionId!.Value, frozen.RevisionId);
+        Assert.Equal(confirmed.Snapshot.TermsFingerprint, frozen.TermsFingerprint);
+        var frozenMember = await db.Set<CampaignConsentScopeMember>().AsNoTracking().SingleAsync();
+        Assert.Equal(frozen.RevisionId, frozenMember.RevisionId);
+        Assert.Equal(Offer, frozenMember.ReferenceId);
         Assert.All(requests, request =>
         {
             Assert.Equal(draft.RevisionNumber, request.CampaignRevision);
@@ -300,6 +306,94 @@ public sealed class CampaignParticipationStoreTests
     }
 
     [Fact]
+    public async Task Letter_with_mismatched_request_fingerprint_never_exposes_other_terms()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await SeedScope(db, campaignId, Offer);
+        var facts = new Facts();
+        facts.Offers[Offer] = OfferReference(Offer, SellerC);
+        var resolver = new ScopeResolver { Sellers = [SellerA] };
+        var contracts = Store(db, facts, resolver);
+        var scope = new PromotionCampaignScope(campaignId, null);
+        var draft = await contracts.SaveDraftAsync(scope, 1, "Consent", EffectiveFrom, EffectiveTo, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1000)), default);
+        await contracts.TransitionAsync(scope, draft.CampaignRevision, draft.RevisionId!.Value,
+            "confirmed", null, null, default);
+
+        // Simulate an inconsistent historic request without modifying the stored contract.
+        var row = await db.Set<CampaignParticipationRequest>().SingleAsync();
+        var requestId = row.RequestId;
+        db.Entry(row).Property(x => x.TermsFingerprint).CurrentValue = new string('f', 64);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var participation = new CampaignParticipationStore(db, new FixedClock(), new SeqIds(),
+            new AllowGuard(), resolver, contracts);
+        var letter = await participation.GetLetterAsync(SellerA, requestId, default);
+        Assert.Null(letter.Terms);
+        Assert.True(letter.TermsStale);
+        Assert.False(letter.CanRespond);
+        Assert.False(letter.CanAccept);
+    }
+
+    [Fact]
+    public async Task Confirmed_roster_pages_and_filters_only_persisted_current_recipients()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await SeedScope(db, campaignId, Offer);
+        var facts = new Facts();
+        facts.Offers[Offer] = OfferReference(Offer, SellerC);
+        var sellers = Enumerable.Range(1, 25).Select(i => new Guid(i, 0, 0, new byte[8])).ToArray();
+        var resolver = new ScopeResolver { Sellers = sellers };
+        var contracts = Store(db, facts, resolver);
+        var scope = new PromotionCampaignScope(campaignId, null);
+        var draft = await contracts.SaveDraftAsync(scope, 1, "Roster", EffectiveFrom, EffectiveTo, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1000)), default);
+        await contracts.TransitionAsync(scope, draft.CampaignRevision, draft.RevisionId!.Value, "confirmed", null, null, default);
+        var calendar = new MutableClock();
+        var participation = new CampaignParticipationStore(db, calendar, new SeqIds(), new AllowGuard(), resolver, contracts);
+        var page = await participation.GetRosterAsync(scope, draft.RevisionNumber, 2, null, default);
+        Assert.Equal(25, page.TotalCount);
+        Assert.Equal(20, page.PageSize);
+        Assert.Equal(sellers.Skip(20).ToArray(), page.Rows.Select(x => x.SellerPartyId).ToArray());
+        Assert.All(page.Rows, row => Assert.True(row.CanExclude));
+
+        await participation.ExcludeAsync(scope, draft.RevisionNumber, sellers[24], default);
+        var filtered = await participation.GetRosterAsync(scope, draft.RevisionNumber, 1, [sellers[24], SellerC], default);
+        var excluded = Assert.Single(filtered.Rows);
+        Assert.Equal(1, filtered.TotalCount);
+        Assert.Equal(CampaignParticipationStatuses.Excluded, excluded.Status);
+        Assert.False(excluded.CanExclude);
+        Assert.Empty((await participation.GetRosterAsync(scope, draft.RevisionNumber, 1, [], default)).Rows);
+        calendar.UtcNow = Deadline.AddSeconds(1);
+        var expired = await participation.GetRosterAsync(scope, draft.RevisionNumber, 1, [sellers[0]], default);
+        Assert.Equal(CampaignParticipationStatuses.Expired, Assert.Single(expired.Rows).Status);
+        Assert.False(Assert.Single(expired.Rows).CanExclude);
+        await Assert.ThrowsAsync<ContractOperationException>(() =>
+            participation.GetRosterAsync(scope, draft.RevisionNumber + 1, 1, null, default));
+    }
+
+    [Fact]
+    public async Task Platform_exclusion_cannot_address_a_seller_owned_campaign()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        db.Add(CommercialCampaign.CreateDraft(campaignId, SellerA, "Seller consent",
+            EffectiveFrom, EffectiveTo, Now, "IR"));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var resolver = new ScopeResolver { Sellers = [SellerB] };
+        var participation = new CampaignParticipationStore(db, new FixedClock(), new SeqIds(),
+            new AllowGuard(), resolver, Store(db, new Facts(), resolver));
+
+        var foreign = await Assert.ThrowsAsync<ContractOperationException>(() =>
+            participation.ExcludeAsync(new PromotionCampaignScope(campaignId, null), 1, SellerB, default));
+        Assert.Equal(PromotionErrorCodes.Missing, foreign.Code);
+        Assert.Empty(await db.Set<CampaignParticipationRequest>().AsNoTracking().ToArrayAsync());
+    }
+
+    [Fact]
     public async Task Exclusion_targets_one_seller_requires_current_revision_and_resave_stales_open_terms()
     {
         await using var db = new PromotionDbContext(Db());
@@ -339,6 +433,14 @@ public sealed class CampaignParticipationStoreTests
         var edited = await contracts.SaveDraftAsync(scope, confirmed.Snapshot.CampaignRevision, "Consent v2",
             EffectiveFrom, EffectiveTo, "IR", Document(PercentageBenefit(Guid.NewGuid(), 2000)), default);
         Assert.Equal(2, edited.RevisionNumber);
+        // A successor replaces the mutable source members; the old letter must use the frozen copy.
+        var originalMember = await db.Set<PromotionConditionMember>().SingleAsync();
+        var originalSetId = originalMember.SelectionSetId;
+        var originalSet = await db.Set<PromotionConditionSelectionSet>().SingleAsync(x => x.SelectionSetId == originalSetId);
+        db.Remove(originalMember);
+        db.Add(PromotionConditionMember.Create(originalSet, Guid.NewGuid()));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
         var staleAccept = await Assert.ThrowsAsync<ContractOperationException>(() =>
             participation.RespondAsync(SellerA, sellerARequest.RequestId, true, default));
         Assert.Equal(PromotionErrorCodes.ParticipationResponseRejected, staleAccept.Code);
@@ -347,6 +449,16 @@ public sealed class CampaignParticipationStoreTests
         Assert.False(letter.CanAccept);
         Assert.False(letter.CanRespond);
         Assert.Equal(CampaignParticipationStatuses.Superseded, letter.Status);
+        Assert.NotNull(letter.Terms);
+        Assert.Equal(1000, letter.Terms!.Document.Benefits.Single().PercentageBps);
+        var group = Assert.Single(letter.Terms.ItemScope);
+        Assert.Equal(Offer, Assert.Single(group.Ids));
+        var reference = Assert.Single(group.Selections!);
+        var page = await participation.ReadScopePageAsync(SellerA, sellerARequest.RequestId,
+            letter.Terms.RevisionId, letter.Terms.TermsFingerprint, group.Kind, reference.SelectionSetId,
+            reference.SetRevision, reference.MemberCount, 1, default);
+        Assert.Equal(Offer, Assert.Single(page.Ids));
+        Assert.Null(page.SellerRelevantIds);
     }
 
     private static Task SeedScope(PromotionDbContext db, Guid campaignId, Guid offerId) => SeedScope(db, campaignId, [offerId]);

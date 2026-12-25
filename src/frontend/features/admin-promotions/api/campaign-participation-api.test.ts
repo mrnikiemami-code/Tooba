@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CampaignCustomerApiError } from "./campaign-customer-selection-api.ts";
-import { readCampaignParticipationSummary } from "./campaign-participation-api.ts";
+import { excludeCampaignParticipant, readCampaignParticipationRoster, readCampaignParticipationSummary } from "./campaign-participation-api.ts";
 
 const campaignId = "10000000-0000-0000-0000-000000000001";
 const sellerId = "10000000-0000-0000-0000-000000000002";
@@ -67,4 +67,37 @@ test("F05: authorization and network failures never synthesize counts or retry",
     calls++; throw new Error("offline");
   }), (error: unknown) => error instanceof CampaignCustomerApiError && error.code === "host-unreachable");
   assert.equal(calls, 2);
+});
+
+const rosterRow = { sellerPartyId: sellerId, displayName: "Seller", roles: ["selling"], status: "pending", canExclude: true };
+const rosterPage = { campaignId, confirmedRevision: 7, page: 2, pageSize: 20, totalCount: 21, rows: [rosterRow] };
+
+test("F05: roster reads exact confirmed revision, page and search; exclusions use terms revision", async () => {
+  const result = await readCampaignParticipationRoster(scope, 7, 2, "Seller", async (path, init) => {
+    assert.equal(path, "/v1/admin/promotion-campaigns/" + campaignId + "/participation/recipients?revision=7&page=2&search=Seller");
+    assert.equal(init.method, "GET");
+    return json(rosterPage);
+  });
+  assert.deepEqual(result, rosterPage);
+  await excludeCampaignParticipant(scope, 7, sellerId, async (path, init) => {
+    assert.equal(path, "/v1/admin/promotion-campaigns/" + campaignId + "/participation/exclude");
+    assert.equal(init.method, "POST");
+    assert.deepEqual(JSON.parse(String(init.body)), { campaignRevision: 7, sellerPartyId: sellerId });
+    return json({ campaignId, campaignRevision: 7, sellerPartyId: sellerId, status: "excluded" });
+  });
+});
+
+test("F05: stale revision, mismatched page size, inconsistent status and foreign exclusion receipt fail closed", async () => {
+  for (const candidate of [
+    { ...rosterPage, confirmedRevision: 8 },
+    { ...rosterPage, pageSize: 8 },
+    { ...rosterPage, rows: [{ ...rosterRow, status: "expired" }] },
+    { ...rosterPage, rows: [] },
+  ]) {
+    await assert.rejects(readCampaignParticipationRoster(scope, 7, 2, "", async () => json(candidate)),
+      (error: unknown) => error instanceof CampaignCustomerApiError && error.code === "admin.invalid-response");
+  }
+  await assert.rejects(excludeCampaignParticipant(scope, 7, sellerId, async () =>
+    json({ campaignId, campaignRevision: 8, sellerPartyId: sellerId, status: "excluded" })),
+    (error: unknown) => error instanceof CampaignCustomerApiError && error.code === "admin.invalid-response");
 });

@@ -8,6 +8,7 @@ import { readCampaignParticipationSummary, type CampaignParticipationRequest, ty
 import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import type { PreviewCampaign } from "./preview-model-campaign.ts";
 import type { Messages } from "./preview-funding-labels.ts";
+import { OperationalParticipationRoster } from "./operational-participation-roster.tsx";
 
 type Registry = ReturnType<typeof useRegistryLocale>;
 type Outcome = { kind: "ready"; summary: CampaignParticipationSummary } | { kind: "error" };
@@ -21,7 +22,7 @@ type Load = {
 
 /** Monitoring for a persisted platform campaign; never substitute current draft scope for frozen recipients. */
 export function OperationalParticipationMonitor({ campaign, messages, registry, fmt }: {
-  campaign: PreviewCampaign;
+  campaign: Pick<PreviewCampaign, "id" | "version">;
   messages: Messages;
   registry: Registry;
   fmt: Intl.NumberFormat;
@@ -30,6 +31,7 @@ export function OperationalParticipationMonitor({ campaign, messages, registry, 
   const request = runtime.kind === "operational" ? runtime.request : null;
   const [refresh, setRefresh] = useState(0);
   const [loaded, setLoaded] = useState<Load | null>(null);
+  const [opened, setOpened] = useState<{ request: CampaignParticipationRequest; campaignId: string; version: number; revision: number } | null>(null);
   const { id: campaignId, version } = campaign;
 
   useEffect(() => {
@@ -50,6 +52,13 @@ export function OperationalParticipationMonitor({ campaign, messages, registry, 
     && loaded.version === version && loaded.refresh === refresh ? loaded.outcome : null;
   const unavailable = !request || current?.kind === "error";
   const summary = current?.kind === "ready" ? current.summary : null;
+  const roster = opened && opened.request === request && opened.campaignId === campaignId && opened.version === version
+    && (!summary || summary.confirmedRevision === opened.revision) && !unavailable ? opened : null;
+  useEffect(() => {
+    setOpened(previous => previous && (previous.request !== request || previous.campaignId !== campaignId
+      || previous.version !== version || current?.kind === "error"
+      || (summary && summary.confirmedRevision !== previous.revision)) ? null : previous);
+  }, [request, campaignId, version, current?.kind, summary?.confirmedRevision]);
   const reload = () => setRefresh(value => value + 1);
   const totals = summary ? [
     [summary.accepted, messages.participationTotalsAccepted],
@@ -78,10 +87,10 @@ export function OperationalParticipationMonitor({ campaign, messages, registry, 
             <p className="text-xs font-bold text-foreground tabular-nums" data-testid="participation-eligible-count">
               {promotionPreviewText(messages.participationConfirmedRecipients, { count: fmt.format(summary.totalRecipients) })}
             </p>
-            <Button type="button" tone="secondary" className="min-h-8 px-2 text-xs" disabled>{messages.participationViewSellers}</Button>
+            <Button type="button" tone="secondary" className="min-h-8 px-2 text-xs" disabled={!request}
+              data-testid="participation-view-sellers" onClick={() => { if (request && summary.confirmedRevision !== null) setOpened({ request, campaignId, version, revision: summary.confirmedRevision }); }}>
+              {messages.participationViewSellers}</Button>
           </div>
-          {/* Current item-scope roster is not the frozen recipient roster and has no authoritative response states. */}
-          <p className="text-xs text-muted">{messages.participationConfirmedRosterUnavailable}</p>
           {deadline && <p className="text-xs text-muted">{messages.participationDeadline}: <span className="font-medium text-foreground">{deadline}</span></p>}
           <div className="space-y-1" data-testid="participation-monitoring">
             <p className="text-xs font-bold text-foreground">{messages.participationMonitoringTitle}</p>
@@ -94,5 +103,9 @@ export function OperationalParticipationMonitor({ campaign, messages, registry, 
           {promotionPreviewText(messages.participationTotalsSupersededHistory, { count: fmt.format(summary.superseded) })}
         </p>}
       </>}
+    {roster ? <OperationalParticipationRoster key={campaignId + ":" + version + ":" + roster.revision}
+      request={roster.request} campaignId={campaignId} revision={roster.revision} messages={messages}
+      registry={registry} fmt={fmt} canMutate={summary?.confirmedRevision === roster.revision}
+      onClose={() => setOpened(null)} onChanged={reload} /> : null}
   </div>;
 }
