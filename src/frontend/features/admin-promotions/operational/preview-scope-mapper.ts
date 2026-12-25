@@ -232,7 +232,8 @@ class DynamicScopeMapper {
   readonly issues: ScopeMappingIssue[] = [];
   count = 0;
   maxDepth = 0;
-  constructor(private readonly currency: string) {}
+  private readonly currency: string;
+  constructor(currency: string) { this.currency = currency; }
 
   node(input: SelectorNode, depth: number): CampaignConditionReplacementNode | null {
     if (depth > 8) { this.issues.push({ code: "scope.depth-exceeded" }); return null; }

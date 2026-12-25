@@ -48,7 +48,7 @@ function matchedResponse(fingerprint: string): Response {
     status: "valid", issueCodes: [], fingerprint, totalCount: 1, page: 1, pageSize: 20,
     rows: [{
       offerId, productId, productTitle: "Product", variantLabel: null, sellerId,
-      sellerName: "Seller", sellerSku: null, amount: 50000, currency: "IRR",
+      sellerName: "Seller", sellerSku: null, amount: 50000, amountExact: "50000", currency: "IRR",
     }],
   }), { status: 200 });
 }
@@ -217,7 +217,7 @@ test("R1/F02: seller lane hook and scoped-price reads stay on seller-owned route
     assert.ok(seen.every(path => path === "/v1/seller/promotion-item-scopes/resolve"), seen.join(","));
 
     const before = seen.length;
-    const rows = await readScopedPriceRows(scope, "IRR", "fa-IR", null, { request, lane: "seller" });
+    const rows = await readScopedPriceRows(scope, "IRR", "fa-IR", null, { request, lane: "seller", decimalPlaces: 0 });
     assert.equal(rows.length, 1);
     assert.equal(rows[0]?.sellerId, sellerId);
     assert.deepEqual(seen.slice(before), [
@@ -242,7 +242,7 @@ test("R1: admin scoped-price reads forward the captured request instead of using
     return path.endsWith("/matched") ? matchedResponse("admin-fp") : resolveResponse("admin-fp", 1);
   };
   try {
-    const rows = await readScopedPriceRows(scope, "IRR", "fa-IR", null, { request, lane: "admin" });
+    const rows = await readScopedPriceRows(scope, "IRR", "fa-IR", null, { request, lane: "admin", decimalPlaces: 0 });
     assert.equal(rows.length, 1);
     assert.deepEqual(seen, [
       "/v1/admin/promotion-item-scopes/resolve",

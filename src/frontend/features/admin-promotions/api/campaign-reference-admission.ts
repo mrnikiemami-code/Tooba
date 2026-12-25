@@ -165,6 +165,6 @@ export async function enrichBundleComponentNames(
     });
   } catch {
     // Non-authoritative optional label resolution must never invent a display label or modify Catalog selection.
-    return rows.map(row => ({ ...row, label: row.id }));
+    return [...rows];
   }
 }

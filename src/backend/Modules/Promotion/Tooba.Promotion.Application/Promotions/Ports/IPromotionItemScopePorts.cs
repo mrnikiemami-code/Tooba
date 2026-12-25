@@ -150,12 +150,12 @@ public interface IPromotionItemScopeResolver
     /// <summary>Derives recipients from a large stored boolean tree without materializing its members.</summary>
     Task<IReadOnlyList<Guid>> ListEligibleSellersFromStoredDynamicAsync(Guid? ownerSellerId, string currency,
         PromotionStoredScopeSelector selector, IPromotionStoredScopeProbe probe, CancellationToken token) =>
-        throw new NotSupportedException("Stored dynamic scope requires the owning resolver.");
+        throw new NotSupportedException("promotion.item_scope.resolver_required");
 
     /// <summary>Validate exact stored dynamic shape and owner market before accepting typed price terms.</summary>
     Task RequireStoredSalePriceScopeAsync(string? market, string currency, PromotionStoredScopeSelector selector,
         IPromotionStoredScopeProbe probe, CancellationToken token) =>
-        throw new NotSupportedException("Stored price scope requires the owning resolver.");
+        throw new NotSupportedException("promotion.item_scope.price_resolver_required");
 
     /// <summary>Current seller-specific relevance of a bounded authored member page, not frozen consent or availability.</summary>
     Task<IReadOnlyList<Guid>?> ReadSellerRelevantScopeMembersAsync(Guid sellerId, string? market, string currency,

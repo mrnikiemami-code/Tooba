@@ -50,10 +50,10 @@ public sealed partial class CampaignCustomerAccessTests
         await using var app = builder.Build();
         CommercialCampaignEndpoints.Map(app);
         var routes = ((IEndpointRouteBuilder)app).DataSources.SelectMany(x => x.Endpoints).OfType<RouteEndpoint>().ToArray();
-        Assert.Equal(21, routes.Length);
-        Assert.Equal(8, routes.Count(r =>
+        Assert.Equal(23, routes.Length);
+        Assert.Equal(9, routes.Count(r =>
             r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == CampaignCustomerRouteOwner.Platform));
-        Assert.Equal(8, routes.Count(r =>
+        Assert.Equal(9, routes.Count(r =>
             r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == CampaignCustomerRouteOwner.AdminSeller));
         Assert.Equal(5, routes.Count(r =>
             r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == CampaignCustomerRouteOwner.Seller));
