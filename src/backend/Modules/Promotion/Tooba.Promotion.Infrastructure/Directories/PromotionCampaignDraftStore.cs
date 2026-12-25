@@ -171,7 +171,7 @@ internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock 
         var total = await query.CountAsync(token);
         var rows = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.CampaignId)
             .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(x => new PromotionCampaignDraft(x.CampaignId, x.SellerPartyId, x.Name, x.EffectiveFrom, x.EffectiveTo, x.Revision))
+            .Select(x => new PromotionCampaignDraft(x.CampaignId, x.SellerPartyId, x.Name, x.EffectiveFrom, x.EffectiveTo, x.Revision, null))
             .ToArrayAsync(token);
         // Page identities are authorized before querying revision metadata. The two bounded
         // set queries avoid loading whole contracts or condition members for list rows.
