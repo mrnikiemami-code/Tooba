@@ -190,6 +190,40 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
         return letter;
     }
 
+    public async Task<SellerParticipationScopePage> ReadScopePageAsync(Guid sellerPartyId, Guid requestId,
+        Guid revisionId, string termsFingerprint, string kind, Guid selectionSetId, long setRevision,
+        int memberCount, int page, CancellationToken token)
+    {
+        if (revisionId == Guid.Empty || selectionSetId == Guid.Empty || setRevision < 1
+            || memberCount is < 1 or > PromotionConditionSelectionSet.MaximumStaticMembers
+            || page is < 1 or > 25000 || string.IsNullOrWhiteSpace(termsFingerprint) || string.IsNullOrWhiteSpace(kind))
+            Invalid();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+        var request = await RequireOwnedRequestAsync(sellerPartyId, requestId, tracked: false, token);
+        // No arbitrary selection access: only the exact revision and fingerprint on this seller's
+        // durable request. Stale historical scope is unavailable instead of using newer members.
+        var terms = await TryGetTermsAsync(request.CampaignId, request.CampaignRevision, token);
+        if (terms is null || terms.RevisionId != revisionId || !IsActiveLifecycle(terms.Lifecycle)
+            || !string.Equals(terms.TermsFingerprint, request.TermsFingerprint, StringComparison.Ordinal)
+            || !string.Equals(terms.TermsFingerprint, termsFingerprint, StringComparison.Ordinal)
+            || terms.ParticipationDeadline != request.ResponseDeadline)
+            throw new ContractOperationException(PromotionErrorCodes.ParticipationTermsUnavailable);
+        var reference = terms.ItemScope.Where(x => x.Kind == kind)
+            .SelectMany(x => x.Selections ?? Array.Empty<CampaignParticipationScopeReference>())
+            .SingleOrDefault(x => x.SelectionSetId == selectionSetId);
+        if (reference is null || reference.SetRevision != setRevision || reference.MemberCount != memberCount)
+            throw new ContractOperationException(PromotionErrorCodes.ParticipationTermsUnavailable);
+        var rows = await db.Set<PromotionConditionMember>().AsNoTracking()
+            .Where(x => x.SelectionSetId == selectionSetId).OrderBy(x => x.ReferenceId)
+            .Skip((page - 1) * MaxPageSize).Take(MaxPageSize).Select(x => x.ReferenceId).ToArrayAsync(token);
+        var expected = Math.Max(0, Math.Min(MaxPageSize, memberCount - (page - 1) * MaxPageSize));
+        if (rows.Length != expected || rows.Contains(Guid.Empty))
+            throw new ContractOperationException(PromotionErrorCodes.ParticipationTermsUnavailable);
+        await tx.CommitAsync(token);
+        return new SellerParticipationScopePage(revisionId, termsFingerprint, kind, selectionSetId, setRevision,
+            memberCount, page, MaxPageSize, rows);
+    }
+
     public async Task<SellerParticipationLetter> RespondAsync(Guid sellerPartyId, Guid requestId, bool accept, CancellationToken token)
     {
         await guard.EnsureCanMutateAsync(token);

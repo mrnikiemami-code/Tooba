@@ -177,8 +177,22 @@ export interface SellerParticipationTermsDocument {
   limits: SellerParticipationLimits | null;
 }
 
+export interface SellerParticipationScopeReference {
+  selectionSetId: string;
+  nodeId: string;
+  setRevision: number;
+  memberCount: number;
+}
+
 export interface SellerParticipationScopeGroup {
   kind: string;
+  ids: string[];
+  selections?: SellerParticipationScopeReference[];
+}
+
+export interface SellerParticipationScopePage {
+  page: number;
+  pageSize: number;
   ids: string[];
 }
 
@@ -426,14 +440,39 @@ function mapConditions(
   return { mode, root: mapConditionNode(readProp(item, "root", "Root")) };
 }
 
+const scopeGuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+  && value !== "00000000-0000-0000-0000-000000000000";
+
 function mapTerms(value: unknown): SellerParticipationTerms | null {
   const item = asRecord(value);
   if (!item) return null;
   const document = asRecord(readProp(item, "document", "Document"));
-  const scope = asRecords(readProp(item, "itemScope", "ItemScope")).map((group) => ({
-    kind: asString(readProp(group, "kind", "Kind")),
-    ids: asStringArray(readProp(group, "ids", "Ids")),
-  }));
+  const scope: SellerParticipationScopeGroup[] = [];
+  for (const group of asRecords(readProp(item, "itemScope", "ItemScope"))) {
+    const kind = asString(readProp(group, "kind", "Kind"));
+    const rawIds = readProp(group, "ids", "Ids");
+    if (Array.isArray(rawIds) && rawIds.length > 20) return null;
+    const ids = asStringArray(rawIds);
+    const rawSelections = readProp(group, "selections", "Selections");
+    if (rawSelections == null) { scope.push({ kind, ids }); continue; }
+    if (!Array.isArray(rawSelections)) return null;
+    const selections: SellerParticipationScopeReference[] = [];
+    for (const raw of rawSelections) {
+      const source = asRecord(raw);
+      if (!source) return null;
+      const selectionSetId = asString(readProp(source, "selectionSetId", "SelectionSetId"));
+      const nodeId = asString(readProp(source, "nodeId", "NodeId"));
+      const setRevision = readProp(source, "setRevision", "SetRevision");
+      const memberCount = readProp(source, "memberCount", "MemberCount");
+      if (!scopeGuid(selectionSetId) || !scopeGuid(nodeId) || typeof setRevision !== "number"
+          || !Number.isSafeInteger(setRevision) || setRevision < 1 || typeof memberCount !== "number"
+          || !Number.isSafeInteger(memberCount) || memberCount < 1 || memberCount > 500000) return null;
+      selections.push({ selectionSetId, nodeId, setRevision, memberCount });
+    }
+    if (new Set(selections.map(x => x.selectionSetId)).size !== selections.length) return null;
+    scope.push({ kind, ids, selections });
+  }
+  if (scope.reduce((sum, group) => sum + group.ids.length, 0) > 20) return null;
   return {
     revisionId: asString(readProp(item, "revisionId", "RevisionId")),
     revisionNumber: asNumber(readProp(item, "revisionNumber", "RevisionNumber")),
@@ -500,11 +539,13 @@ export function mapSellerParticipationLetter(payload: unknown): SellerParticipat
   const row = mapRow(item);
   if (!row) return null;
   const raw = readProp(item, "canRespond", "CanRespond");
+  const rawTerms = readProp(item, "terms", "Terms");
+  const terms = mapTerms(rawTerms);
   return {
     ...row,
     canRespond: raw === true,
-    canAccept: raw === true && readProp(item, "canAccept", "CanAccept") === true,
-    terms: mapTerms(readProp(item, "terms", "Terms")),
+    canAccept: raw === true && readProp(item, "canAccept", "CanAccept") === true && (rawTerms == null || terms !== null),
+    terms,
     termsStale: readProp(item, "termsStale", "TermsStale") === true,
   };
 }
@@ -567,6 +608,34 @@ export async function loadSellerParticipationLetter(
   } catch {
     return { source: "error", letter: null, message: "host-unreachable" };
   }
+}
+
+/** Exact revision-bound scope page; rejects mismatched echoes and incomplete pages. */
+export async function loadSellerParticipationScopePage(sellerPartyId: string, requestId: string,
+  terms: Pick<SellerParticipationTerms, "revisionId" | "termsFingerprint">, kind: string,
+  selection: SellerParticipationScopeReference, page: number): Promise<SellerParticipationScopePage> {
+  if (!scopeGuid(requestId) || !scopeGuid(terms.revisionId) || !scopeGuid(selection.selectionSetId)
+      || !/^[0-9a-f]{64}$/.test(terms.termsFingerprint) || !Number.isSafeInteger(page) || page < 1
+      || page > Math.ceil(selection.memberCount / 20)) throw new Error("invalid-scope-page");
+  const query = new URLSearchParams({ revisionId: terms.revisionId, termsFingerprint: terms.termsFingerprint,
+    kind, selectionSetId: selection.selectionSetId, setRevision: String(selection.setRevision),
+    memberCount: String(selection.memberCount), page: String(page) });
+  const response = await fetch(`/v1/seller/promotion-participation-requests/${encodeURIComponent(requestId)}/scope-members?${query}`, {
+    headers: sellerHeaders(sellerPartyId, currentActor()),
+  });
+  if (!response.ok) throw new Error("scope-page-unavailable");
+  const data = asRecord(await readJson(response));
+  if (!data) throw new Error("invalid-scope-page");
+  const get = (camel: string, pascal: string) => readProp(data, camel, pascal);
+  const raw = get("ids", "Ids");
+  if (get("revisionId", "RevisionId") !== terms.revisionId || get("termsFingerprint", "TermsFingerprint") !== terms.termsFingerprint
+      || get("kind", "Kind") !== kind || get("selectionSetId", "SelectionSetId") !== selection.selectionSetId
+      || get("setRevision", "SetRevision") !== selection.setRevision || get("memberCount", "MemberCount") !== selection.memberCount
+      || get("page", "Page") !== page || get("pageSize", "PageSize") !== 20 || !Array.isArray(raw)
+      || raw.length !== Math.min(20, selection.memberCount - (page - 1) * 20)
+      || raw.some(id => typeof id !== "string" || !scopeGuid(id)) || new Set(raw).size !== raw.length)
+    throw new Error("invalid-scope-page");
+  return { page, pageSize: 20, ids: raw as string[] };
 }
 
 /** پاسخ به درخواست مشارکت (تأیید/رد) فقط توسط گیرندهٔ احرازشده. */

@@ -145,6 +145,59 @@ public sealed class CampaignParticipationStoreTests
     }
 
     [Fact]
+    public async Task Large_letter_uses_selection_identity_and_bounded_pages_with_exact_request_authority()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        var members = Enumerable.Range(1, 41).Select(i => new Guid(i, 0, 0, new byte[8])).ToArray();
+        await SeedScope(db, campaignId, members);
+        var resolver = new ScopeResolver { Sellers = [SellerA] };
+        var contracts = Store(db, new Facts(), resolver);
+        var participation = new CampaignParticipationStore(db, new FixedClock(), new SeqIds(), new AllowGuard(),
+            resolver, contracts);
+        var scope = new PromotionCampaignScope(campaignId, null);
+        var draft = await contracts.SaveDraftAsync(scope, 1, "Consent", EffectiveFrom, EffectiveTo, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1500)), default);
+        await contracts.TransitionAsync(scope, draft.CampaignRevision, draft.RevisionId!.Value, "confirmed", null, null, default);
+        var request = await db.Set<CampaignParticipationRequest>().AsNoTracking().SingleAsync();
+        var letter = await participation.GetLetterAsync(SellerA, request.RequestId, default);
+        Assert.True(letter.CanAccept);
+        var terms = Assert.IsType<CampaignParticipationTerms>(letter.Terms);
+        var group = Assert.Single(terms.ItemScope);
+        Assert.Empty(group.Ids);
+        var reference = Assert.Single(group.Selections!);
+        Assert.Equal(41, reference.MemberCount);
+
+        Task<SellerParticipationScopePage> Read(Guid seller, Guid revision, string fingerprint, string kind,
+            Guid set, long setRevision, int count, int page) => participation.ReadScopePageAsync(seller,
+                request.RequestId, revision, fingerprint, kind, set, setRevision, count, page, default);
+        var actual = new List<Guid>();
+        for (var page = 1; page <= 3; page++)
+        {
+            var result = await Read(SellerA, terms.RevisionId, terms.TermsFingerprint, group.Kind,
+                reference.SelectionSetId, reference.SetRevision, 41, page);
+            Assert.Equal(page == 3 ? 1 : 20, result.Ids.Count);
+            actual.AddRange(result.Ids);
+        }
+        Assert.Equal(members.OrderBy(x => x), actual.OrderBy(x => x));
+        var foreign = await Assert.ThrowsAsync<ContractOperationException>(() => Read(SellerB, terms.RevisionId,
+            terms.TermsFingerprint, group.Kind, reference.SelectionSetId, reference.SetRevision, 41, 1));
+        Assert.Equal(PromotionErrorCodes.ParticipationRequestMissing, foreign.Code);
+        await Assert.ThrowsAsync<ContractOperationException>(() => Read(SellerA, Guid.NewGuid(),
+            terms.TermsFingerprint, group.Kind, reference.SelectionSetId, reference.SetRevision, 41, 1));
+        await Assert.ThrowsAsync<ContractOperationException>(() => Read(SellerA, terms.RevisionId,
+            new string('0', 64), group.Kind, reference.SelectionSetId, reference.SetRevision, 41, 1));
+        await Assert.ThrowsAsync<ContractOperationException>(() => Read(SellerA, terms.RevisionId,
+            terms.TermsFingerprint, "product_id", reference.SelectionSetId, reference.SetRevision, 41, 1));
+        await Assert.ThrowsAsync<ContractOperationException>(() => Read(SellerA, terms.RevisionId,
+            terms.TermsFingerprint, group.Kind, Guid.NewGuid(), reference.SetRevision, 41, 1));
+        await Assert.ThrowsAsync<ContractOperationException>(() => Read(SellerA, terms.RevisionId,
+            terms.TermsFingerprint, group.Kind, reference.SelectionSetId, reference.SetRevision + 1, 41, 1));
+        await Assert.ThrowsAsync<ContractOperationException>(() => Read(SellerA, terms.RevisionId,
+            terms.TermsFingerprint, group.Kind, reference.SelectionSetId, reference.SetRevision, 40, 1));
+    }
+
+    [Fact]
     public async Task Seller_letter_exposes_immutable_terms_and_accept_requires_exact_current_revision()
     {
         await using var db = new PromotionDbContext(Db());
@@ -251,7 +304,9 @@ public sealed class CampaignParticipationStoreTests
         Assert.Equal(CampaignParticipationStatuses.Superseded, letter.Status);
     }
 
-    private static async Task SeedScope(PromotionDbContext db, Guid campaignId, Guid offerId)
+    private static Task SeedScope(PromotionDbContext db, Guid campaignId, Guid offerId) => SeedScope(db, campaignId, [offerId]);
+
+    private static async Task SeedScope(PromotionDbContext db, Guid campaignId, IReadOnlyList<Guid> offerIds)
     {
         var campaign = CommercialCampaign.CreateDraft(campaignId, null, "Consent", EffectiveFrom, EffectiveTo, Now, "IR");
         db.Add(campaign);
@@ -264,11 +319,11 @@ public sealed class CampaignParticipationStoreTests
         db.Add(root);
         var node = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), versionId, root, 0, "offer_id",
             "in", false, Now);
-        node.ApplyMembershipDelta(1, 0);
+        node.ApplyMembershipDelta(offerIds.Count, 0);
         db.Add(node);
         var set = PromotionConditionSelectionSet.Create(Guid.NewGuid(), node, Now);
         db.Add(set);
-        db.Add(PromotionConditionMember.Create(set, offerId));
+        db.AddRange(offerIds.Select(offerId => PromotionConditionMember.Create(set, offerId)));
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
     }

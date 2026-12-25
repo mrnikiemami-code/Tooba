@@ -1,5 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { Button } from "../../../design-system";
+import { loadSellerParticipationScopePage } from "../seller-participation-api";
+
 import type { RegistryLocaleDefinition } from "../../../lib/i18n/registry-locale-model";
 import {
   formatSellerParticipationDate,
@@ -13,6 +17,7 @@ import type {
   SellerParticipationGiftRow,
   SellerParticipationLimits,
   SellerParticipationScopeGroup,
+  SellerParticipationScopeReference,
   SellerParticipationTerms,
   SellerParticipationTier,
   SellerParticipationTierCap,
@@ -20,6 +25,8 @@ import type {
 
 type Props = {
   terms: SellerParticipationTerms;
+  sellerPartyId?: string;
+  requestId?: string;
   locale: Pick<RegistryLocaleDefinition, "culture" | "calendar">;
   m: SellerParticipationMessages;
 };
@@ -381,14 +388,63 @@ function LimitsDetails({ limits, currency, culture, m }: { limits: SellerPartici
   );
 }
 
-function ScopeDetails({ groups, m }: { groups: SellerParticipationScopeGroup[]; m: SellerParticipationMessages }) {
+function ScopeMemberPage({ sellerPartyId, requestId, terms, kind, selection, culture, m }: {
+  sellerPartyId: string; requestId: string; terms: SellerParticipationTerms; kind: string;
+  selection: SellerParticipationScopeReference; culture: string; m: SellerParticipationMessages;
+}) {
+  const [page, setPage] = useState(1);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ page: number; ids: string[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const pages = Math.ceil(selection.memberCount / 20);
+  useEffect(() => {
+    let active = true;
+    setResult(null);
+    setFailed(false);
+    void loadSellerParticipationScopePage(sellerPartyId, requestId, terms, kind, selection, page).then(
+      value => { if (active) setResult(value); },
+      () => { if (active) setFailed(true); },
+    );
+    return () => { active = false; };
+  }, [sellerPartyId, requestId, terms, kind, selection, page, attempt]);
+  return <div className="mt-2 space-y-2" data-testid="seller-participation-scope-page">
+    {failed ? <div role="alert" className="text-sm text-muted">{m.loadFailed}{" "}
+      <Button type="button" tone="secondary" onClick={() => setAttempt(n => n + 1)}>{m.retry}</Button>
+    </div> : result?.page === page
+      ? <p className="break-all font-mono text-xs text-gray-600">{result.ids.join(", ")}</p>
+      : <p role="status" className="text-sm text-muted">{m.sourceLoading}</p>}
+    <div className="flex flex-wrap items-center gap-2">
+      <Button type="button" tone="secondary" disabled={page <= 1} onClick={() => setPage(n => n - 1)}>{m.previous}</Button>
+      <span className="text-xs tabular-nums">{page.toLocaleString(culture)} / {pages.toLocaleString(culture)}</span>
+      <Button type="button" tone="secondary" disabled={page >= pages} onClick={() => setPage(n => n + 1)}>{m.next}</Button>
+    </div>
+  </div>;
+}
+
+function ScopeDetails({ groups, terms, sellerPartyId, requestId, culture, m }: {
+  groups: SellerParticipationScopeGroup[]; terms: SellerParticipationTerms; sellerPartyId?: string;
+  requestId?: string; culture: string; m: SellerParticipationMessages;
+}) {
+  const [selected, setSelected] = useState<string | null>(null);
   if (groups.length === 0) return <p className="text-sm text-muted">—</p>;
   return (
     <ul className="space-y-2">
       {groups.map((group) => (
         <li key={group.kind}>
           <p className="text-sm font-medium">{scopeLabel(group.kind, m)}</p>
-          <p className="mt-0.5 break-all font-mono text-xs text-gray-600">{group.ids.join(", ")}</p>
+          {group.ids.length > 0 ? <p className="mt-0.5 break-all font-mono text-xs text-gray-600">{group.ids.join(", ")}</p> : null}
+          {group.ids.length === 0 && group.selections?.map(selection => (
+            <div key={selection.selectionSetId} className="mt-2">
+              <Button type="button" tone="secondary" disabled={!sellerPartyId || !requestId}
+                onClick={() => setSelected(current => current === selection.selectionSetId ? null : selection.selectionSetId)}>
+                {m.termsConditionMembers}: {selection.memberCount.toLocaleString(culture)}
+              </Button>
+              {selected === selection.selectionSetId && sellerPartyId && requestId ? <ScopeMemberPage
+                key={terms.revisionId + ":" + terms.termsFingerprint + ":" + selection.selectionSetId + ":" + selection.setRevision}
+                sellerPartyId={sellerPartyId} requestId={requestId} terms={terms} kind={group.kind}
+                selection={selection} culture={culture} m={m} /> : null}
+            </div>
+          ))}
         </li>
       ))}
     </ul>
@@ -459,7 +515,7 @@ function ConditionsDetails({ conditions, m }: { conditions: SellerParticipationC
   );
 }
 
-export function ParticipationTermsPanel({ terms, locale, m }: Props) {
+export function ParticipationTermsPanel({ terms, locale, m, sellerPartyId, requestId }: Props) {
   const currency = terms.currency || terms.document.currency;
   const culture = locale.culture;
   return (
@@ -546,7 +602,8 @@ export function ParticipationTermsPanel({ terms, locale, m }: Props) {
       <div className="mt-4">
         <h4 className="text-sm font-semibold text-gray-800">{m.termsItemScope}</h4>
         <div className="mt-2">
-          <ScopeDetails groups={terms.itemScope} m={m} />
+          <ScopeDetails key={terms.revisionId + ":" + terms.termsFingerprint} groups={terms.itemScope} terms={terms}
+            sellerPartyId={sellerPartyId} requestId={requestId} culture={culture} m={m} />
         </div>
       </div>
     </section>

@@ -158,7 +158,7 @@ export default function VendorParticipationLetterPage() {
             </p>
           ) : null}
 
-          {letter.terms ? <ParticipationTermsPanel terms={letter.terms} locale={locale} m={m} /> : null}
+          {letter.terms ? <ParticipationTermsPanel terms={letter.terms} locale={locale} m={m} sellerPartyId={sellerPartyId} requestId={requestId} /> : null}
 
           <div className="mt-6 border-t border-gray-100 pt-4">
             {letter.canRespond && !letter.canAccept ? <p className="mb-3 text-sm text-muted" data-testid="seller-participation-terms-unavailable">{m.termsUnavailable}</p> : null}

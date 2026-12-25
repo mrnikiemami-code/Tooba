@@ -22,7 +22,15 @@ public sealed record CampaignParticipationSummary(
     int Excluded = 0);
 
 /// <summary>One persisted item-scope reference group bound to the frozen contract revision.</summary>
-public sealed record CampaignParticipationScopeGroup(string Kind, IReadOnlyList<Guid> Ids);
+public sealed record CampaignParticipationScopeReference(Guid SelectionSetId, Guid NodeId, long SetRevision, int MemberCount);
+
+/// <summary>Bounded inline preview (only for small scopes), plus exact per-node snapshot identities.</summary>
+public sealed record CampaignParticipationScopeGroup(string Kind, IReadOnlyList<Guid> Ids,
+    IReadOnlyList<CampaignParticipationScopeReference>? Selections = null);
+
+/// <summary>One page of authored scope members of the exact seller-letter revision.</summary>
+public sealed record SellerParticipationScopePage(Guid RevisionId, string TermsFingerprint, string Kind,
+    Guid SelectionSetId, long SetRevision, int MemberCount, int Page, int PageSize, IReadOnlyList<Guid> Ids);
 
 /// <summary>Readable condition tree node exposed to sellers so inclusion/exclusion logic is explicit.</summary>
 public sealed record CampaignParticipationConditionNode(
@@ -80,6 +88,11 @@ public interface ICampaignParticipationStore
 
     /// <summary>One letter for the authenticated seller only; a foreign request id is not-found.</summary>
     Task<SellerParticipationLetter> GetLetterAsync(Guid sellerPartyId, Guid requestId, CancellationToken token);
+
+    /// <summary>Read an exact, bounded authored selection page through the authenticated recipient's letter.</summary>
+    Task<SellerParticipationScopePage> ReadScopePageAsync(Guid sellerPartyId, Guid requestId, Guid revisionId,
+        string termsFingerprint, string kind, Guid selectionSetId, long setRevision, int memberCount, int page,
+        CancellationToken token);
 
     /// <summary>Accept or decline a still-open letter owned by the authenticated seller.</summary>
     Task<SellerParticipationLetter> RespondAsync(Guid sellerPartyId, Guid requestId, bool accept, CancellationToken token);

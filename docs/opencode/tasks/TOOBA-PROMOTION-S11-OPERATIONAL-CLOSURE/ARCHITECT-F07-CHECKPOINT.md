@@ -16,3 +16,13 @@ Base: 787d84a3bc79e55250817010b62c82020131de30. Scope: Promotion only; architect
 5. Do not modify baseline/guards, other modules, worker branch or merge without review. Preserve F01/F02 behavior and request/caching fixes.
 
 Status: source slice only, NOT_RUN; F07 not closed.
+
+## Second checkpoint — bounded seller-letter read
+
+- The existing fingerprint verification is unchanged. For seller-letter/current-terms reads, the persisted selection counts and empty-reference check execute in SQL; selection identity, node, revision and count are returned. Inline IDs are limited to 20 total authored members. Legacy offer intersection is checked in SQL for large read-only scopes. Confirmation recipient derivation still uses the original full scope resolver; no fake scope is passed to it.
+- New seller-authorized CQRS read `GET /v1/seller/promotion-participation-requests/{requestId}/scope-members`: request owner comes from the established authorizer. Exact letter revision ID, fingerprint, kind, copied set identity, set revision and count must match within RepeatableRead. Page size fixed 20, deterministic persisted ID order, exact page length checked. It returns **authored scope terms for the authenticated recipient**, not a live seller inventory/eligibility projection. No arbitrary condition set or stale revision fallback.
+- Seller UI retains existing inline small scopes and lets the recipient explicitly page one large selection at a time. Typed client validates the echoes, size, duplicate/invalid IDs, and rejects oversized inline scopes. Existing shared messages/buttons used.
+- Regression source cases cover 41 members / pages 20+20+1, owner rejection, mismatched revision/fingerprint/kind/set/count, and browser metadata-only shape for declared 500,000 members.
+
+## Acceptance still pending
+NOT_RUN: actual DEV PostgreSQL 500,000 rows; compile/typecheck and focused tests, existing guards and browser interaction. Measure SQL count and memory; verify 500k last page, foreign/stale revision, owner/currency/market/kind/count against the provider, and list paging. The 500k client fixture verifies protocol only, not provider capacity. Confirmation still enumerates full members in the owning service; seller-specific eligibility filtering (as distinct from the authored letter) needs separate review, and F05 historical snapshots remain fail-closed when fingerprint does not verify. No weakening of acceptance or disclosure of another seller's letter; do not mark F07 PASS or merge on the basis of this source checkpoint alone.

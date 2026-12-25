@@ -37,7 +37,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
     // Persisted target-predicate scope bound to a contract revision, plus its canonical member groups
     // and the readable seller-facing condition tree derived from the same frozen conditions.
     private sealed record PersistedScope(
-        PromotionItemScopeSpec Spec,
+        PromotionItemScopeSpec? Spec,
         IReadOnlyList<CampaignParticipationScopeGroup> Groups,
         CampaignParticipationConditionSummary Conditions);
 
@@ -77,11 +77,11 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         var revision = await db.Set<CampaignContractRevision>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CampaignId == campaignId && x.RevisionNumber == revisionNumber,
                 token);
-        if (revision is null) return null;
+        if (revision is null || revision.SellerPartyId != campaign.SellerPartyId) return null;
         try
         {
             var document = await ReadDocumentAsync(revision, token, verifyFingerprint: true);
-            var persisted = await BuildPersistedScopeAsync(campaign, token);
+            var persisted = await BuildPersistedScopeAsync(campaign, token, materializeForRecipients: false);
             var terms = new CampaignParticipationTerms(revision.RevisionId, revision.RevisionNumber,
                 revision.Lifecycle, revision.Currency, revision.Market, revision.EffectiveFrom,
                 revision.EffectiveTo, revision.ParticipationDeadline, revision.TermsFingerprint,
@@ -623,7 +623,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         try
         {
             selling = await scopeResolver.ListAllEligibleSellerIdsAsync(campaign.SellerPartyId,
-                revision.Currency, persisted.Spec, token) ?? Array.Empty<Guid>();
+                revision.Currency, persisted.Spec ?? throw ScopeRejected(), token) ?? Array.Empty<Guid>();
         }
         catch (ContractOperationException)
         {
@@ -645,7 +645,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
     }
 
     private async Task<PersistedScope> BuildPersistedScopeAsync(CommercialCampaign campaign,
-        CancellationToken token)
+        CancellationToken token, bool materializeForRecipients = true)
     {
         var rules = await db.Promotions.AsNoTracking()
             .Where(x => x.CampaignId == campaign.CampaignId && x.RuleSchemaVersion == 1)
@@ -711,10 +711,19 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         if (sets.GroupBy(x => x.NodeId).Any(g => g.Count() != 1)) throw ScopeRejected();
         var setByNode = sets.ToDictionary(x => x.NodeId);
         var setIds = sets.Select(x => x.SelectionSetId).ToArray();
-        var members = setIds.Length == 0
+        var memberQuery = db.Set<PromotionConditionMember>().AsNoTracking()
+            .Where(x => setIds.Contains(x.SelectionSetId));
+        // Letter reads never flatten a large scope. Validate exact persisted counts and invalid
+        // member identities in SQL, independently of the bounded optional inline preview.
+        var actualCounts = await memberQuery.GroupBy(x => x.SelectionSetId)
+            .Select(g => new { SelectionSetId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.SelectionSetId, x => x.Count, token);
+        if (await memberQuery.AnyAsync(x => x.ReferenceId == Guid.Empty, token)) throw ScopeRejected();
+        var includeInline = sets.Sum(x => (long)x.MemberCount) <= 20;
+        var loadIds = materializeForRecipients || includeInline;
+        var members = !loadIds || setIds.Length == 0
             ? Array.Empty<PromotionConditionMember>()
-            : await db.Set<PromotionConditionMember>().AsNoTracking()
-                .Where(x => setIds.Contains(x.SelectionSetId)).ToArrayAsync(token);
+            : await memberQuery.ToArrayAsync(token);
         var membersBySet = members.GroupBy(x => x.SelectionSetId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.Select(x => x.ReferenceId)
                 .OrderBy(x => x.ToString("D"), StringComparer.Ordinal).ToArray());
@@ -726,11 +735,12 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             if (fact is null || op is null) throw ScopeRejected();
             if (!setByNode.TryGetValue(node.NodeId, out var set)
                 || !string.Equals(set.ReferenceKind, fact, StringComparison.Ordinal)
-                || !membersBySet.TryGetValue(set.SelectionSetId, out var ids)
-                || ids.Count == 0 || ids.Contains(Guid.Empty)
-                || set.MemberCount != ids.Count || node.MemberCount != ids.Count
-                || node.IncludeDescendants)
+                || !actualCounts.TryGetValue(set.SelectionSetId, out var count)
+                || count == 0 || set.MemberCount != count || node.MemberCount != count
+                || set.Revision < 1 || node.IncludeDescendants)
                 throw ScopeRejected();
+            var ids = membersBySet.GetValueOrDefault(set.SelectionSetId) ?? Array.Empty<Guid>();
+            if (loadIds && ids.Count != count) throw ScopeRejected();
             if (fact == "offer_id")
             {
                 if (op is not ("in" or "all_of")) throw ScopeRejected();
@@ -739,7 +749,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 or "seller_party_id")
             {
                 if (op is not ("in" or "not_in" or "eq" or "neq")) throw ScopeRejected();
-                if (op is ("eq" or "neq") && ids.Count != 1) throw ScopeRejected();
+                if (op is ("eq" or "neq") && count != 1) throw ScopeRejected();
             }
             else
             {
@@ -757,9 +767,14 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         var groups = new List<CampaignParticipationScopeGroup>();
         foreach (var fact in groupOrder)
         {
-            var ids = leaves.Where(x => x.Leaf.Fact == fact).SelectMany(x => x.Leaf.Ids).Distinct()
-                .OrderBy(x => x.ToString("D"), StringComparer.Ordinal).ToArray();
-            if (ids.Length > 0) groups.Add(new CampaignParticipationScopeGroup(fact, ids));
+            var matching = leaves.Where(x => x.Leaf.Fact == fact).ToArray();
+            if (matching.Length == 0) continue;
+            var ids = includeInline ? matching.SelectMany(x => x.Leaf.Ids).Distinct()
+                .OrderBy(x => x.ToString("D"), StringComparer.Ordinal).ToArray() : Array.Empty<Guid>();
+            var selections = matching.Select(x => setByNode[x.Node.NodeId])
+                .Select(x => new CampaignParticipationScopeReference(x.SelectionSetId, x.NodeId, x.Revision, x.MemberCount))
+                .ToArray();
+            groups.Add(new CampaignParticipationScopeGroup(fact, ids, selections));
         }
 
         // The approved direct selector is a union of direct Offer/Product/Variant membership
@@ -768,6 +783,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             && scopeChildren.All(x => x.NodeKind == "predicate" && x.PredicateFamily == "target"
                 && x.ComparisonOperator == "in" && x.PredicateFact is ("offer_id" or "product_id" or "variant_id")))
         {
+            if (!materializeForRecipients) return new PersistedScope(null, groups, conditions);
             IReadOnlyList<Guid> Ids(string fact) => leaves.Where(x => x.Leaf.Fact == fact)
                 .SelectMany(x => x.Leaf.Ids).Distinct().OrderBy(x => x).ToArray();
             var direct = new PromotionItemScopeDirect(Ids("offer_id"), Ids("product_id"), Ids("variant_id"),
@@ -783,6 +799,13 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             {
                 if (AncestorChain(leaf.Node, byId)
                     .Any(n => n.NodeKind != "group" || n.GroupOperator != "all")) throw ScopeRejected();
+            }
+            if (!materializeForRecipients && !loadIds)
+            {
+                // Legacy offer conditions intersect. Verify nonempty intersection without hydrating rows.
+                if (!await memberQuery.GroupBy(x => x.ReferenceId)
+                    .Where(g => g.Count() == setIds.Length).AnyAsync(token)) throw ScopeRejected();
+                return new PersistedScope(null, groups, conditions);
             }
             var intersected = leaves[0].Leaf.Ids.ToHashSet();
             foreach (var leaf in leaves.Skip(1)) intersected.IntersectWith(leaf.Leaf.Ids);
@@ -871,7 +894,8 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         }
         var selector = Build(scopeRoot.NodeId);
         if (selector is null) throw ScopeRejected();
-        return new PersistedScope(new PromotionItemScopeSpec("dynamic", null, selector), groups, conditions);
+        return new PersistedScope(materializeForRecipients ? new PromotionItemScopeSpec("dynamic", null, selector) : null,
+            groups, conditions);
     }
 
     private static PersistedScope AllItemsScope() => new(

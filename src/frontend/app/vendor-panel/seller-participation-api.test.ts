@@ -119,3 +119,22 @@ test("participation labels localize status and role", () => {
   assert.equal(formatParticipationRole("selling"), "فروشندهٔ کالا");
   assert.equal(formatParticipationRole("gift-supplier"), "تأمین‌کنندهٔ هدیه");
 });
+
+test("F07 large seller letter is metadata only; malformed snapshot identity blocks consent", () => {
+  const selection = {
+    selectionSetId: "10000000-0000-4000-8000-000000000001",
+    nodeId: "10000000-0000-4000-8000-000000000002",
+    setRevision: 9, memberCount: 500000,
+  };
+  const makeLetter = (itemScope: unknown) => mapSellerParticipationLetter({
+    requestId: "r1", canRespond: true, canAccept: true,
+    terms: { revisionId: "rev1", termsFingerprint: "fp", itemScope, document: {} },
+  });
+  const group = { kind: "offer_id", ids: [], selections: [selection] };
+  const letter = makeLetter([group]);
+  assert.deepEqual(letter?.terms?.itemScope, [group]);
+  assert.equal(letter?.canAccept, true);
+  assert.equal(makeLetter([{ ...group, selections: [{ ...selection, setRevision: 0 }] }])?.canAccept, false);
+  assert.equal(makeLetter([{ ...group, selections: [{ ...selection, memberCount: 500001 }] }])?.terms, null);
+  assert.equal(makeLetter([{ ...group, ids: Array(21).fill("id") }])?.terms, null);
+});
