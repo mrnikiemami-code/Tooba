@@ -24,5 +24,6 @@ test("R04-02: independently read exact bundle revisions, row IDs, price and bind
   assert.equal(matchesOperationalBundleReadback(campaign(1, 2), submitted, campaign(1, 2), document([target(1, 1201), target(2)])), false);
   assert.equal(matchesOperationalBundleReadback(campaign(1, 2), submitted, campaign(1, 2), document([target(1), target(2)], null)), false);
   assert.equal(matchesOperationalBundleReadback(campaign(1, 2), submitted, campaign(1, 2), document([target(1)])), false);
+  assert.equal(matchesOperationalBundleReadback(campaign(1, 2), submitted, campaign(1, 2), document([{ ...target(1), targetId: target(2).targetId }, target(2)])), false);
   assert.equal(matchesOperationalBundleReadback(campaign(1, 2), submitted, null, null), false);
 });

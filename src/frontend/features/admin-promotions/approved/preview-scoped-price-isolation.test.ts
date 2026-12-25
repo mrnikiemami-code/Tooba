@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { previewEmptyItemScope, type PreviewItemScope } from "./preview-model-item-scope.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import { PREVIEW_SET_PRICE_BUNDLES } from "./preview-model-set-price.ts";
-import { scopedBundleRows, scopedBundlesSupported, scopedPriceAvailable, scopedPriceMinor, scopedPriceInputMajor, scopedPriceMajorToken, scopedPriceDraftMatches, type ScopedPriceRow } from "./preview-scoped-price-model.ts";
+import { scopedBundleRows, scopedBundleMatrixMatches, scopedBundlesSupported, scopedPriceAvailable, scopedPriceMinor, scopedPriceInputMajor, scopedPriceMajorToken, scopedPriceDraftMatches, type ScopedPriceRow } from "./preview-scoped-price-model.ts";
 
 const sample = PREVIEW_SET_PRICE_BUNDLES[0]!;
 const bundleScope: PreviewItemScope = { ...previewEmptyItemScope(), mode: "direct", bundleIds: [sample.id] };
@@ -74,4 +74,19 @@ test("F06 C: exact real bundle revisions require proof, never sample prices, and
       bundlePrices: [{ bundleId, version: 1, priceMinor: 200, currency: "USD" }, { bundleId, version: 2, priceMinor: 300, currency: "USD" }] } } as unknown as PreviewReward;
   assert.equal(scopedPriceDraftMatches(reward, rows, "new"), true);
   assert.equal(scopedPriceDraftMatches(reward, [rows[0]!, { ...rows[1]!, version: 3 }], "new"), false);
+});
+
+
+test("R04-02: final operational save accepts only a matching exact Items matrix", () => {
+  const bundleId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const scope: PreviewItemScope = { ...previewEmptyItemScope(), mode: "direct",
+    bundleRevisions: [2, 1].map(bundleRevision => ({ bundleId, bundleRevision })) };
+  const matrix = (versions: number[]) => ({ kind: "line-target-price", design: { scopedPriceMode: "items",
+    bundlePrices: versions.map(version => ({ bundleId, version, priceMinor: 400, currency: "USD" })) } }) as unknown as PreviewReward;
+  assert.equal(scopedBundleMatrixMatches(scope, matrix([1, 2])), true);
+  assert.equal(scopedBundleMatrixMatches(scope, matrix([2, 1])), true);
+  assert.equal(scopedBundleMatrixMatches(scope, matrix([1, 3])), false);
+  assert.equal(scopedBundleMatrixMatches(scope, matrix([1, 1])), false);
+  assert.equal(scopedBundleMatrixMatches(scope, matrix([1])), false);
+  assert.equal(scopedBundleMatrixMatches(scope, matrix([])), false);
 });
