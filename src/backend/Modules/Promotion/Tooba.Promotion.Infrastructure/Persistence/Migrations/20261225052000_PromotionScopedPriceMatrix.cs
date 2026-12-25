@@ -10,6 +10,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations;
 [Migration("20261225052000_PromotionScopedPriceMatrix")]
 public sealed class PromotionScopedPriceMatrix : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.AddColumn<string>("set_price_scope_mode", "campaign_benefits",
@@ -20,6 +21,7 @@ public sealed class PromotionScopedPriceMatrix : Migration
             "(set_price_scope_mode IS NULL AND set_price_scope_binding IS NULL) OR (set_price_scope_mode IS NOT NULL AND set_price_scope_mode = 'items' AND set_price_scope_binding IS NOT NULL AND set_price_scope_binding ~ '^[a-f0-9]{64}$' AND form = 'single' AND family IS NOT NULL AND family = 'set_price' AND set_price_variant IS NOT NULL AND set_price_variant = 'unit')", schema: "promotion");
     }
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropCheckConstraint("ck_cb_scoped_price_matrix", "campaign_benefits", schema: "promotion");

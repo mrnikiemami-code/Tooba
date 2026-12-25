@@ -10,6 +10,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations;
 [Migration("20261225054000_PromotionPhysicalBenefitCaps")]
 public sealed class PromotionPhysicalBenefitCaps : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.AddColumn<decimal>("quantity_amount", "campaign_benefit_caps", schema: "promotion",
@@ -21,6 +22,7 @@ public sealed class PromotionPhysicalBenefitCaps : Migration
         migrationBuilder.AddCheckConstraint("ck_benefit_caps_quantity", "campaign_benefit_caps", "(unit = 'quantity' AND cap_amount IS NULL AND quantity_precision IS NOT NULL AND quantity_precision BETWEEN 0 AND 6 AND (quantity_amount IS NULL OR (quantity_amount >= 0 AND quantity_amount = trunc(quantity_amount, quantity_precision)))) OR (unit <> 'quantity' AND quantity_amount IS NULL AND quantity_precision IS NULL)", schema: "promotion");
     }
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         // Do not discard authored material. The old unit constraint will refuse any quantity row.

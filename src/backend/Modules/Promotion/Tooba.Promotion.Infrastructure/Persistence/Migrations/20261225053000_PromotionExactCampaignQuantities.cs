@@ -10,6 +10,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations;
 [Migration("20261225053000_PromotionExactCampaignQuantities")]
 public sealed class PromotionExactCampaignQuantities : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.AlterColumn<decimal>(name: "repeat_step", table: "campaign_benefits", schema: "promotion",
@@ -32,6 +33,7 @@ public sealed class PromotionExactCampaignQuantities : Migration
             oldClrType: typeof(decimal), oldType: "numeric(18,4)", oldPrecision: 18, oldScale: 4, oldNullable: false);
     }
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         // Reject lossy rollback rather than silently rounding financial or contract quantities.
