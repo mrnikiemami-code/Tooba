@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
@@ -312,33 +313,68 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
             writer.Add(request);
             await writer.SaveChangesAsync(Ct);
             writer.ChangeTracker.Clear();
-            var timer = Stopwatch.StartNew();
+            var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            using var process = Process.GetCurrentProcess();
+            process.Refresh();
+            var workingSetBefore = process.WorkingSet64;
+            var peakWorkingSetBefore = process.PeakWorkingSet64;
+            var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
+            var managedHeapBefore = GC.GetTotalMemory(forceFullCollection: true);
+
+            f.StartMeasure();
+            f.SetMeasurePhase("summary");
+            var summaryTimer = Stopwatch.StartNew();
             var terms = Assert.IsType<CampaignParticipationTerms>(await contracts.GetParticipationTermsAsync(
                 f.CampaignId, revision.RevisionNumber, Ct));
+            summaryTimer.Stop();
             var group = Assert.Single(terms.ItemScope);
             Assert.Empty(group.Ids);
             var reference = Assert.Single(group.Selections!);
             Assert.Equal(count, reference.MemberCount);
-            output.WriteLine($"F07 real Promotion PostgreSQL summary: {count} members, zero inline IDs, {timer.ElapsedMilliseconds} ms");
 
             var store = new CampaignParticipationStore(writer, new FixedClock(now), new WorkspaceTestIds(),
                 new TestGuard(), new CampaignContractStoreTests.ScopeResolver(), contracts);
             Task<SellerParticipationScopePage> Read(Guid sellerId, long setRevision, int members, int page) =>
                 store.ReadScopePageAsync(sellerId, request.RequestId, revision.RevisionId, revision.TermsFingerprint,
                     group.Kind, reference.SelectionSetId, setRevision, members, page, Ct);
-            timer.Restart();
+            f.SetMeasurePhase("first-page");
+            var pagesTimer = Stopwatch.StartNew();
             var first = await Read(sellerId, reference.SetRevision, count, 1);
+            f.SetMeasurePhase("last-page");
             var last = await Read(sellerId, reference.SetRevision, count, 25000);
             Assert.Equal(20, first.Ids.Count);
             Assert.Equal(20, last.Ids.Count);
             Guid Reference(int n) => Guid.Parse(n.ToString("x").PadLeft(32, '0'));
             Assert.Equal(Enumerable.Range(1, 20).Select(Reference), first.Ids);
             Assert.Equal(Enumerable.Range(count - 19, 20).Select(Reference), last.Ids);
+            f.SetMeasurePhase("negatives");
             var foreign = await Assert.ThrowsAsync<ContractOperationException>(() => Read(Guid.NewGuid(), reference.SetRevision, count, 1));
             Assert.Equal(PromotionErrorCodes.ParticipationRequestMissing, foreign.Code);
             await Assert.ThrowsAsync<ContractOperationException>(() => Read(sellerId, reference.SetRevision + 1, count, 1));
             await Assert.ThrowsAsync<ContractOperationException>(() => Read(sellerId, reference.SetRevision, count - 1, 1));
-            output.WriteLine($"F07 first/last exact 20-row pages and negative checks: {timer.ElapsedMilliseconds} ms");
+            pagesTimer.Stop();
+            var commandMeasure = f.StopMeasure();
+            process.Refresh();
+            var workingSetAfter = process.WorkingSet64;
+            var peakWorkingSetAfter = process.PeakWorkingSet64;
+            var allocatedAfter = GC.GetTotalAllocatedBytes(precise: true);
+            var managedHeapAfter = GC.GetTotalMemory(forceFullCollection: true);
+            var summaryBytes = JsonSerializer.SerializeToUtf8Bytes(terms, jsonOptions).Length;
+            var firstPageBytes = JsonSerializer.SerializeToUtf8Bytes(first, jsonOptions).Length;
+            var lastPageBytes = JsonSerializer.SerializeToUtf8Bytes(last, jsonOptions).Length;
+            var normalizedFirstPageBytes = JsonSerializer.SerializeToUtf8Bytes(first with { Page = 1 }, jsonOptions).Length;
+            var normalizedLastPageBytes = JsonSerializer.SerializeToUtf8Bytes(last with { Page = 1 }, jsonOptions).Length;
+
+            Assert.Equal(0, commandMeasure.UnboundedMemberCommands);
+            Assert.Equal(normalizedFirstPageBytes, normalizedLastPageBytes);
+            var phases = string.Join(";", commandMeasure.ByPhase.OrderBy(x => x.Key).Select(x => $"{x.Key}={x.Value}"));
+            output.WriteLine($"F07 real Promotion PostgreSQL summary: {count} members, zero inline IDs, {summaryTimer.ElapsedMilliseconds} ms; summaryUtf8Bytes={summaryBytes}");
+            output.WriteLine($"F07 first/last exact 20-row pages and negative checks: {pagesTimer.ElapsedMilliseconds} ms; first20Utf8Bytes={firstPageBytes}; last20Utf8Bytes={lastPageBytes}; samePageNumberUtf8Bytes={normalizedFirstPageBytes}; samePageNumberEqual={normalizedFirstPageBytes == normalizedLastPageBytes}; pageSize=20");
+            output.WriteLine($"F07 read-path queries: total={commandMeasure.Total}; memberCommands={commandMeasure.MemberCommands}; unboundedMemberCommands={commandMeasure.UnboundedMemberCommands}; byPhase={phases}");
+            output.WriteLine($"F07 read-path memory: method=GC.GetTotalAllocatedBytes(precise)+Process.WorkingSet64/PeakWorkingSet64+GC.GetTotalMemory(true); elapsedMs={summaryTimer.ElapsedMilliseconds + pagesTimer.ElapsedMilliseconds}; allocatedBytes={allocatedAfter - allocatedBefore}; workingSetBeforeBytes={workingSetBefore}; workingSetAfterBytes={workingSetAfter}; peakWorkingSetBeforeBytes={peakWorkingSetBefore}; peakWorkingSetAfterBytes={peakWorkingSetAfter}; managedHeapBeforeBytes={managedHeapBefore}; managedHeapAfterBytes={managedHeapAfter}; scope=summary+first/last20pages+stale/foreign negatives only; excludes setup/500k insert/rollback");
         }
         finally
         {
@@ -463,15 +499,61 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
     // Counts actual execution of the canonical effective-set SQL, not just logical method calls.
     private sealed class EffectiveReadCounter : DbCommandInterceptor
     {
+        private readonly object gate = new();
         private int count;
+        private bool measuring;
+        private string phase = "idle";
+        private List<(string Phase, bool Member, bool Bounded)> measured = [];
         public int Count => Volatile.Read(ref count);
+
+        public void StartMeasuring()
+        {
+            lock (gate)
+            {
+                measured = [];
+                phase = "read";
+                measuring = true;
+            }
+        }
+
+        public void SetPhase(string value)
+        {
+            lock (gate) phase = value;
+        }
+
+        public (int Total, int MemberCommands, int UnboundedMemberCommands, Dictionary<string, int> ByPhase) StopMeasuring()
+        {
+            lock (gate)
+            {
+                measuring = false;
+                phase = "idle";
+                var snapshot = measured.ToArray();
+                return (snapshot.Length,
+                    snapshot.Count(x => x.Member),
+                    snapshot.Count(x => x.Member && !x.Bounded),
+                    snapshot.GroupBy(x => x.Phase).ToDictionary(g => g.Key, g => g.Count()));
+            }
+        }
 
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
             CancellationToken cancellationToken = default)
         {
-            if (command.CommandText.Contains("SELECT effective.customer_user_id", StringComparison.Ordinal))
+            var text = command.CommandText;
+            if (text.Contains("SELECT effective.customer_user_id", StringComparison.Ordinal))
                 Interlocked.Increment(ref count);
+            lock (gate)
+            {
+                if (measuring)
+                {
+                    var member = text.Contains("promotion_condition_members", StringComparison.OrdinalIgnoreCase);
+                    var bounded = !member
+                        || text.Contains("count(", StringComparison.OrdinalIgnoreCase)
+                        || text.Contains("LIMIT", StringComparison.OrdinalIgnoreCase)
+                        || text.Contains("EXISTS", StringComparison.OrdinalIgnoreCase);
+                    measured.Add((phase, member, bounded));
+                }
+            }
             return new(result);
         }
     }
@@ -482,6 +564,10 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
         private readonly PromotionDbContext db;
         private readonly EffectiveReadCounter effectiveReads;
         public int EffectiveReadCount => effectiveReads.Count;
+        public void StartMeasure() => effectiveReads.StartMeasuring();
+        public void SetMeasurePhase(string phase) => effectiveReads.SetPhase(phase);
+        public (int Total, int MemberCommands, int UnboundedMemberCommands, Dictionary<string, int> ByPhase) StopMeasure() =>
+            effectiveReads.StopMeasuring();
         private readonly FixedClock clock = new(new DateTimeOffset(2026, 12, 6, 0, 0, 0, TimeSpan.Zero));
         public Guid CampaignId { get; } = Guid.NewGuid();
         public Guid Criterion { get; } = Guid.NewGuid();
