@@ -104,6 +104,8 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
             inner.TransitionAsync(scope, expectedRevision, revisionId, nextStatus, reason, actorPartyId, token);
         public Task<CampaignParticipationTerms?> GetParticipationTermsAsync(Guid campaignId, long revisionNumber, CancellationToken token) =>
             inner.GetParticipationTermsAsync(campaignId, revisionNumber, token);
+        public Task<CampaignParticipationTerms?> GetCurrentParticipationTermsAsync(Guid campaignId, long revisionNumber, CancellationToken token) =>
+            inner.GetCurrentParticipationTermsAsync(campaignId, revisionNumber, token);
     }
 
     [CampaignCustomerProviderFact]

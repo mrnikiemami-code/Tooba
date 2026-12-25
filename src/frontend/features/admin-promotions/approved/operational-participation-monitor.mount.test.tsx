@@ -1,5 +1,6 @@
 import "../../order-carrier-execution/install-jsdom-globals.ts";
 import assert from "node:assert/strict";
+import { createElement } from "react";
 import test from "node:test";
 import { click, mount, q, waitFor } from "../../order-carrier-execution/test-dom-harness.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
@@ -17,10 +18,10 @@ const campaign = { id: campaignId, version: revision };
 function Workspace({ request }: { request: CampaignParticipationRequest }) {
   const registry = useRegistryLocale();
   const messages = promotionPreviewMessagesFor(registry.locale.culture);
-  return <PromotionPartnerRuntimeContext.Provider value={{ kind: "operational", request, lane: "admin" }}>
-    <OperationalParticipationMonitor campaign={campaign} messages={messages} registry={registry}
-      fmt={new Intl.NumberFormat(registry.locale.culture)} />
-  </PromotionPartnerRuntimeContext.Provider>;
+  return createElement(PromotionPartnerRuntimeContext.Provider, { value: { kind: "operational", request, lane: "admin" } },
+    createElement(OperationalParticipationMonitor, {
+      campaign, messages, registry, fmt: new Intl.NumberFormat(registry.locale.culture),
+    }));
 }
 
 test("F05: the approved seller dialog excludes only after confirmation and rereads the current revision", async () => {
@@ -52,7 +53,7 @@ test("F05: the approved seller dialog excludes only after confirmation and rerea
       responseDeadline: "2030-01-01T00:00:00Z", totalRecipients: 1, pending: excluded ? 0 : 1,
       accepted: 0, declined: 0, expired: 0, excluded: excluded ? 1 : 0, superseded: 0 });
   };
-  const mounted = await mount(<Workspace request={request} />);
+  const mounted = await mount(createElement(Workspace, { request }));
   try {
     await waitFor(() => !!mounted.container.querySelector('[data-testid="participation-eligible-count"]'));
     await click(q(mounted.container, '[data-testid="participation-view-sellers"]'));

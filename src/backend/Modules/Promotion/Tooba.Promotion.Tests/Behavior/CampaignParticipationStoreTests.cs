@@ -345,7 +345,7 @@ public sealed class CampaignParticipationStoreTests
         var facts = new Facts();
         facts.Offers[Offer] = OfferReference(Offer, SellerC);
         var sellers = Enumerable.Range(1, 25).Select(i => new Guid(i, 0, 0, new byte[8])).ToArray();
-        var resolver = new ScopeResolver { Sellers = sellers };
+        var resolver = new ScopeResolver { Sellers = sellers.ToList() };
         var contracts = Store(db, facts, resolver);
         var scope = new PromotionCampaignScope(campaignId, null);
         var draft = await contracts.SaveDraftAsync(scope, 1, "Roster", EffectiveFrom, EffectiveTo, "IR",

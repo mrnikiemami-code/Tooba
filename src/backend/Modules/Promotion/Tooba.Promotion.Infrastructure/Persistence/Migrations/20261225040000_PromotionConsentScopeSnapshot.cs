@@ -10,6 +10,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations;
 [Migration("20261225040000_PromotionConsentScopeSnapshot")]
 public sealed class PromotionConsentScopeSnapshot : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.CreateTable(
@@ -43,8 +44,19 @@ public sealed class PromotionConsentScopeSnapshot : Migration
                     principalSchema: "promotion", principalTable: "campaign_consent_scope_snapshots",
                     principalColumn: "revision_id", onDelete: ReferentialAction.Restrict);
             });
+        // Reuse the S11 contract-child guard: inserts are allowed only while the revision is draft,
+        // so frozen history is write-once once confirmation commits.
+        migrationBuilder.Sql("""
+            CREATE TRIGGER trg_contract_guard_campaign_consent_scope_snapshots
+                BEFORE INSERT OR UPDATE OR DELETE ON promotion.campaign_consent_scope_snapshots
+                FOR EACH ROW EXECUTE FUNCTION promotion.fn_contract_child_guard();
+            CREATE TRIGGER trg_contract_guard_campaign_consent_scope_members
+                BEFORE INSERT OR UPDATE OR DELETE ON promotion.campaign_consent_scope_members
+                FOR EACH ROW EXECUTE FUNCTION promotion.fn_contract_child_guard();
+            """);
     }
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         // A downgrade must not silently erase confirmed consent history.

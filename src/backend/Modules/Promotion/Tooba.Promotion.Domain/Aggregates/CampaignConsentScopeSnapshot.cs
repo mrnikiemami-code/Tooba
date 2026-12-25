@@ -7,11 +7,20 @@ namespace Tooba.Promotion.Domain.Aggregates;
 public sealed class CampaignConsentScopeSnapshot
 {
     private CampaignConsentScopeSnapshot() { }
+
+    /// <summary>Frozen contract revision identity.</summary>
     public Guid RevisionId { get; private set; }
+
+    /// <summary>Exact terms fingerprint verified at confirmation.</summary>
     public string TermsFingerprint { get; private set; } = "";
+
+    /// <summary>Canonical authored scope material snapshot.</summary>
     public string ScopeMaterial { get; private set; } = "";
+
+    /// <summary>Bounded scope and condition metadata JSON without full member sets.</summary>
     public string MetadataJson { get; private set; } = "";
 
+    /// <summary>Creates the frozen header for a contract revision.</summary>
     public static CampaignConsentScopeSnapshot Create(Guid revisionId, string fingerprint,
         string scopeMaterial, string metadataJson)
     {
@@ -30,10 +39,17 @@ public sealed class CampaignConsentScopeSnapshot
 public sealed class CampaignConsentScopeMember
 {
     private CampaignConsentScopeMember() { }
+
+    /// <summary>Frozen contract revision identity.</summary>
     public Guid RevisionId { get; private set; }
+
+    /// <summary>Original authored selection set identity.</summary>
     public Guid SelectionSetId { get; private set; }
+
+    /// <summary>Copied member reference identity.</summary>
     public Guid ReferenceId { get; private set; }
 
+    /// <summary>Creates an immutable copied membership row.</summary>
     public static CampaignConsentScopeMember Create(Guid revisionId, Guid selectionSetId, Guid referenceId)
     {
         if (revisionId == Guid.Empty || selectionSetId == Guid.Empty || referenceId == Guid.Empty)

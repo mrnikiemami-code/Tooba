@@ -88,7 +88,7 @@ export function OperationalParticipationMonitor({ campaign, messages, registry, 
               {promotionPreviewText(messages.participationConfirmedRecipients, { count: fmt.format(summary.totalRecipients) })}
             </p>
             <Button type="button" tone="secondary" className="min-h-8 px-2 text-xs" disabled={!request}
-              data-testid="participation-view-sellers" onClick={() => { if (request && summary.confirmedRevision !== null) setOpened({ request, campaignId, version, revision: summary.confirmedRevision }); }}>
+              data-testid="participation-view-sellers" onClick={() => { if (summary.confirmedRevision !== null) setOpened({ request, campaignId, version, revision: summary.confirmedRevision }); }}>
               {messages.participationViewSellers}</Button>
           </div>
           {deadline && <p className="text-xs text-muted">{messages.participationDeadline}: <span className="font-medium text-foreground">{deadline}</span></p>}
