@@ -53,7 +53,7 @@ import { useCampaignItemScopeResolutions, buildParticipationRosterQuery, itemSco
 import { previewCombinationRowsValid, previewFixedCombinationAvailability, previewFixedLegacyAggregate, previewSyncCombinationRows } from "./preview-fixed-combination.ts";
 import { previewTierIsV2, previewTierQuantitySupport, previewTierV2Issues } from "./preview-tier-v2.ts";
 import { previewGiftIsV2, previewGiftV2Issues } from "./preview-gift-candidates.ts";
-import { scopedPriceAvailable, scopedPriceTargetCount, scopedBundleIds } from "./preview-scoped-price-model.ts";
+import { scopedPriceAvailable, scopedPriceTargetCount, scopedBundleIds, scopedPriceRestored } from "./preview-scoped-price-model.ts";
 import { scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 import {
   previewParticipationConsequence,
@@ -425,7 +425,7 @@ export function PromotionDesignPreviewScreen({
           }
           if (reward.kind !== "line-target-price" && reward.kind !== "bundle-price") continue;
           if (!scopedPriceAvailable(rule.itemScope, state)) errors.push(`${name}: ${pm.spScopeLimit60}`);
-          else if (reward.kind !== "line-target-price" || reward.design?.scopedPriceScopeKey !== scopedPriceScopeKey(rule.itemScope, draft.currencyCode ?? "", sellerPreviewId ?? null) || (reward.design?.offerPrices?.length ?? 0) + (reward.design?.bundlePrices?.length ?? 0) !== scopedPriceTargetCount(rule.itemScope, state)) errors.push(`${name}: ${pm.spScopeChanged}`);
+          else if (reward.kind !== "line-target-price" || (!scopedPriceRestored(reward) && reward.design?.scopedPriceScopeKey !== scopedPriceScopeKey(rule.itemScope, draft.currencyCode ?? "", sellerPreviewId ?? null)) || (reward.design?.offerPrices?.length ?? 0) + (reward.design?.bundlePrices?.length ?? 0) !== scopedPriceTargetCount(rule.itemScope, state)) errors.push(`${name}: ${pm.spScopeChanged}`);
         }
         if (!state || state.status === "loading") continue;
         if (state.status === "unconfigured") {
@@ -719,7 +719,7 @@ export function PromotionDesignPreviewScreen({
                   condition={draft.condition}
                   currency={draft.currencyCode ?? ""}
                   currencyLabel={currencyLabel}
-                  currencyDecimals={currencyDecimals}
+                  currencyDecimals={currencyDecimals} currencyScaleReady={!operational || (currencyStatus === "ready" && Number.isInteger(currencyReference?.decimalPlaces))}
                   sellerId={ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : draft.ownerSellerId ?? undefined}
                   edition={edition}
                   locale={locale}

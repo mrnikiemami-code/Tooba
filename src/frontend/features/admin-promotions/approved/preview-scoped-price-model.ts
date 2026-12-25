@@ -46,6 +46,33 @@ export function scopedPriceAvailable(scope?: PreviewItemScope | null, state?: It
   return count !== null && count >= 1 && count <= PREVIEW_MAX_PRICE_TARGETS;
 }
 export const scopedPriceKey = (row: Pick<ScopedPriceRow, "kind" | "id">): string => row.kind + ":" + row.id;
+/** Exact major-unit wire/input token to the contract's integer minor units. Never round or infer scale. */
+export function scopedPriceMinor(token: unknown, decimalPlaces: number | undefined): number | null {
+  if (!Number.isInteger(decimalPlaces) || decimalPlaces === undefined || decimalPlaces < 0 || decimalPlaces > 4
+      || typeof token !== "string" || !/^\d{1,29}(?:\.\d{1,28})?$/.test(token)) return null;
+  const [whole, fraction = ""] = token.split(".");
+  if (/[^0]/.test(fraction.slice(decimalPlaces))) return null;
+  const digits = (whole + fraction.slice(0, decimalPlaces).padEnd(decimalPlaces, "0")).replace(/^0+(?=\d)/, "");
+  const minor = Number(digits);
+  return Number.isSafeInteger(minor) && String(minor) === digits ? minor : null;
+}
+/** Exact display token, even where a floating major-unit number cannot preserve all minor digits. */
+export function scopedPriceMajorToken(minor: number, decimalPlaces: number): string {
+  if (!Number.isSafeInteger(minor) || minor < 0 || !Number.isInteger(decimalPlaces) || decimalPlaces < 0 || decimalPlaces > 4) return "";
+  const digits = String(minor).padStart(decimalPlaces + 1, "0");
+  return decimalPlaces === 0 ? digits : digits.slice(0, -decimalPlaces) + "." + digits.slice(-decimalPlaces);
+}
+/** MoneyInput accepts a major-unit number; refuse a number that cannot round-trip its precise minor units. */
+export function scopedPriceInputMajor(minor: number | null, decimalPlaces: number): number | null {
+  if (minor === null) return null;
+  const token = scopedPriceMajorToken(minor, decimalPlaces);
+  const major = Number(token);
+  return token && scopedPriceMinor(String(major), decimalPlaces) === minor ? major : null;
+}
+export function scopedPriceRestored(reward: PreviewReward): boolean {
+  return reward.kind === "line-target-price" && reward.design?.scopedPriceMode === "items"
+    && reward.design.scopedPriceScopeKey === undefined && /^[a-f0-9]{64}$/.test(reward.design.scopedPriceBinding ?? "");
+}
 export function scopedPriceValid(price: number, current: number): boolean {
   return Number.isSafeInteger(price) && price > 0 && Number.isSafeInteger(current) && price < current;
 }
@@ -59,19 +86,20 @@ export function scopedBundleRows(scope: PreviewItemScope | null | undefined, cur
     return { kind: "bundle", id, label: Object.values(bundle.labels)[0] ?? id, detail: "", variant: "", seller: "", currentMinor, currency, sellerId: bundle.sellerPartyId, version: bundle.version };
   });
 }
-export function scopedRewardPriceMap(reward: PreviewReward): Record<string, number> {
+export function scopedRewardPriceMap(reward: PreviewReward, currency?: string): Record<string, number> {
   const result: Record<string, number> = {};
   if (reward.kind === "line-target-price") {
-    for (const row of reward.design?.offerPrices ?? []) result["offer:" + row.offerId] = row.priceMinor;
-    for (const row of reward.design?.bundlePrices ?? []) result["bundle:" + row.bundleId] = row.priceMinor;
+    for (const row of reward.design?.offerPrices ?? []) if (currency === undefined || row.currency === currency) result["offer:" + row.offerId] = row.priceMinor;
+    for (const row of reward.design?.bundlePrices ?? []) if (currency === undefined || row.currency === currency) result["bundle:" + row.bundleId] = row.priceMinor;
   } else if (reward.kind === "bundle-price" && reward.design?.bundleId) {
-    result["bundle:" + reward.design.bundleId] = reward.priceMinor;
+    if (currency === undefined) result["bundle:" + reward.design.bundleId] = reward.priceMinor;
   }
   return result;
 }
 export function scopedPriceDraft(reward: PreviewReward, rows: readonly ScopedPriceRow[], values: Record<string, number>, scopeKey: string): Extract<PreviewReward, { kind: "line-target-price" }> {
   const offers = rows.filter(row => row.kind === "offer").map(row => ({
-    offerId: row.id, label: row.label, currentMinor: row.currentMinor, currency: row.currency, sellerId: row.sellerId,
+    offerId: row.id, targetId: reward.design?.offerPrices?.find(prior => prior.offerId === row.id)?.targetId,
+    label: row.label, currentMinor: row.currentMinor, currency: row.currency, sellerId: row.sellerId,
     priceMinor: values[scopedPriceKey(row)] ?? 0,
   }));
   const bundles = rows.filter(row => row.kind === "bundle").map(row => ({
@@ -81,12 +109,14 @@ export function scopedPriceDraft(reward: PreviewReward, rows: readonly ScopedPri
   return { kind: "line-target-price", id: reward.id, funding: reward.funding, priceMinor: 0,
     target: { kind: "offer", ids: offers.map(row => row.offerId) },
     design: { ...reward.design, bundleId: undefined, offerSelection: null, targetMode: "selected",
-      offerPrices: offers, bundlePrices: bundles, scopedPriceScopeKey: scopeKey, specialPriceQtyCap: reward.design?.specialPriceQtyCap ?? null },
+      offerPrices: offers, bundlePrices: bundles, scopedPriceScopeKey: scopeKey, scopedPriceMode: "items", scopedPriceBinding: undefined,
+      specialPriceQtyCap: reward.design?.specialPriceQtyCap ?? null },
   };
 }
 /** Require exact current membership and a strict reduction for every selected price target. */
 export function scopedPriceDraftMatches(reward: PreviewReward, rows: readonly ScopedPriceRow[], scopeKey: string): boolean {
-  if (reward.kind !== "line-target-price" || reward.design?.scopedPriceScopeKey !== scopeKey || rows.length < 1 || rows.length > PREVIEW_MAX_PRICE_TARGETS) return false;
+  const restored = scopedPriceRestored(reward);
+  if (reward.kind !== "line-target-price" || !reward.design || (!restored && reward.design.scopedPriceScopeKey !== scopeKey) || rows.length < 1 || rows.length > PREVIEW_MAX_PRICE_TARGETS) return false;
   const offers = reward.design.offerPrices ?? [], bundles = reward.design.bundlePrices ?? [];
   const saved = new Map<string, { priceMinor: number; currentMinor?: number; currency?: string; sellerId?: string; version?: number }>();
   for (const row of offers) saved.set("offer:" + row.offerId, row);
@@ -94,7 +124,8 @@ export function scopedPriceDraftMatches(reward: PreviewReward, rows: readonly Sc
   if (saved.size !== rows.length || offers.length + bundles.length !== rows.length) return false;
   return rows.every(row => {
     const value = saved.get(scopedPriceKey(row));
-    return value && value.currentMinor === row.currentMinor && value.currency === row.currency && value.sellerId === row.sellerId
+    return value && (restored && value.currentMinor === undefined || value.currentMinor === row.currentMinor)
+      && value.currency === row.currency && (restored && value.sellerId === undefined || value.sellerId === row.sellerId)
       && value.version === row.version && scopedPriceValid(value.priceMinor, row.currentMinor);
   });
 }

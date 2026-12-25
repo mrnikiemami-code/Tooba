@@ -50,13 +50,14 @@ function PercentField({ id, label, bps, onChange }: { id: string; label: string;
 }
 
 export function PreviewBenefitTypeEditor({
-  type, reward, currency, currencyLabel, currencyDecimals = 0, edition, matchedAvailable, locale, messages, onChange, sellerId, scopeManaged = false, scopeStatusText = "", legacyReadonly = false, itemScope, sellerPreviewId, scopeState, onMoneyInvalidChange,
+  type, reward, currency, currencyLabel, currencyDecimals = 0, currencyScaleReady = false, edition, matchedAvailable, locale, messages, onChange, sellerId, scopeManaged = false, scopeStatusText = "", legacyReadonly = false, itemScope, sellerPreviewId, scopeState, onMoneyInvalidChange,
 }: {
   type: PreviewBenefitUiType;
   reward: PreviewReward;
   currency: string;
   currencyLabel: string;
   currencyDecimals?: number;
+  currencyScaleReady?: boolean;
   sellerId?: string;
   edition: PreviewEdition;
   matchedAvailable: boolean;
@@ -116,7 +117,7 @@ export function PreviewBenefitTypeEditor({
   if (type === "set-price" && (reward.kind === "line-target-price" || reward.kind === "bundle-price")) {
     return (
       <div className="space-y-3" data-testid="benefit-editor-set-price">
-        <PreviewSetPriceFields reward={reward} currency={currency} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} sellerId={sellerId} locale={locale} onInvalidChange={onMoneyInvalidChange} onChange={update}
+        <PreviewSetPriceFields reward={reward} currency={currency} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} currencyScaleReady={currencyScaleReady} sellerId={sellerId} locale={locale} onInvalidChange={onMoneyInvalidChange} onChange={update}
           scopeManaged={scopeManaged} scopeStatusText={scopeStatusText} legacyReadonly={legacyReadonly} itemScope={itemScope} sellerPreviewId={sellerPreviewId} scopeState={scopeState} />
       </div>
     );

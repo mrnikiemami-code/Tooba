@@ -1,7 +1,7 @@
 "use client";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import { itemScopeSpecFor, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
-import { PREVIEW_MAX_PRICE_TARGETS, scopedBundleIds, scopedBundleRows, scopedHasOrdinarySelection, scopedPriceAvailable, type ScopedPriceRow } from "./preview-scoped-price-model.ts";
+import { PREVIEW_MAX_PRICE_TARGETS, scopedBundleIds, scopedBundleRows, scopedHasOrdinarySelection, scopedPriceAvailable, scopedPriceMinor, type ScopedPriceRow } from "./preview-scoped-price-model.ts";
 import { queryItemScopeMatched, resolveItemScope } from "../index.ts";
 import { resolvePreviewSelectionScope } from "../index.ts";
 import type { PromotionReferenceRequest } from "../api/condition-reference-api.ts";
@@ -11,10 +11,11 @@ import type { PromotionPartnerLane } from "./partner-runtime-context.tsx";
 export function scopedPriceScopeKey(scope: PreviewItemScope | undefined, currency: string, sellerId?: string | null): string {
   return JSON.stringify({ scope: itemScopeSpecFor(scope), bundles: scopedBundleIds(scope), currency, sellerId: sellerId ?? null });
 }
-export async function readScopedPriceRows(scope: PreviewItemScope | undefined, currency: string, locale: string, sellerId?: string | null, options: { allowPreviewBundles?: boolean; state?: ItemScopeResolutionState; signal?: AbortSignal; request?: PromotionReferenceRequest | null; lane?: PromotionPartnerLane } = {}): Promise<ScopedPriceRow[]> {
+export async function readScopedPriceRows(scope: PreviewItemScope | undefined, currency: string, locale: string, sellerId?: string | null, options: { allowPreviewBundles?: boolean; decimalPlaces?: number; state?: ItemScopeResolutionState; signal?: AbortSignal; request?: PromotionReferenceRequest | null; lane?: PromotionPartnerLane } = {}): Promise<ScopedPriceRow[]> {
   if (options.request === null || (options.lane === "seller" && !options.request) || !scope || !currency) throw new Error("scope-unavailable");
   // Missing opt-in is operational-safe: reject a mixed or bundle-only selection before any fixture read.
   const bundles = scopedBundleRows(scope, currency, sellerId, options.allowPreviewBundles === true);
+  if (options.allowPreviewBundles !== true && scopedPriceMinor("0", options.decimalPlaces) === null) throw new Error("currency-scale-unavailable");
   if (!scopedHasOrdinarySelection(scope)) {
     if (bundles.length < 1 || bundles.length > PREVIEW_MAX_PRICE_TARGETS) throw new Error("scope-limit");
     return bundles;
@@ -31,10 +32,16 @@ export async function readScopedPriceRows(scope: PreviewItemScope | undefined, c
   if (pages.some(p => p.status !== "valid" || p.totalCount !== result.offerCount || p.fingerprint !== result.fingerprint)) throw new Error("scope-changed");
   const matched = pages.flatMap(p => p.rows);
   if (matched.length !== result.offerCount || new Set(matched.map(row => row.offerId)).size !== matched.length
-      || matched.some(row => !row.offerId || !row.productTitle || !row.sellerId || row.currency !== currency || !Number.isSafeInteger(row.amount) || row.amount <= 0)) throw new Error("scope-changed");
-  return [...matched.map((row): ScopedPriceRow => ({
-    kind: "offer", id: row.offerId, label: row.productTitle, detail: [row.variantLabel, row.sellerName, row.sellerSku].filter(Boolean).join(" · "),
-    variant: row.variantLabel ?? "", seller: row.sellerName || row.sellerSku || row.sellerId,
-    currentMinor: row.amount, currency: row.currency, sellerId: row.sellerId,
-  })), ...bundles];
+      || matched.some(row => !row.offerId || !row.productTitle || !row.sellerId || row.currency !== currency)) throw new Error("scope-changed");
+  return [...matched.map((row): ScopedPriceRow => {
+    const currentMinor = row.amountExact !== undefined ? scopedPriceMinor(row.amountExact, options.decimalPlaces)
+      : options.allowPreviewBundles === true && Number.isSafeInteger(row.amount) ? row.amount : null;
+    if (currentMinor === null || currentMinor <= 0) throw new Error("scope-price-unavailable");
+    const seller = row.sellerName !== row.sellerId ? row.sellerName : "";
+    return {
+      kind: "offer", id: row.offerId, label: row.productTitle, detail: [row.variantLabel, seller, row.sellerSku].filter(Boolean).join(" · "),
+      variant: row.variantLabel ?? "", seller: seller || row.sellerSku || "",
+      currentMinor, currency: row.currency, sellerId: row.sellerId,
+    };
+  }), ...bundles];
 }

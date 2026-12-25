@@ -17,7 +17,8 @@ import type { PreviewMessages } from "./preview-i18n.ts";
 import type { PreviewBenefitUiType } from "./preview-model-benefits-v2.ts";
 import { previewItemScopeIssues, type PreviewItemScope, type PreviewItemScopeIssueCode } from "./preview-model-item-scope.ts";
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
-import { scopedBundlesSupported, scopedPriceAvailable, scopedPriceDraftMatches } from "./preview-scoped-price-model.ts";
+import { scopedBundlesSupported, scopedPriceAvailable, scopedPriceDraftMatches, scopedPriceDraft, scopedPriceRestored, scopedPriceMinor, scopedPriceMajorToken, scopedRewardPriceMap } from "./preview-scoped-price-model.ts";
+import { formatMoneyInput } from "../../../lib/i18n/money-input.ts";
 import { readScopedPriceRows, scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 import {
   PREVIEW_BENEFIT_CATALOG, previewBenefitBlockingDesignIssues, previewBenefitBlockingIssues, previewBenefitUiType, previewNewBenefitDraft,
@@ -84,13 +85,14 @@ const TYPE_DESC_KEYS = {
 const ICONS = { percentage: Percent, fixed: CircleDollarSign, "set-price": Tag, tiered: Layers, "gift-product": Gift, "gift-bundle": Gift, "gift-choice": Gift, shipping: Truck, cashback: Wallet, loyalty: Star } as const;
 
 export function PreviewBenefitsWorkspace({
-  rewards, condition, currency, currencyLabel, currencyDecimals = 0, edition, locale, messages, onChange, onDelete, sellerId, itemScope, onItemScopeChange, scopeState, onEditorInvalidChange,
+  rewards, condition, currency, currencyLabel, currencyDecimals = 0, currencyScaleReady = false, edition, locale, messages, onChange, onDelete, sellerId, itemScope, onItemScopeChange, scopeState, onEditorInvalidChange,
 }: {
   rewards: readonly PreviewReward[];
   condition: PreviewConditionNode;
   currency: string;
   currencyLabel: string;
   currencyDecimals?: number;
+  currencyScaleReady?: boolean;
   sellerId?: string;
   edition: "single-store" | "marketplace-platform" | "marketplace-seller";
   locale: PreviewLocale;
@@ -112,7 +114,8 @@ export function PreviewBenefitsWorkspace({
   const culture = registry.locale.culture;
   const scopeManaged = itemScope !== undefined && onItemScopeChange !== undefined;
   const legacyReadonly = !scopeManaged;
-  const priceAvailable = scopeManaged && scopedPriceAvailable(itemScope, scopeState, !operational);
+  const scaleAvailable = (!operational || currencyScaleReady) && scopedPriceMinor("0", currencyDecimals) !== null;
+  const priceAvailable = scaleAvailable && scopeManaged && scopedPriceAvailable(itemScope, scopeState, !operational);
   const matchedAvailable = previewRuleSelectsItems(condition);
   const [dialog, setDialog] = useState<null | { step: "catalog" } | { step: "edit"; type: PreviewBenefitUiType | "legacy"; draft: PreviewReward; isNew: boolean }>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
@@ -143,9 +146,10 @@ export function PreviewBenefitsWorkspace({
       case "cart-fixed": return `${money(reward.amountMinor)} · ${m[reward.design?.amountBasis === "per-unit" ? "basisPerUnit" : "basisTotal"]}`;
       case "line-target-price": {
         if (scopeManaged) {
-          if (reward.design?.scopedPriceScopeKey) {
+          if (reward.design?.scopedPriceScopeKey || reward.design?.scopedPriceMode === "items") {
             const prices = [...(reward.design.offerPrices ?? []), ...(reward.design.bundlePrices ?? [])].map(row => row.priceMinor);
-            return prices.length ? `${fmt.format(prices.length)} · ${money(Math.min(...prices))}${prices.length > 1 ? " – " + money(Math.max(...prices)) : ""}` : m.dash;
+            const priceLabel = (minor: number) => formatMoneyInput(scopedPriceMajorToken(minor, currencyDecimals), culture) + (currencyLabel ? " " + currencyLabel : "");
+            return scaleAvailable && prices.length ? `${fmt.format(prices.length)} · ${priceLabel(Math.min(...prices))}${prices.length > 1 ? " – " + priceLabel(Math.max(...prices)) : ""}` : m.dash;
           }
           const selection = itemScope?.direct.serverSelection;
           const priceText = reward.priceMinor > 0 ? money(reward.priceMinor) : m.dash;
@@ -362,13 +366,19 @@ export function PreviewBenefitsWorkspace({
       return;
     }
     if (dialog.type === "set-price") {
-      if (!priceAvailable || !draft.design?.scopedPriceScopeKey) { setBlocked(priceAvailable ? m.spSpecialPriceMissing : m.spScopeLimit60); return; }
+      if (!priceAvailable || (!draft.design?.scopedPriceScopeKey && !scopedPriceRestored(draft))) { setBlocked(priceAvailable ? m.spSpecialPriceMissing : m.spScopeLimit60); return; }
       if (!validateDraft(draft)) return;
       setSaving(true);
       try {
-        const rows = await readScopedPriceRows(itemScope, currency, culture, sellerId ?? null, { allowPreviewBundles: !operational, request, lane });
+        const rows = await readScopedPriceRows(itemScope, currency, culture, sellerId ?? null, { allowPreviewBundles: !operational, decimalPlaces: currencyDecimals, request, lane });
         if (!scopedPriceDraftMatches(draft, rows, scopedPriceScopeKey(itemScope, currency, sellerId))) {
           setBlocked(m.spScopeChanged);
+          return;
+        }
+        if (scopedPriceRestored(draft)) {
+          // Explicit dialog save hydrates display facts, but never replaces the persisted prices or binding.
+          const hydrated = scopedPriceDraft(draft, rows, scopedRewardPriceMap(draft, currency), scopedPriceScopeKey(itemScope, currency, sellerId));
+          persistDraft({ ...hydrated, design: { ...hydrated.design, scopedPriceBinding: draft.design?.scopedPriceBinding } });
           return;
         }
       } catch { setBlocked(m.spScopeChanged); return; }
@@ -487,7 +497,7 @@ export function PreviewBenefitsWorkspace({
                     <div data-testid="benefit-editor-legacy"><p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-warning">{m.legacyBenefitNote}</p></div>
                   ) : (
                     <PreviewBenefitTypeEditor type={dialog.type} reward={dialog.draft} currency={currency} currencyLabel={currencyLabel} edition={edition}
-                      matchedAvailable={matchedAvailable} locale={locale} messages={messages} currencyDecimals={currencyDecimals} onChange={patchDraft} onMoneyInvalidChange={setMoneyInvalid} sellerId={sellerId}
+                      matchedAvailable={matchedAvailable} locale={locale} messages={messages} currencyDecimals={currencyDecimals} currencyScaleReady={scaleAvailable} onChange={patchDraft} onMoneyInvalidChange={setMoneyInvalid} sellerId={sellerId}
                       scopeManaged={scopeManaged} legacyReadonly={legacyReadonly}
                       scopeStatusText={scopeManaged ? promotionPreviewText(m.benefitsSetPriceScopeStatus, { count: fmt.format(itemScope?.direct.serverSelection?.memberCount ?? 0) }) : ""}
                       itemScope={itemScope} sellerPreviewId={sellerId ?? null} scopeState={scopeState} />
