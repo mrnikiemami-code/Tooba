@@ -43,23 +43,10 @@ import {
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import { createGiftDesignSampleAdapter } from "./preview-gift-design-samples.ts";
 import { useApprovedCatalog } from "./catalog-context.tsx";
+import { parsePreviewGiftQuantity } from "./preview-numeric-input.ts";
 
 type GiftReward = Extract<PreviewReward, { kind: "gift-line" }>;
 type GiftPickerRow = PreviewGiftCandidate & { id: string };
-
-const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
-const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
-
-function parseLocalizedNumber(text: string): number | null {
-  const normalized = text
-    .replace(/[۰-۹]/g, (digit) => String(PERSIAN_DIGITS.indexOf(digit)))
-    .replace(/[٠-٩]/g, (digit) => String(ARABIC_DIGITS.indexOf(digit)))
-    .replace(/[٫,]/g, ".")
-    .trim();
-  if (!/^\d+(?:\.\d+)?$/.test(normalized)) return null;
-  const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : null;
-}
 
 function precisionOf(item: PreviewGiftItem): number {
   const precision = item.quantityPrecision;
@@ -79,7 +66,7 @@ function GiftQuantityInput({ item, culture, label, testId, raw, onChange, onBlur
       value={raw ?? format.format(item.quantity)}
       onChange={(event) => {
         const text = event.target.value;
-        const value = parseLocalizedNumber(text);
+        const value = parsePreviewGiftQuantity(text, culture);
         const valid = value !== null && previewGiftQuantityIssues({ ...item, quantity: value }).length === 0;
         // Invalid raw text remains visible across pages and makes the draft invalid, rather than retaining a hidden valid quantity.
         onChange(text, valid && value !== null ? value : 0);
@@ -101,7 +88,7 @@ function GiftCountInput({ id, label, value, culture, placeholder, testId, onChan
           const text = event.target.value;
           setRaw(text);
           if (text.trim() === "") { onChange(null); return; }
-          const parsed = parseLocalizedNumber(text);
+          const parsed = parsePreviewGiftQuantity(text, culture);
           if (parsed !== null && Number.isSafeInteger(parsed) && parsed >= 1) onChange(parsed);
         }}
         onBlur={() => setRaw(null)} />

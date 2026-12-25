@@ -39,31 +39,10 @@ import {
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import { createGiftOfferSelectionAdapter, type PreviewGiftOfferCandidate } from "./preview-gift-offer-adapter.ts";
+import { parsePreviewTierInteger, parsePreviewTierPercentageBps } from "./preview-numeric-input.ts";
 
 type TierReward = Extract<PreviewReward, { kind: "quantity-tier" | "spend-tier" }>;
 type GiftPickerRow = PreviewGiftOfferCandidate & { id: string };
-
-const digitsToAscii = (text: string) => text
-  .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
-  .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
-
-function parseInteger(raw: string): number | null | undefined {
-  const normalized = digitsToAscii(raw).trim();
-  if (normalized === "") return null;
-  if (!/^\d+$/.test(normalized)) return undefined;
-  const parsed = Number(normalized);
-  return Number.isSafeInteger(parsed) ? parsed : undefined;
-}
-
-function parsePercent(raw: string): number | null | undefined {
-  const normalized = digitsToAscii(raw).trim().replace(/[٫,]/g, ".");
-  if (normalized === "") return null;
-  if (!/^\d+(?:\.\d{0,2})?$/.test(normalized)) return undefined;
-  const parsed = Number(normalized);
-  if (!Number.isFinite(parsed)) return undefined;
-  const bps = Math.round(parsed * 100);
-  return Number.isSafeInteger(bps) ? bps : undefined;
-}
 
 function newTierId(rewardId: string): string {
   const unique = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -485,7 +464,7 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
                         <Field id={`tier-pct-${tier.id}`} label={m.tierPercentageLabel}>
                           <Input type="text" inputMode="decimal" dir="ltr" className="!text-center tabular-nums" data-testid="tier-percent-input"
                             value={components.percentage?.percentageBps == null ? "" : fmtPercent.format(components.percentage.percentageBps / 100)} placeholder={m.dash}
-                            onChange={(event) => { const bps = parsePercent(event.target.value); if (bps !== undefined) writePercentage(tier.id, bps); }} />
+                            onChange={(event) => { const bps = parsePreviewTierPercentageBps(event.target.value, culture); if (bps !== undefined) writePercentage(tier.id, bps); }} />
                         </Field>
                         <Field id={`tier-fixed-${tier.id}`} label={m.tierFixedLabel}>
                           <MoneyInput value={components.fixed?.amountMinor ?? null} culture={culture} decimalPlaces={currencyDecimals}
@@ -517,7 +496,7 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
                                     <span className="sr-only">{m.tierGiftQuantityLabel}</span>
                                     <Input type="text" inputMode="numeric" dir="ltr" className="!w-20 !min-h-9 !text-center tabular-nums" aria-label={m.tierGiftQuantityLabel} data-testid="tier-gift-qty"
                                       value={gift.giftQty == null ? "" : fmtInt.format(gift.giftQty)} placeholder={m.dash}
-                                      onChange={(event) => { const parsed = parseInteger(event.target.value); if (parsed !== undefined) writeGiftQty(tier.id, offerId, parsed); }} />
+                                      onChange={(event) => { const parsed = parsePreviewTierInteger(event.target.value); if (parsed !== undefined) writeGiftQty(tier.id, offerId, parsed); }} />
                                   </label>
                                   <Button type="button" tone="ghost" className="min-h-9 px-2 text-xs text-danger" data-testid="tier-gift-remove" onClick={() => removeGift(tier.id, offerId)}>{m.tierGiftRemove}</Button>
                                 </div>
