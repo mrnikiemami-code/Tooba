@@ -78,7 +78,7 @@ function mapGiftRows(
     // genuinely new row, so an unrelated edit never renumbers an already-saved gift row.
     const preservedRowId = normalizeGuid(item.rowId);
     const rowId = preservedRowId ?? contractId(benefitId, "gift-row", key);
-    if (!isIntIn(item.quantity, 1, Number.MAX_SAFE_INTEGER)) {
+    if (previewTierQuantityToScaled(item.quantity, item.kind === "bundle" ? 0 : item.quantityPrecision ?? 0) === null || item.quantity >= 1e14) {
       issues.push({ code: "benefit.gift-quantity-invalid", detail: reward.id });
       continue;
     }
@@ -252,7 +252,7 @@ function mapTieredBenefit(
     if (parsed.percentage) {
       const bps = parsed.percentage.percentageBps;
       if (!isIntIn(bps, 1, 10000)) issues.push({ code: "benefit.tier-percentage-invalid", detail: tier.id });
-      const componentId = contractId(tierId, "component", "percentage");
+      const componentId = normalizeGuid(parsed.percentage.componentId) ?? contractId(tierId, "component", "percentage");
       components.push({ componentId, componentKind: "percentage", percentageBps: isIntIn(bps, 1, 10000) ? bps : null, amountMinor: null });
       entries.push({
         key: previewTierBenefitKey(tier.id, parsed.percentage),
@@ -262,7 +262,7 @@ function mapTieredBenefit(
     if (parsed.fixed) {
       const amount = parsed.fixed.amountMinor;
       if (!isIntIn(amount, 1, Number.MAX_SAFE_INTEGER)) issues.push({ code: "benefit.tier-fixed-invalid", detail: tier.id });
-      const componentId = contractId(tierId, "component", "fixed");
+      const componentId = normalizeGuid(parsed.fixed.componentId) ?? contractId(tierId, "component", "fixed");
       components.push({ componentId, componentKind: "fixed", percentageBps: null, amountMinor: isIntIn(amount, 1, Number.MAX_SAFE_INTEGER) ? amount : null });
       entries.push({
         key: previewTierBenefitKey(tier.id, parsed.fixed),
@@ -275,12 +275,22 @@ function mapTieredBenefit(
         issues.push({ code: "benefit.tier-gift-offer-not-guid", detail: `${tier.id}:${gift.giftOfferId ?? ""}` });
         continue;
       }
-      if (!isIntIn(gift.giftQty, 1, Number.MAX_SAFE_INTEGER)) {
+      const bundleId = normalizeGuid(gift.giftBundleId);
+      const bundleRevision = gift.giftBundleRevision ?? null;
+      if ((gift.giftBundleId && !bundleId) || (bundleId ? !isIntIn(bundleRevision, 1, Number.MAX_SAFE_INTEGER) : bundleRevision !== null)) {
+        issues.push({ code: "benefit.tier-gift-bundle-invalid", detail: tier.id });
+        continue;
+      }
+      const precision = bundleId ? 0 : gift.giftQuantityPrecision ?? 0;
+      const scaled = previewTierQuantityToScaled(gift.giftQty, precision);
+      const quantum = gift.giftQuantityStep == null ? null : previewTierQuantityToScaled(gift.giftQuantityStep, precision);
+      if (gift.giftQty === null || scaled === null || gift.giftQty >= 1e14
+          || (gift.giftQuantityStep != null && (quantum === null || scaled % quantum !== 0))) {
         issues.push({ code: "benefit.tier-gift-quantity-invalid", detail: `${tier.id}:${offerId}` });
         continue;
       }
-      const rowId = normalizeGuid(gift.giftRowId) ?? contractId(tierId, "tier-gift", offerId);
-      gifts.push({ rowId, rowKind: "offer", offerId, bundleId: null, bundleRevision: null, quantity: gift.giftQty });
+      const rowId = normalizeGuid(gift.giftRowId) ?? contractId(tierId, "tier-gift", bundleId ? `bundle:${bundleId}@${bundleRevision}` : offerId);
+      gifts.push({ rowId, rowKind: bundleId ? "bundle" : "offer", offerId, bundleId, bundleRevision, quantity: gift.giftQty });
       entries.push({ key: previewTierBenefitKey(tier.id, gift), kind: "gift_row", tierGiftId: rowId, unit: "count" });
     }
     if (components.length === 0 && gifts.length === 0) issues.push({ code: "benefit.tier-empty", detail: tier.id });

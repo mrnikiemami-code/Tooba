@@ -110,6 +110,7 @@ export type PreviewGiftOfferCandidate = PreviewGiftCandidateBase & {
   variantLabel: string;
   /** Trusted Offer unit precision, when authoritative; absent/null means whole units only. */
   quantityPrecision?: number | null;
+  quantityStep?: number | null;
   /** Sale price is intentionally absent; gift-only Offers must not require a sale price. */
 };
 
@@ -148,6 +149,7 @@ export type PreviewGiftItem = {
   sellerName: string;
   quantity: number;
   quantityPrecision?: number | null;
+  quantityStep?: number | null;
   capability: PreviewGiftCapability;
   authorization: PreviewGiftAuthorization;
   provenance?: PreviewGiftProvenance;
@@ -426,6 +428,7 @@ export function previewGiftItemFromCandidate(
       ...base,
       offerId: candidate.offerId,
       quantityPrecision: candidate.quantityPrecision ?? null,
+      quantityStep: candidate.quantityStep ?? null,
     };
   }
   return {
@@ -458,7 +461,7 @@ export function previewGiftCandidateFromItem(
     ...(item.fixtureLabel ? { fixtureLabel: item.fixtureLabel } : {}),
   };
   if (item.kind === "offer") {
-    return { ...base, kind: "offer", offerId: item.offerId ?? "", variantLabel: item.variantLabel ?? "", quantityPrecision: item.quantityPrecision ?? null };
+    return { ...base, kind: "offer", offerId: item.offerId ?? "", variantLabel: item.variantLabel ?? "", quantityPrecision: item.quantityPrecision ?? null, quantityStep: item.quantityStep ?? null };
   }
   return {
     ...base,

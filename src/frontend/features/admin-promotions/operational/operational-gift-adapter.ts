@@ -2,7 +2,7 @@
  * Server-backed adapter for the approved unified gift editor and tiered gift picker.
  * Offer candidates come from the authoritative gift-capable Offer reference contract;
  * Bundle candidates come from versioned Catalog bundle references. Inventory availability
- * is not connected, so every candidate is honestly marked "unknown".
+ * is not connected, so every candidate is honestly marked "unknown". Unit policy is used only when supplied by the owner.
  */
 import {
   loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE,
@@ -34,9 +34,10 @@ function offerCandidateOf(row: PromotionReferenceRow): PreviewGiftOfferCandidate
   if (row.source !== "reference" || !row.offer || !row.price) return null;
   const meta = row.offer;
   if ((meta.status ?? "").toLowerCase() !== "active" || meta.giftCapable !== true) return null;
-  const { amount, currency, sellerId } = row.price;
-  if (amount === null || !Number.isFinite(amount) || amount <= 0) return null;
-  if (!/^[A-Z]{3}$/.test(currency) || !sellerId.trim()) return null;
+  // Gift capability and supplier identity are independent of a current sale price.
+  // The owner-approved reference valuation is validated separately by CampaignContractStore.
+  const { sellerId } = row.price;
+  if (!sellerId.trim()) return null;
   const productTitle = meta.productTitle?.trim() || row.label.trim();
   if (!productTitle) return null;
   return {
@@ -50,6 +51,8 @@ function offerCandidateOf(row: PromotionReferenceRow): PreviewGiftOfferCandidate
     capability: meta.saleCapable === true ? "sale-and-gift" : "gift-only",
     authorization: "authorized",
     availability: "unknown",
+    quantityPrecision: meta.quantityPrecision ?? null,
+    quantityStep: meta.quantityStep ?? null,
   };
 }
 

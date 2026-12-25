@@ -2,7 +2,7 @@
  * F06: every required benefit/limit family round-trips losslessly through the Promotion contract,
  * and the owner-gated shapes (exclusive tier bounds, unavailable mixed bundle price, special-price quantity
  * cap) fail closed with an explicit code instead of being silently dropped. The reverse mapper keeps
- * offer tier gifts and flags bundle tier gifts, never dropping them silently.
+ * distinct Offer and Bundle tier gift identities, never dropping them silently.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -372,7 +372,7 @@ test("F04: tier gift row identity (giftRowId) survives forward and reverse", () 
   assert.equal(giftBenefit.giftRowId, ROW_B);
 });
 
-test("F06: a bundle tier gift in a server contract is flagged fail-closed on reverse (never silently dropped)", () => {
+test("F06: two tier bundles sharing a reference Offer preserve distinct rows and quantities", () => {
   const benefit = emptyContractBenefitBase(REWARD);
   benefit.form = "tiered";
   benefit.family = null;
@@ -381,13 +381,19 @@ test("F06: a bundle tier gift in a server contract is flagged fail-closed on rev
   benefit.receiptMode = null;
   benefit.quantityPrecision = 0;
   benefit.tiers = [{
-    tierId: "tt", basis: "quantity", quantityFrom: 1, quantityTo: 3, spendFromMinor: null, spendToMinor: null,
-    components: [{ componentId: "cc", componentKind: "percentage", percentageBps: 1000, amountMinor: null }],
-    gifts: [{ rowId: "gg", rowKind: "bundle", offerId: OFFER, bundleId: BUNDLE, bundleRevision: 1, quantity: 1 }],
+    tierId: CAMPAIGN, basis: "quantity", quantityFrom: 1, quantityTo: 3, spendFromMinor: null, spendToMinor: null,
+    components: [],
+    gifts: [
+      { rowId: ROW_A, rowKind: "bundle", offerId: OFFER, bundleId: BUNDLE, bundleRevision: 1, quantity: 1 },
+      { rowId: ROW_B, rowKind: "bundle", offerId: OFFER, bundleId: BUNDLE2, bundleRevision: 2, quantity: 3 },
+    ],
     caps: [],
   }];
-  const reversed = fromServerContractSnapshot(snapshotFor(benefit));
-  assert.ok(codes(reversed.issues).includes("tier.bundle-gift-unsupported"), JSON.stringify(reversed.issues));
+  const reversed = fromServerContractSnapshot(snapshotFor(benefit), reverseOptions);
+  assert.deepEqual(reversed.issues, []);
+  const again = forward(reversed.rewards[0]!);
+  assert.deepEqual(again.issues, []);
+  assert.deepEqual(again.benefit?.tiers[0]?.gifts, benefit.tiers[0]?.gifts);
 });
 
 test("F06: unknown benefit material never becomes an editable default", () => {

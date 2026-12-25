@@ -1,3 +1,4 @@
+import { readOfferQuantityPolicy } from "./condition-reference-api.ts";
 /**
  * Seller-lane reference transport for promotion authoring. Every read goes through an
  * authenticated seller route; seller identity and scope stay on the Host and no admin-only
@@ -36,6 +37,7 @@ function offerRow(id: string, fields: {
   productTitle?: string; variantLabel?: string; sellerLabel?: string; sellerSku?: string;
   status?: string; amount: unknown; currency?: string; sellerId: string;
   giftCapable?: boolean; saleCapable?: boolean;
+  quantityPrecision?: number; quantityStep?: number | null;
 }): PromotionReferenceRow {
   const label = offerLabel(fields);
   const meta: PromotionReferenceOfferMeta = {};
@@ -46,6 +48,10 @@ function offerRow(id: string, fields: {
   if (fields.status) meta.status = fields.status;
   if (fields.giftCapable !== undefined) meta.giftCapable = fields.giftCapable;
   if (fields.saleCapable !== undefined) meta.saleCapable = fields.saleCapable;
+  if (fields.quantityPrecision !== undefined) {
+    meta.quantityPrecision = fields.quantityPrecision;
+    meta.quantityStep = fields.quantityStep;
+  }
   const amount = typeof fields.amount === "number" && Number.isFinite(fields.amount) ? fields.amount : null;
   return {
     id, label, source: label ? "reference" : "unavailable",
@@ -96,6 +102,8 @@ async function loadSellerOfferPage(search: string, page: number, purpose: Promot
       sellerId: text(prop(item, "sellerPartyId", "SellerPartyId")) ?? sellerId?.trim() ?? "",
       giftCapable: flag(prop(item, "giftCapable", "GiftCapable")),
       saleCapable: flag(prop(item, "saleCapable", "SaleCapable")),
+      ...readOfferQuantityPolicy(prop(item, "unitQuantityDecimalPlaces", "UnitQuantityDecimalPlaces"),
+        prop(item, "unitQuantityStep", "UnitQuantityStep"), prop(item, "unitRoundingMode", "UnitRoundingMode")),
     });
   });
   if (new Set(rows.map(row => row.id)).size !== rows.length) throw new Error("reference-unavailable");
@@ -126,6 +134,8 @@ async function loadSellerOfferById(ids: readonly string[], request: PromotionRef
       sellerId: text(prop(item, "sellerPartyId", "SellerPartyId")) ?? sellerId?.trim() ?? "",
       giftCapable: flag(prop(item, "giftCapable", "GiftCapable")),
       saleCapable: flag(prop(item, "saleCapable", "SaleCapable")),
+      ...readOfferQuantityPolicy(prop(item, "unitQuantityDecimalPlaces", "UnitQuantityDecimalPlaces"),
+        prop(item, "unitQuantityStep", "UnitQuantityStep"), prop(item, "unitRoundingMode", "UnitRoundingMode")),
     }));
   }
   return { rows, total: rows.length, source: "reference" };

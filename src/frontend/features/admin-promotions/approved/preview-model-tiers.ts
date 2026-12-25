@@ -12,6 +12,12 @@ export type PreviewTierBenefit = {
   giftQty: number | null;
   /** Persisted server tier-gift row identity, preserved verbatim across every round trip when present. */
   giftRowId?: string | null;
+  /** Explicit bundle identity; giftOfferId is the reference Offer, not the bundle identity. */
+  giftBundleId?: string | null;
+  giftBundleRevision?: number | null;
+  giftQuantityPrecision?: number | null;
+  giftQuantityStep?: number | null;
+  componentId?: string | null;
   /** فهرست مجاز انتخاب هدیه؛ فقط برای `gift-choice`. */
   choices?: string[];
   /** تأمین مستقل هر سود درون پله؛ نبودش یعنی تأمین خود reward. */
@@ -171,4 +177,9 @@ export function previewTierForSpend(tiers: readonly PreviewTierRow[], subtotalMi
     .filter((tier) => previewTierContains(tier, "subtotal", subtotalMinor))
     .sort((a, b) => (b.minSubtotalMinor ?? 0) - (a.minSubtotalMinor ?? 0));
   return matches[0] ?? null;
+}
+
+/** Stable semantic identity for tier gift rows, never a reference Offer alone for bundles. */
+export function previewTierGiftKey(gift: Pick<PreviewTierBenefit, "giftOfferId" | "giftBundleId" | "giftBundleRevision">): string {
+  return gift.giftBundleId ? `bundle:${gift.giftBundleId}@${gift.giftBundleRevision ?? ""}` : gift.giftOfferId ?? "";
 }

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
+using Tooba.Catalog.Contracts;
 using Tooba.Localization.Contracts.Ports;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
@@ -24,7 +25,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
     IPromotionUseCaseGuard guard, ICommercialPartnerRegistry partners,
     IOfferGiftEligibilityLookup giftEligibility, IOfferLookupGateway offers,
     IOfferBundleLookup bundles, IPriceLookupGateway prices, IPromotionItemScopeResolver scopeResolver,
-    ILanguageLookup languages, ICurrentEdition? edition = null) : ICampaignContractStore
+    ILanguageLookup languages, ICurrentEdition? edition = null, ICatalogCartQuantityPolicyGateway? giftQuantityPolicies = null) : ICampaignContractStore
 {
     private const string ZeroFingerprint = "0000000000000000000000000000000000000000000000000000000000000000";
 
@@ -617,6 +618,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 foreach (var g in t.Gifts) ValidateBundleReferenceSeller(g, resolvedBundles, offerSuppliers);
         }
 
+        await RequireGiftQuantityPoliciesAsync(document, giftReferenceOffers, token);
         return new ResolvedReferences(eligible, offerSuppliers, resolvedBundles, giftReferenceOffers);
     }
 

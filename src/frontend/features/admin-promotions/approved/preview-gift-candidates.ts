@@ -1,3 +1,4 @@
+import { previewTierQuantityToScaled } from "./preview-tier-v2.ts";
 /* Selection merge, pagination, shared validation, repeat semantics and customer choice. */
 import { previewRepeatMultiplier } from "./preview-model-tiers.ts";
 import {
@@ -196,19 +197,17 @@ function validPrecisionMetadata(precision: number | null | undefined): { ok: tru
   return { ok: true, precision };
 }
 
-export function previewGiftQuantityIssues(item: Pick<PreviewGiftItem, "quantity" | "quantityPrecision" | "kind">): PreviewGiftIssueCode[] {
+export function previewGiftQuantityIssues(item: Pick<PreviewGiftItem, "quantity" | "quantityPrecision" | "quantityStep" | "kind">): PreviewGiftIssueCode[] {
   const issues: PreviewGiftIssueCode[] = [];
   const metadata = validPrecisionMetadata(item.quantityPrecision);
   if (!metadata.ok) return ["gift-quantity-metadata-unsupported"];
   if (typeof item.quantity !== "number" || !Number.isFinite(item.quantity) || item.quantity <= 0) return ["gift-item-quantity-invalid"];
-  if (metadata.precision === 0) {
-    if (!Number.isSafeInteger(item.quantity)) issues.push("gift-item-quantity-invalid");
-    return issues;
-  }
-  const factor = 10 ** metadata.precision;
-  const scaled = item.quantity * factor;
-  if (!Number.isSafeInteger(Math.round(scaled)) || Math.abs(scaled - Math.round(scaled)) > 1e-9 || Math.round(scaled) < 1) {
-    issues.push("gift-item-quantity-invalid");
+  const precision = item.kind === "bundle" ? 0 : metadata.precision;
+  const scaled = previewTierQuantityToScaled(item.quantity, precision);
+  if (scaled === null || item.quantity >= 1e14) return ["gift-item-quantity-invalid"];
+  if (item.kind === "offer" && item.quantityStep != null) {
+    const step = previewTierQuantityToScaled(item.quantityStep, precision);
+    if (step === null || scaled % step !== 0) issues.push("gift-item-quantity-invalid");
   }
   return issues;
 }
@@ -510,7 +509,7 @@ export function previewCustomerGiftChoice(
             bundleRevisionRef: provenance?.bundleRevisionRef ?? current.bundleId + "@" + String(current.bundleRevision),
           },
         }
-      : { quantityPrecision: current.quantityPrecision ?? null }),
+      : { quantityPrecision: current.quantityPrecision ?? null, quantityStep: current.quantityStep ?? null }),
   };
   const evidence = [
     "gift-choice-awarded:quantity=1",

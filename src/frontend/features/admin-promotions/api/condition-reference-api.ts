@@ -13,6 +13,8 @@ export type PromotionReferenceOfferMeta = {
   status?: string;
   giftCapable?: boolean;
   saleCapable?: boolean;
+  quantityPrecision?: number;
+  quantityStep?: number | null;
 };
 export type PromotionReferenceBundleComponent = { offerId: string; quantity: number; sellerPartyId: string };
 export type PromotionReferenceBundleMeta = {
@@ -71,6 +73,14 @@ function mapBundleComponents(raw: unknown): PromotionReferenceBundleComponent[] 
   return components;
 }
 
+/** Owner presentation fields have defaults; only explicit unit-policy provenance admits a precision. */
+export function readOfferQuantityPolicy(places: unknown, step: unknown, rounding: unknown): Pick<PromotionReferenceOfferMeta, "quantityPrecision" | "quantityStep"> {
+  if (typeof rounding !== "string" || !rounding.trim()
+      || typeof places !== "number" || !Number.isSafeInteger(places) || places < 0 || places > 6
+      || (step != null && (typeof step !== "number" || !Number.isFinite(step) || step <= 0))) return {};
+  return { quantityPrecision: places, quantityStep: typeof step === "number" ? step : null };
+}
+
 export function mapPromotionReferencePage(payload: unknown, offer = false): PromotionReferencePage {
   const obj = record(payload);
   if (!Array.isArray(obj.items) || obj.items.length > PROMOTION_REFERENCE_PAGE_SIZE
@@ -114,6 +124,7 @@ export function mapPromotionReferencePage(payload: unknown, offer = false): Prom
     if (status) offerMeta.status = status;
     if (typeof row.giftCapable === "boolean") offerMeta.giftCapable = row.giftCapable;
     if (typeof row.saleCapable === "boolean") offerMeta.saleCapable = row.saleCapable;
+    Object.assign(offerMeta, readOfferQuantityPolicy(row.unitQuantityDecimalPlaces, row.unitQuantityStep, row.unitRoundingMode));
     return {
       id, label: label.trim(), source: label.trim() ? "reference" as const : "unavailable" as const,
       price: { amount, currency, sellerId }, offer: offerMeta,

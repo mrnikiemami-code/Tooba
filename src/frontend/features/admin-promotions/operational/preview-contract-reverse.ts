@@ -26,6 +26,7 @@ export type ContractReverseOptions = {
   ownerSellerId?: string | null;
   offerLabelOf?: (offerId: string) => string;
   variantLabelOf?: (offerId: string) => string | null;
+  offerQuantityPolicyOf?: (offerId: string) => { quantityPrecision?: number; quantityStep?: number | null } | null;
   offerSellerOf?: (offerId: string) => { sellerId: string; sellerName: string } | null;
   bundleLabelOf?: (bundleId: string) => string;
   bundleSellerOf?: (bundleId: string) => { sellerId: string; sellerName: string } | null;
@@ -78,29 +79,33 @@ function reverseMoneyCap(benefit: CampaignContractBenefitInput): number | null {
   return cap ? cap.capAmount : null;
 }
 
-function reverseTierRow(basis: "quantity" | "spend", tier: CampaignContractDocument["benefits"][number]["tiers"][number], issues: ContractMapperIssue[]): PreviewTierRow {
+function reverseTierRow(basis: "quantity" | "spend", tier: CampaignContractDocument["benefits"][number]["tiers"][number], options: ContractReverseOptions, issues: ContractMapperIssue[]): PreviewTierRow {
   const benefits: PreviewTierBenefit[] = [];
   for (const component of tier.components) {
     if (component.componentKind === "percentage" && isIntIn(component.percentageBps, 1, 10000)) {
       benefits.push({
-        kind: "percentage", percentageBps: component.percentageBps ?? 0, amountMinor: null, giftOfferId: null, giftQty: null,
+        kind: "percentage", componentId: component.componentId, percentageBps: component.percentageBps ?? 0, amountMinor: null, giftOfferId: null, giftQty: null,
       });
     } else if (component.componentKind === "fixed" && isIntIn(component.amountMinor, 1, Number.MAX_SAFE_INTEGER)) {
       benefits.push({
-        kind: "fixed", percentageBps: null, amountMinor: component.amountMinor ?? 0, giftOfferId: null, giftQty: null,
+        kind: "fixed", componentId: component.componentId, percentageBps: null, amountMinor: component.amountMinor ?? 0, giftOfferId: null, giftQty: null,
       });
     } else {
       issues.push({ code: "tier.component-unsupported", detail: component.componentId });
     }
   }
   for (const gift of tier.gifts) {
-    if (gift.rowKind === "offer" && gift.offerId) {
+    const item = reverseGiftItem(gift, options);
+    if (item && gift.offerId) {
       benefits.push({
         kind: "gift-pack", percentageBps: null, amountMinor: null, giftOfferId: gift.offerId, giftQty: gift.quantity,
-        giftRowId: gift.rowId,
+        giftRowId: gift.rowId, giftBundleId: item.bundleId, giftBundleRevision: item.bundleRevision,
+        giftQuantityPrecision: item.quantityPrecision, giftQuantityStep: item.quantityStep,
+        giftMeta: { productTitle: item.productTitle, variantLabel: item.variantLabel ?? "",
+          sellerName: item.sellerName, capability: item.capability, authorization: "authorized" },
       });
     } else {
-      issues.push({ code: "tier.bundle-gift-unsupported", detail: gift.rowId });
+      issues.push({ code: "tier.gift-row-unrepresentable", detail: gift.rowId });
     }
   }
   return {
@@ -134,6 +139,7 @@ function reverseGiftItem(
       sellerId: meta?.sellerId ?? "",
       sellerName: meta?.sellerName ?? "",
       quantity: row.quantity,
+      ...options.offerQuantityPolicyOf?.(offerId),
       capability: "gift-only",
       authorization: "authorized",
     };
@@ -229,7 +235,7 @@ function reverseReward(
   const targetAll = { kind: "all" as const };
   if (benefit.form === "tiered") {
     const basis: "quantity" | "spend" = benefit.tierBasis === "spend" ? "spend" : "quantity";
-    const tiers = benefit.tiers.map(tier => reverseTierRow(basis, tier, issues));
+    const tiers = benefit.tiers.map(tier => reverseTierRow(basis, tier, options, issues));
     const mode = benefit.tierMode === "cumulative" ? "marginal" as const : "all-units" as const;
     const design = { tierVersion: 2, quantityPrecision: benefit.quantityPrecision ?? 0 };
     if (basis === "quantity") {
@@ -499,6 +505,7 @@ export function fromServerContractSnapshot(
             }
             const key = previewTierBenefitKey(tier.tierId, {
               kind: "gift-pack", giftOfferId: row.offerId, giftQty: row.quantity,
+              giftBundleId: row.bundleId, giftBundleRevision: row.bundleRevision,
             });
             if (Object.prototype.hasOwnProperty.call(set.benefitCaps, key)) {
               issues.push({ code: "tier.cap-unrepresentable", detail: cap.capId });

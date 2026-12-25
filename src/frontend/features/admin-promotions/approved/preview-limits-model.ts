@@ -8,7 +8,7 @@
 import type { PreviewCampaign, PreviewLimits } from "./preview-model-campaign.ts";
 import type { PreviewFinalLimits } from "./preview-model-final-preview.ts";
 import type { PreviewReward, PreviewRewardKind } from "./preview-model-rewards.ts";
-import { previewTierBenefits } from "./preview-model-tiers.ts";
+import { previewTierBenefits, previewTierGiftKey } from "./preview-model-tiers.ts";
 
 export const PREVIEW_LIMITS_VERSION = 2;
 
@@ -123,9 +123,9 @@ export function previewExistingMoneyCap(reward: PreviewReward): number | null | 
 }
 
 /** شناسهٔ پایدار و یکتای سود درون پله برای اتصال سقف؛ مستقل از مقدار و ترتیب آرایه. */
-export function previewTierBenefitKey(tierId: string, benefit: { kind: string; giftOfferId?: string | null; giftQty?: number | null; percentageBps?: number | null; amountMinor?: number | null }, disambiguate = 0): string {
+export function previewTierBenefitKey(tierId: string, benefit: { kind: string; giftOfferId?: string | null; giftBundleId?: string | null; giftBundleRevision?: number | null; giftQty?: number | null; percentageBps?: number | null; amountMinor?: number | null }, disambiguate = 0): string {
   const base = benefit.kind === "gift-pack" || benefit.kind === "gift-choice"
-    ? `${tierId}:${benefit.kind}:${benefit.giftOfferId ?? ""}`
+    ? `${tierId}:${benefit.kind}:${previewTierGiftKey({ giftOfferId: benefit.giftOfferId ?? null, giftBundleId: benefit.giftBundleId, giftBundleRevision: benefit.giftBundleRevision })}`
     : `${tierId}:${benefit.kind}`;
   return disambiguate > 0 ? `${base}#${disambiguate}` : base;
 }

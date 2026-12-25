@@ -5,7 +5,7 @@
  * percentage/fixed optional and at most one each plus zero or more explicit gift Offers. Legacy tier
  * rewards (no tierVersion 2) keep the historical evaluator unchanged.
  */
-import type { PreviewTierBenefit, PreviewTierRow } from "./preview-model-tiers.ts";
+import { previewTierGiftKey, type PreviewTierBenefit, type PreviewTierRow } from "./preview-model-tiers.ts";
 import { previewApplyRate } from "./preview-model-money.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
@@ -335,11 +335,16 @@ export function previewTierV2Issues(
         if (positiveSafeInt(benefit.amountMinor)) validBenefit = true;
         else issues.add("tier-v2-benefit-invalid");
       } else if (benefit.kind === "gift-pack") {
-        const offerId = (benefit.giftOfferId ?? "").trim();
-        if (!offerId || !positiveSafeInt(benefit.giftQty)) issues.add("tier-v2-gift-invalid");
-        else if (giftIds.has(offerId)) issues.add("tier-v2-gift-invalid");
+        const key = previewTierGiftKey(benefit);
+        const precision = benefit.giftBundleId ? 0 : benefit.giftQuantityPrecision ?? 0;
+        const quantity = previewTierQuantityToScaled(benefit.giftQty, precision);
+        const step = benefit.giftQuantityStep == null ? null : previewTierQuantityToScaled(benefit.giftQuantityStep, precision);
+        if (!benefit.giftOfferId || !key || quantity === null
+            || (benefit.giftQuantityStep != null && (step === null || quantity % step !== 0))
+            || (benefit.giftBundleId && !positiveSafeInt(benefit.giftBundleRevision))) issues.add("tier-v2-gift-invalid");
+        else if (giftIds.has(key)) issues.add("tier-v2-gift-invalid");
         else {
-          giftIds.add(offerId);
+          giftIds.add(key);
           const authorization = benefit.giftMeta?.authorization;
           if (authorization === "authorized" && giftContractAvailable) validBenefit = true;
           else issues.add("tier-v2-gift-pending");
@@ -349,7 +354,7 @@ export function previewTierV2Issues(
         if (benefit.giftOfferId && benefit.giftQty && benefit.giftQty > 0) issues.add("tier-v2-gift-pending");
       }
     }
-    if (percentageCount > 1 || fixedCount > 1) issues.add("tier-v2-benefit-invalid");
+    if (percentageCount > 1 || fixedCount > 1 || giftIds.size > 20) issues.add("tier-v2-benefit-invalid");
     if (!validBenefit) issues.add("tier-v2-benefit-empty");
   }
   for (let i = 0; i < reward.tiers.length; i += 1) {
