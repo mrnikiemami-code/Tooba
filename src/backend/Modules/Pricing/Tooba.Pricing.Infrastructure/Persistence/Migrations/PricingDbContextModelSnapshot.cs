@@ -23,71 +23,6 @@ namespace Tooba.Pricing.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Tooba.Pricing.Domain.Aggregates.PriceChangeFact", b =>
-                {
-                    b.Property<Guid>("FactId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("fact_id");
-
-                    b.Property<Guid?>("ActorUserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("actor_user_id");
-
-                    b.Property<string>("Currency")
-                        .IsRequired()
-                        .HasMaxLength(3)
-                        .HasColumnType("character varying(3)")
-                        .HasColumnName("currency");
-
-                    b.Property<bool>("Retired")
-                        .HasColumnType("boolean")
-                        .HasColumnName("retired");
-
-                    b.Property<decimal>("NewAmount")
-                        .HasPrecision(19, 4)
-                        .HasColumnType("numeric(19,4)")
-                        .HasColumnName("new_amount");
-
-                    b.Property<DateTimeOffset>("OccurredAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("occurred_at");
-
-                    b.Property<Guid>("OfferId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("offer_id");
-
-                    b.Property<decimal?>("OldAmount")
-                        .HasPrecision(19, 4)
-                        .HasColumnType("numeric(19,4)")
-                        .HasColumnName("old_amount");
-
-                    b.Property<Guid>("OperationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("operation_id");
-
-                    b.Property<Guid>("PriceId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("price_id");
-
-                    b.Property<string>("Revision")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("revision");
-
-                    b.HasKey("FactId")
-                        .HasName("pk_offer_price_changes");
-
-                    b.HasIndex("OperationId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_offer_price_changes_operation_id");
-
-                    b.HasIndex("OfferId", "OccurredAt")
-                        .HasDatabaseName("ix_offer_price_changes_offer_id_occurred_at");
-
-                    b.ToTable("offer_price_changes", "pricing");
-                });
-
             modelBuilder.Entity("Tooba.Persistence.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -172,184 +107,89 @@ namespace Tooba.Pricing.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Tooba.Pricing.Domain.Aggregates.AuthoredBundlePrice", b =>
                 {
-                    b.Property<Guid>("PriceId").HasColumnType("uuid").HasColumnName("price_id");
-                    b.Property<Guid>("ActorUserId").HasColumnType("uuid").HasColumnName("actor_user_id");
-                    b.Property<decimal>("Amount").HasPrecision(19, 4).HasColumnType("numeric(19,4)").HasColumnName("amount");
-                    b.Property<Guid>("BundleId").HasColumnType("uuid").HasColumnName("bundle_id");
-                    b.Property<long>("BundleRevision").HasColumnType("bigint").HasColumnName("bundle_revision");
-                    b.Property<string>("Channel").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("channel");
-                    b.Property<string>("CompositionFingerprint").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("composition_fingerprint");
-                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
-                    b.Property<string>("Currency").IsRequired().HasMaxLength(3).HasColumnType("character varying(3)").HasColumnName("currency");
-                    b.Property<int>("CurrencyScale").HasColumnType("integer").HasColumnName("currency_scale");
-                    b.Property<string>("Market").IsRequired().HasMaxLength(16).HasColumnType("character varying(16)").HasColumnName("market");
-                    b.Property<DateTimeOffset?>("RetiredAt").HasColumnType("timestamp with time zone").HasColumnName("retired_at");
-                    b.Property<Guid?>("RetiredBy").HasColumnType("uuid").HasColumnName("retired_by");
-                    b.Property<Guid>("SellerPartyId").HasColumnType("uuid").HasColumnName("seller_party_id");
-                    b.Property<DateTimeOffset>("ValidFrom").HasColumnType("timestamp with time zone").HasColumnName("valid_from");
-                    b.Property<DateTimeOffset?>("ValidTo").HasColumnType("timestamp with time zone").HasColumnName("valid_to");
+                    b.Property<Guid>("PriceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("price_id");
 
-                    b.HasKey("PriceId").HasName("pk_bundle_prices");
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("BundleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bundle_id");
+
+                    b.Property<long>("BundleRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bundle_revision");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("channel");
+
+                    b.Property<string>("CompositionFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("composition_fingerprint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<int>("CurrencyScale")
+                        .HasColumnType("integer")
+                        .HasColumnName("currency_scale");
+
+                    b.Property<string>("Market")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("market");
+
+                    b.Property<DateTimeOffset?>("RetiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retired_at");
+
+                    b.Property<Guid?>("RetiredBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("retired_by");
+
+                    b.Property<Guid>("SellerPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seller_party_id");
+
+                    b.Property<DateTimeOffset>("ValidFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateTimeOffset?>("ValidTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_to");
+
+                    b.HasKey("PriceId")
+                        .HasName("pk_bundle_prices");
+
                     b.HasIndex("BundleId", "BundleRevision", "SellerPartyId", "Market", "Channel", "Currency", "ValidFrom")
                         .HasDatabaseName("ix_bundle_prices_exact_scope");
+
                     b.ToTable("bundle_prices", "pricing", t =>
-                        t.HasCheckConstraint("ck_bundle_prices_shape", "bundle_revision >= 1 AND price_id <> '00000000-0000-0000-0000-000000000000'::uuid AND bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid AND seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid AND actor_user_id <> '00000000-0000-0000-0000-000000000000'::uuid AND amount >= 0 AND currency_scale BETWEEN 0 AND 4 AND trunc(amount, currency_scale) = amount AND composition_fingerprint ~ '^[0-9a-f]{64}
-                {
-                    b.Property<Guid>("PriceId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("price_id");
-
-                    b.Property<decimal>("Amount")
-                        .HasPrecision(19, 4)
-                        .HasColumnType("numeric(19,4)")
-                        .HasColumnName("amount");
-
-                    b.Property<string>("Channel")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("channel");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("Currency")
-                        .IsRequired()
-                        .HasMaxLength(3)
-                        .HasColumnType("character varying(3)")
-                        .HasColumnName("currency");
-
-                    b.Property<string>("Market")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("market");
-
-                    b.Property<Guid>("OfferId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("offer_id");
-
-                    b.Property<string>("QualifierKey")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("qualifier_key");
-
-                    b.Property<string>("QualifierKind")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("qualifier_kind");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("status");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<DateTimeOffset>("ValidFrom")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("valid_from");
-
-                    b.Property<DateTimeOffset?>("ValidTo")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("valid_to");
-
-                    b.HasKey("PriceId")
-                        .HasName("pk_prices");
-
-                    b.HasIndex("OfferId", "Market", "Channel", "Currency", "QualifierKind", "ValidFrom")
-                        .HasDatabaseName("ix_prices_offer_id_market_channel_currency_qualifier_kind_vali");
-
-                    b.ToTable("prices", "pricing");
-                });
-#pragma warning restore 612, 618
-        }
-    }
-}
- AND currency ~ '^[A-Z]{3}
-                {
-                    b.Property<Guid>("PriceId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("price_id");
-
-                    b.Property<decimal>("Amount")
-                        .HasPrecision(19, 4)
-                        .HasColumnType("numeric(19,4)")
-                        .HasColumnName("amount");
-
-                    b.Property<string>("Channel")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("channel");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("Currency")
-                        .IsRequired()
-                        .HasMaxLength(3)
-                        .HasColumnType("character varying(3)")
-                        .HasColumnName("currency");
-
-                    b.Property<string>("Market")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("market");
-
-                    b.Property<Guid>("OfferId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("offer_id");
-
-                    b.Property<string>("QualifierKey")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("qualifier_key");
-
-                    b.Property<string>("QualifierKind")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("qualifier_kind");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("status");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<DateTimeOffset>("ValidFrom")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("valid_from");
-
-                    b.Property<DateTimeOffset?>("ValidTo")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("valid_to");
-
-                    b.HasKey("PriceId")
-                        .HasName("pk_prices");
-
-                    b.HasIndex("OfferId", "Market", "Channel", "Currency", "QualifierKind", "ValidFrom")
-                        .HasDatabaseName("ix_prices_offer_id_market_channel_currency_qualifier_kind_vali");
-
-                    b.ToTable("prices", "pricing");
-                });
-#pragma warning restore 612, 618
-        }
-    }
-}
- AND (valid_to IS NULL OR valid_to > valid_from) AND ((retired_at IS NULL AND retired_by IS NULL) OR (retired_at IS NOT NULL AND retired_by IS NOT NULL))"));
+                        {
+                            t.HasCheckConstraint("ck_bundle_prices_shape", "bundle_revision >= 1 AND price_id <> '00000000-0000-0000-0000-000000000000'::uuid AND bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid AND seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid AND actor_user_id <> '00000000-0000-0000-0000-000000000000'::uuid AND amount >= 0 AND currency_scale BETWEEN 0 AND 4 AND trunc(amount, currency_scale) = amount AND composition_fingerprint ~ '^[0-9a-f]{64}$' AND currency ~ '^[A-Z]{3}$' AND (valid_to IS NULL OR valid_to > valid_from) AND ((retired_at IS NULL AND retired_by IS NULL) OR (retired_at IS NOT NULL AND retired_by IS NOT NULL))");
+                        });
                 });
 
             modelBuilder.Entity("Tooba.Pricing.Domain.Aggregates.AuthoredPrice", b =>
@@ -418,6 +258,12 @@ namespace Tooba.Pricing.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("valid_to");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("PriceId")
                         .HasName("pk_prices");
 
@@ -425,6 +271,71 @@ namespace Tooba.Pricing.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_prices_offer_id_market_channel_currency_qualifier_kind_vali");
 
                     b.ToTable("prices", "pricing");
+                });
+
+            modelBuilder.Entity("Tooba.Pricing.Domain.Aggregates.PriceChangeFact", b =>
+                {
+                    b.Property<Guid>("FactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fact_id");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal>("NewAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("new_amount");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("offer_id");
+
+                    b.Property<decimal?>("OldAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("old_amount");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<Guid>("PriceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("price_id");
+
+                    b.Property<bool>("Retired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("retired");
+
+                    b.Property<string>("Revision")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("revision");
+
+                    b.HasKey("FactId")
+                        .HasName("pk_offer_price_changes");
+
+                    b.HasIndex("OperationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_offer_price_changes_operation_id");
+
+                    b.HasIndex("OfferId", "OccurredAt")
+                        .HasDatabaseName("ix_offer_price_changes_offer_id_occurred_at");
+
+                    b.ToTable("offer_price_changes", "pricing");
                 });
 #pragma warning restore 612, 618
         }

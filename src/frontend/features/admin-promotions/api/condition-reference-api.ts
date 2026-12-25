@@ -79,7 +79,7 @@ export function mapPromotionReferencePage(payload: unknown, offer = false, exact
   if (!Array.isArray(obj.items) || obj.items.length > PROMOTION_REFERENCE_PAGE_SIZE
       || typeof obj.totalCount !== "number" || !Number.isSafeInteger(obj.totalCount)
       || obj.totalCount < obj.items.length) throw new Error("reference-unavailable");
-  const rows = obj.items.map(raw => {
+  const rows: PromotionReferenceRow[] = obj.items.map(raw => {
     const row = record(raw), id = offer ? row.offerId : row.id;
     const label = offer
       ? [row.productTitle, row.variantLabel, row.sellerDisplayName, row.sellerSku]

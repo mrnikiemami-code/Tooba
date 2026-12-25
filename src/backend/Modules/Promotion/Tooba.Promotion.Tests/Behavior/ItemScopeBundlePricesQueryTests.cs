@@ -15,8 +15,8 @@ public sealed class ItemScopeBundlePricesQueryTests
         var validator = new GetItemScopeBundlePricesQueryValidator();
         var bundle = Guid.NewGuid();
         var request = new PromotionBundlePriceReadRequest(Guid.NewGuid(), "USD", [new(bundle, 1), new(bundle, 2)]);
-        Assert.True(validator.Validate(new(request)).IsValid);
-        Assert.True(validator.Validate(new(request with { OwnerSellerId = null })).IsValid);
+        Assert.True(validator.Validate(new GetItemScopeBundlePricesQuery(request)).IsValid);
+        Assert.True(validator.Validate(new GetItemScopeBundlePricesQuery(request with { OwnerSellerId = null })).IsValid);
         foreach (var invalid in new[]
         {
             request with { OwnerSellerId = Guid.Empty }, request with { Currency = "usd" },
@@ -26,7 +26,7 @@ public sealed class ItemScopeBundlePricesQueryTests
             request with { BundleRevisions = Enumerable.Range(1, 61).Select(i => new ScopedBundleKey(bundle, i)).ToArray() }
         })
         {
-            var result = validator.Validate(new(invalid));
+            var result = validator.Validate(new GetItemScopeBundlePricesQuery(invalid));
             Assert.False(result.IsValid);
             Assert.Contains(result.Errors, e => e.ErrorCode == PromotionErrorCodes.BenefitSelectionInvalid);
         }

@@ -1259,6 +1259,8 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_ccr_deadline", "participation_deadline IS NULL OR participation_deadline < effective_from");
 
+                            t.HasCheckConstraint("ck_ccr_description", "description IS NULL OR char_length(description) <= 2000");
+
                             t.HasCheckConstraint("ck_ccr_fingerprint", "terms_fingerprint ~ '^[0-9a-f]{64}$'");
 
                             t.HasCheckConstraint("ck_ccr_lifecycle", "lifecycle IN ('draft','confirmed','published','active','expired','withdrawn','superseded')");
@@ -1270,6 +1272,8 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_ccr_number", "revision_number >= 1");
 
                             t.HasCheckConstraint("ck_ccr_owner", "seller_party_id IS NULL OR seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_ccr_profile", "localized_names_json IS NULL OR jsonb_typeof(localized_names_json) = 'object'");
 
                             t.HasCheckConstraint("ck_ccr_timestamps", "updated_at >= created_at");
 
