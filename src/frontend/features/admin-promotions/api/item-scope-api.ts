@@ -62,6 +62,8 @@ export type ItemScopeMatchedRow = {
   sellerName: string;
   sellerSku: string | null;
   amount: number;
+  /** Exact Pricing-owner major-unit decimal; required for operational money conversion. */
+  amountExact?: string;
   currency: string;
 };
 export type ItemScopeMatchedResult = {
@@ -200,6 +202,7 @@ function readMatched(value: unknown): ItemScopeMatchedResult {
         sellerName: String(row.sellerName ?? ""),
         sellerSku: row.sellerSku == null ? null : String(row.sellerSku),
         amount: typeof row.amount === "number" && Number.isFinite(row.amount) ? row.amount : 0,
+        amountExact: typeof row.amountExact === "string" ? row.amountExact : undefined,
         currency: String(row.currency ?? ""),
       };
     }),

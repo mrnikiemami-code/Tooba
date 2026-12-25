@@ -59,6 +59,7 @@ export function emptyContractBenefitBase(benefitId = crypto.randomUUID()): Campa
     benefitId, form: "single", family: "percentage_off", tierBasis: null, tierMode: null,
     quantityPrecision: null, receiptMode: "once", repeatStep: null, repeatCap: null,
     percentageBps: null, amountMinor: null, fixedMode: null, setPriceVariant: null,
+    setPriceScopeMode: null, setPriceScopeBinding: null,
     bundleId: null, bundleRevision: null, bundleCompositionMode: null,
     chooseNCount: null, bundlePriceMinor: null, chooseCount: null, shippingDiscountKind: null,
     shippingMethodScope: null, shippingPercentageBps: null, shippingAmountMinor: null,

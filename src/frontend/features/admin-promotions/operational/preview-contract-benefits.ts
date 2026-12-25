@@ -403,19 +403,31 @@ export function mapBenefit(
       break;
     }
     case "line-target-price": {
-      if (reward.target.kind !== "all" || (reward.target.excludeIds ?? []).length > 0) {
+      const matrix = design?.scopedPriceMode === "items";
+      const prices = design?.offerPrices ?? [];
+      const matrixIds = reward.target.kind === "offer" ? reward.target.ids.map(normalizeGuid) : [];
+      const exactMatrixIds = matrixIds.length === prices.length && new Set(matrixIds).size === matrixIds.length
+        && matrixIds.every(id => id !== null && prices.some(row => normalizeGuid(row.offerId) === id));
+      if ((matrix ? !exactMatrixIds : reward.target.kind !== "all") || (reward.target.excludeIds ?? []).length > 0) {
         issues.push({ code: "benefit.target-selector-unsupported", detail: reward.id });
       }
       base.family = "set_price";
       base.setPriceVariant = "unit";
       base.receiptMode = "once";
-      if ((design?.scopedPriceScopeKey ?? "") !== "" || (design?.bundlePrices?.length ?? 0) > 0) {
+      if ((!matrix && ((design?.scopedPriceScopeKey ?? "") !== "" || design?.scopedPriceBinding !== undefined))
+          || (design?.bundlePrices?.length ?? 0) > 0) {
         issues.push({ code: "benefit.scoped-prices-unsupported", detail: reward.id });
+      }
+      if (matrix) {
+        if (reward.priceMinor !== 0 || design?.offerSelection || (design?.scopedPriceBinding !== undefined && !/^[a-f0-9]{64}$/.test(design.scopedPriceBinding))) {
+          issues.push({ code: "benefit.scoped-prices-unsupported", detail: reward.id });
+        }
+        base.setPriceScopeMode = "items";
+        base.setPriceScopeBinding = design?.scopedPriceBinding ?? null;
       }
       if (design?.specialPriceQtyCap !== null && design?.specialPriceQtyCap !== undefined) {
         issues.push({ code: "benefit.special-price-qty-cap-unsupported", detail: reward.id });
       }
-      const prices = design?.offerPrices ?? [];
       if (prices.length === 0) {
         issues.push({
           code: design?.offerSelection ? "benefit.set-price-selection-unresolved" : "benefit.set-price-targets-empty",
@@ -440,12 +452,18 @@ export function mapBenefit(
           issues.push({ code: "benefit.set-price-amount-invalid", detail: offerId });
           continue;
         }
-        const rowCurrency = (row.currency ?? currency).trim().toUpperCase();
+        const rowCurrency = (row.currency ?? (matrix ? "" : currency)).trim().toUpperCase();
         if (rowCurrency !== currency) {
           issues.push({ code: "benefit.set-price-currency-mismatch", detail: offerId });
           continue;
         }
-        targets.push({ targetId: ids.setPriceTargetId(offerId), offerId, specialPriceMinor: row.priceMinor, currency });
+        const targetId = row.targetId === undefined ? ids.setPriceTargetId(offerId) : normalizeGuid(row.targetId);
+        if (!targetId || targets.some(t => t.targetId === targetId)
+            || matrix && row.currentMinor !== undefined && !(isIntIn(row.currentMinor, 1, Number.MAX_SAFE_INTEGER) && row.priceMinor < row.currentMinor)) {
+          issues.push({ code: "benefit.set-price-amount-invalid", detail: offerId });
+          continue;
+        }
+        targets.push({ targetId, offerId, specialPriceMinor: row.priceMinor, currency });
       }
       base.setPriceTargets = targets;
       break;

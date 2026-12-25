@@ -165,6 +165,14 @@ function reverseGiftItem(
 
 /** Guard fields that the approved editor would otherwise default or discard on save. */
 function representableBenefit(b: CampaignContractBenefitInput): boolean {
+  if (b.setPriceScopeMode != null || b.setPriceScopeBinding != null) {
+    if (b.setPriceScopeMode !== "items" || typeof b.setPriceScopeBinding !== "string"
+        || !/^[a-f0-9]{64}$/.test(b.setPriceScopeBinding) || b.form !== "single" || b.family !== "set_price"
+        || b.setPriceVariant !== "unit" || b.setPriceTargets.length < 1 || b.setPriceTargets.length > 60
+        || b.setPriceTargets.some(t => !normalizeGuid(t.targetId))
+        || new Set(b.setPriceTargets.map(t => normalizeGuid(t.targetId))).size !== b.setPriceTargets.length
+        || new Set(b.setPriceTargets.map(t => normalizeGuid(t.offerId))).size !== b.setPriceTargets.length) return false;
+  }
   const positive = (value: unknown) => isIntIn(value, 1, Number.MAX_SAFE_INTEGER);
   const bps = (value: unknown) => isIntIn(value, 1, 10000);
   const noRepeat = b.repeatStep === null && b.repeatCap === null;
@@ -279,12 +287,15 @@ function reverseReward(
         };
       }
       const targets = benefit.setPriceTargets;
+      const matrix = benefit.setPriceScopeMode === "items";
       return {
         kind: "line-target-price", id, funding,
-        priceMinor: targets[0]?.specialPriceMinor ?? 0,
-        target: targetAll,
+        priceMinor: matrix ? 0 : targets[0]?.specialPriceMinor ?? 0,
+        target: matrix ? { kind: "offer", ids: targets.map(t => t.offerId) } : targetAll,
         design: {
+          ...(matrix ? { scopedPriceMode: "items" as const, scopedPriceBinding: benefit.setPriceScopeBinding! } : {}),
           offerPrices: targets.map(target => ({
+            targetId: target.targetId,
             offerId: target.offerId,
             priceMinor: target.specialPriceMinor,
             currency: target.currency,
@@ -401,6 +412,10 @@ export function fromServerContractSnapshot(
 
   const rewards: PreviewReward[] = [];
   for (const benefit of document?.benefits ?? []) {
+    if (benefit.setPriceScopeMode === "items" && benefit.setPriceTargets.some(t => t.currency !== currency)) {
+      issues.push({ code: "benefit.material-unrepresentable", detail: benefit.benefitId });
+      continue;
+    }
     const reward = reverseReward(benefit, splitOf(benefit.benefitId), options, issues);
     if (reward) rewards.push(reward);
   }

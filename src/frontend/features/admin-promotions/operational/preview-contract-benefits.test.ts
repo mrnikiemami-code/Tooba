@@ -1,6 +1,6 @@
 /**
  * F06: every required benefit/limit family round-trips losslessly through the Promotion contract,
- * and the owner-gated shapes (exclusive tier bounds, scoped special price, special-price quantity
+ * and the owner-gated shapes (exclusive tier bounds, unavailable mixed bundle price, special-price quantity
  * cap) fail closed with an explicit code instead of being silently dropped. The reverse mapper keeps
  * offer tier gifts and flags bundle tier gifts, never dropping them silently.
  */
@@ -203,12 +203,36 @@ test("F06: exclusive tier bounds fail closed with explicit codes (no silent drop
   assert.ok(found.includes("benefit.tier-upper-bound-exclusive-unsupported"), JSON.stringify(found));
 });
 
-test("F06: scoped special price fails closed with an explicit code (owner-gated, not dropped)", () => {
+test("F06: an ambiguous legacy UI scope key without explicit matrix mode fails closed", () => {
   const { issues } = forward({
     kind: "line-target-price", id: REWARD, funding, priceMinor: 5000, target: { kind: "all" },
     design: { scopedPriceScopeKey: "scope-x", offerPrices: [{ offerId: OFFER, priceMinor: 5000, currency: CURRENCY }] },
   } as unknown as PreviewReward);
   assert.ok(codes(issues).includes("benefit.scoped-prices-unsupported"), JSON.stringify(codes(issues)));
+});
+
+test("F06: matrix prices and target IDs survive reopen with no global price or browser binding", () => {
+  const sent = forward({
+    kind: "line-target-price", id: REWARD, funding, priceMinor: 0, target: { kind: "offer", ids: [OFFER, OFFER2] },
+    design: { scopedPriceMode: "items", scopedPriceScopeKey: "ephemeral",
+      offerPrices: [{ targetId: ROW_A, offerId: OFFER, priceMinor: 5000, currency: CURRENCY },
+        { targetId: ROW_B, offerId: OFFER2, priceMinor: 7000, currency: CURRENCY }] },
+  } as unknown as PreviewReward);
+  assert.deepEqual(sent.issues, []);
+  assert.equal(sent.benefit?.setPriceScopeMode, "items");
+  assert.equal(sent.benefit?.setPriceScopeBinding, null);
+  const binding = "a".repeat(64);
+  const restored = fromServerContractSnapshot(snapshotFor({ ...sent.benefit!, setPriceScopeBinding: binding }));
+  const reward = restored.rewards[0] as Extract<PreviewReward, { kind: "line-target-price" }>;
+  assert.equal(reward.priceMinor, 0);
+  assert.equal(reward.design?.scopedPriceScopeKey, undefined);
+  assert.equal(reward.design?.scopedPriceBinding, binding);
+  const next = forward(reward);
+  assert.deepEqual(next.issues, []);
+  assert.deepEqual(next.benefit?.setPriceTargets, sent.benefit?.setPriceTargets);
+  assert.equal(next.benefit?.setPriceScopeBinding, binding);
+  const mixed = forward({ ...reward, design: { ...reward.design, bundlePrices: [{ bundleId: BUNDLE }] } } as unknown as PreviewReward);
+  assert.ok(codes(mixed.issues).includes("benefit.scoped-prices-unsupported"));
 });
 
 test("F06: special-price quantity cap fails closed with an explicit code (owner-gated, not dropped)", () => {

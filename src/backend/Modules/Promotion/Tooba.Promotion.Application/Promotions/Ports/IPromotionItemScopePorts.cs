@@ -49,7 +49,11 @@ public sealed record PromotionItemScopeMatchedRequest(
 
 public sealed record PromotionItemScopeMatchedRow(
     Guid OfferId, Guid ProductId, string ProductTitle, string? VariantLabel,
-    Guid SellerId, string SellerName, string? SellerSku, decimal Amount, string Currency);
+    Guid SellerId, string SellerName, string? SellerSku, decimal Amount, string Currency)
+{
+    /// <summary>Exact major-unit amount for consumers that must convert to integer minor units without JSON number rounding.</summary>
+    public string AmountExact => Amount.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture);
+}
 
 public sealed record PromotionItemScopeMatchedResult(
     string Status, IReadOnlyList<string> IssueCodes, string Fingerprint,

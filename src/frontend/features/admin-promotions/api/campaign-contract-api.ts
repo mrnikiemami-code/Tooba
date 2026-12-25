@@ -43,6 +43,7 @@ export type CampaignContractBenefitInput = {
   creditPercentageBps: number | null; creditAmountMinor: number | null; creditExpiryKind: string | null;
   creditExpiryDays: number | null; loyaltyVersion: number | null; loyaltyAwardMode: string | null;
   loyaltyFixedPoints: number | null; loyaltyIncrementMinor: number | null; loyaltyPointsPerIncrement: number | null;
+  setPriceScopeMode?: string | null; setPriceScopeBinding?: string | null;
   giftItems: CampaignContractGiftRowInput[]; setPriceTargets: CampaignContractSetPriceTargetInput[];
   combinationItems: CampaignContractCombinationItemInput[]; shippingMethods: string[];
   tiers: CampaignContractTierInput[]; caps: CampaignContractBenefitCapInput[];
@@ -200,6 +201,7 @@ function readBenefit(raw: unknown): CampaignContractBenefitInput {
     repeatStep: nullableNum(b.repeatStep), repeatCap: nullableInt(b.repeatCap),
     percentageBps: nullableInt(b.percentageBps), amountMinor: nullableInt(b.amountMinor),
     fixedMode: nullableString(b.fixedMode), setPriceVariant: nullableString(b.setPriceVariant),
+    setPriceScopeMode: nullableString(b.setPriceScopeMode), setPriceScopeBinding: nullableString(b.setPriceScopeBinding),
     bundleId: nullableGuid(b.bundleId), bundleRevision: nullableInt(b.bundleRevision),
     bundleCompositionMode: nullableString(b.bundleCompositionMode), chooseNCount: nullableInt(b.chooseNCount),
     bundlePriceMinor: nullableInt(b.bundlePriceMinor), chooseCount: nullableInt(b.chooseCount),
