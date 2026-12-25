@@ -132,9 +132,9 @@ export function PromotionDesignPreviewScreen({
   const sellerPreviewId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : draft?.ownerSellerId ?? null;
   const scopeCurrency = draft?.currencyCode || "IRR";
   const currencyDecimals = currencies.find((row) => row.code === scopeCurrency)?.decimalPlaces ?? 0;
-  const listCampaigns: readonly PreviewCampaign[] = controller ? controller.campaigns : campaigns;
+  const listCampaigns = controller ? controller.campaigns : campaigns;
   const emptyResolution = useMemo(() => blankCampaign("campaign-empty", "", "", "custom"), []);
-  const resolutionCampaign = draft ?? listCampaigns[0] ?? PREVIEW_CAMPAIGNS[0] ?? emptyResolution;
+  const resolutionCampaign = draft ?? (controller ? emptyResolution : campaigns[0] ?? PREVIEW_CAMPAIGNS[0] ?? emptyResolution);
   const scopeResolutions = useCampaignItemScopeResolutions(resolutionCampaign, scopeCurrency, registry.locale.culture, sellerPreviewId, scopeRetryToken);
   const activeRuleForResolution = draft && Array.isArray(draft.rules) ? previewActiveRule(draft) : null;
   const activeRuleScopeState = activeRuleForResolution ? scopeResolutions.byRuleId[activeRuleForResolution.id] : undefined;
@@ -175,7 +175,7 @@ export function PromotionDesignPreviewScreen({
       setNotice(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : "operationalOpenError"));
       return;
     }
-    applyOpened(result.campaign, nextMode, result.issues, result.editToken);
+    applyOpened(result.campaign, nextMode === "edit" && result.campaign.status !== "draft" ? "view" : nextMode, result.issues, result.editToken);
     onCampaignOpened?.(result.campaign.id);
   }, [controller, applyOpened, locale, onCampaignOpened]);
 
@@ -276,14 +276,14 @@ export function PromotionDesignPreviewScreen({
   });
 
   const edit = (id: string) => {
-    const row = listCampaigns.find((item) => item.id === id);
-    if (row?.status !== "draft") return;
     if (operational) { void openOperational(id, "edit"); return; }
+    const row = campaigns.find((item) => item.id === id);
+    if (row?.status !== "draft") return;
     open(row, "edit");
   };
   const view = (id: string) => {
-    const row = listCampaigns.find((item) => item.id === id);
     if (operational) { void openOperational(id, "view"); return; }
+    const row = campaigns.find((item) => item.id === id);
     if (row) open(row, "view");
   };
   const duplicate = (id: string) => {
@@ -596,6 +596,8 @@ export function PromotionDesignPreviewScreen({
                 onLifecycle={lifecycle}
                 onDelete={removeCampaign}
                 operational={operational}
+                readListPage={controller?.readListPage}
+                listVersion={controller?.listVersion}
               />
               {controller && controller.listStatus === "ready" && controller.listWarning ? (
                 <div role="status" className="flex flex-wrap items-center gap-3 rounded-ds border border-border px-3 py-2 text-sm" data-testid="promotion-operational-list-warning">

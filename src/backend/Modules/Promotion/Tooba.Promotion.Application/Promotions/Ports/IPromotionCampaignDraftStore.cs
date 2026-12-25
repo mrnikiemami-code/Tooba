@@ -7,7 +7,12 @@ public sealed record PromotionCampaignScope(Guid CampaignId, Guid? CallerSellerI
 }
 
 public sealed record PromotionCampaignDraft(Guid CampaignId, Guid? SellerPartyId, string Name,
-    DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo, long Revision);
+    DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo, long Revision, PromotionCampaignListSummary? Summary = null);
+
+/// <summary>Scalar metadata from the latest contract revision; never contains members or economic terms.</summary>
+public sealed record PromotionCampaignListSummary(string Lifecycle, string Name,
+    IReadOnlyDictionary<string, string>? LocalizedNames, DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo,
+    string? BudgetMode, long? BudgetCapMinor);
 
 public sealed record PromotionCampaignRuleReceipt(PromotionAuthoringDraft Rule, long CampaignRevision);
 public sealed record PromotionCampaignRulePage(IReadOnlyList<PromotionAuthoringDraft> Rows, int TotalCount,

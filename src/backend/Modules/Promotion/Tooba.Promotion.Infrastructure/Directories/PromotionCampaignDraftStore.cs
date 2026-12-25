@@ -173,8 +173,40 @@ internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock 
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new PromotionCampaignDraft(x.CampaignId, x.SellerPartyId, x.Name, x.EffectiveFrom, x.EffectiveTo, x.Revision))
             .ToArrayAsync(token);
+        // Page identities are authorized before querying revision metadata. The two bounded
+        // set queries avoid loading whole contracts or condition members for list rows.
+        var campaignIds = rows.Select(x => x.CampaignId).ToArray();
+        var revisionQuery = db.Set<CampaignContractRevision>().AsNoTracking();
+        var revisions = await revisionQuery.Where(x => campaignIds.Contains(x.CampaignId)
+                && !revisionQuery.Any(y => y.CampaignId == x.CampaignId && y.RevisionNumber > x.RevisionNumber))
+            .Select(x => new { x.CampaignId, x.RevisionId, x.SellerPartyId, x.Lifecycle, x.Name,
+                x.LocalizedNamesJson, x.EffectiveFrom, x.EffectiveTo }).ToArrayAsync(token);
+        var revisionIds = revisions.Select(x => x.RevisionId).ToArray();
+        var limits = await db.Set<CampaignLimits>().AsNoTracking().Where(x => revisionIds.Contains(x.RevisionId))
+            .Select(x => new { x.RevisionId, x.BudgetMode, x.BudgetCapMinor }).ToDictionaryAsync(x => x.RevisionId, token);
+        var latest = revisions.ToDictionary(x => x.CampaignId);
+        var summaries = rows.Select(row =>
+        {
+            if (!latest.TryGetValue(row.CampaignId, out var revision))
+                return row with { Summary = new("draft", row.Name, null, row.EffectiveFrom, row.EffectiveTo, null, null) };
+            if (revision.SellerPartyId != row.SellerPartyId) Invalid();
+            limits.TryGetValue(revision.RevisionId, out var limit);
+            var names = ReadListNames(revision.LocalizedNamesJson);
+            return row with { Summary = new(revision.Lifecycle, revision.Name, names, revision.EffectiveFrom,
+                revision.EffectiveTo, limit?.BudgetMode, limit?.BudgetCapMinor) };
+        }).ToArray();
         await tx.CommitAsync(token);
-        return new(rows, total, page, pageSize);
+        return new(summaries, total, page, pageSize);
+    }
+
+    private static IReadOnlyDictionary<string, string>? ReadListNames(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(json);
+        }
+        catch (System.Text.Json.JsonException) { return null; }
     }
 
     private async Task<CommercialCampaign> RequireCampaignAsync(PromotionCampaignScope scope, bool tracked,

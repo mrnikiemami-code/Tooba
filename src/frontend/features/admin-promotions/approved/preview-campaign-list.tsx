@@ -20,7 +20,7 @@ import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { Copy, Eye, Pause, Pencil, Play, Trash2 } from "lucide-react";
 import { AppDataGrid, Badge, Button, createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "../../../design-system";
 import { AppGridRowActionsCell } from "../../../design-system/app-data-grid";
-import type { GridColumnDef } from "../../../design-system/data-grid/types";
+import type { GridColumnDef, GridServerQuery } from "../../../design-system/data-grid/types";
 import {
   PREVIEW_CAMPAIGN_STATUSES,
   previewLocaleLanguageId,
@@ -28,13 +28,13 @@ import {
   previewScopeModeOf,
   previewTextFor,
   previewRegistryCampaignName,
-  type PreviewCampaign,
+  type PreviewCampaignListRow,
   type PreviewCampaignStatus,
   type PreviewLocale,
 } from "./preview-model.ts";
 import { formatPreviewDateRange, formatPreviewMoney, previewOptionLabel, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 
-function ownerLabel(campaign: PreviewCampaign, locale: PreviewLocale, messages: PreviewMessages,
+function ownerLabel(campaign: PreviewCampaignListRow, locale: PreviewLocale, messages: PreviewMessages,
   catalog: ApprovedCatalogSnapshot, operational: boolean, resolved: Readonly<Record<string, string>>): string {
   const sellerId = campaign.ownerSellerId;
   const copy = promotionPreviewMessagesFor(locale);
@@ -44,7 +44,7 @@ function ownerLabel(campaign: PreviewCampaign, locale: PreviewLocale, messages: 
   return seller ? previewOptionLabel(seller.labels, locale) : copy.basicSellerOwner;
 }
 
-function scopeLabel(campaign: PreviewCampaign, messages: PreviewMessages): string {
+function scopeLabel(campaign: PreviewCampaignListRow, messages: PreviewMessages): string {
   if (!campaign.qualifyingScope) return messages.scopeSummaryNone;
   const mode = previewScopeModeOf(campaign.qualifyingScope.selector);
   return mode === "all" ? messages.scopeSummaryAll : mode === "filter" ? messages.scopeSummaryFilter : messages.scopeSummaryDirect;
@@ -62,8 +62,10 @@ export function PreviewCampaignList({
   onLifecycle,
   onDelete,
   operational = false,
+  readListPage,
+  listVersion,
 }: {
-  campaigns: readonly PreviewCampaign[];
+  campaigns: readonly PreviewCampaignListRow[];
   locale: PreviewLocale;
   messages: PreviewMessages;
   onView: (id: string) => void;
@@ -74,6 +76,8 @@ export function PreviewCampaignList({
   onLifecycle: (id: string, status: PreviewCampaignStatus) => void;
   onDelete: (id: string) => void;
   operational?: boolean;
+  readListPage?: (page: number) => Promise<{ rows: PreviewCampaignListRow[]; total: number }>;
+  listVersion?: number;
 }) {
   const catalog = useApprovedCatalog();
   const lang = previewLocaleLanguageId(locale);
@@ -82,7 +86,8 @@ export function PreviewCampaignList({
     .filter((id): id is string => isItemScopeGuid(id)))] : [], [campaigns, operational]);
   const sellerNames = useSellerDisplayNames(sellerIds, locale);
 
-  const columns = useMemo<GridColumnDef<PreviewCampaign>[]>(() => [
+  const columns = useMemo<GridColumnDef<PreviewCampaignListRow>[]>(() => {
+    const definitions: GridColumnDef<PreviewCampaignListRow>[] = [
     { id: "name", header: promotionPreviewOwnerText(locale, "campaign"), accessor: (row) => previewRegistryCampaignName(row.names, registry.locale, registry.languages), width: 210, minWidth: 150, filterKind: "text" },
     { id: "owner", header: messages.ownerLabel, accessor: (row) => ownerLabel(row, locale, messages, catalog, operational, sellerNames), width: 160, minWidth: 120, filterKind: "text" },
     {
@@ -101,7 +106,7 @@ export function PreviewCampaignList({
       id: "pattern",
       header: promotionPreviewOwnerText(locale, "type"),
       accessor: (row) => {
-        const pattern = previewPattern(row.patternId);
+        const pattern = row.patternId ? previewPattern(row.patternId) : undefined;
         return pattern ? previewTextFor(pattern.titles, lang) : promotionPreviewOwnerText(locale, "custom");
       },
       width: 130,
@@ -137,9 +142,22 @@ export function PreviewCampaignList({
       filterable: false,
       exportable: false,
     },
-  ], [catalog, lang, locale, messages, registry.locale, registry.languages, onView, onEdit, onDuplicate, onLifecycle, onDelete, operational, sellerNames]);
+    ];
+    // Operational pages expose only authoritative scalar summary columns. Unsupported
+    // global search/sort/filter must not silently operate on one page.
+    return operational ? definitions.filter(column => column.id !== "scope" && column.id !== "pattern")
+      .map(column => ({ ...column, sortable: false, filterable: false })) : definitions;
+  }, [catalog, lang, locale, messages, registry.locale, registry.languages, onView, onEdit, onDuplicate, onLifecycle, onDelete, operational, sellerNames]);
 
-  const queryAdapter = useMemo(() => createClientGridQueryAdapter(campaigns, columns), [campaigns, columns]);
+  const serverAdapter = useMemo(() => readListPage
+    ? (query: GridServerQuery) => {
+        if (query.pageSize !== 20 || query.search || query.sorts.length || Object.keys(query.filters).length || query.advancedFilter)
+          return Promise.reject(new Error("unsupported-campaign-list-query"));
+        return readListPage(query.page);
+      }
+    : undefined, [readListPage]);
+  const clientAdapter = useMemo(() => createClientGridQueryAdapter(campaigns, columns), [campaigns, columns]);
+  const queryAdapter = serverAdapter ?? clientAdapter;
   const props = useLegacyAdminGridDirectProps({ gridId: "grid.preview.promotion.campaigns", columns, queryAdapter, locale: legacyResourceLocaleForCulture(locale), direction: registry.locale.direction });
 
   return (
@@ -152,7 +170,13 @@ export function PreviewCampaignList({
         </div>
       </div>
       {!operational ? <p className="text-xs text-muted">{promotionPreviewOwnerText(locale, "boundedSampleDataPressEnterToApply")}</p> : null}
-      <AppDataGrid<PreviewCampaign> {...props} pageSelectionOnly rowCountNoun={{ fa: "کمپین", en: "campaigns" }} />
+      <AppDataGrid<PreviewCampaignListRow> {...props} pageSelectionOnly rowCountNoun={{ fa: "کمپین", en: "campaigns" }}
+        {...(readListPage ? {
+          defaultQuery: { page: 1, pageSize: 20, sorts: [], filters: {} },
+          pickerOptions: { pageSize: 20, searchDebounceMs: 250 },
+          refreshToken: listVersion,
+          capabilities: { search: false, advancedFilter: false, savedViews: false, csvExport: false, excelExport: false, rowSelection: false },
+        } : {})} />
     </section>
   );
 }

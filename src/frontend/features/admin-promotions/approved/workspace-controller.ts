@@ -3,7 +3,7 @@
  * The approved presentation stays transport-agnostic; the page supplies a controller
  * backed by authoritative server APIs.
  */
-import type { PreviewCampaign } from "./preview-model-campaign.ts";
+import type { PreviewCampaign, PreviewCampaignListRow } from "./preview-model-campaign.ts";
 
 export type WorkspaceListStatus = "loading" | "ready" | "error";
 export type WorkspaceOpenStatus = "idle" | "loading" | "ready" | "error";
@@ -31,7 +31,9 @@ export interface PromotionWorkspaceController {
   confirmError: string | null;
   /** Increments whenever the list is reloaded from the server. */
   listVersion: number;
-  campaigns: readonly PreviewCampaign[];
+  campaigns: readonly PreviewCampaignListRow[];
+  /** Authoritative list page; no contract-detail reads. */
+  readListPage?(page: number): Promise<{ rows: PreviewCampaignListRow[]; total: number }>;
   reloadList(): void;
   openCampaign(campaignId: string): Promise<WorkspaceOpenResult>;
   createCampaign(name: string): Promise<WorkspaceOpenResult>;

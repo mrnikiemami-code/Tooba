@@ -1,5 +1,14 @@
 import { CampaignCustomerApiError, campaignCustomerTreePath, type CampaignCustomerOwner } from "./campaign-customer-selection-api.ts";
 
+export type CommercialCampaignListSummary = {
+  lifecycle: "draft" | "confirmed" | "published" | "active" | "expired" | "withdrawn" | "superseded";
+  name: string;
+  localizedNames: Record<string, string> | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  budgetMode: "limited" | "unlimited" | null;
+  budgetCapMinor: number | null;
+};
 export type CommercialCampaignDraft = {
   campaignId: string;
   sellerPartyId: string | null;
@@ -7,6 +16,7 @@ export type CommercialCampaignDraft = {
   effectiveFrom: string;
   effectiveTo: string | null;
   revision: number;
+  summary?: CommercialCampaignListSummary;
 };
 export type CommercialCampaignPage = { rows: CommercialCampaignDraft[]; totalCount: number; page: number; pageSize: number };
 export type CommercialCampaignCreate = Pick<CommercialCampaignDraft, "name" | "effectiveFrom" | "effectiveTo">;
@@ -47,6 +57,23 @@ export function createCommercialCampaignApi(owner: CampaignCustomerOwner, reques
     return { campaignId: d.campaignId.toLowerCase(), sellerPartyId: expected, name: d.name, effectiveFrom: d.effectiveFrom,
       effectiveTo: typeof d.effectiveTo === "string" ? d.effectiveTo : null, revision: d.revision };
   }
+  function summary(raw: unknown): CommercialCampaignListSummary {
+    const d = record(raw);
+    const lifecycle = d.lifecycle;
+    if (lifecycle !== "draft" && lifecycle !== "confirmed" && lifecycle !== "published"
+        && lifecycle !== "active" && lifecycle !== "expired" && lifecycle !== "withdrawn" && lifecycle !== "superseded") return invalid();
+    if (typeof d.name !== "string" || !d.name.trim() || d.name.length > 256 || !instant(d.effectiveFrom)
+        || (d.effectiveTo != null && (!instant(d.effectiveTo) || Date.parse(d.effectiveTo) <= Date.parse(d.effectiveFrom)))) return invalid();
+    const names = d.localizedNames == null ? null : record(d.localizedNames);
+    if (names && (Object.keys(names).length > 32 || Object.values(names).some(v => typeof v !== "string"))) return invalid();
+    const mode = d.budgetMode ?? null;
+    const cap = d.budgetCapMinor ?? null;
+    if ((mode !== null && mode !== "limited" && mode !== "unlimited") || (cap !== null && !count(cap))
+        || (mode !== "limited" && cap !== null)) return invalid();
+    return { lifecycle, name: d.name, localizedNames: names as Record<string, string> | null,
+      effectiveFrom: d.effectiveFrom, effectiveTo: typeof d.effectiveTo === "string" ? d.effectiveTo : null,
+      budgetMode: mode, budgetCapMinor: cap };
+  }
   async function send(path: string, init: RequestInit, expectedStatus: number) {
     let response: Response;
     try { response = await request(path, init); }
@@ -61,12 +88,17 @@ export function createCommercialCampaignApi(owner: CampaignCustomerOwner, reques
   }
   const get = (path: string) => send(path, { method: "GET", headers: { Accept: "application/json" } }, 200);
   return {
-    async list(page = 1): Promise<CommercialCampaignPage> {
+    async list(page = 1, requireSummary = false): Promise<CommercialCampaignPage> {
       if (!Number.isSafeInteger(page) || page < 1 || page > 100000) throw new RangeError("invalid-campaign-page");
       const d = record(await get(base + "?page=" + page + "&pageSize=20"));
       if (d.page !== page || d.pageSize !== 20 || !count(d.totalCount) || !Array.isArray(d.rows)
           || d.rows.length > 20 || d.rows.length > d.totalCount) return invalid();
-      const rows = d.rows.map(draft);
+      if (requireSummary && d.rows.length !== Math.max(0, Math.min(20, d.totalCount - (page - 1) * 20))) return invalid();
+      const rows = d.rows.map(raw => {
+        const row = draft(raw);
+        const value = record(raw).summary;
+        return value != null || requireSummary ? { ...row, summary: summary(value) } : row;
+      });
       if (new Set(rows.map(x => x.campaignId)).size !== rows.length) return invalid();
       return { rows, totalCount: d.totalCount, page, pageSize: 20 };
     },

@@ -186,6 +186,13 @@ export type PreviewCampaign = {
   targetCustomers?: PreviewCustomerTarget;
 };
 
+/** List projection is not an editable campaign or a condition/scope snapshot. */
+export type PreviewCampaignListRow = Pick<PreviewCampaign, "id" | "names" | "ownerSellerId" |
+  "status" | "validFrom" | "validTo" | "qualifyingScope"> & {
+  patternId?: string;
+  limits: Pick<PreviewLimits, "budgetMinor">;
+};
+
 /**
  * Compatibility adapter for preview consumers that still read a rule-shaped view (simulation,
  * revision snapshot, read-only summaries). It always returns the campaign's single authoring unit;

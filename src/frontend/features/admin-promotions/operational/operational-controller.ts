@@ -26,7 +26,6 @@ import type { PromotionReferenceRow } from "../api/condition-reference-api.ts";
 import { createItemScopeSelectionApi, type ItemScopeApiScope } from "../api/item-scope-api.ts";
 import {
   createCommercialCampaignApi,
-  type CommercialCampaignDraft,
 } from "../api/commercial-campaign-api.ts";
 import {
   buildReferenceLookup,
@@ -36,12 +35,12 @@ import {
   loadReferenceRows,
   type ReferenceLookup,
 } from "./operational-references.ts";
-import type { PreviewCampaign, PreviewRule } from "../approved/preview-model-campaign.ts";
+import type { PreviewCampaign, PreviewCampaignListRow, PreviewRule } from "../approved/preview-model-campaign.ts";
 import { previewEmptyCustomerTarget } from "../approved/preview-model-customers.ts";
 import { previewEmptyItemScope } from "../approved/preview-model-item-scope.ts";
 import type { PreviewEdition } from "../approved/preview-model-final-preview.ts";
 import { isGuid } from "./preview-ids.ts";
-import { assembleOperationalCampaign } from "./preview-campaign-assembler.ts";
+import { assembleOperationalCampaign, previewStatusOfLifecycle } from "./preview-campaign-assembler.ts";
 import { mapPreviewCampaignToContractDocument, type ContractReverseOptions } from "./preview-contract-mapper.ts";
 import { mapPreviewCustomerTarget, type DirectCustomerCriterion } from "./preview-customer-mapper.ts";
 import { mapPreviewRuleTree, type RuleTreeRead } from "./preview-rule-tree-mapper.ts";
@@ -328,32 +327,23 @@ export async function loadOperationalCampaign(
   }
 }
 
-export async function listOperationalCampaigns(runtime: OperationalRuntime): Promise<{
-  campaigns: PreviewCampaign[]; issues: string[];
+export async function listOperationalCampaigns(runtime: OperationalRuntime, page = 1): Promise<{
+  campaigns: PreviewCampaignListRow[]; totalCount: number; issues: string[];
 }> {
   const commercialApi = createCommercialCampaignApi(runtime.owner, runtime.request, runtime.authenticatedSellerPartyId);
-  const contractApi = createCampaignContractApi(runtime.owner, runtime.request);
-  const rows: CommercialCampaignDraft[] = [];
-  let page = 1;
-  for (;;) {
-    const result = await commercialApi.list(page);
-    rows.push(...result.rows);
-    if (result.rows.length === 0 || rows.length >= result.totalCount) break;
-    if (++page > 10000) break;
-  }
-  const campaigns: PreviewCampaign[] = [];
-  const issues: string[] = [];
-  for (const row of rows) {
-    try {
-      const contract = await contractApi.read(row.campaignId);
-      const assembled = assembleOperationalCampaign({ commercial: row, contract, rules: [], customerTree: null });
-      campaigns.push(assembled.campaign);
-      issues.push(...assembled.issues.map(issue => issue.code));
-    } catch (error) {
-      issues.push(...issuesOf(error));
-    }
-  }
-  return { campaigns, issues };
+  const result = await commercialApi.list(page, true);
+  const campaigns = result.rows.map(row => {
+    const summary = row.summary;
+    if (!summary) throw new OperationalMappingError(["admin.invalid-response"]);
+    return {
+      id: row.campaignId, names: summary.localizedNames && Object.keys(summary.localizedNames).length > 0
+        ? summary.localizedNames : { "lang-en": summary.name },
+      ownerSellerId: row.sellerPartyId, status: previewStatusOfLifecycle(summary.lifecycle),
+      validFrom: summary.effectiveFrom, validTo: summary.effectiveTo ?? "",
+      limits: { budgetMinor: summary.budgetCapMinor },
+    };
+  });
+  return { campaigns, totalCount: result.totalCount, issues: [] };
 }
 
 export async function createOperationalCampaign(
@@ -611,7 +601,8 @@ export function createPromotionWorkspaceController(
     confirming: false,
     confirmError: null as string | null,
     listVersion: 0,
-    campaigns: [] as PreviewCampaign[],
+    campaigns: [] as PreviewCampaignListRow[],
+    totalCount: 0,
   };
   let listToken = 0;
   const openedEdits = new Map<string, OpenedWorkspace>();
@@ -634,6 +625,7 @@ export function createPromotionWorkspaceController(
       const result = await listOperationalCampaigns(runtime);
       if (token !== listToken) return;
       state.campaigns = result.campaigns;
+      state.totalCount = result.totalCount;
       state.listStatus = "ready";
       // Partial load failures must stay visible instead of silently omitting rows from the list.
       state.listWarning = result.issues.length > 0 ? [...new Set(result.issues)].join(" • ") : null;
@@ -660,6 +652,12 @@ export function createPromotionWorkspaceController(
     get listVersion() { return state.listVersion; },
     get campaigns() { return state.campaigns; },
     reloadList() { void refreshList(); },
+    async readListPage(page) {
+      if (page === 1 && state.listStatus === "ready")
+        return { rows: [...state.campaigns], total: state.totalCount };
+      const result = await listOperationalCampaigns(runtime, page);
+      return { rows: result.campaigns, total: result.totalCount };
+    },
     async openCampaign(campaignId: string): Promise<WorkspaceOpenResult> {
       state.openStatus = "loading";
       state.openError = null;
