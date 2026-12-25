@@ -129,3 +129,15 @@ test("F09: foreign or unavailable label responses leave the original Catalog row
     assert.deepEqual(await enrichBundleComponentNames([catalog], "gift", request), [catalog]);
   }
 });
+
+test("F04-02 draft gift identity admission is separate from the default-context price", () => {
+  const noQuote = { ...row(member), price: { amount: null, currency: "", sellerId: seller } };
+  assert.equal(referenceOfferEligible(noQuote, restriction), false);
+  const pending = { ...restriction, allowPendingValuation: true };
+  assert.equal(referenceOfferEligible(noQuote, pending), true);
+  assert.deepEqual(admittedOfferSelection([noQuote], [noQuote], pending), [noQuote]);
+  assert.equal(referenceOfferEligible(row(member, foreign), pending), false);
+  assert.equal(referenceOfferEligible(row(other), pending), false);
+  assert.equal(referenceOfferEligible(row(member, seller, "USD"), pending), true);
+  assert.equal(referenceOfferEligible(row(member, seller, "USD"), restriction), false);
+});

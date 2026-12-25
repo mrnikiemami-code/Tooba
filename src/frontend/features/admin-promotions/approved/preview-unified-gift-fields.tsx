@@ -190,7 +190,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", giftEdit
   const setBundleReferenceOffer = (key: string, picked: PromotionReferenceRow) => {
     const item = items.find(row => row.key === key && row.kind === "bundle");
     const constraint = item ? referenceConstraintFor(item) : null;
-    if (!item || !mayEdit(item.sellerId) || !constraint || !referenceOfferEligible(picked, { purpose: "gift", currency, sellerId: constraint.sellerId, includeIds: constraint.includeIds })) return;
+    if (!item || !mayEdit(item.sellerId) || !constraint || !referenceOfferEligible(picked, { purpose: "gift", currency, sellerId: constraint.sellerId, includeIds: constraint.includeIds, allowPendingValuation: true })) return;
     updateItems(items.map(row => row.key === key && row.kind === "bundle" ? { ...row, referenceOfferId: picked.id } : row));
     setReferencePick(null);
   };

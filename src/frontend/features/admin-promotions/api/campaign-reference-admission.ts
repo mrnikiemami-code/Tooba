@@ -14,6 +14,8 @@ export type OfferReferenceRestriction = {
   includeIds?: readonly string[];
   currency?: string;
   sellerId?: string;
+  /** Draft gift identity is admissible before campaign-context valuation is frozen. */
+  allowPendingValuation?: boolean;
 };
 
 /** Undefined means normal search; an explicit empty member list cannot admit any row. */
@@ -24,11 +26,16 @@ export function referenceOfferEligible(row: PromotionReferenceRow, restriction: 
   if ((row.offer.status ?? "").toLowerCase() !== "active") return false;
   if (restriction.purpose === "gift" ? row.offer.giftCapable !== true : row.offer.saleCapable !== true) return false;
   const { amount, currency, sellerId } = row.price;
-  return amount !== null && Number.isFinite(amount) && amount > 0
-    && /^[A-Z]{3}$/.test(currency) && (!restriction.currency || currency === restriction.currency)
-    && Boolean(referenceIdentity(sellerId))
+  const ownerEligible = Boolean(referenceIdentity(sellerId))
     && (restriction.sellerId === undefined || (Boolean(referenceIdentity(restriction.sellerId))
       && referenceIdentity(sellerId) === referenceIdentity(restriction.sellerId)));
+  if (!ownerEligible) return false;
+  // The Offer grid's amount/currency are a store-default quote, not campaign-context proof.
+  // Only the draft identity picker may allow pending valuation; priced consumers still use
+  // the strict existing path and Confirm always resolves actual revision market/channel/currency.
+  if (restriction.purpose === "gift" && restriction.allowPendingValuation) return true;
+  return amount !== null && Number.isFinite(amount) && amount > 0
+    && /^[A-Z]{3}$/.test(currency) && (!restriction.currency || currency === restriction.currency);
 }
 
 /** Exact reads never broaden empty input and never accept response rows outside the requested batch. */

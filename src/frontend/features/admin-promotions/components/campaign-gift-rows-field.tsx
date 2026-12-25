@@ -12,7 +12,7 @@ import {
 import { loadSellerReferencePage } from "../api/seller-promotion-reference-api.ts";
 import { contractGiftRowKinds, newContractGiftRow } from "../api/contract-draft.ts";
 import { CampaignCatalogReferencePicker } from "./campaign-catalog-reference-picker.tsx";
-import { catalogReferenceLabel, catalogReferenceNumber } from "./catalog-reference-display.ts";
+import { catalogReferenceLabel } from "./catalog-reference-display.ts";
 import { exactBundleReferenceConstraint, referenceOfferEligible, referenceIdentity } from "../api/campaign-reference-admission.ts";
 
 const SELECTED_GIFT_PAGE_SIZE = 8;
@@ -158,14 +158,11 @@ export function GiftRowsField(props: {
               const bundleRef = isBundle ? referenceFor(bundleReferenceIdentity(row.bundleId, row.bundleRevision)) : undefined;
               const referenceOfferRef = isBundle ? offerRef : undefined;
               const constraint = referenceConstraintFor(row);
-              const offerIssue = !isBundle && offerRef && (
-                (offerRef.offer?.status ?? "").toLowerCase() !== "active" || offerRef.offer?.giftCapable !== true
-                || !(offerRef.price && offerRef.price.amount !== null && offerRef.price.amount > 0)
-                || !/^[A-Z]{3}$/.test(offerRef.price.currency)
-                || (Boolean(currency) && offerRef.price.currency !== currency));
+              const offerIssue = !isBundle && offerRef
+                && !referenceOfferEligible(offerRef, { purpose: "gift", currency, allowPendingValuation: true });
               const bundleIssue = isBundle && Boolean(row.bundleId) && !constraint;
               const referenceIssue = isBundle && referenceOfferRef && constraint
-                && !referenceOfferEligible(referenceOfferRef, { purpose: "gift", currency, sellerId: constraint.sellerId, includeIds: constraint.includeIds });
+                && !referenceOfferEligible(referenceOfferRef, { purpose: "gift", currency, sellerId: constraint.sellerId, includeIds: constraint.includeIds, allowPendingValuation: true });
               return <tr key={row.rowId} className="border-t border-border align-top"
                 data-testid={"gift-selected-row-" + i} data-gift-kind={row.rowKind}>
                 <td className="px-2 py-1.5">
@@ -184,7 +181,7 @@ export function GiftRowsField(props: {
                         <p className="text-[11px] text-muted">{copy.contractReferenceOfferPick}</p>
                         <p className="break-words">{row.offerId ? catalogReferenceLabel(offerName(referenceOfferRef), row.offerId, copy.contractReferenceUnavailable) : m.refDash}</p>
                         {referenceOfferRef && <p className="text-[11px] text-muted">
-                          {catalogReferenceLabel(offerSeller(referenceOfferRef), referenceOfferRef.price?.sellerId, copy.contractReferenceUnavailable)} · {catalogReferenceNumber(referenceOfferRef.price?.amount, culture, m.refDash)} {offerCurrency(referenceOfferRef) || m.refDash}
+                          {catalogReferenceLabel(offerSeller(referenceOfferRef), referenceOfferRef.price?.sellerId, copy.contractReferenceUnavailable)} · {copy.contractReferenceUnavailable}
                         </p>}
                         <Button type="button" tone="secondary" disabled={busy || !constraint}
                           data-testid={"gift-reference-offer-pick-" + i}
@@ -214,12 +211,10 @@ export function GiftRowsField(props: {
                 <td className="px-2 py-1.5 break-words">{isBundle
                   ? (row.bundleId ? catalogReferenceLabel(constraint ? bundleSeller(bundleRef) : undefined, bundleRef?.bundle?.sellerPartyId, copy.contractReferenceUnavailable) : m.refDash)
                   : (row.offerId ? catalogReferenceLabel(offerSeller(offerRef), offerRef?.price?.sellerId, copy.contractReferenceUnavailable) : m.refDash)}</td>
-                <td className="px-2 py-1.5 tabular-nums">{isBundle
-                  ? catalogReferenceNumber(referenceOfferRef?.price?.amount, culture, m.refDash)
-                  : catalogReferenceNumber(offerRef?.price?.amount, culture, m.refDash)}</td>
+                <td className="px-2 py-1.5 tabular-nums">{copy.contractReferenceUnavailable}</td>
                 <td className="px-2 py-1.5">{isBundle
                   ? (constraint ? bundleRef?.bundle?.currency || m.refDash : m.refDash)
-                  : (offerCurrency(offerRef) || m.refDash)}</td>
+                  : m.refDash}</td>
                 <td className="px-2 py-1.5">
                   <Input type="number" min={1} step={1} dir="ltr" className="!w-20" disabled={busy || lockQuantity}
                     id={"gift-qty-" + i} data-testid={"gift-qty-" + i} value={row.quantity}
@@ -299,7 +294,7 @@ export function GiftRowsField(props: {
         initialSelected={current ? [current] : undefined}
         onConfirm={selected => {
           const picked = selected[0];
-          if (!picked || !referenceOfferEligible(picked, { purpose: "gift", currency, sellerId: constraint.sellerId, includeIds: constraint.includeIds })) return;
+          if (!picked || !referenceOfferEligible(picked, { purpose: "gift", currency, sellerId: constraint.sellerId, includeIds: constraint.includeIds, allowPendingValuation: true })) return;
           update(row.rowId, { offerId: picked.id });
           setPicker(null);
         }}

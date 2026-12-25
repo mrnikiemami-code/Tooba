@@ -72,7 +72,7 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
       if (request === null || (lane === "seller" && !request)) throw new Error(m.refLoadFailed);
       if (restricted) {
         const all = (await loadIncluded()).filter(row => referenceOfferEligible(row, {
-          purpose: offerPurpose, includeIds, currency: requiredCurrency, sellerId: requiredSellerId,
+          purpose: offerPurpose, includeIds, currency: requiredCurrency, sellerId: requiredSellerId, allowPendingValuation: offerPurpose === "gift",
         }));
         const term = (q.search ?? "").trim().toLowerCase();
         const filtered = term ? all.filter(row => row.label.toLowerCase().includes(term)) : all;
@@ -96,9 +96,9 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
       { ...base, id: "seller", header: m.refSellerColumn, width: 200, minWidth: 120,
         accessor: row => catalogReferenceLabel(row.offer?.sellerLabel, row.price?.sellerId, copy.contractReferenceUnavailable) },
       { ...base, id: "price", header: m.refPriceColumn, width: 140, minWidth: 90,
-        accessor: row => catalogReferenceNumber(row.price?.amount, locale.culture, m.refDash) },
+        accessor: row => offerPurpose === "gift" ? copy.contractReferenceUnavailable : catalogReferenceNumber(row.price?.amount, locale.culture, m.refDash) },
       { ...base, id: "currency", header: m.refCurrencyColumn, width: 100, minWidth: 70,
-        accessor: row => row.price?.currency || m.refDash },
+        accessor: row => offerPurpose === "gift" ? m.refDash : row.price?.currency || m.refDash },
     ];
     if (kind === "bundle") return [
       { ...base, id: "label", header: m.refNameColumn, width: 320, minWidth: 160, accessor: row => catalogReferenceLabel(row.compositionLabel ?? row.id, row.id, copy.contractReferenceUnavailable) },
@@ -110,11 +110,11 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
         accessor: row => (row.bundle?.components ?? []).map(c => catalogComponentName(row.componentNames?.get(componentReferenceKey(c.offerId, c.sellerPartyId)), c.offerId, copy.contractReferenceUnavailable) + " × " + catalogReferenceNumber(c.quantity, locale.culture, m.refDash)).join(" · ") || m.refDash },
     ];
     return [{ ...base, id: "label", header: m.refColumn, accessor: row => row.label, width: 440, minWidth: 160 }];
-  }, [kind, m, copy, locale.culture]);
-  const offerRestriction = { purpose: offerPurpose, includeIds: restricted ? includeIds : undefined, currency: requiredCurrency, sellerId: requiredSellerId };
+  }, [kind, m, copy, locale.culture, offerPurpose]);
+  const offerRestriction = { purpose: offerPurpose, includeIds: restricted ? includeIds : undefined, currency: requiredCurrency, sellerId: requiredSellerId, allowPendingValuation: offerPurpose === "gift" };
   const offerValid = (row: PromotionReferenceRow) => referenceOfferEligible(row, offerRestriction);
   const initialRows = useMemo(() => restricted ? initialSelected?.filter(row => referenceOfferEligible(row, {
-    purpose: offerPurpose, includeIds, currency: requiredCurrency, sellerId: requiredSellerId,
+    purpose: offerPurpose, includeIds, currency: requiredCurrency, sellerId: requiredSellerId, allowPendingValuation: offerPurpose === "gift",
   })) : initialSelected, [restricted, initialSelected, offerPurpose, includeIds, requiredCurrency, requiredSellerId]);
   const admitted = (rows: readonly PromotionReferenceRow[]): PromotionReferenceRow[] | null => {
     if (!restricted) return [...rows];
@@ -146,7 +146,7 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
     if (disabled || validateSelection(rows) !== null) return;
     const current = admitted(rows);
     if (current) onConfirm(current.map((row: BundleReferencePresentationRow) => {
-      const { componentNames: _display, ...reference } = row;
+      const { componentNames: _display, compositionLabel: _composition, ...reference } = row;
       return reference;
     }));
   };

@@ -50,3 +50,7 @@ The approved bundle selector and persisted operational readback now derive displ
 - F04-06: exact persisted read and Funding display in source; history navigation and frozen scale policy if registry precision changes remain open.
 - F04-07/08: integrate only after F06 C and F09 owner changes reconcile, then verify exact decimal/tier/matrix and localized labels.
 - All focused tests added/updated in this remote-only implementation, mandatory guards/typecheck/build/DEV and Graphify: NOT_RUN. This is not a final acceptance or successful test run. Do not merge automatically; check actual worker/architect branch diffs and execute minimal original owner proof at exact integrated SHA.
+
+## F04-02 follow-up — draft identity versus pending economics
+
+Gift reference selection now explicitly admits an actual active eligible member/owner before Pricing has supplied a campaign-context price; strict priced reference admission remains separate. The reference picker and legacy gift-row view no longer present store-default price/currency as campaign valuation; the approved Funding tab shows pending until the authoritative Confirm transaction freezes an actual quote. Added exact membership/supplier/no-price/wrong-default-currency tests. NOT_RUN. Search-before-count remains open; the available existing Catalog title lookup returns an unbounded ID set, and no cross-schema query, client post-filter or unbounded materialization is introduced.
