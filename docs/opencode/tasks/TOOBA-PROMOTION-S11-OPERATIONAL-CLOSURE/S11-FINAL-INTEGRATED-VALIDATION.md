@@ -534,3 +534,13 @@ BLOCKED without an authorized fixture; the 8 DB-gated tests remain SKIP in the d
 supported APIs. Both source-fix and evidence commits are pushed fast-forward to
 `origin/opencode/iso-agents-002` using the fenced integrate procedure; exact evidence commit
 SHA and remote parity are reported in the completion handoff.
+
+### 11.10 Architect review of post-merge evidence and focused follow-up
+
+Remote source and ledger reviewed at 21e8b922afcf4018a2c430d3da317cac04615e6e. The evidence commit adds only this ledger after f9cdf70cce3a7f193a0e32e2004953b1a042ceff. The reported 420 live checks, build, schema checks and named 500k authored-letter test are accepted as executor evidence for that source. The architect did not rerun DEV. Default DB skips remain skips. Retain protected cleanup residuals. No additional deletion attempts.
+
+AQ-07 correction: seller-participation-api.ts grew from 671 split lines at 0609bcd2d246 to 811 at e0e2752abd4b (+172/-32), unchanged through the handoff and evidence commit. The 16th size entry is in the merged S11 scope. This commit extracts eight existing benefit interfaces verbatim into a sibling type-only file, retaining the API type exports. Runtime statements are unchanged. Source count after extraction is 717. Guard execution against this correction remains NOT_RUN.
+
+**Claude — focused verification only on opencode/iso-agents-002.** Follow AGENTS.md and use the existing checkout. Verify the corrected ref, run frontend tsc --noEmit, seller-participation-api.test.ts and the existing npm run test:architecture in src/frontend. Check actual entries against the 23/9/15 baseline, including absence of both seller participation files. Preserve all guards. Append SHA, commands, exits, counts and delta here and push the evidence. No backend, migration, 420-check, 500k or build replay solely for this type extraction. Stop for architect review.
+
+S11 remains open pending verification and applicable acceptance gates. The separate 500k dynamic eligibility workload remains blocked on a suitable authorized fixture. No S12 or release authorization.
