@@ -1,3 +1,29 @@
+# S11 | Independent source checkpoint · OPEN · 2026-12-26
+
+Product candidate 96d770a6b2683312921a54d399fe8ae542fb51a0 follows 297108043d43203efdf0aaaf546ccbf427c1abde directly (49 files). FINAL/plan.md issued at 8fb90b25c9cb0a9c6e4c6604dcc3b0f89fdfb622. Remote review only. No acceptance receipt. Earlier reviews below refer to earlier code.
+
+## Delta reviewed
+
+- AQ-03/05, partial. In features/admin-promotions, preview-operational-customer-picker.tsx uses the grid adapter at 20 rows. operational-controller.ts preserves references and checks staged matching count and fingerprint. The picker keeps staged changes until workspace save. Live grid behavior unverified.
+- AQ-02/04, partial. SaveCampaignWorkspaceCommand.StageSelectionAsync uses the existing edit store in the workspace operation. CampaignContractStore validates tier, benefit and supplier provenance and passes the scoped confirmation proof to ResolveParticipationRecipientsAsync for Items. Migration 20261226020000 adds nullable supplier_party_id without historical guessing. No new endpoint in this diff. Runtime binding, migration and rollback remain unverified.
+- AQ-01, partial. preview-contract-reverse.ts reports invalid funding, unknown overrides and currency issues. Registry and localized gift label changes present. No independent culture/render claim.
+- AQ-06/08, scoped path inspection. Changes confined to Promotion backend, admin-promotions and two language resources. No Host, foreign project, baseline or vendor-panel edits. No main integration.
+- AQ-07, open. Worker reports 23/9/15 existing guard failures with zero changed paths listed. No independent guard execution. See SEL-01.
+
+## SEL-01 | Confirmed scale issue in explicit mixed edits
+
+preview-customer-selection-reference.ts:148 tests removeIds.includes for each added ID. SaveCampaignWorkspaceCommand.cs:214 repeats the scan with staged.Add.Any(staged.Remove.Contains) on list inputs. Both allow up to 500,000 per list. operational-controller.ts:436 sends cumulative deltas. Chunking after validation cannot reduce the O(add × remove) check. This affects mixed manual edits, not unchanged preserve or a query-only selection. No measured latency claim.
+
+The existing large unchanged-reference case bypasses this branch. Use one reusable membership set per side in the frontend and a HashSet overlap check in the command, preserving duplicate and intersection rejection. Verify disjoint and overlapping edits in existing focused cases only. Owner is Promotion implementation. No need for a 500k letter replay.
+
+## Acceptance limits
+
+Worker reports focused passes, typecheck and build. No raw run commit in this one-commit delta. CampaignWorkspaceSaveCommandTests uses a fake store and CampaignContractStoreTests uses InMemory with transaction warnings ignored. Earlier §11.11 predates the migration and staged writes. Reuse unchanged results. Only the changed database path needs a real provider check covering forward migration, tier supplier reread and atomic rollback after staged mutation on a later failure. Prefer an existing authorized run if available. No blanket replay.
+
+F04 §05 remains denied pending owner policy on pre-confirmation assignment. Dynamic 500k remains unproven without an authorized population. Separate from selection references and letter reads. No new release or S12 authorization. Issued matrix to raw results, OpenSpec, acceptance verifier and independent checkout gate remain unverified. Gate schema only represents ACCEPT. Do not synthesize a JSON receipt for an open checkpoint.
+
+---
+
 # S11 independent architect review — REPAIR_REQUIRED / ACCEPTANCE BLOCKED
 
 Reviewed 2026-12-21 by the remote architect, against actual GitHub source. Branch: `opencode/iso-agents-002`. Issuance baseline `0075730699cc95409623dfc2bbad8933183a4c74`; delivery parent `a6c4401eda344582f8fdb6a654b5f3e9bf986480`; exact candidate `d447fa5b58262ba9155c21b585ffc0bf82385e3b`. GitHub compare verified parent -> candidate is one commit, 47 paths, 0 commits behind. Remote head matched the candidate at review start. Earlier S11 checkpoint `583a2d3ad40635dda1b4c7161b4f4bde7fe7a752` was also examined for relevant Promotion code and tests, which must not be excused as pre-existing unrelated debt.
