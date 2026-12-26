@@ -40,7 +40,7 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
 
 /// <summary>Promotion infrastructure public member.</summary>
     public async Task<CampaignCustomerEditSnapshot> BeginAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid requestId,
-        string side, Guid criterionId, long expectedCampaignRevision, long expectedSetRevision, CancellationToken token)
+        string side, Guid criterionId, long expectedCampaignRevision, long expectedSetRevision, CancellationToken token, bool allowDraftCriterion = false)
     {
         Validate(scope, requestId);
         var fingerprint = CampaignCustomerSessionScopePolicy.Fingerprint(scope, grant);
@@ -65,8 +65,9 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
         // A request ID is an idempotency key, never a bearer credential. Do not return another actor's receipt.
         if (await db.Set<CampaignCustomerEditSession>().AsNoTracking().AnyAsync(x => x.SessionId == requestId, token))
             Conflict();
-        await RequireDirectCriterionAsync(campaign.CampaignId, side, criterionId, token);
         var set = await ReadSetAsync(campaign.CampaignId, side, criterionId, token);
+        await RequireDirectCriterionAsync(campaign.CampaignId, side, criterionId, token,
+            allowDraftCriterion && campaign.Status == CampaignStatuses.Draft && set is null);
         if (campaign.Revision != expectedCampaignRevision || (set?.Revision ?? 0) != expectedSetRevision) Conflict();
         var session = CampaignCustomerEditSession.Create(requestId, scope.ActorUserId, campaign, side, criterionId, set, clock.UtcNow);
         session.BindDirectoryScope(fingerprint);

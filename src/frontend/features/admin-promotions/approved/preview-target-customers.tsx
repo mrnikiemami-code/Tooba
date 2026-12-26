@@ -430,7 +430,9 @@ function CustomerConditionTreeEditor({
             onChange={(event) => {
               const fieldName = event.target.value;
               if (!fieldName || disabled) return;
-              const id = nextCustomerConditionId(value, "customer-criterion");
+              const id = operational && fieldName === PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId
+                ? "customer-criterion-" + crypto.randomUUID()
+                : nextCustomerConditionId(value, "customer-criterion");
               const initialValue = operational && operationalContext && fieldName === PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId
                 ? createDraftCustomerSelectionReference(operationalContext, side, directCustomerCriterionId(id, side))
                 : [];

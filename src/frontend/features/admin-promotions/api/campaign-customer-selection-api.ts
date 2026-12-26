@@ -14,6 +14,7 @@ export type CampaignCustomerTreeScope = {
 export type CampaignCustomerScope = CampaignCustomerTreeScope & {
   side: "include" | "exclude";
   criterionId: string;
+  allowDraftCriterion?: boolean;
 };
 
 export type CampaignCustomerSession = {
@@ -152,6 +153,7 @@ export function createCampaignCustomerSelectionApi(scope: CampaignCustomerScope,
       if (!guid(requestId) || !count(expectedCampaignRevision) || expectedCampaignRevision < 1 || !count(expectedSetRevision)) throw new RangeError("invalid-request-id-or-revision");
       return readSession(await send("/edit-sessions", {
         requestId, side: scope.side, criterionId: scope.criterionId, expectedCampaignRevision, expectedSetRevision,
+        ...(scope.allowDraftCriterion ? { allowDraftCriterion: true } : {}),
       }));
     },
     async get(id: string) { return readSession(await send(route(id)), id); },

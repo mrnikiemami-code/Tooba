@@ -124,12 +124,18 @@ internal sealed partial class CampaignCustomerEditStore
         await membership.RequireAdmissibleTreeAsync(normalized.Nodes, market, campaign.SellerPartyId, currentEdition, tenantId, token);
     }
 
-    private async Task RequireDirectCriterionAsync(Guid campaignId, string side, Guid criterionId, CancellationToken token)
+    private async Task RequireDirectCriterionAsync(Guid campaignId, string side, Guid criterionId, CancellationToken token,
+        bool allowDraftCriterion = false)
     {
         var tree = await db.Set<CampaignCustomerTargetTree>().AsNoTracking()
-            .SingleOrDefaultAsync(x => x.CampaignId == campaignId, token)
-            ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
-        tree.RequireDirectCriterion(side, criterionId);
+            .SingleOrDefaultAsync(x => x.CampaignId == campaignId, token);
+        if (tree is null)
+        {
+            if (allowDraftCriterion) return;
+            throw new ContractOperationException(PromotionErrorCodes.Missing);
+        }
+        if (allowDraftCriterion) tree.RequireEditableDirectCriterion(side, criterionId);
+        else tree.RequireDirectCriterion(side, criterionId);
     }
 
     private async Task RequireCriterionAsync(Guid campaignId, string kind, string side, Guid criterionId, CancellationToken token)

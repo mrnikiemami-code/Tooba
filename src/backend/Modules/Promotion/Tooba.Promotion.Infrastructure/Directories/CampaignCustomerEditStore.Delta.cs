@@ -73,7 +73,9 @@ internal sealed partial class CampaignCustomerEditStore
         if (!session.IsActiveAt(clock.UtcNow) || session.Revision != expectedRevision) Conflict();
         var set = await ReadSetAsync(campaign.CampaignId, session.Side, session.CriterionId, token);
         session.RequireBase(campaign, set);
-        await RequireDirectCriterionAsync(campaign.CampaignId, session.Side, session.CriterionId, token);
+        // The revision-bound, authorized temporary session can stage a not-yet-saved criterion.
+        await RequireDirectCriterionAsync(campaign.CampaignId, session.Side, session.CriterionId, token,
+            campaign.Status == CampaignStatuses.Draft && set is null && session.BaseSetRevision == 0);
         var delta = await stage(session, token);
         CampaignCustomerMatchingOperation? receipt = null;
         db.Attach(session);

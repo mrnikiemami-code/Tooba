@@ -22,6 +22,11 @@ public sealed class CampaignCustomerTargetTreeTests
         ]);
         var tree = CampaignCustomerTargetTree.Create(Guid.NewGuid(), definition);
         tree.RequireDirectCriterion("include", direct);
+        var newCriterion = Guid.NewGuid();
+        tree.RequireEditableDirectCriterion("include", newCriterion);
+        Assert.Throws<ContractOperationException>(() => tree.RequireDirectCriterion("include", newCriterion));
+        Assert.Throws<ContractOperationException>(() => tree.RequireEditableDirectCriterion("exclude", direct));
+        Assert.Throws<ContractOperationException>(() => tree.RequireEditableDirectCriterion("exclude", group));
         Assert.Throws<ContractOperationException>(() => tree.RequireDirectCriterion("exclude", direct));
         Assert.Throws<ContractOperationException>(() => tree.RequireDirectCriterion("exclude", group));
         Assert.Throws<ContractOperationException>(() => tree.RequireDirectCriterion("include", Guid.NewGuid()));

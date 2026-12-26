@@ -69,7 +69,7 @@ internal static class CampaignCustomerEndpoints
     {
         var a = await access.RequireAsync(http, campaignId, true, ct);
         return api.From(await sender.Send(new BeginCampaignCustomerEditCommand(a.Scope, a.Grant, body.RequestId,
-            body.Side, body.CriterionId, body.ExpectedCampaignRevision, body.ExpectedSetRevision), ct));
+            body.Side, body.CriterionId, body.ExpectedCampaignRevision, body.ExpectedSetRevision, body.AllowDraftCriterion), ct));
     }
 
     private static async Task<IResult> Preview(Guid campaignId, GridQueryRequest body, ISender sender,
@@ -152,7 +152,7 @@ internal static class CampaignCustomerEndpoints
 // Wire models deliberately contain no authenticated scope, grant, actor, seller or market.
 public sealed record SaveCampaignCustomerTreeBody(long ExpectedCampaignRevision, CampaignCustomerTreeDefinition Definition);
 public sealed record BeginCampaignCustomerSessionBody(Guid RequestId, string Side, Guid CriterionId,
-    long ExpectedCampaignRevision, long ExpectedSetRevision);
+    long ExpectedCampaignRevision, long ExpectedSetRevision, bool AllowDraftCriterion = false);
 public sealed record CampaignCustomerPageBody(long ExpectedRevision, GridQueryRequest Query);
 public sealed record CampaignCustomerProbeBody(long ExpectedRevision, Guid[] Ids);
 public sealed record CampaignCustomerDeltaBody(Guid OperationId, long ExpectedRevision, Guid[] Add, Guid[] Remove);

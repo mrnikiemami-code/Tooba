@@ -16,7 +16,7 @@ public interface ICampaignCustomerEditStore
     Task<CampaignCustomerCommittedSelection> InspectCommittedSelectionAsync(CampaignCustomerEditScope scope,
         CampaignCustomerDirectoryGrant grant, string side, Guid criterionId, CancellationToken token);
     Task<CampaignCustomerEditSnapshot> BeginAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid requestId, string side,
-        Guid criterionId, long expectedCampaignRevision, long expectedSetRevision, CancellationToken token);
+        Guid criterionId, long expectedCampaignRevision, long expectedSetRevision, CancellationToken token, bool allowDraftCriterion = false);
     Task<CampaignCustomerEditSnapshot> GetAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid sessionId, CancellationToken token);
     /// <summary>Stages the union with an already-authorized, distinct customer stream; never commits campaign membership.</summary>
     Task<CampaignCustomerAllMatchingReceipt> SelectAllMatchingAsync(CampaignCustomerEditScope scope,
