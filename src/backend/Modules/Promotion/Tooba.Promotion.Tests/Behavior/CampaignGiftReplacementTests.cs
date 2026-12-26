@@ -149,6 +149,34 @@ public sealed class CampaignGiftReplacementTests
         Assert.Equal(CampaignParticipationStatuses.Declined, declined.Status);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(2)]
+    public async Task Replacement_rejects_missing_or_mismatched_frozen_currency_scale(int? frozenScale)
+    {
+        var w = CreateWorld();
+        await using var _ = w.Db;
+        var campaignId = Guid.NewGuid();
+        var row = Guid.NewGuid();
+        var originalOffer = AddOffer(w, SellerA, 200000m);
+        var replacementOffer = AddOffer(w, SellerA, 300000m);
+        await SetupAsync(w, campaignId, [GiftBenefit(Guid.NewGuid(), row, originalOffer, 1m)],
+            [SharedSellerPlan(6000)], allowReplacement: true, [originalOffer], [SellerA]);
+        row = await RowForOffer(w, originalOffer);
+        var request = await RequestFor(w, campaignId, SellerA);
+        // InMemory-only historical fixture; the real confirmed baseline is never modified by a quote.
+        w.Db.ChangeTracker.Clear();
+        var commitment = await w.Db.Set<CampaignGiftCommitment>().SingleAsync();
+        w.Db.Entry(commitment).Property(x => x.CurrencyDecimalPlaces).CurrentValue = frozenScale;
+        await w.Db.SaveChangesAsync();
+        w.Db.ChangeTracker.Clear();
+
+        await ExpectCode(() => w.Participation.QuoteGiftReplacementAsync(SellerA, request.RequestId, row,
+            "offer", replacementOffer, null, null, default), PromotionErrorCodes.GiftReplacementRejected);
+        Assert.Equal(frozenScale, (await w.Db.Set<CampaignGiftCommitment>().AsNoTracking().SingleAsync()).CurrencyDecimalPlaces);
+        Assert.Empty(await w.Db.Set<CampaignGiftReplacementProposal>().AsNoTracking().ToArrayAsync());
+    }
+
     [Fact]
     public async Task Enabled_shared_plan_proposal_blocks_competing_accept_and_recalculates_shares()
     {

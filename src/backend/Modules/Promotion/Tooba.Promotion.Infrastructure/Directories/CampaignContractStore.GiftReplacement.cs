@@ -144,8 +144,7 @@ internal sealed partial class CampaignContractStore
             || !string.Equals(currency, commitment.Currency, StringComparison.Ordinal))
             throw RejectReplacement();
         var decimalPlaces = await ReadActiveCurrencyScaleAsync(currency, token) ?? throw RejectReplacement();
-        var originalScale = commitment.CurrencyDecimalPlaces
-            ?? (commitment.Currency is "IRR" or "JPY" or "KRW" ? 0 : 2);
+        var originalScale = commitment.CurrencyDecimalPlaces ?? throw RejectReplacement();
         if (originalScale != decimalPlaces) throw RejectReplacement();
 
         if (!proposedReferences.GiftReferenceOffers.TryGetValue(proposedReferenceOfferId, out var offerRef)
