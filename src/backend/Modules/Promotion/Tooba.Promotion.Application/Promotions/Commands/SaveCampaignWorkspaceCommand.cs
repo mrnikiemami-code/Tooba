@@ -208,10 +208,12 @@ public sealed class SaveCampaignWorkspaceCommandHandler(ICampaignWorkspaceTransa
         if (staged.Add is null || staged.Remove is null
             || staged.Add.Count > CampaignCustomerSelectionSet.MaximumMembers
             || staged.Remove.Count > CampaignCustomerSelectionSet.MaximumMembers
-            || staged.Add.Any(id => id == Guid.Empty) || staged.Remove.Any(id => id == Guid.Empty)
-            || staged.Add.Distinct().Count() != staged.Add.Count
-            || staged.Remove.Distinct().Count() != staged.Remove.Count
-            || staged.Add.Any(staged.Remove.Contains)
+            || staged.Add.Any(id => id == Guid.Empty) || staged.Remove.Any(id => id == Guid.Empty))
+            return false;
+        var addSet = new HashSet<Guid>(staged.Add);
+        var removeSet = new HashSet<Guid>(staged.Remove);
+        if (addSet.Count != staged.Add.Count || removeSet.Count != staged.Remove.Count
+            || addSet.Overlaps(removeSet)
             || (staged.Clear && staged.Remove.Count != 0)
             || (!existing && staged.Remove.Count != 0)
             || (!staged.Clear && staged.Add.Count == 0 && staged.Remove.Count == 0 && staged.Matching is null))

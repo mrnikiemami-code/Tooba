@@ -3,8 +3,25 @@ import test from "node:test";
 import { fromServerCustomerTree, mapPreviewCustomerTarget } from "./preview-customer-mapper.ts";
 import type { CampaignCustomerTreeDefinition } from "../api/campaign-customer-tree-api.ts";
 import { previewEmptyCustomerTarget } from "../approved/preview-model-customers.ts";
+import { parseCustomerSelectionReference } from "../approved/preview-customer-selection-reference.ts";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+const stagedReference = (add: string[], remove: string[]) => ({
+  kind: "operationalSelection" as const,
+  campaignId: id(20),
+  campaignRevision: 5,
+  actorKey: "admin:test",
+  ownerKey: "platform",
+  side: "include" as const,
+  criterionId: id(3),
+  selectionSetId: id(30),
+  setRevision: 2,
+  memberCount: 500_000,
+  loadState: "unloaded" as const,
+  intentionallyEmpty: false,
+  staged: { clear: false, add, remove, effectiveCount: 500_000 },
+});
 
 test("reopening a customer tree preserves persisted group and selection criterion identities", () => {
   const definition: CampaignCustomerTreeDefinition = {
@@ -113,4 +130,32 @@ test("negation of a conjunction preserves the approved AND semantics", () => {
   assert.equal(root?.operator, "not");
   const inner = result.definition.nodes.find(node => node.parentId === root?.id);
   assert.equal(inner?.operator, "all");
+});
+
+test("staged mixed edits accept disjoint ids and preserve normalized order", () => {
+  const addFirst = "00000000-0000-4000-8000-0000000000AA";
+  const addSecond = id(61);
+  const removeFirst = id(70);
+  const removeSecond = "00000000-0000-4000-8000-0000000000BB".toUpperCase();
+  const parsed = parseCustomerSelectionReference(
+    stagedReference([addFirst, addSecond], [removeFirst, removeSecond]),
+  );
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.deepEqual(parsed.reference.staged?.add, [addFirst.toLowerCase(), addSecond]);
+  assert.deepEqual(parsed.reference.staged?.remove, [removeFirst, removeSecond.toLowerCase()]);
+});
+
+test("staged edits reject duplicate ids and cross-list overlap including case variants", () => {
+  const first = "00000000-0000-4000-8000-0000000000aa";
+  const second = "00000000-0000-4000-8000-0000000000bb";
+  const cases: readonly (readonly [string, string[], string[]])[] = [
+    ["duplicate add", [first, first.toUpperCase()], [second]],
+    ["duplicate remove", [second], [first, first.toUpperCase()]],
+    ["cross-list case-variant overlap", [first, second], [second.toUpperCase()]],
+  ];
+  for (const [name, add, remove] of cases) {
+    const parsed = parseCustomerSelectionReference(stagedReference(add, remove));
+    assert.deepEqual(parsed, { ok: false, issue: "customer.staged-invalid" }, name);
+  }
 });

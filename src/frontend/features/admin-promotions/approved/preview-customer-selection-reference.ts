@@ -144,8 +144,10 @@ function parseStaged(raw: unknown, committedSelectionSetId: string | null):
       || !add.every(isGuid) || !remove.every(isGuid)) return { ok: false, issue: "customer.staged-invalid" };
   const addIds = add.map(id => id.toLowerCase());
   const removeIds = remove.map(id => id.toLowerCase());
-  if (new Set(addIds).size !== addIds.length || new Set(removeIds).size !== removeIds.length
-      || addIds.some(id => removeIds.includes(id))) return { ok: false, issue: "customer.staged-invalid" };
+  const addSet = new Set(addIds);
+  const removeSet = new Set(removeIds);
+  if (addSet.size !== addIds.length || removeSet.size !== removeIds.length
+      || addIds.some(id => removeSet.has(id))) return { ok: false, issue: "customer.staged-invalid" };
   if ((entry.clear && removeIds.length > 0) || (!committedSelectionSetId && removeIds.length > 0)) {
     return { ok: false, issue: "customer.staged-invalid" };
   }

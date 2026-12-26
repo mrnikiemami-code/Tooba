@@ -160,6 +160,91 @@ public sealed class CampaignWorkspaceSaveCommandTests
         Assert.Equal(0, harness.Contracts.SaveCalls);
     }
 
+    [Fact]
+    public async Task Disjoint_staged_mixed_edits_apply_remove_and_add_batches_in_order()
+    {
+        var criterion = Guid.NewGuid();
+        var selectionSetId = Guid.NewGuid();
+        var tree = Tree(criterion);
+        var removed = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var added = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var opened = new[] { new CampaignWorkspaceOpenedCustomerSet("include", criterion, selectionSetId, 4, 5) };
+        var selections = new[]
+        {
+            new CampaignWorkspaceCustomerSelection("include", criterion, false, [],
+                Staged: new CampaignWorkspaceStagedSelection(false, added, removed)),
+        };
+        var committed = new[]
+        {
+            new CampaignCustomerCommittedSelection("include", criterion, selectionSetId, 5, 4, 1),
+        };
+        var harness = Harness.Create(tree, committed, tree, new Dictionary<Guid, int> { [criterion] = 5 });
+
+        var result = await harness.Handler.Handle(new(new(
+            new(CampaignId, SellerId), ActorId), new(ActorId, CampaignId, SellerId, "IR"),
+            Input(tree, opened, selections)), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Code : "ok");
+        Assert.Empty(harness.Customer.Clears);
+        Assert.Equal(2, harness.Customer.Deltas.Count);
+        Assert.Empty(harness.Customer.Deltas[0].Add);
+        Assert.Equal(removed, harness.Customer.Deltas[0].Remove);
+        Assert.Equal(added, harness.Customer.Deltas[1].Add);
+        Assert.Empty(harness.Customer.Deltas[1].Remove);
+        Assert.Equal(("include", criterion, 2L, 6), Assert.Single(harness.Customer.Confirms));
+        Assert.Equal(1, harness.Contracts.SaveCalls);
+        Assert.Equal(2L, harness.Contracts.SavedExpectedRevision);
+    }
+
+    [Fact]
+    public async Task Staged_duplicate_or_overlapping_ids_reject_before_any_write()
+    {
+        var criterion = Guid.NewGuid();
+        var selectionSetId = Guid.NewGuid();
+        var existing = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var invalid = new (string Name, Guid[] Add, Guid[] Remove)[]
+        {
+            ("duplicate add", [existing, existing], [other]),
+            ("duplicate remove", [other], [existing, existing]),
+            ("cross-list overlap", [existing, other], [other]),
+        };
+        foreach (var (name, add, remove) in invalid)
+        {
+            var tree = Tree(criterion);
+            var opened = new[] { new CampaignWorkspaceOpenedCustomerSet("include", criterion, selectionSetId, 2, 2) };
+            var selections = new[]
+            {
+                new CampaignWorkspaceCustomerSelection("include", criterion, false, [],
+                    Staged: new CampaignWorkspaceStagedSelection(false, add, remove)),
+            };
+            var committed = new[]
+            {
+                new CampaignCustomerCommittedSelection("include", criterion, selectionSetId, 2, 2, 1),
+            };
+            var harness = Harness.Create(tree, committed, tree, new Dictionary<Guid, int> { [criterion] = 2 });
+
+            var result = await harness.Handler.Handle(new(new(
+                new(CampaignId, SellerId), ActorId), new(ActorId, CampaignId, SellerId, "IR"),
+                Input(tree, opened, selections)), CancellationToken.None);
+
+            Assert.True(result.IsFailure, $"{name}: expected validation failure");
+            if (result.IsFailure) Assert.Equal(PromotionErrorCodes.CampaignValidation, result.FirstError.Code);
+            Assert.Empty(harness.Customer.Events);
+            Assert.Empty(harness.Customer.Inspected);
+            Assert.Empty(harness.Customer.Begins);
+            Assert.Empty(harness.Customer.Clears);
+            Assert.Empty(harness.Customer.Deltas);
+            Assert.Empty(harness.Customer.SelectAlls);
+            Assert.Empty(harness.Customer.Confirms);
+            Assert.Empty(harness.Customer.Trees);
+            Assert.Empty(harness.Matching.Prepared);
+            Assert.Equal(0, harness.Campaigns.Appends);
+            Assert.Equal(0, harness.Conditions.ReplaceCalls);
+            Assert.Equal(0, harness.Contracts.SaveCalls);
+        }
+    }
+
     private static CampaignWorkspaceSaveInput Input(CampaignCustomerTreeDefinition tree,
         IReadOnlyList<CampaignWorkspaceOpenedCustomerSet> opened,
         IReadOnlyList<CampaignWorkspaceCustomerSelection> selections) =>
