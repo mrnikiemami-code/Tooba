@@ -207,7 +207,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         return;
       }
       serverSessionRef.current = snapshot;
-      setServerSession(snapshot);
+      setServerSession(snapshot); setServerAllMatchingCompleted(snapshot.matchingSnapshotLocked === true);
       setBusy(false);
     }).catch(error => {
       if (stale) return;

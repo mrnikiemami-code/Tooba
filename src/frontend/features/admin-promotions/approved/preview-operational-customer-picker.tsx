@@ -288,7 +288,6 @@ function OperationalCustomerPickerSession({
     };
     const applyStagedDelta = (add: readonly string[], remove: readonly string[], selectedCount: number) => {
       const existing = workingStagedRef.current;
-      if (existing?.matching) fail("customer.matching-reselect-required");
       const clear = existing?.clear ?? false;
       const addSet = new Set(existing?.add ?? []);
       const removeSet = new Set(clear ? [] : existing?.remove ?? []);
@@ -310,6 +309,7 @@ function OperationalCustomerPickerSession({
     };
     const previewMatchingReceipt = async (id: string, revision: number, filter: AppGridSelectionFilterSnapshot) => {
       requireActive(id, revision);
+      if (workingStagedRef.current?.matching) fail("customer.matching-reselect-required");
       const filterSnapshot = normalizeCustomerSelectionFilterSnapshot(filter);
       if (!filterSnapshot) fail();
       const result = await binding.previewMatchingReceipt(id, revision, filterSnapshot!);
@@ -366,7 +366,7 @@ function OperationalCustomerPickerSession({
           } else if (current.selectedCount !== referenceRef.current.memberCount) {
             fail();
           }
-          return current;
+          return { ...current, matchingSnapshotLocked: Boolean(workingStagedRef.current?.matching) };
         } catch (error) {
           const active = activeRef.current;
           if (active && active.selectionId === current.selectionId && active.revision >= current.revision) {
@@ -381,6 +381,7 @@ function OperationalCustomerPickerSession({
       probe: (id, ids) => binding.adapter.probe(id, ids),
       applyDelta: async (id, revision, add, remove) => {
         const prior = requireActive(id, revision);
+        if (workingStagedRef.current?.matching) fail("customer.matching-reselect-required");
         const next = await adopt(prior, binding.adapter.applyDelta(id, revision, add, remove));
         applyStagedDelta(add, remove, next.selectedCount);
         return next;
@@ -388,6 +389,7 @@ function OperationalCustomerPickerSession({
       previewMatching: async (id, revision, filter) => (await previewMatchingReceipt(id, revision, filter)).matchingCount,
       selectAllMatching: async (id, revision, filter, idempotencyKey) => {
         const prior = requireActive(id, revision);
+        if (workingStagedRef.current?.matching) fail("customer.matching-reselect-required");
         const filterSnapshot = normalizeCustomerSelectionFilterSnapshot(filter);
         if (!filterSnapshot) fail();
         const receipt = previewReceiptRef.current;
