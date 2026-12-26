@@ -283,10 +283,10 @@ public sealed class PromotionSellerGiftReplacement : Migration
                     RAISE EXCEPTION 'gift replacement proposal % terms are immutable', OLD.proposal_id USING ERRCODE = '23514';
                 END IF;
                 IF NEW.status = 'approved' AND NEW.decided_by_actor_id IS NULL THEN
-                    RAISE EXCEPTION 'gift replacement approval requires an actor', OLD.proposal_id USING ERRCODE = '23514';
+                    RAISE EXCEPTION 'gift replacement approval for proposal % requires an actor', OLD.proposal_id USING ERRCODE = '23514';
                 END IF;
                 IF NEW.decided_at IS NULL THEN
-                    RAISE EXCEPTION 'gift replacement decision requires a timestamp', OLD.proposal_id USING ERRCODE = '23514';
+                    RAISE EXCEPTION 'gift replacement decision for proposal % requires a timestamp', OLD.proposal_id USING ERRCODE = '23514';
                 END IF;
                 RETURN NEW;
             END;
