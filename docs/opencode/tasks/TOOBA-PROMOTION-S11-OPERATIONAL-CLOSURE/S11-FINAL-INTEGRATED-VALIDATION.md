@@ -544,3 +544,25 @@ AQ-07 correction: seller-participation-api.ts grew from 671 split lines at 0609b
 **Claude — focused verification only on opencode/iso-agents-002.** Follow AGENTS.md and use the existing checkout. Verify the corrected ref, run frontend tsc --noEmit, seller-participation-api.test.ts and the existing npm run test:architecture in src/frontend. Check actual entries against the 23/9/15 baseline, including absence of both seller participation files. Preserve all guards. Append SHA, commands, exits, counts and delta here and push the evidence. No backend, migration, 420-check, 500k or build replay solely for this type extraction. Stop for architect review.
 
 S11 remains open pending verification and applicable acceptance gates. The separate 500k dynamic eligibility workload remains blocked on a suitable authorized fixture. No S12 or release authorization.
+
+### 11.11 Focused guard follow-up verification — 2026-12-26
+
+Verified ref: `dd1dbe3cc65655344e1aea553d60206a57138776` on `opencode/iso-agents-002`, fast-forwarded from `21e8b922afcf4018a2c430d3da317cac04615e6e` (`21e8b922a..dd1dbe3cc656`, 3 files changed, +141/-113); working tree clean before this ledger append. Commit `dd1dbe3cc656` touches only the new `src/frontend/app/vendor-panel/seller-participation-benefit-types.ts` (113 split lines including trailing newline), `src/frontend/app/vendor-panel/seller-participation-api.ts` (717 split lines after moving eight benefit interfaces verbatim and re-exporting their types; runtime unchanged), and this ledger. No guard, baseline, `.claude/**`, or orchestration file was modified by the extraction or by this verification.
+
+Commands (all run via the fenced lane at the verified ref; raw logs in ignored scratch `.tmp-dev-dual-edition/validation-20261226-guard-followup/`):
+
+| Check | Command (cwd) | Exit | Result |
+| --- | --- | --- | --- |
+| Frontend TypeScript | `node src/frontend/node_modules/typescript/bin/tsc --noEmit -p src/frontend/tsconfig.json` (repo root) | 0 | PASS — no diagnostics; elapsed 3,917 ms |
+| Focused seller test | `node --experimental-strip-types --test app/vendor-panel/seller-participation-api.test.ts` (`src/frontend`) | 0 | PASS — 10 tests / 10 pass / 0 fail / 0 skipped / 0 todo; duration_ms 124.867; elapsed 163 ms |
+| Architecture guards | `npm run test:architecture` (`src/frontend`) | 1 | 11 tests / 8 pass / 3 fail / 0 skipped / 0 todo; duration_ms 205.7338; elapsed 506 ms |
+
+Passed guards (8): FE-BOUNDARY, FE-BOUNDARY-001, guard-file/package-wiring check, canonical test discovery, critical storefront suite wiring, and the 3 FE-SEO-001 characterization checks. Failed guards (3) are the unchanged legacy baseline debt, reported by ID:
+
+- FE-FOLDER-001: `New flat admin business files: 23 !== 0` — baseline 23, delta 0.
+- FE-FOLDER-002: `New admin-api exports: 9 !== 0` — baseline 9, delta 0.
+- FE-SIZE: `oversized frontend files are shrink-only against baseline`: `15 !== 0` — exactly the 15 legacy baseline entries (4 `OVERSIZED_GROWTH` + 11 `NEW_OVERSIZED_FILE`), delta 0 against the 23/9/15 baseline. Previous post-merge run had 16 entries (legacy 15 plus `seller-participation-api.ts: 811 > 800`); extraction removes that 16th entry. Neither `seller-participation-api.ts` nor `seller-participation-benefit-types.ts` appears in any guard entry.
+
+Guard counts vs baseline: 23/9/15 → 23/9/15 (delta 0/0/0). The repo-wide `test:architecture` command still exits 1 because those three legacy baseline failures are preserved unsuppressed; no new violation was introduced and no baseline was raised or altered. No guard file was edited. A check-script parser omission (first run parsed 14 of 15 FE-SIZE lines because the first entry carries an `AssertionError` prefix) was corrected and the checks rerun; the results above and raw logs are from the rerun.
+
+Per the focused follow-up instruction, Backend tests, migrations, the 420 live checks, the 500k workload, and Fast Build were NOT_RUN for this type-only extraction. S11 remains open pending this focused verification and applicable architect acceptance gates; the separate 500k dynamic eligibility workload remains BLOCKED without an authorized fixture. No S12 or release authorization. Stop for architect review.
