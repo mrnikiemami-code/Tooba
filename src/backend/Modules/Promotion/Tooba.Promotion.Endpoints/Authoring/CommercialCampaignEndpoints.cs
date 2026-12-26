@@ -119,12 +119,12 @@ internal static class CommercialCampaignEndpoints
         return api.From(await sender.Send(new GetCampaignParticipationSummaryQuery(scope), token));
     }
 
-    private static async Task<IResult> ParticipationRoster(Guid campaignId, long revision, int? page, string? search,
+    private static async Task<IResult> ParticipationRoster(Guid campaignId, long? revision, int? page, string? search,
         CampaignCustomerAccess access, ISender sender, ApiResponseFactory api, HttpContext context, CancellationToken token)
     {
         var authorized = await access.RequireAsync(context, campaignId, false, token);
         return api.From(await sender.Send(new GetCampaignParticipationRosterQuery(
-            authorized.Scope.Campaign, revision, page ?? 1, search), token));
+            authorized.Scope.Campaign, revision ?? 0, page ?? 1, search), token));
     }
 
     private static async Task<IResult> Exclude(Guid campaignId, ExcludeCampaignParticipantBody body,

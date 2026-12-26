@@ -38,14 +38,15 @@ public static class SellerParticipationEndpoints
         return api.From(await sender.Send(new GetSellerParticipationLetterQuery(sellerId, requestId), token));
     }
 
-    private static async Task<IResult> ScopeMembers(Guid requestId, Guid revisionId, string termsFingerprint,
-        string kind, Guid selectionSetId, long setRevision, int memberCount, int? page,
+    private static async Task<IResult> ScopeMembers(Guid requestId, Guid? revisionId, string? termsFingerprint,
+        string? kind, Guid? selectionSetId, long? setRevision, int? memberCount, int? page,
         IPromotionSellerAuthorizer authorizer, ISender sender, ApiResponseFactory api, HttpContext context,
         CancellationToken token)
     {
         var sellerId = await authorizer.RequireSellerPartyIdAsync(context, token);
-        return api.From(await sender.Send(new ReadSellerParticipationScopePageQuery(sellerId, requestId, revisionId,
-            termsFingerprint, kind, selectionSetId, setRevision, memberCount, page ?? 1), token));
+        return api.From(await sender.Send(new ReadSellerParticipationScopePageQuery(sellerId, requestId,
+            revisionId ?? Guid.Empty, termsFingerprint ?? "", kind ?? "", selectionSetId ?? Guid.Empty,
+            setRevision ?? 0, memberCount ?? 0, page ?? 1), token));
     }
 
     private static async Task<IResult> Accept(Guid requestId, IPromotionSellerAuthorizer authorizer,
