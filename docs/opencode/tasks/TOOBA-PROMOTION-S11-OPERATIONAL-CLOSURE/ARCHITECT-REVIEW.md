@@ -2,19 +2,17 @@
 
 Remote candidate d149c0b3fffca3bf28a75798623ac88044af3274. Initial S11 base 0075730699cc95409623dfc2bbad8933183a4c74. Compared with architect/s11-f04-f09-parallel 76b7ab13e95438551dc5b7a46654968a71367f5c (+7 / -0). No pending architect merge. Source review only.
 
-## Confirmed source gaps against F04/plan.md
+## F04 correction after tracing the complete call chain
 
-1. S11.06/.08/.10 — Stock. CampaignParticipationStore.GiftReplacement.cs:27,87,269 routes quote, submit and approval through CampaignContractStore.GiftReplacement.cs:112–175. ResolveReferencesAsync checks capabilities, ownership, composition and quantity policy. OfferGiftEligibilityLookup separates eligibility from available stock. CampaignContractStore.cs:506–514,1308–1357 reads actual availability only for publication/activation. A priced replacement may therefore be approved after stock falls below required quantity. Despite the approval comment, this call chain lacks a stock read. Check the proposed row's Offer availability or exact complete bundle units and components at each quote, including approval. Do not reserve inventory or depend on unrelated sellers' stock. Verify a stock drop after submission prevents agreement and acceptance writes.
-2. S11.07/.08/.11 — Shape. ValidReplacementIdentity only checks reference fields. ReplaceGiftRow rebuilds the document without applying CampaignContractRules.cs:184–205,235–239,318–325 to the modified benefit. Replacing option A with existing B can duplicate a choice or tier entry. A gift_bundle can receive an ordinary Offer. Reuse canonical structural rules before pricing. Check duplicate choice/tier and bundle-only family rejection. Retain valid gift_product to bundle substitution.
-
-Both findings belong in the shared Promotion quote path. Existing positive tests at CampaignGiftReplacementTests.cs:597,701 cover different replacements. Worker trace unavailable. These are static findings, not observed DEV failures.
+1. S11.06/.08/.10 — The shared replacement quote now applies the existing availability checks to the proposed row alone before pricing. Submission and approval both obtain a fresh quote. This checks whole bundle capacity and component quantities without reserving stock. Targeted regression cases added. Execution pending.
+2. S11.07/.08/.11 — The previous shape finding is withdrawn. CampaignContractStore.ResolveReferencesAsync already calls CampaignContractRules.ValidateDocument on the modified document before pricing. Regression cases cover duplicate choice and tier entries and an ordinary Offer substituted for a bundle-only benefit. No second validator required.
 
 ## Other coverage and limits
 
 - .01/.02/.11 — Campaigns route mounts OperationalPromotionWorkspace. SaveCampaignWorkspaceCommand validates opened sets and stages changes. SEL-01 uses HashSet. Publication gates preserved.
 - .03/.04 — BusinessParty retains partner codes. partner-reference-api.ts uses server search and pages of 20.
 - .05 — SellerOffer separates sale and gift capabilities.
-- .06/.07/.08 — Supplier, versioned composition, price and frozen scale checks present, subject to both gaps.
+- .06/.07/.08 — Supplier, versioned composition, price and frozen scale checks present, focused verification pending.
 - .09/.10 — Missing default funding blocked. Seller authorization, revision, fingerprint, pending acceptance block and atomic approval present.
 - .12 — No preview fixture reliance observed in reviewed operational route and scoped reference reads.
 

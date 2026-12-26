@@ -535,6 +535,81 @@ public sealed class CampaignGiftReplacementTests
     }
 
     [Fact]
+    public async Task Replacement_rechecks_stock_on_submission_and_approval_without_reserving()
+    {
+        var w = CreateWorld();
+        await using var _ = w.Db;
+        var campaignId = Guid.NewGuid();
+        var original = AddOffer(w, SellerA, 100000m);
+        var alternate = AddOffer(w, SellerA, 120000m);
+        await SetupAsync(w, campaignId, [GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), original, 2m)],
+            [SellerPlan()], allowReplacement: true, [original], [SellerA]);
+        var request = await RequestFor(w, campaignId, SellerA);
+        var row = await RowForOffer(w, original);
+        var quote = await w.Participation.QuoteGiftReplacementAsync(SellerA, request.RequestId, row,
+            "offer", alternate, null, null, default);
+        var shortStock = new OfferGiftAvailabilityFact(alternate, true, true, true, 1m);
+        w.Facts.GiftAvailability[alternate] = shortStock;
+        await ExpectCode(() => w.Participation.SubmitGiftReplacementAsync(SellerA, request.RequestId,
+            Submission(quote), default), PromotionErrorCodes.GiftReplacementRejected);
+        Assert.Empty(await w.Db.Set<CampaignGiftReplacementProposal>().AsNoTracking().ToArrayAsync());
+
+        w.Facts.GiftAvailability[alternate] = new OfferGiftAvailabilityFact(alternate, true, true, true, 2m);
+        var pending = Assert.IsType<SellerGiftReplacementProposalView>(
+            (await w.Participation.SubmitGiftReplacementAsync(SellerA, request.RequestId,
+                Submission(quote), default)).PendingGiftReplacement);
+        w.Facts.GiftAvailability[alternate] = shortStock;
+        await ExpectCode(() => w.Participation.ApproveGiftReplacementAsync(AdminEditScope(campaignId),
+            request.RequestId, pending.ProposalId, pending.ProposalVersion, pending.TermsFingerprint, default),
+            PromotionErrorCodes.GiftReplacementRejected);
+        Assert.Empty(await w.Db.Set<CampaignGiftReplacementAgreement>().AsNoTracking().ToArrayAsync());
+        Assert.Equal(CampaignParticipationStatuses.Pending, (await RequestFor(w, campaignId, SellerA)).Status);
+        Assert.Equal("pending", (await w.Participation.GetLetterAsync(SellerA, request.RequestId, default))
+            .PendingGiftReplacement!.Status);
+    }
+
+    [Fact]
+    public async Task Replacement_cannot_duplicate_another_offer_in_the_same_tier()
+    {
+        var w = CreateWorld();
+        await using var _ = w.Db;
+        var campaignId = Guid.NewGuid();
+        var first = AddOffer(w, SellerA, 100000m);
+        var second = AddOffer(w, SellerA, 120000m);
+        var benefit = TieredGiftBenefit(Guid.NewGuid(), [Tier(Guid.NewGuid(), 1m, 2m,
+            [new GiftRowInput(Guid.NewGuid(), "offer", first, null, null, 1m),
+             new GiftRowInput(Guid.NewGuid(), "offer", second, null, null, 1m)])]);
+        await SetupAsync(w, campaignId, [benefit], [SellerPlan()], allowReplacement: true, [first], [SellerA]);
+        var request = await RequestFor(w, campaignId, SellerA);
+        var row = await w.Db.Set<CampaignBenefitTierGift>().AsNoTracking().SingleAsync(x => x.OfferId == first);
+        await ExpectCode(() => w.Participation.QuoteGiftReplacementAsync(SellerA, request.RequestId,
+            row.TierGiftId, "offer", second, null, null, default), PromotionErrorCodes.GiftReplacementRejected);
+    }
+
+    [Fact]
+    public async Task Bundle_only_benefit_cannot_be_replaced_by_a_plain_offer()
+    {
+        var w = CreateWorld();
+        await using var _ = w.Db;
+        var campaignId = Guid.NewGuid();
+        var bundle = Guid.NewGuid();
+        var original = AddOffer(w, SellerA, 100000m);
+        var component = AddOffer(w, SellerA, 50000m);
+        var alternate = AddOffer(w, SellerA, 120000m);
+        SeedBundle(w, bundle, 1, SellerA, [(original, 1m), (component, 1m)]);
+        var benefit = GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), original, 1m) with
+        {
+            Family = "gift_bundle",
+            GiftItems = [new GiftRowInput(Guid.NewGuid(), "bundle", original, bundle, 1, 1m)],
+        };
+        await SetupAsync(w, campaignId, [benefit], [SellerPlan()], allowReplacement: true, [original], [SellerA]);
+        var request = await RequestFor(w, campaignId, SellerA);
+        var row = await RowForOffer(w, original);
+        await ExpectCode(() => w.Participation.QuoteGiftReplacementAsync(SellerA, request.RequestId,
+            row, "offer", alternate, null, null, default), PromotionErrorCodes.GiftReplacementRejected);
+    }
+
+    [Fact]
     public async Task Changed_price_requires_fresh_quote_and_agreement_before_approval()
     {
         var w = CreateWorld();
@@ -669,6 +744,14 @@ public sealed class CampaignGiftReplacementTests
             var letter = await w.Participation.GetLetterAsync(SellerA, request.RequestId, default);
             Assert.Equal(2, letter.ReplaceableGiftRows!.Count);
             benefitId = Assert.Single(letter.ReplaceableGiftRows, r => r.GiftRowId == rowOne).BenefitId;
+            await ExpectCode(() => w.Participation.QuoteGiftReplacementAsync(SellerA, request.RequestId,
+                rowOne, "offer", offerOther, null, null, default), PromotionErrorCodes.GiftReplacementRejected);
+            // The other choice is in stock but cannot stand in for the proposed row.
+            var available = w.Facts.GiftAvailability[offerAlt];
+            w.Facts.GiftAvailability.Remove(offerAlt);
+            await ExpectCode(() => w.Participation.QuoteGiftReplacementAsync(SellerA, request.RequestId,
+                rowOne, "offer", offerAlt, null, null, default), PromotionErrorCodes.GiftReplacementRejected);
+            w.Facts.GiftAvailability[offerAlt] = available;
             var quote = await w.Participation.QuoteGiftReplacementAsync(SellerA, request.RequestId, rowOne,
                 "offer", offerAlt, null, null, default);
             Assert.Equal(benefitId, quote.Proposed.BenefitId);
@@ -723,6 +806,18 @@ public sealed class CampaignGiftReplacementTests
         var request = await RequestFor(w, campaignId, SellerA);
         var letter = await w.Participation.GetLetterAsync(SellerA, request.RequestId, default);
         Assert.Single(letter.ReplaceableGiftRows!);
+
+        var key = new BundleRevisionKey(bundleA, 1);
+        var capacity = w.Facts.BundleAvailability[key];
+        w.Facts.BundleAvailability[key] = capacity with { MaximumCompleteBundleUnits = 0m };
+        await ExpectCode(() => w.Participation.QuoteGiftReplacementAsync(SellerA, request.RequestId, giftRowId,
+            "bundle", offerAlt, bundleA, 1, default), PromotionErrorCodes.GiftReplacementRejected);
+        w.Facts.BundleAvailability[key] = capacity;
+        var stock = w.Facts.GiftAvailability[componentOne];
+        w.Facts.GiftAvailability.Remove(componentOne);
+        await ExpectCode(() => w.Participation.QuoteGiftReplacementAsync(SellerA, request.RequestId, giftRowId,
+            "bundle", offerAlt, bundleA, 1, default), PromotionErrorCodes.GiftReplacementRejected);
+        w.Facts.GiftAvailability[componentOne] = stock;
 
         var quote = await w.Participation.QuoteGiftReplacementAsync(SellerA, request.RequestId, giftRowId,
             "bundle", offerAlt, bundleA, 1, default);
