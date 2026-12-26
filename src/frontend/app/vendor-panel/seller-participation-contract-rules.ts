@@ -80,14 +80,31 @@ function validFunding(document: Record<string, unknown>, benefitIds: Set<string>
   return defaults === 1;
 }
 
+// Recognize only wire discriminants understood by the seller terms presentation.
+// Business validation remains owned by Promotion; this rejects unreadable/inconsistent consent data.
+const singleFamilies = new Set([
+  "percentage_off", "fixed_amount_off", "set_price", "gift_product", "gift_bundle",
+  "gift_choice", "shipping_discount", "cashback", "loyalty_points",
+]);
+function validBenefitWireShape(benefit: Record<string, unknown>): boolean {
+  const form = readProp(benefit, "form", "Form"), family = readProp(benefit, "family", "Family");
+  if (form === "tiered") return true;
+  if (form !== "single" || typeof family !== "string" || !singleFamilies.has(family)) return false;
+  if (family !== "percentage_off") return true;
+  const bps = readProp(benefit, "percentageBps", "PercentageBps");
+  return typeof bps === "number" && Number.isSafeInteger(bps) && bps >= 0 && bps <= 10000;
+}
+
 export function validContractDocument(rawTerms: unknown, document: { benefits: readonly { benefitId: string }[] }): boolean {
   const terms = asRawRecord(rawTerms), rawDocument = terms && asRawRecord(readProp(terms, "document", "Document"));
   const rawBenefits = rawDocument && readProp(rawDocument, "benefits", "Benefits");
-  if (!rawDocument || !Array.isArray(rawBenefits) || rawBenefits.length === 0 || document.benefits.length !== rawBenefits.length) return false;
+  if (!terms || !rawDocument || !Array.isArray(rawBenefits) || rawBenefits.length === 0 || document.benefits.length !== rawBenefits.length) return false;
+  const currency = readProp(terms, "currency", "Currency"), documentCurrency = readProp(rawDocument, "currency", "Currency");
+  if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency) || documentCurrency !== currency) return false;
   const benefitIds = new Set<string>();
   for (const value of rawBenefits) {
     const benefit = asRawRecord(value), id = benefit && readProp(benefit, "benefitId", "BenefitId");
-    if (!benefit || !hasRawText(id) || benefitIds.has(id.toLowerCase())) return false;
+    if (!benefit || !hasRawText(id) || benefitIds.has(id.toLowerCase()) || !validBenefitWireShape(benefit)) return false;
     benefitIds.add(id.toLowerCase());
   }
   return validFunding(rawDocument, benefitIds);

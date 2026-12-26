@@ -176,7 +176,7 @@ test("F07 large seller letter is metadata only; malformed snapshot identity bloc
   };
   const makeLetter = (itemScope: unknown) => mapSellerParticipationLetter({
     requestId: "r1", canRespond: true, canAccept: true,
-    terms: { revisionId: "rev1", termsFingerprint: "fp", itemScope, document: completeDocument(),
+    terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "IRR", itemScope, document: completeDocument(),
       conditions: { mode: "conditions", root: { kind: "predicate", operator: "in", fact: "offer_id", memberCount: 500000, children: [] } } },
   });
   const group = { kind: "offer_id", ids: [], selections: [selection] };
@@ -281,6 +281,23 @@ test("R04-02 seller letter retains exact bundle revision and mixed target obliga
   assert.equal(make({ keys }, [...targets.slice(0, 2), { ...targets[2], bundleRevision: 3 }])?.canAccept, false);
   assert.equal(make({ keys }, [...targets.slice(0, 2), { ...targets[2], offerId }])?.canAccept, false);
   assert.equal(make({ keys }, [...targets.slice(0, 2), { ...targets[2], specialPriceMinor: Number.MAX_SAFE_INTEGER + 1 }])?.canAccept, false);
+});
+
+test("A02: unknown benefits, malformed percentages and mismatched frozen currency cannot be accepted", () => {
+  assert.equal(acceptLetter(completeDocument())?.canAccept, true);
+  for (const benefit of [
+    { ...percentageBenefit, percentageBps: undefined },
+    { ...percentageBenefit, percentageBps: "1000" },
+    { ...percentageBenefit, percentageBps: 10001 },
+    { ...percentageBenefit, family: "unknown_family" },
+  ]) {
+    const letter = acceptLetter(completeDocument({ benefits: [benefit] }));
+    assert.equal(letter?.canAccept, false);
+    assert.ok(letter?.terms);
+  }
+  const currencyMismatch = acceptLetter(completeDocument({ currency: "USD" }));
+  assert.equal(currencyMismatch?.canAccept, false);
+  assert.ok(currencyMismatch?.terms);
 });
 
 test("participation letter blocks acceptance for incomplete or inconsistent contract economics while staying readable", () => {
