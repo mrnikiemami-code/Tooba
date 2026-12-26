@@ -1,5 +1,6 @@
 "use client";
 
+import { giftSides, useReplacementTitles, type GiftTitle } from "../../../features/admin-promotions/approved/use-replacement-titles.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../../design-system";
 import { CampaignCatalogReferencePicker } from "../../../features/admin-promotions/components/campaign-catalog-reference-picker";
@@ -69,16 +70,15 @@ function qty(value: number, culture: string): string {
   return new Intl.NumberFormat(culture, { maximumFractionDigits: 6 }).format(value);
 }
 
-function SideDetails({ side, title, culture, m, testId }: {
+function SideDetails({ giftTitle, side, title, culture, m, testId }: {
+  giftTitle: GiftTitle;
   side: SellerGiftReplacementSide;
   title: string;
   culture: string;
   m: SellerParticipationMessages;
   testId: string;
 }) {
-  const itemRef = side.rowKind === "bundle" && side.bundleId
-    ? side.bundleRevision != null ? `${side.bundleId} · v${side.bundleRevision}` : side.bundleId
-    : side.referenceOfferId;
+  const itemRef = giftTitle(side);
   return (
     <div className="min-w-0 rounded-xl border border-gray-200 bg-gray-50/60 p-3" data-testid={testId}>
       <p className="text-sm font-semibold">{title}</p>
@@ -87,7 +87,7 @@ function SideDetails({ side, title, culture, m, testId }: {
           <dt className="text-muted">{m.giftReplacementItem}</dt>
           <dd className="mt-0.5 font-medium">
             {kindLabel(side.rowKind, m)}
-            <span className="mt-0.5 block break-all text-xs text-muted" dir="ltr">{itemRef}</span>
+            <span className="mt-0.5 block break-all text-xs text-muted" dir="auto">{itemRef}</span>
           </dd>
         </div>
         <div>
@@ -126,7 +126,8 @@ function SideDetails({ side, title, culture, m, testId }: {
   );
 }
 
-function ProposalComparison({ proposal, locale, m }: {
+function ProposalComparison({ giftTitle, proposal, locale, m }: {
+  giftTitle: GiftTitle;
   proposal: SellerGiftReplacementProposal;
   locale: Pick<RegistryLocaleDefinition, "culture" | "calendar">;
   m: SellerParticipationMessages;
@@ -137,12 +138,12 @@ function ProposalComparison({ proposal, locale, m }: {
   return (
     <div className="space-y-2" data-testid="seller-gift-replacement-comparison">
       <div className="grid gap-3 sm:grid-cols-2">
-        {original ? <SideDetails side={original} title={m.giftReplacementOriginal} culture={culture} m={m} testId="seller-gift-replacement-original" /> : null}
-        {proposed ? <SideDetails side={proposed} title={m.giftReplacementProposed} culture={culture} m={m} testId="seller-gift-replacement-proposed" /> : null}
+        {original ? <SideDetails giftTitle={giftTitle} side={original} title={m.giftReplacementOriginal} culture={culture} m={m} testId="seller-gift-replacement-original" /> : null}
+        {proposed ? <SideDetails giftTitle={giftTitle} side={proposed} title={m.giftReplacementProposed} culture={culture} m={m} testId="seller-gift-replacement-proposed" /> : null}
       </div>
       {!original || !proposed ? (
-        <p className="text-xs text-muted" dir="ltr">
-          {proposal.originalRowKind} {proposal.originalReferenceOfferId} → {proposal.proposedRowKind} {proposal.proposedReferenceOfferId}
+        <p className="text-xs text-muted" dir="auto">
+          {giftSides(proposal).map(giftTitle).join(" → ")}
           {" · "}{proposal.quantity}{" · "}{proposal.currency}
         </p>
       ) : null}
@@ -193,6 +194,10 @@ export function ParticipationGiftReplacementPanel({ sellerPartyId, requestId, le
   const selectedRow: SellerGiftReplacementRow | undefined = letter.replaceableGiftRows.find(row => row.giftRowId === selectedRowId);
   const currency = letter.terms?.currency ?? quote?.original.currency ?? "";
   const pending = letter.pendingGiftReplacement;
+  const giftTitle = useReplacementTitles(referenceRequest, JSON.stringify([requestId, currentActor()]),
+    locale.culture, m.termsUnavailable, letter.replaceableGiftRows,
+    pending ? [pending, ...letter.giftReplacementHistory] : letter.giftReplacementHistory,
+    [quote, letter.effectiveGiftReplacement], sellerPartyId);
   const showPanel = letter.allowSellerGiftReplacement || letter.canProposeGiftReplacement || pending !== null
     || letter.giftReplacementHistory.length > 0 || letter.effectiveGiftReplacement !== null;
 
@@ -289,13 +294,13 @@ export function ParticipationGiftReplacementPanel({ sellerPartyId, requestId, le
     const row = rows[0];
     if (!row) return;
     if (proposedKind === "offer") {
-      setPicked({ kind: "offer", label: row.label || row.id, offerId: row.id });
+      setPicked({ kind: "offer", label: row.label || m.termsUnavailable, offerId: row.id });
     } else {
       const bundle = row.bundle;
       const components = bundle?.components ?? [];
       const referenceOfferId = components[0]?.offerId;
       if (!bundle || !referenceOfferId || typeof bundle.bundleRevision !== "number") return;
-      setPicked({ kind: "bundle", label: row.label || row.id, bundleId: row.id, bundleRevision: bundle.bundleRevision, referenceOfferId });
+      setPicked({ kind: "bundle", label: row.label || m.termsUnavailable, bundleId: row.id, bundleRevision: bundle.bundleRevision, referenceOfferId });
     }
     setQuote(null);
     setAgreed(false);
@@ -328,7 +333,7 @@ export function ParticipationGiftReplacementPanel({ sellerPartyId, requestId, le
               {statusLabel(pending.status, m)}
             </span>
           </div>
-          <ProposalComparison proposal={pending} locale={locale} m={m} />
+          <ProposalComparison giftTitle={giftTitle} proposal={pending} locale={locale} m={m} />
           <p className="text-sm text-amber-900">{m.giftReplacementPendingNotice}</p>
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" tone="secondary" disabled={busy !== null} onClick={() => void withdraw()} data-testid="seller-gift-replacement-withdraw">
@@ -356,7 +361,7 @@ export function ParticipationGiftReplacementPanel({ sellerPartyId, requestId, le
                 >
                   {letter.replaceableGiftRows.map(row => (
                     <option key={row.giftRowId} value={row.giftRowId}>
-                      {kindLabel(row.rowKind, m)} · {row.rowKind === "bundle" && row.bundleId ? `${row.bundleId} · v${row.bundleRevision ?? "—"}` : row.referenceOfferId} · {qty(row.quantity, locale.culture)}
+                      {kindLabel(row.rowKind, m)} · {giftTitle(row)} · {qty(row.quantity, locale.culture)}
                     </option>
                   ))}
                 </select>
@@ -423,8 +428,8 @@ export function ParticipationGiftReplacementPanel({ sellerPartyId, requestId, le
             {quote ? (
               <div className="space-y-3" data-testid="seller-gift-replacement-quote">
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <SideDetails side={quote.original} title={m.giftReplacementOriginal} culture={locale.culture} m={m} testId="seller-gift-replacement-original" />
-                  <SideDetails side={quote.proposed} title={m.giftReplacementProposed} culture={locale.culture} m={m} testId="seller-gift-replacement-proposed" />
+                  <SideDetails giftTitle={giftTitle} side={quote.original} title={m.giftReplacementOriginal} culture={locale.culture} m={m} testId="seller-gift-replacement-original" />
+                  <SideDetails giftTitle={giftTitle} side={quote.proposed} title={m.giftReplacementProposed} culture={locale.culture} m={m} testId="seller-gift-replacement-proposed" />
                 </div>
                 <p className="text-xs text-muted">
                   {m.giftReplacementDeadline}: <span className="tabular-nums">{formatSellerParticipationDate(quote.responseDeadline, locale, true)}</span>
@@ -458,10 +463,10 @@ export function ParticipationGiftReplacementPanel({ sellerPartyId, requestId, le
           <p className="text-sm text-emerald-900">{m.giftReplacementEffectiveNote}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {letter.effectiveGiftReplacement.original ? (
-              <SideDetails side={letter.effectiveGiftReplacement.original} title={m.giftReplacementOriginal} culture={locale.culture} m={m} testId="seller-gift-replacement-effective-original" />
+              <SideDetails giftTitle={giftTitle} side={letter.effectiveGiftReplacement.original} title={m.giftReplacementOriginal} culture={locale.culture} m={m} testId="seller-gift-replacement-effective-original" />
             ) : null}
             {letter.effectiveGiftReplacement.proposed ? (
-              <SideDetails side={letter.effectiveGiftReplacement.proposed} title={m.giftReplacementProposed} culture={locale.culture} m={m} testId="seller-gift-replacement-effective-proposed" />
+              <SideDetails giftTitle={giftTitle} side={letter.effectiveGiftReplacement.proposed} title={m.giftReplacementProposed} culture={locale.culture} m={m} testId="seller-gift-replacement-effective-proposed" />
             ) : null}
           </div>
           <p className="text-xs text-muted">
@@ -486,13 +491,13 @@ export function ParticipationGiftReplacementPanel({ sellerPartyId, requestId, le
                       {m.giftReplacementProposalVersion} {item.proposalVersion} · {formatSellerParticipationDate(item.submittedAt, locale, true)}
                     </span>
                   </div>
-                  <p className="mt-1 break-all text-xs text-muted" dir="ltr">
-                    {item.originalRowKind} {item.originalReferenceOfferId} → {item.proposedRowKind} {item.proposedReferenceOfferId}
+                  <p className="mt-1 break-all text-xs text-muted" dir="auto">
+                    {giftSides(item).map(giftTitle).join(" → ")}
                     {" · "}{minor(item.proposedTotalMinor, item.currency, locale.culture, item.currencyDecimalPlaces)}
                   </p>
                   {item.proposed ? (
                     <div className="mt-2">
-                      <SideDetails side={item.proposed} title={m.giftReplacementProposed} culture={locale.culture} m={m} testId="seller-gift-replacement-history-proposed" />
+                      <SideDetails giftTitle={giftTitle} side={item.proposed} title={m.giftReplacementProposed} culture={locale.culture} m={m} testId="seller-gift-replacement-history-proposed" />
                     </div>
                   ) : null}
                 </li>
