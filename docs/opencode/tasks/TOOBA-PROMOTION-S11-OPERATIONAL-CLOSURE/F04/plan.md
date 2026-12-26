@@ -1,3 +1,15 @@
+# F04 | Resume here after b34234dfcf8fd097354ead523549ab99f202f2b5
+
+The implementation below landed. Only the following delta is assigned. Keep existing approvals, seller isolation and frozen terms intact.
+
+1. Make the decision readable. In vendor-panel/participation/participation-gift-replacement-panel.tsx (SideDetails and row selector) and admin-promotions/approved/operational-participation-roster.tsx, original and replacement are identified by raw Offer or Bundle GUIDs. Show the authorized localized product/variant or bundle title and bundle version on both sides, including after reload and in history. Use an existing scoped batch lookup or enrich the read DTO. Keep identifiers internal. Use localized unavailable for missing labels. No per-row queries or changes to financial fingerprints.
+2. In CampaignContractStore.GiftReplacement.cs QuoteGiftReplacementAsync, remove the IRR/JPY/KRW-versus-two guess for absent frozen CurrencyDecimalPlaces. Use authoritative frozen precision including zero, reject an unverifiable replacement without changing historical rows. Preserve active registry comparison. Check only changed rendering and precision handling.
+3. Reuse any existing real DEV result tied to the relevant code. Otherwise complete the original plan's outstanding DEV step once. Verify 20261226030000_PromotionSellerGiftReplacement on both permanent DEV databases using the approved dual-edition Prepare workflow, backups and canonical MigrationRunner for pending targets only. The earlier 20261226020000 is a different migration. On Marketplace run one real A/B flow with an A replacement and admin approval. Reread the resulting agreement, amounts and shares, unchanged B terms/status and immutable baseline. The test at CampaignGiftReplacementTests.cs:805 uses InMemory at line 1135. It cannot establish PostgreSQL behavior.
+
+No unrelated replay, screenshots or separate evidence document. Fenced commit and push. Report SHA, both migration statuses, A/B result and any blocker in chat. The original scope below is reference only.
+
+---
+
 # S11 F04 §05 | Seller gift replacement | Claude implementation
 
 Owner decision, 2026-12-26. Implement in one delivery on opencode/iso-agents-002 from e541b41ff352bbb1e25cc68938559c3360bf17fb or its current descendant. This resolves the pre-confirmation policy question in F04/IMPLEMENTATION-LEDGER.md §05. SEL-01 is done. Work on product code now. Do not reopen prior tasks.
