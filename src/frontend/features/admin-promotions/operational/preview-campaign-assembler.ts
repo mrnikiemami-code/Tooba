@@ -30,7 +30,9 @@ export type AssembleCampaignInput = {
   contract: CampaignContractSnapshot;
   rules: readonly AssembledRuleInput[];
   customerTree?: CampaignCustomerTreeSnapshot | null;
-  directMembers?: ReadonlyMap<string, readonly string[]> | null;
+  /** Stable actor/owner context retained in hydrated customer selection references. */
+  actorKey?: string;
+  ownerKey?: string;
   reverse?: ContractReverseOptions;
   labelOf?: (id: string) => string;
 };
@@ -97,7 +99,10 @@ export function assembleOperationalCampaign(input: AssembleCampaignInput): Assem
   const targetCustomers = input.customerTree
     ? fromServerCustomerTree(input.customerTree.definition, {
         committed: input.customerTree.committed,
-        directMembers: input.directMembers ?? null,
+        campaignId: commercial.campaignId,
+        campaignRevision: contract.campaignRevision,
+        actorKey: input.actorKey,
+        ownerKey: input.ownerKey,
       })
     : previewEmptyCustomerTarget();
 
@@ -121,7 +126,7 @@ export function assembleOperationalCampaign(input: AssembleCampaignInput): Assem
     exclusiveGroup: null,
     limits: reversed.limits,
     combinableWithCampaigns: reversed.combinableWithCampaigns,
-    fundingPlanV2: reversed.fundingPlanV2,
+    ...(reversed.fundingPlanV2 ? { fundingPlanV2: reversed.fundingPlanV2 } : {}),
     giftCommitments: contract.giftCommitments ?? [],
     benefitFundingV2: reversed.benefitFundingV2,
     limitsV2: reversed.limitsV2,
@@ -130,6 +135,9 @@ export function assembleOperationalCampaign(input: AssembleCampaignInput): Assem
     ...(reversed.participationDeadline ? { participation: { responseDeadline: reversed.participationDeadline } } : {}),
     scope: previewEmptyScope(),
     targetCustomers,
+    authoringSource: reversed.authoringSource,
+    contractName: reversed.contractName,
+    authoringBlockers: issues.map(issue => issue.detail === undefined ? { code: issue.code } : { code: issue.code, detail: issue.detail }),
   };
   return { campaign, issues };
 }

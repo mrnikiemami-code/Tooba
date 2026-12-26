@@ -97,7 +97,7 @@ export function createCampaignCustomerSelectionAdapter(
     return page;
   }
 
-  async function previewMatching(id: string, revision: number, filter: AppGridSelectionFilterSnapshot) {
+  async function previewMatchingReceipt(id: string, revision: number, filter: AppGridSelectionFilterSnapshot): Promise<Preview> {
     const s = requireEditing(id, revision);
     if (busy || pending || confirming || cancelling) return conflict();
     const query = filterQuery(filter);
@@ -105,6 +105,11 @@ export function createCampaignCustomerSelectionAdapter(
     requireEditing(s.sessionId, s.revision);
     if (busy || pending || confirming || cancelling) return conflict();
     matching = { key: JSON.stringify(query), revision, preview: result };
+    return result;
+  }
+
+  async function previewMatching(id: string, revision: number, filter: AppGridSelectionFilterSnapshot) {
+    const result = await previewMatchingReceipt(id, revision, filter);
     return result.matchingCount;
   }
 
@@ -206,5 +211,6 @@ export function createCampaignCustomerSelectionAdapter(
     /** Call BEFORE presenting the confirmation and keep its exact predicate/count frozen.
      * Shared dialog wiring is required; never call this implicitly after user confirmation. */
     previewMatching,
+    previewMatchingReceipt,
   };
 }

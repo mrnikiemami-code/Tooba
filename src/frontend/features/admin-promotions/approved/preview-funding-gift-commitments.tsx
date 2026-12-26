@@ -43,7 +43,7 @@ export function OperationalGiftCommitments({ campaign, rewards, messages, cultur
           const gift = reward?.design?.giftItems?.find(item => item.rowId?.toLowerCase() === row.giftItemId);
           const tierGift = reward && (reward.kind === "quantity-tier" || reward.kind === "spend-tier")
             ? reward.tiers.flatMap(tier => tier.benefits ?? []).find(gift => gift.giftRowId?.toLowerCase() === row.tierGiftId) : undefined;
-          const title = gift?.productTitle ?? tierGift?.giftMeta?.productTitle ?? row.referenceOfferId;
+          const title = gift?.productTitle || tierGift?.giftMeta?.productTitle || "";
           return <tr key={row.commitmentId} className="border-t border-border align-top" data-testid="gift-frozen-commitment">
             <td className="px-1.5 py-1.5 break-words">{reward ? <span className="block font-bold">{benefitTitle(reward, messages, culture)}</span> : null}{giftTitle(title, registry, messages, catalog)}</td>
             <td className="px-1.5 py-1.5">{sellerNames[row.supplierPartyId] ?? messages.participationNameUnavailable}</td>

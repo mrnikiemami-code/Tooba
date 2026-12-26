@@ -70,20 +70,10 @@ import {
 } from "./preview-quantity-condition.ts";
 import type { PromotionWorkspaceController } from "./workspace-controller.ts";
 import { blankCampaign, usePreviewParticipationDerived } from "./preview-participation-derived.ts";
-type Tab = "basic" | "items" | "conditions" | "customers" | "rewards" | "funding" | "limits" | "simulator";
-type Screen = "campaigns" | "templates" | "offer-discounts" | Tab;
-const TABS: readonly Tab[] = ["basic", "items", "conditions", "customers", "rewards", "funding", "limits", "simulator"];
-type CentralMessages = ReturnType<typeof promotionPreviewMessagesFor>;
-const TAB_KEYS = {
-  basic: "navBasic",
-  items: "navItems",
-  conditions: "navConditions",
-  customers: "navCustomers",
-  rewards: "navBenefits",
-  funding: "navParticipationFunding",
-  limits: "navLimits",
-  simulator: "navSimulator",
-} as const satisfies Record<Tab, keyof CentralMessages>;
+import {
+  PROMOTION_PREVIEW_TABS, PROMOTION_PREVIEW_TAB_KEYS, previewActiveAuthoringBlockers, previewCurrencyReadiness,
+  previewOperationalIssueText, type PromotionPreviewScreen,
+} from "./preview-operational-guards.ts";
 export function PromotionDesignPreviewScreen({
   ownerContext = {kind:"marketplace-admin"},
   controller,
@@ -107,7 +97,7 @@ export function PromotionDesignPreviewScreen({
   // The active registry is the interface-language authority; the legacy fa/en dictionaries are fallback text only.
   const registry = useRegistryLocale();
   const locale: PreviewLocale = registry.locale.culture;
-  const [screen, setScreen] = useState<Screen>("campaigns");
+  const [screen, setScreen] = useState<PromotionPreviewScreen>("campaigns");
   const [campaigns, setCampaigns] = useState<PreviewCampaign[]>(() => PREVIEW_CAMPAIGNS.map(previewCloneCampaign));
   const [draft, setDraft] = useState<PreviewCampaign | null>(null);
   const [mode, setMode] = useState<"edit" | "view">("edit");
@@ -126,17 +116,22 @@ export function PromotionDesignPreviewScreen({
   const lang = previewLocaleLanguageId(locale);
   const edition = previewEditionOf(ownerContext.kind === "marketplace-admin" && draft?.ownerSellerId ? {kind:"marketplace-seller"} : ownerContext);
   const sellerPreviewId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : draft?.ownerSellerId ?? null;
-  const scopeCurrency = draft?.currencyCode || "IRR";
-  const currencyDecimals = currencies.find((row) => row.code === scopeCurrency)?.decimalPlaces ?? 0;
+  const readiness = previewCurrencyReadiness(draft?.currencyCode, currencies, currencyStatus);
+  const currencyReady = Boolean(draft) && readiness.ready;
+  const scopeCurrency = readiness.currency;
+  const currencyDecimals = readiness.decimals;
+  const currencyReference = readiness.reference;
+  const currencyLabel = currencyReference ? promotionCurrencyReferenceLabel(registry.locale.culture, currencyReference) : scopeCurrency;
+  const activeBlockers = previewActiveAuthoringBlockers(draft, { currencyReady: readiness.ready });
   const listCampaigns = controller ? controller.campaigns : campaigns;
   const emptyResolution = useMemo(() => blankCampaign("campaign-empty", "", "", "custom"), []);
   const resolutionCampaign = draft ?? (controller ? emptyResolution : campaigns[0] ?? PREVIEW_CAMPAIGNS[0] ?? emptyResolution);
-  const scopeResolutions = useCampaignItemScopeResolutions(resolutionCampaign, scopeCurrency, registry.locale.culture, sellerPreviewId, scopeRetryToken);
+  const scopeResolutions = useCampaignItemScopeResolutions(resolutionCampaign, scopeCurrency, registry.locale.culture, sellerPreviewId, scopeRetryToken, currencyReady);
   const activeRuleForResolution = draft && Array.isArray(draft.rules) ? previewActiveRule(draft) : null;
   const activeRuleScopeState = activeRuleForResolution ? scopeResolutions.byRuleId[activeRuleForResolution.id] : undefined;
   const { resolvedParticipation, simulatorParticipation, participationRosterQuery } = usePreviewParticipationDerived({
     draft, edition, byRuleId: scopeResolutions.byRuleId, scopeCurrency,
-    culture: registry.locale.culture, sellerPreviewId,
+    culture: registry.locale.culture, sellerPreviewId, enabled: currencyReady,
   });
   const applyOpened = useCallback((row: PreviewCampaign, nextMode: "edit" | "view", issues?: readonly string[], editToken?: string) => {
     const copy = previewCloneCampaign(row);
@@ -149,7 +144,7 @@ export function PromotionDesignPreviewScreen({
     setScreen("basic");
     setDescription(copy.description ?? "");
     const issueText = issues && issues.length > 0
-      ? promotionPreviewOwnerText(locale, "operationalMappingIssues")
+      ? previewOperationalIssueText(locale, issues)
       : "";
     const legacy = historicalMultiple ? pm.legacyMultiRuleReadOnly : "";
     setNotice([legacy, issueText].filter(Boolean).join(" • "));
@@ -353,9 +348,12 @@ export function PromotionDesignPreviewScreen({
     const from = Date.parse(draft.validFrom);
     const to = Date.parse(draft.validTo);
     if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) errors.push(m.basicValidationDates);
-    const currency = draft.currencyCode || "IRR";
-    if (!currency || (currencyStatus === "ready" && !currencies.some(row=>row.code===currency))) errors.push(promotionPreviewOwnerText(locale, "selectAValidCurrency"));
+    const currency = scopeCurrency;
+    if (!readiness.ready && readiness.reason) errors.push(promotionPreviewOwnerText(locale, readiness.reason));
+    const blockerText = previewOperationalIssueText(locale, activeBlockers.map(blocker => blocker.code));
+    if (blockerText) errors.push(blockerText);
     if (previewCampaignCurrencyMismatch(draft)) errors.push(promotionPreviewMessagesFor(registry.locale.culture).basicCurrencyConflict);
+    if (!currencyReady) return [...new Set(errors)];
     if (Array.isArray(draft.rules)) {
       for (const rule of draft.rules) {
         const name = pm.itemsTitle;
@@ -458,9 +456,7 @@ export function PromotionDesignPreviewScreen({
     return [...new Set(errors)];
   };
   const errors = draft && mode === "edit" ? validation() : [];
-  // Inherited campaign currency only; an empty campaign currency stays empty (campaign validation owns it).
-  const currencyReference = currencies.find((row) => row.code === draft?.currencyCode);
-  const currencyLabel = currencyReference ? promotionCurrencyReferenceLabel(registry.locale.culture, currencyReference) : draft?.currencyCode ?? "";
+  const currencyGateText = !currencyReady ? promotionPreviewOwnerText(locale, readiness.reason ?? "currencyPrecisionUnavailable") : "";
   const save = () => {
     if (!draft || mode !== "edit") return;
     if (errors.length) { setNotice(errors.join(" • ")); return; }
@@ -570,6 +566,11 @@ export function PromotionDesignPreviewScreen({
           {notice}
         </p>
       ) : null}
+      {draft && activeBlockers.length ? (
+        <p role="alert" className="rounded-ds border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-warning" data-testid="promotion-authoring-blockers">
+          {previewOperationalIssueText(locale, activeBlockers.map(blocker => blocker.code))}
+        </p>
+      ) : null}
 
       {!workspace && screen === "campaigns" ? (
         <>{ownerScopeControl}
@@ -635,7 +636,7 @@ export function PromotionDesignPreviewScreen({
         <section className="min-w-0 space-y-3" data-testid="promotion-preview-workspace">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold">{previewRegistryCampaignName(draft.names, registry.locale, registry.languages) || (promotionPreviewOwnerText(locale, "newCampaign2"))}</h2>
+              <h2 className="text-base font-semibold">{previewRegistryCampaignName(draft.names, registry.locale, registry.languages) || draft.contractName || (promotionPreviewOwnerText(locale, "newCampaign2"))}</h2>
               <Badge tone={previewStatusTone(draft.status)}>{previewStatusLabel(draft.status, locale)}</Badge>
               {mode === "view" ? <Badge tone="neutral">{m.readOnlyBadge}</Badge> : null}
             </div>
@@ -661,32 +662,28 @@ export function PromotionDesignPreviewScreen({
           {mode === "edit" ? (
             <>
               <div role="tablist" className="flex max-w-full flex-wrap gap-1" aria-label={m.screenNavLabel}>
-                {TABS.map((id) => (
+                {PROMOTION_PREVIEW_TABS.map((id) => (
                   <Button key={id} type="button" role="tab" aria-selected={screen === id} tone={screen === id ? "primary" : "ghost"} className="px-2 text-xs" onClick={() => setScreen(id)} data-testid={"promotion-preview-nav-" + id}>
-                    {pm[TAB_KEYS[id]]}
+                    {pm[PROMOTION_PREVIEW_TAB_KEYS[id]]}
                   </Button>
                 ))}
               </div>
 
+              {!currencyReady && screen !== "basic" && screen !== "customers" ? (
+                <p role="status" className="rounded-ds border border-dashed border-border px-3 py-3 text-sm text-muted" data-testid="promotion-currency-gate">
+                  {currencyGateText}
+                </p>
+              ) : (<>
               {screen === "basic" ? (
-                <PreviewBasic
-                  campaign={draft}
-                  description={description}
-                  locale={locale}
-                  messages={m}
-                  onPatch={patch}
-                  onDescriptionChange={setDescription}
-                  ownerContext={ownerContext} ownerLocked={operational}
-                  currencies={currencies}
-                  currencyStatus={currencyStatus}
-                  onRetryCurrencies={()=>setCurrencyAttempt(value=>value+1)}
-                />
+                <PreviewBasic campaign={draft} description={description} locale={locale} messages={m} onPatch={patch} onDescriptionChange={setDescription}
+                  ownerContext={ownerContext} ownerLocked={operational} currencies={currencies} currencyStatus={currencyStatus} onRetryCurrencies={()=>setCurrencyAttempt(value=>value+1)} />
               ) : null}
 
               {screen === "items" ? (
                 <PreviewItemsTab
                   campaign={draft}
-                  currency={draft.currencyCode || "IRR"}
+                  currency={scopeCurrency}
+                  currencyReady={currencyReady}
                   sellerPreviewId={sellerPreviewId}
                   locale={locale}
                   scopeState={activeRuleScopeState}
@@ -715,9 +712,9 @@ export function PromotionDesignPreviewScreen({
                 <PreviewBenefitsWorkspace
                   rewards={draft.rewards} fundingCampaign={draft}
                   condition={draft.condition}
-                  currency={draft.currencyCode ?? ""}
+                  currency={scopeCurrency}
                   currencyLabel={currencyLabel}
-                  currencyDecimals={currencyDecimals} currencyScaleReady={!operational || (currencyStatus === "ready" && Number.isInteger(currencyReference?.decimalPlaces))}
+                  currencyDecimals={currencyDecimals} currencyScaleReady={currencyReady}
                   sellerId={ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : draft.ownerSellerId ?? undefined}
                   edition={edition}
                   locale={locale}
@@ -750,7 +747,7 @@ export function PromotionDesignPreviewScreen({
               ) : null}
 
               {screen === "funding" ? (
-                <PreviewFunding campaign={draft} edition={edition} currency={draft.currencyCode || "IRR"} onPatch={patch} onRewardChange={patchReward}
+                <PreviewFunding campaign={draft} edition={edition} currency={scopeCurrency} onPatch={patch} onRewardChange={patchReward}
                   currencyLabel={currencyLabel} currencyDecimals={currencyDecimals}
                   participation={resolvedParticipation?.consequence} materialFingerprint={resolvedParticipation?.fingerprint}
                   rosterQuery={participationRosterQuery}
@@ -777,7 +774,7 @@ export function PromotionDesignPreviewScreen({
                   </p>
                 ) : (
                   <PreviewSimulator
-                    currency={draft.currencyCode || "IRR"}
+                    currency={scopeCurrency}
                     edition={edition}
                     limitsInvalid={Object.keys(limitsInvalid).length > 0 || previewResolvedLimitIssues(draft).length > 0}
                     campaign={draft}
@@ -788,6 +785,7 @@ export function PromotionDesignPreviewScreen({
                   />
                 )
               ) : null}
+              </>)}
             </>
           ) : null}
         </section>

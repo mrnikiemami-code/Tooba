@@ -14,6 +14,7 @@ import type { PreviewTierRow } from "../approved/preview-model-tiers.ts";
 import type { PreviewGiftItem } from "../approved/preview-gift-candidates-base.ts";
 import { previewGiftBundleKey } from "../approved/preview-gift-candidates-base.ts";
 import { mapBenefit } from "./preview-contract-benefits.ts";
+import { mapPreviewCampaignToContractDocument } from "./preview-contract-mapper.ts";
 import { fromServerContractSnapshot } from "./preview-contract-reverse.ts";
 import type { ContractMapperIssue } from "./preview-contract-core.ts";
 
@@ -27,6 +28,10 @@ const ROW_A = "12121212-1212-4121-8121-121212121212";
 const ROW_B = "13131313-1313-4131-8131-131313131313";
 const CURRENCY = "IRR";
 const funding = { platformBps: 10000, sellerBps: 0, partnerBps: 0 };
+const DEFAULT_PLAN = {
+  planId: "99999999-9999-4999-8999-999999999999", planScope: "campaign_default", benefitId: null,
+  mode: "platform", allocations: [{ allocationId: "88888888-8888-4888-8888-888888888888", partyType: "platform", partyId: null, shareBps: null }],
+};
 
 function campaign(): PreviewCampaign {
   return { id: CAMPAIGN } as unknown as PreviewCampaign;
@@ -40,8 +45,8 @@ function snapshotFor(benefit: CampaignContractBenefitInput): CampaignContractSna
     lifecycle: "draft", market: null, currency: CURRENCY, participationDeadline: null,
     termsFingerprint: null, createdAt: null, confirmedAt: null, publishedAt: null,
     activatedAt: null, endedAt: null, withdrawnAt: null, supersededAt: null,
-    document: { currency: CURRENCY, participationDeadline: null, benefits: [benefit], fundingPlans: [], limits: null },
-    publishBlockers: [], activationBlockers: [], localizedNames: null, description: null,
+    document: { currency: CURRENCY, participationDeadline: null, benefits: [benefit], fundingPlans: [DEFAULT_PLAN], limits: null },
+    publishBlockers: [], activationBlockers: [], localizedNames: { "lang-en": "campaign" }, description: null,
     combinableWithCampaigns: false,
   } as unknown as CampaignContractSnapshot;
 }
@@ -437,6 +442,97 @@ test("F06: multiple cap units cannot be silently replaced by the last cap", () =
   const result = fromServerContractSnapshot(snapshotFor(benefit));
   assert.ok(codes(result.issues).includes("benefit.multiple-caps-unrepresentable"));
   assert.equal(result.limitsV2.benefitCaps[REWARD], undefined);
+});
+
+function phase4Preview(
+  reversed: ReturnType<typeof fromServerContractSnapshot>,
+  extra: Partial<PreviewCampaign> = {},
+): PreviewCampaign {
+  return {
+    id: CAMPAIGN, ownerSellerId: null, description: undefined, combinableWithCampaigns: false,
+    ...reversed, authoringBlockers: reversed.issues, ...extra,
+  } as unknown as PreviewCampaign;
+}
+
+function phase4Snapshot(
+  benefit: CampaignContractBenefitInput,
+  overrides: { snapshot?: Record<string, unknown>; document?: Record<string, unknown> } = {},
+): CampaignContractSnapshot {
+  const base = snapshotFor(benefit) as unknown as { document: Record<string, unknown> } & Record<string, unknown>;
+  return { ...base, ...overrides.snapshot, document: { ...base.document, ...overrides.document } } as unknown as CampaignContractSnapshot;
+}
+
+test("R04: persisted contract missing default, translation, or override mapping fails closed without fabricated funding", () => {
+  const benefit = forward({ kind: "line-percentage", id: REWARD, funding, percentageBps: 1500, capMinor: null, target: { kind: "all" } } as unknown as PreviewReward).benefit!;
+  const missingDefault = fromServerContractSnapshot(phase4Snapshot(benefit, { document: { fundingPlans: [] } }));
+  assert.ok(codes(missingDefault.issues).includes("funding.default-missing"), JSON.stringify(missingDefault.issues));
+  assert.equal(missingDefault.fundingPlanV2, undefined);
+  const missingDefaultForward = mapPreviewCampaignToContractDocument(phase4Preview(missingDefault), { currency: CURRENCY });
+  assert.equal(missingDefaultForward.ok, false);
+  assert.ok(!missingDefaultForward.ok && codes(missingDefaultForward.issues).includes("funding.default-missing"));
+
+  const missingTranslation = fromServerContractSnapshot(phase4Snapshot(benefit, {
+    snapshot: { name: "Server campaign", localizedNames: null, description: "Public copy", combinableWithCampaigns: true },
+  }));
+  assert.ok(codes(missingTranslation.issues).includes("profile.translation-missing"), JSON.stringify(missingTranslation.issues));
+  assert.deepEqual(missingTranslation.names, {});
+  assert.equal(missingTranslation.contractName, "Server campaign");
+  const missingTranslationForward = mapPreviewCampaignToContractDocument(phase4Preview(missingTranslation), { currency: CURRENCY });
+  assert.equal(missingTranslationForward.ok, false);
+  assert.ok(!missingTranslationForward.ok && codes(missingTranslationForward.issues).includes("profile.translation-missing"));
+
+  const overrideBase = {
+    planId: "77777777-7777-4777-8777-777777777777", benefitId: REWARD, mode: "seller",
+    allocations: [{ allocationId: "66666666-6666-4666-8666-666666666666", partyType: "seller", partyId: "11111111-1111-4111-8111-111111111111", shareBps: 10000 }],
+  };
+  for (const [patch, issueCode] of [
+    [{ planScope: "benefit_override", benefitId: null }, "funding.override-benefit-missing"],
+    [{ planScope: "benefit_override", benefitId: "44444444-4444-4444-8444-444444444444" }, "funding.override-benefit-unknown"],
+  ] as const) {
+    const broken = fromServerContractSnapshot(phase4Snapshot(benefit, { document: { fundingPlans: [DEFAULT_PLAN, { ...overrideBase, ...patch }] } }));
+    assert.ok(codes(broken.issues).includes(issueCode), JSON.stringify(broken.issues));
+    const blocked = mapPreviewCampaignToContractDocument(phase4Preview(broken), { currency: CURRENCY });
+    assert.equal(blocked.ok, false);
+    assert.ok(!blocked.ok && codes(blocked.issues).includes(issueCode));
+  }
+});
+
+test("R04: persisted translations, description, combinability, and default plus override plans round-trip losslessly", () => {
+  const sellerId = "11111111-1111-4111-8111-111111111111";
+  const benefit = forward({ kind: "line-percentage", id: REWARD, funding, percentageBps: 1500, capMinor: null, target: { kind: "all" } } as unknown as PreviewReward).benefit!;
+  const overridePlan = {
+    planId: "77777777-7777-4777-8777-777777777777", planScope: "benefit_override", benefitId: benefit.benefitId, mode: "seller",
+    allocations: [{ allocationId: "66666666-6666-4666-8666-666666666666", partyType: "seller", partyId: sellerId, shareBps: 10000 }],
+  };
+  const reversed = fromServerContractSnapshot(phase4Snapshot(benefit, {
+    snapshot: {
+      sellerPartyId: sellerId, name: "Server campaign", description: "Public copy", combinableWithCampaigns: true,
+      localizedNames: { "fa-IR": "کمپین", "en-US": "Campaign" },
+    },
+    document: { fundingPlans: [DEFAULT_PLAN, overridePlan] },
+  }));
+  assert.deepEqual(reversed.issues, []);
+  assert.equal(reversed.contractName, "Server campaign");
+  assert.equal(reversed.description, "Public copy");
+  assert.equal(reversed.combinableWithCampaigns, true);
+  assert.deepEqual(reversed.names, { "fa-IR": "کمپین", "en-US": "Campaign" });
+  assert.equal(reversed.fundingPlanV2?.mode, "platform");
+  assert.equal(reversed.benefitFundingV2[benefit.benefitId]?.mode, "seller");
+  const forwardPersisted = mapPreviewCampaignToContractDocument(
+    phase4Preview(reversed, { limitsV2: { ...reversed.limitsV2, budget: { mode: "unlimited", capMinor: null } } }),
+    { currency: CURRENCY, ownerSellerId: sellerId },
+  );
+  assert.equal(forwardPersisted.ok, true, JSON.stringify(codes(forwardPersisted.ok ? [] : forwardPersisted.issues)));
+  assert.deepEqual(forwardPersisted.profile.names, { "fa-IR": "کمپین", "en-US": "Campaign" });
+  assert.equal(forwardPersisted.profile.description, "Public copy");
+  assert.equal(forwardPersisted.profile.combinableWithCampaigns, true);
+  assert.equal(forwardPersisted.contractName, "Server campaign");
+  const plans = forwardPersisted.document.fundingPlans;
+  assert.equal(plans.find(plan => plan.planScope === "campaign_default")?.mode, "platform");
+  assert.equal(plans.length, 2);
+  const override = plans.find(plan => plan.planScope === "benefit_override");
+  assert.equal(override?.mode, "seller");
+  assert.equal(override?.allocations[0]?.partyType, "seller");
 });
 
 test("R04-02 mixed matrix preserves same bundle's distinct revisions and exact target IDs", () => {

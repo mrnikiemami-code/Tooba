@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { PartnerReferenceRequest } from "../api/partner-reference-api.ts";
+import type { CampaignCustomerOwner } from "../api/campaign-customer-selection-api.ts";
 import { loadSellerOfferCurrencies } from "../api/seller-promotion-reference-api.ts";
 import { loadAdminOfferCurrencies, type AdminOfferCurrencyOption } from "../../../app/admin/offers/admin-offer-api";
 
@@ -12,7 +13,15 @@ export type PromotionPartnerLane = "admin" | "seller";
 // The lane selects owner-authorized seller routes instead of admin-only reference routes.
 export type PartnerRuntime =
   | { kind: "preview" }
-  | { kind: "operational"; request: PartnerReferenceRequest | null; lane?: PromotionPartnerLane; sellerId?: string | null };
+  | {
+      kind: "operational";
+      request: PartnerReferenceRequest | null;
+      lane?: PromotionPartnerLane;
+      sellerId?: string | null;
+      owner?: CampaignCustomerOwner;
+      actorKey?: string;
+      ownerKey?: string;
+    };
 
 export const PromotionPartnerRuntimeContext = createContext<PartnerRuntime>({ kind: "preview" });
 

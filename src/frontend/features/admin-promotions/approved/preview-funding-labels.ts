@@ -207,13 +207,18 @@ export function benefitSummary(reward: PreviewReward, culture: string, messages:
 }
 
 export function giftTitle(raw: string, registry: ReturnType<typeof useRegistryLocale>, messages: Messages, catalog = legacyApprovedCatalog()): string {
-  if (raw.startsWith("gift:") || raw.startsWith("pack:")) {
-    const offerId = raw.slice(raw.indexOf(":") + 1);
+  const unavailable = messages.participationNameUnavailable;
+  const text = typeof raw === "string" ? raw.trim() : "";
+  if (!text) return unavailable;
+  if (text.startsWith("gift:") || text.startsWith("pack:")) {
+    const offerId = text.slice(text.indexOf(":") + 1);
     const offer = catalog.PREVIEW_OFFERS.find((row) => row.id === offerId);
-    if (!offer) return messages.dash;
-    return resolveRegistryFixtureLabel(offer.labels, registry, messages.dash);
+    if (!offer) return unavailable;
+    const label = resolveRegistryFixtureLabel(offer.labels, registry, messages.dash);
+    return label === messages.dash ? unavailable : label;
   }
-  return raw.trim() || messages.dash;
+  if (/^\{?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}?$/i.test(text)) return unavailable;
+  return text;
 }
 
 export function giftStatusLabel(status: string, messages: Messages): string {

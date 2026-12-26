@@ -1,9 +1,15 @@
 /** Presentation gate for the existing gift editor; the Promotion server is authoritative. */
 import type { PreviewCampaign } from "./preview-model-campaign.ts";
-import { previewValidateFundingPlan, type PreviewFundingContext, type PreviewFundingPlanV2 } from "./preview-funding-model.ts";
+import {
+  previewFundingAllowedModes,
+  previewNewFundingPlanV2,
+  previewValidateFundingPlan,
+  type PreviewFundingContext,
+  type PreviewFundingPlanV2,
+} from "./preview-funding-model.ts";
 
 export type GiftReferenceEditAccess = "all" | "own" | "none";
-export type GiftFundingCampaign = Pick<PreviewCampaign, "ownerSellerId" | "fundingPlan" | "benefitFunding" | "fundingPlanV2" | "benefitFundingV2">;
+export type GiftFundingCampaign = Pick<PreviewCampaign, "ownerSellerId" | "fundingPlan" | "benefitFunding" | "fundingPlanV2" | "benefitFundingV2" | "authoringSource">;
 
 export function legacyFundingToV2(plan: PreviewCampaign["fundingPlan"],
   ownerSellerId: string | null | undefined): PreviewFundingPlanV2 | null {
@@ -20,10 +26,18 @@ export function legacyFundingToV2(plan: PreviewCampaign["fundingPlan"],
   };
 }
 
-export function contractDefaultFunding(campaign: GiftFundingCampaign): PreviewFundingPlanV2 {
-  return campaign.fundingPlanV2 ?? legacyFundingToV2(campaign.fundingPlan, campaign.ownerSellerId)
-    ?? { version: 2, mode: "platform",
-      allocations: [{ id: "campaign-default-platform", partyType: "platform", partyId: "platform", shareBps: 10000, shareRaw: "100" }] };
+/** Authoritative default for a brand-new draft derived from explicit context, never a persisted gap. */
+export function derivedNewDraftFunding(campaign: GiftFundingCampaign, context: PreviewFundingContext): PreviewFundingPlanV2 {
+  const mode = context.ownerSellerId && previewFundingAllowedModes(context).includes("seller") ? "seller" : "platform";
+  return previewNewFundingPlanV2(mode, context);
+}
+
+export function contractDefaultFunding(campaign: GiftFundingCampaign): PreviewFundingPlanV2 | null {
+  const explicit = campaign.fundingPlanV2 ?? legacyFundingToV2(campaign.fundingPlan, campaign.ownerSellerId);
+  if (explicit) return explicit;
+  if (campaign.authoringSource === "new" || campaign.authoringSource === "persisted") return null;
+  return { version: 2, mode: "platform",
+    allocations: [{ id: "campaign-default-platform", partyType: "platform", partyId: "platform", shareBps: 10000, shareRaw: "100" }] };
 }
 
 export function contractBenefitFundingOverride(campaign: GiftFundingCampaign, benefitId: string): PreviewFundingPlanV2 | null {
@@ -32,7 +46,9 @@ export function contractBenefitFundingOverride(campaign: GiftFundingCampaign, be
 
 export function giftReferenceEditAccess(campaign: GiftFundingCampaign, benefitId: string,
   context: PreviewFundingContext, lane: "admin" | "seller", actorSellerId?: string | null): GiftReferenceEditAccess {
-  const raw = contractBenefitFundingOverride(campaign, benefitId) ?? contractDefaultFunding(campaign);
+  const raw = contractBenefitFundingOverride(campaign, benefitId) ?? contractDefaultFunding(campaign)
+    ?? (campaign.authoringSource === "new" ? derivedNewDraftFunding(campaign, context) : null);
+  if (!raw) return "none";
   // The wire contract treats a null single-party share as 100%; shared plans must be exact.
   const plan = raw.mode !== "shared" && raw.allocations.length === 1 && raw.allocations[0]?.shareBps === null
     ? { ...raw, allocations: raw.allocations.map(row => ({ ...row, shareBps: 10000, shareRaw: "100" })) } : raw;

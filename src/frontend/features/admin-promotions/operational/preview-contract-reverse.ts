@@ -48,30 +48,105 @@ export type ReverseContractResult = {
   rewards: PreviewReward[];
   limits: PreviewLimits;
   combinableWithCampaigns: boolean;
-  fundingPlanV2: PreviewFundingPlanV2;
+  fundingPlanV2?: PreviewFundingPlanV2;
   benefitFundingV2: Record<string, PreviewFundingPlanV2>;
   limitsV2: PreviewLimitsV2;
   claimPolicy: PreviewClaimPolicy;
   couponCode: string | null;
   participationDeadline: string | null;
+  authoringSource: "new" | "persisted";
+  contractName: string;
   issues: ContractMapperIssue[];
 };
 
-export function reverseFundingPlan(plan: CampaignContractFundingPlanInput, ownerSellerId: string | null): PreviewFundingPlanV2 | null {
-  if (!(PREVIEW_FUNDING_MODES as readonly string[]).includes(plan.mode)) return null;
+export function reverseFundingPlan(
+  plan: CampaignContractFundingPlanInput,
+  ownerSellerId: string | null,
+  issues: ContractMapperIssue[] = [],
+): PreviewFundingPlanV2 | null {
+  const before = issues.length;
+  if (!(PREVIEW_FUNDING_MODES as readonly string[]).includes(plan.mode)) {
+    issues.push({ code: "funding.mode-unknown", detail: plan.mode });
+    return null;
+  }
   const mode = plan.mode as PreviewFundingMode;
-  const allocations: PreviewFundingAllocationV2[] = plan.allocations.map(row => {
-    const partyType: PreviewFundingPartyType = row.partyType === "seller" || row.partyType === "partner" ? row.partyType : "platform";
-    const partyId = partyType === "partner" ? row.partyId : partyType === "seller" ? ownerSellerId ?? "seller" : "platform";
-    const shareBps = row.shareBps ?? (mode === "shared" ? null : 10000);
-    return {
+  const allocations: PreviewFundingAllocationV2[] = [];
+  for (const row of plan.allocations) {
+    if (row.partyType !== "platform" && row.partyType !== "seller" && row.partyType !== "partner") {
+      issues.push({ code: "funding.party-type-invalid", detail: String(row.partyType) });
+      continue;
+    }
+    const partyType: PreviewFundingPartyType = row.partyType;
+    let partyId: string | null = null;
+    if (partyType === "partner") {
+      const resolved = normalizeGuid(row.partyId);
+      if (!resolved) {
+        issues.push({ code: "funding.partner-reference-unresolved", detail: row.partyId ?? row.allocationId });
+        continue;
+      }
+      partyId = resolved;
+    } else if (partyType === "seller") {
+      const resolved = normalizeGuid(row.partyId) ?? normalizeGuid(ownerSellerId);
+      if (resolved) partyId = resolved;
+      else if (mode === "shared") partyId = null;
+      else {
+        issues.push({ code: "funding.seller-identity-missing", detail: row.allocationId });
+        continue;
+      }
+    } else {
+      const persisted = typeof row.partyId === "string" ? row.partyId.trim() : "";
+      partyId = normalizeGuid(row.partyId) ?? (persisted || "platform");
+    }
+    let shareBps: number;
+    if (mode === "shared") {
+      if (!isIntIn(row.shareBps, 1, 10000)) {
+        issues.push({ code: "funding.share-invalid", detail: row.allocationId });
+        continue;
+      }
+      shareBps = row.shareBps;
+    } else {
+      if (row.shareBps !== null && row.shareBps !== 10000) {
+        issues.push({ code: "funding.single-share-invalid", detail: row.allocationId });
+        continue;
+      }
+      shareBps = 10000;
+    }
+    allocations.push({
       id: row.allocationId,
       partyType,
       partyId,
       shareBps,
-      shareRaw: shareBps === null ? null : String(shareBps / 100),
-    };
-  });
+      shareRaw: String(shareBps / 100),
+    });
+  }
+  if (mode === "platform" || mode === "seller" || mode === "partner") {
+    if (allocations.length !== 1) {
+      issues.push({ code: "funding.single-allocation-required", detail: plan.planId });
+    } else if (allocations[0]!.partyType !== mode) {
+      issues.push({ code: "funding.single-party-mismatch", detail: plan.planId });
+    }
+  } else {
+    if (allocations.length < 2) {
+      issues.push({ code: "funding.shared-allocation-required", detail: plan.planId });
+    }
+    let total = 0;
+    let platformCount = 0;
+    let sellerCount = 0;
+    const partnerIds = new Set<string>();
+    for (const row of allocations) {
+      total += row.shareBps ?? 0;
+      if (row.partyType === "platform") platformCount += 1;
+      else if (row.partyType === "seller") sellerCount += 1;
+      else if (row.partyType === "partner" && row.partyId) {
+        if (partnerIds.has(row.partyId)) issues.push({ code: "funding.partner-duplicate", detail: row.partyId });
+        partnerIds.add(row.partyId);
+      }
+    }
+    if (total !== 10000) issues.push({ code: "funding.total-not-10000", detail: String(total) });
+    if (platformCount > 1) issues.push({ code: "funding.platform-duplicate", detail: plan.planId });
+    if (sellerCount > 1) issues.push({ code: "funding.seller-duplicate", detail: plan.planId });
+  }
+  if (issues.length > before) return null;
   return { version: 2, mode, allocations };
 }
 
@@ -416,31 +491,83 @@ export function fromServerContractSnapshot(
 ): ReverseContractResult {
   const issues: ContractMapperIssue[] = [];
   const document = snapshot.document;
-  const currency = document?.currency ?? snapshot.currency ?? "IRR";
+  const isNewDraft = document === null && snapshot.revisionId === null
+    && (snapshot.revisionNumber ?? 0) === 0 && (snapshot.contractVersion ?? 0) === 0;
+  const authoringSource: "new" | "persisted" = isNewDraft ? "new" : "persisted";
+  const currencyRaw = String(document?.currency ?? snapshot.currency ?? "").trim().toUpperCase();
+  const currencyValid = /^[A-Z]{3}$/.test(currencyRaw);
+  const currency = currencyValid ? currencyRaw : "";
+  if (!currencyRaw) {
+    if (authoringSource === "persisted") issues.push({ code: "contract.currency-missing" });
+  } else if (!currencyValid) {
+    issues.push({ code: "contract.currency-invalid", detail: currencyRaw });
+  }
   const ownerSellerId = options.ownerSellerId !== undefined ? options.ownerSellerId : snapshot.sellerPartyId ?? null;
-  const names: Record<string, string> = snapshot.localizedNames && Object.keys(snapshot.localizedNames).length > 0
-    ? { ...snapshot.localizedNames }
-    : snapshot.name ? { "lang-en": snapshot.name } : {};
+  const contractName = String(snapshot.name ?? "").trim();
+  const names: Record<string, string> = {};
+  for (const [key, raw] of Object.entries(snapshot.localizedNames ?? {})) {
+    if (!/^[A-Za-z0-9_-]{1,32}$/.test(key)) {
+      issues.push({ code: "profile.locale-key-invalid", detail: key });
+      continue;
+    }
+    const value = typeof raw === "string" ? raw.trim() : "";
+    if (!value) continue;
+    if (value.length > 200) {
+      issues.push({ code: "profile.name-too-long", detail: key });
+      continue;
+    }
+    names[key] = value;
+  }
+  if (authoringSource === "persisted" && Object.keys(names).length === 0) {
+    issues.push({ code: "profile.translation-missing" });
+  }
 
   const plans = document?.fundingPlans ?? [];
-  const defaultContractPlan = plans.find(plan => plan.planScope === "campaign_default") ?? null;
-  const fundingPlanV2: PreviewFundingPlanV2 = (defaultContractPlan ? reverseFundingPlan(defaultContractPlan, ownerSellerId) : null) ?? {
-    version: 2,
-    mode: "platform",
-    allocations: [{ id: "campaign-default-platform", partyType: "platform", partyId: "platform", shareBps: 10000, shareRaw: "100" }],
-  };
+  const benefitIds = new Set((document?.benefits ?? []).map(benefit => benefit.benefitId.toLowerCase()));
+  let fundingPlanV2: PreviewFundingPlanV2 | undefined;
   const benefitFundingV2: Record<string, PreviewFundingPlanV2> = {};
-  for (const plan of plans) {
-    if (plan.planScope !== "benefit_override" || !plan.benefitId) continue;
-    const mapped = reverseFundingPlan(plan, ownerSellerId);
-    if (mapped) benefitFundingV2[plan.benefitId] = mapped;
+  const defaultPlans = plans.filter(plan => plan.planScope === "campaign_default");
+  if (defaultPlans.length > 1) {
+    issues.push({ code: "funding.default-duplicate", detail: defaultPlans.map(plan => plan.planId).join(",") });
+  } else if (defaultPlans.length === 1) {
+    const mapped = reverseFundingPlan(defaultPlans[0]!, ownerSellerId, issues);
+    if (mapped) fundingPlanV2 = mapped;
+    else issues.push({ code: "funding.default-unrepresentable", detail: defaultPlans[0]!.planId });
+  } else if (authoringSource === "persisted") {
+    issues.push({ code: "funding.default-missing" });
   }
-  const splitOf = (benefitId: string): PreviewFundingSplit =>
-    previewFundingSplitOfPlan(benefitFundingV2[benefitId] ?? fundingPlanV2);
+  for (const plan of plans) {
+    if (plan.planScope === "campaign_default") continue;
+    if (plan.planScope !== "benefit_override") {
+      issues.push({ code: "funding.plan-scope-unknown", detail: plan.planScope || plan.planId });
+      continue;
+    }
+    if (!plan.benefitId) {
+      issues.push({ code: "funding.override-benefit-missing", detail: plan.planId });
+      continue;
+    }
+    const benefitId = normalizeGuid(plan.benefitId) ?? plan.benefitId;
+    if (!benefitIds.has(benefitId.toLowerCase())) {
+      issues.push({ code: "funding.override-benefit-unknown", detail: benefitId });
+      continue;
+    }
+    if (Object.prototype.hasOwnProperty.call(benefitFundingV2, benefitId)) {
+      issues.push({ code: "funding.override-duplicate", detail: benefitId });
+      continue;
+    }
+    const mapped = reverseFundingPlan(plan, ownerSellerId, issues);
+    if (mapped) benefitFundingV2[benefitId] = mapped;
+    else issues.push({ code: "funding.override-unrepresentable", detail: benefitId });
+  }
+  const zeroSplit: PreviewFundingSplit = { platformBps: 0, sellerBps: 0, partnerBps: 0 };
+  const splitOf = (benefitId: string): PreviewFundingSplit => {
+    const plan = benefitFundingV2[benefitId] ?? fundingPlanV2;
+    return plan ? previewFundingSplitOfPlan(plan) : zeroSplit;
+  };
 
   const rewards: PreviewReward[] = [];
   for (const benefit of document?.benefits ?? []) {
-    if (benefit.setPriceScopeMode === "items" && benefit.setPriceTargets.some(t => t.currency !== currency)) {
+    if (currency && benefit.setPriceScopeMode === "items" && benefit.setPriceTargets.some(t => t.currency !== currency)) {
       issues.push({ code: "benefit.material-unrepresentable", detail: benefit.benefitId });
       continue;
     }
@@ -451,6 +578,9 @@ export function fromServerContractSnapshot(
   const limitsV2: PreviewLimitsV2 = previewDefaultLimitsV2();
   const contractLimits = document?.limits ?? null;
   if (contractLimits) {
+    if (contractLimits.budgetMode !== "unlimited" && contractLimits.budgetMode !== "limited") {
+      issues.push({ code: "limits.budget-mode-unknown", detail: contractLimits.budgetMode });
+    }
     limitsV2.budget = {
       mode: contractLimits.budgetMode === "unlimited" ? "unlimited" : "limited",
       capMinor: contractLimits.budgetMode === "unlimited" ? null : contractLimits.budgetCapMinor,
@@ -458,14 +588,26 @@ export function fromServerContractSnapshot(
     limitsV2.maxOrders = contractLimits.maxCampaignOrders;
     limitsV2.maxUsesPerCustomer = contractLimits.maxUsesPerCustomer;
     limitsV2.maxMonetaryPerOrderMinor = contractLimits.maxMonetaryPerOrderMinor;
-    limitsV2.perCustomerPeriod = contractLimits.perCustomerPeriod === "day" || contractLimits.perCustomerPeriod === "week" || contractLimits.perCustomerPeriod === "month"
-      ? contractLimits.perCustomerPeriod : "campaign";
-    const funderLimits: PreviewFunderLimit[] = contractLimits.funderLimits.map(limit => {
-      const kind: PreviewFunderLimit["kind"] = limit.funderKind === "seller" || limit.funderKind === "partner" ? limit.funderKind : "platform";
+    const periodRaw = contractLimits.perCustomerPeriod;
+    if (periodRaw === "campaign" || periodRaw === "day" || periodRaw === "week" || periodRaw === "month") {
+      limitsV2.perCustomerPeriod = periodRaw;
+    } else {
+      limitsV2.perCustomerPeriod = "campaign";
+      if (periodRaw !== null && periodRaw !== undefined && periodRaw !== "") {
+        issues.push({ code: "limits.customer-period-unknown", detail: periodRaw });
+      }
+    }
+    const funderLimits: PreviewFunderLimit[] = [];
+    for (const limit of contractLimits.funderLimits) {
+      if (limit.funderKind !== "platform" && limit.funderKind !== "seller" && limit.funderKind !== "partner") {
+        issues.push({ code: "limits.funder-kind-unknown", detail: limit.funderKind });
+        continue;
+      }
+      const kind: PreviewFunderLimit["kind"] = limit.funderKind;
       const identityId = kind === "platform" ? null : limit.partyId;
       const key = kind === "platform" ? "platform" : kind === "seller" ? (identityId ? `seller:${identityId}` : "seller:*") : `partner:${identityId ?? ""}`;
-      return { key, limitId: limit.limitId, kind, identityId, capMinor: limit.capMinor };
-    });
+      funderLimits.push({ key, limitId: limit.limitId, kind, identityId, capMinor: limit.capMinor });
+    }
     limitsV2.funderLimits = funderLimits;
   }
 
@@ -571,7 +713,13 @@ export function fromServerContractSnapshot(
     consumedMinor: 0,
     minPriceFloorMinor: null,
   };
-  const claimPolicy: PreviewClaimPolicy = contractLimits?.claimPolicy === "code" ? "code" : "auto";
+  const claimRaw = contractLimits?.claimPolicy;
+  let claimPolicy: PreviewClaimPolicy = "auto";
+  if (claimRaw === "code") claimPolicy = "code";
+  else if (claimRaw === "auto") claimPolicy = "auto";
+  else if (claimRaw !== null && claimRaw !== undefined && claimRaw !== "") {
+    issues.push({ code: "limits.claim-policy-unknown", detail: claimRaw });
+  }
   const participationDeadline = document?.participationDeadline ?? snapshot.participationDeadline ?? null;
   return {
     names,
@@ -583,12 +731,14 @@ export function fromServerContractSnapshot(
     rewards,
     limits,
     combinableWithCampaigns: snapshot.combinableWithCampaigns,
-    fundingPlanV2,
+    ...(fundingPlanV2 ? { fundingPlanV2 } : {}),
     benefitFundingV2,
     limitsV2,
     claimPolicy,
     couponCode: claimPolicy === "code" ? contractLimits?.couponCode ?? null : null,
     participationDeadline,
+    authoringSource,
+    contractName,
     issues,
   };
 }

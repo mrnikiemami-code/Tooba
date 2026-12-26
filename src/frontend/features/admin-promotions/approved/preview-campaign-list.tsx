@@ -88,7 +88,7 @@ export function PreviewCampaignList({
 
   const columns = useMemo<GridColumnDef<PreviewCampaignListRow>[]>(() => {
     const definitions: GridColumnDef<PreviewCampaignListRow>[] = [
-    { id: "name", header: promotionPreviewOwnerText(locale, "campaign"), accessor: (row) => previewRegistryCampaignName(row.names, registry.locale, registry.languages), width: 210, minWidth: 150, filterKind: "text" },
+    { id: "name", header: promotionPreviewOwnerText(locale, "campaign"), accessor: (row) => previewRegistryCampaignName(row.names, registry.locale, registry.languages) || row.contractName || "", width: 210, minWidth: 150, filterKind: "text" },
     { id: "owner", header: messages.ownerLabel, accessor: (row) => ownerLabel(row, locale, messages, catalog, operational, sellerNames), width: 160, minWidth: 120, filterKind: "text" },
     {
       id: "status",

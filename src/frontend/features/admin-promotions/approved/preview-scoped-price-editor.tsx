@@ -5,6 +5,7 @@ import { Button, Field, MessageBox, MoneyInput } from "../../../design-system";
 import { formatMoneyInput } from "../../../lib/i18n/money-input.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
+import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { resolveRegistryFixtureLabel } from "../../../lib/i18n/registry-locale-model.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
@@ -29,7 +30,7 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
   const fmt = new Intl.NumberFormat(registry.locale.culture);
   const scopeKey = scopedPriceScopeKey(scope, currency, sellerId);
   const bundlesSupported = scopedBundlesSupported(scope, !operational);
-  const scaleAvailable = (!operational || currencyScaleReady) && scopedPriceMinor("0", decimalPlaces) !== null;
+  const scaleAvailable = currencyScaleReady && Boolean(currency) && scopedPriceMinor("0", decimalPlaces) !== null;
   const available = scaleAvailable && scopedPriceAvailable(scope, scopeState, !operational);
   const fingerprint = scopeState?.status === "ready" ? scopeState.result.fingerprint : "";
   const loadKey = JSON.stringify([scopeKey, fingerprint, registry.locale.culture, operational, lane, decimalPlaces, scaleAvailable]);
@@ -61,7 +62,7 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadKey, available, request]);
   if (!bundlesSupported) return <p role="note" className="text-sm text-muted">{m.spOperationalBundleUnavailable}</p>;
-  if (!scaleAvailable) return <p role="status" className="text-sm text-muted">{m.spCampaignCurrencyMissing}</p>;
+  if (!scaleAvailable) return <p role="status" className="text-sm text-muted">{promotionPreviewOwnerText(registry.locale.culture, currency ? "currencyPrecisionUnavailable" : "selectAValidCurrency")}</p>;
   if (!available) return <p role="status" className="text-sm text-muted">{m.spScopeLimit60}</p>;
   if (request === null || loaded.request !== request || loaded.key !== loadKey || !loaded.rows) return <p role="status" className="text-sm text-muted">{request === null || (loaded.request === request && loaded.key === loadKey && loaded.failed) ? m.scopeUnavailable : m.itemsLoading}</p>;
   const rows = loaded.rows;

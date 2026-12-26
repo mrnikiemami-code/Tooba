@@ -34,6 +34,18 @@ import { customerFixtureLabel, useCustomerTargetPresentation } from "./preview-c
 import { customerTargetText } from "../../../lib/i18n/promotion-customer-messages.ts";
 import { promotionReferenceMessagesFor } from "../../../lib/i18n/messages.ts";
 import type { PreviewMessages } from "./preview-i18n.ts";
+import {
+  createDraftCustomerSelectionReference,
+  OperationalCustomerPicker,
+  useOperationalCustomerPickerContext,
+  type OperationalCustomerPickerContext,
+} from "./preview-operational-customer-picker.tsx";
+import { directCustomerCriterionId } from "../operational/preview-customer-mapper.ts";
+import {
+  isOperationalCustomerSelectionReference,
+  parseCustomerSelectionReference,
+  type CustomerSelectionSide,
+} from "./preview-customer-selection-reference.ts";
 
 type CustomerTableRow = AdminCustomerRow;
 type CustomerRule = RuleType<string, string, unknown>;
@@ -278,11 +290,17 @@ function CustomerRuleEditor({
   rule,
   fields,
   locale,
+  side,
+  operational,
+  operationalContext,
   onChange,
 }: {
   rule: CustomerRule;
   fields: readonly AppConditionField[];
   locale: PreviewLocale;
+  side: CustomerSelectionSide;
+  operational: boolean;
+  operationalContext: OperationalCustomerPickerContext | null;
   onChange: (rule: CustomerRule) => void;
 }) {
   const { PREVIEW_MEMBERSHIP_LEVELS, PREVIEW_CUSTOMER_GROUPS } = useApprovedCatalog();
@@ -296,14 +314,25 @@ function CustomerRuleEditor({
 
   return (
     <div className="grid min-w-0 gap-3">
-      {field.valueEditor === "customer-picker" ? (
+      {field.valueEditor === "customer-picker" ? (operational ? (
+        <OperationalCustomerPicker
+          context={operationalContext}
+          side={side}
+          ruleId={String(rule.id ?? "")}
+          criterionId={directCustomerCriterionId(String(rule.id ?? ""), side)}
+          value={rule.value}
+          onChange={(next) => onChange({ ...rule, value: next })}
+          locale={locale}
+          label={fieldLabel}
+        />
+      ) : (
         <CustomerPicker
           value={rule.value}
           onChange={(next) => onChange({ ...rule, value: next })}
           locale={locale}
           label={fieldLabel}
         />
-      ) : field.valueEditor === "multi" ? (
+      )) : field.valueEditor === "multi" ? (
         <div className="min-w-0 w-full sm:max-w-sm" dir={metadata.direction} lang={metadata.culture}>
         <AppMultiSelect
           options={(field.options ?? []).map((option) => ({
@@ -334,6 +363,9 @@ function CustomerConditionTreeEditor({
   fields,
   locale,
   testId,
+  side,
+  operational,
+  operationalContext,
   addConditionLabel,
   allowGroups = true,
   allowNegation = true,
@@ -345,6 +377,9 @@ function CustomerConditionTreeEditor({
   fields: readonly AppConditionField[];
   locale: PreviewLocale;
   testId: string;
+  side: CustomerSelectionSide;
+  operational: boolean;
+  operationalContext: OperationalCustomerPickerContext | null;
   addConditionLabel: string;
   allowGroups?: boolean;
   allowNegation?: boolean;
@@ -383,7 +418,8 @@ function CustomerConditionTreeEditor({
           disabled={disabled} onChange={operator => update({ ...rule, operator })} />
       ) : null}
       renderConditionEditor={({ value: rule, onChange: update }) => (
-        <CustomerRuleEditor rule={rule} fields={fields} locale={locale} onChange={update} />
+        <CustomerRuleEditor rule={rule} fields={fields} locale={locale} side={side}
+          operational={operational} operationalContext={operationalContext} onChange={update} />
       )}
       renderAddCondition={({ onAdd, disabled }) => (
         <label className="grid min-w-0 gap-1 text-sm">
@@ -395,7 +431,10 @@ function CustomerConditionTreeEditor({
               const fieldName = event.target.value;
               if (!fieldName || disabled) return;
               const id = nextCustomerConditionId(value, "customer-criterion");
-              const rule: CustomerRule = { id, field: fieldName, operator: "in", value: [] };
+              const initialValue = operational && operationalContext && fieldName === PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId
+                ? createDraftCustomerSelectionReference(operationalContext, side, directCustomerCriterionId(id, side))
+                : [];
+              const rule: CustomerRule = { id, field: fieldName, operator: "in", value: initialValue };
               const condition: AppConditionTreeCondition<CustomerRule> = {
                 kind: "condition",
                 id,
@@ -456,7 +495,9 @@ function hasCriterion(condition: PreviewCustomerCondition, field: string): boole
 }
 
 function isComplete(rule: CustomerRule): boolean {
-  return Array.isArray(rule.value) && rule.value.length > 0;
+  return isOperationalCustomerSelectionReference(rule.value)
+    ? parseCustomerSelectionReference(rule.value).ok
+    : Array.isArray(rule.value) && rule.value.length > 0;
 }
 
 function hasUnsupportedSimpleCriteria(condition: PreviewCustomerCondition): boolean {
@@ -482,6 +523,8 @@ export function PreviewTargetCustomers({
 }) {
   const { PREVIEW_MEMBERSHIP_LEVELS, PREVIEW_CUSTOMER_GROUPS } = useApprovedCatalog();
   const { copy, culture, direction, metadata } = useCustomerTargetPresentation(locale);
+  const { operational, context: operationalContext } =
+    useOperationalCustomerPickerContext(campaign.id, campaign.version);
   const target = campaign.targetCustomers ?? previewEmptyCustomerTarget();
   const issue = previewCustomerTargetIssue(target);
   const includeRules = directRules(target.include);
@@ -675,6 +718,9 @@ export function PreviewTargetCustomers({
                 fields={fields}
                 locale={locale}
                 testId="promotion-target-include-builder"
+                side="include"
+                operational={operational}
+                operationalContext={operationalContext}
                 addConditionLabel={copy.dynamicSelectionType}
               />
               {issue || incompleteInclude ? (
@@ -716,6 +762,9 @@ export function PreviewTargetCustomers({
                 fields={fields}
                 locale={locale}
                 testId="promotion-target-exclude-builder"
+                side="exclude"
+                operational={operational}
+                operationalContext={operationalContext}
                 addConditionLabel={copy.exclusionType}
                 allowGroups={false}
                 allowNegation={false}

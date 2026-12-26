@@ -1071,6 +1071,10 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(8)")
                         .HasColumnName("row_kind");
 
+                    b.Property<Guid?>("SupplierPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_party_id");
+
                     b.Property<Guid>("TierId")
                         .HasColumnType("uuid")
                         .HasColumnName("tier_id");
@@ -1104,6 +1108,8 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_tier_gifts_order", "gift_order >= 0");
 
                             t.HasCheckConstraint("ck_tier_gifts_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_tier_gifts_supplier", "supplier_party_id IS NULL OR supplier_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                         });
                 });
 

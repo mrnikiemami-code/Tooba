@@ -270,6 +270,7 @@ internal static class CampaignContractMapping
                 t.HasCheckConstraint("ck_tier_gifts_quantity", "quantity > 0");
                 t.HasCheckConstraint("ck_tier_gifts_offer", "offer_id IS NULL OR offer_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                 t.HasCheckConstraint("ck_tier_gifts_bundle", "bundle_id IS NULL OR bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                t.HasCheckConstraint("ck_tier_gifts_supplier", "supplier_party_id IS NULL OR supplier_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
             });
             b.HasKey(x => x.TierGiftId).HasName("pk_campaign_benefit_tier_gifts");
             b.Property(x => x.TierGiftId).ValueGeneratedNever();

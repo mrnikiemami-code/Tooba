@@ -18,6 +18,7 @@ import { PREVIEW_SET_PRICE_BUNDLES, previewBundleSupported } from "./preview-mod
 import { PreviewPaidBundlesSelection } from "./preview-paid-bundles-selection.tsx";
 import { scopedHasOrdinarySelection } from "./preview-scoped-price-model.ts";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
+import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { promotionReferenceMessagesFor } from "../../../lib/i18n/messages.ts";
 import type { PreviewCampaign, PreviewLocale } from "./preview-model.ts";
 import { previewActiveRule, previewIsLegacyRuleModel } from "./preview-model-rules.ts";
@@ -319,10 +320,11 @@ function CountValue({ state, value, testId, culture }: {
 }
 
 export function PreviewItemsTab({
-  campaign, currency, sellerPreviewId, locale, scopeState, onChangeScope,
+  campaign, currency, currencyReady = true, sellerPreviewId, locale, scopeState, onChangeScope,
 }: {
   campaign: PreviewCampaign;
   currency: string;
+  currencyReady?: boolean;
   sellerPreviewId?: string | null;
   locale: PreviewLocale;
   scopeState: ItemScopeResolutionState | undefined;
@@ -331,10 +333,13 @@ export function PreviewItemsTab({
   const registry = useRegistryLocale();
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const { operational } = useApprovedCatalog();
+  const priceReady = currencyReady && Boolean(currency);
+  const currencyReason = promotionPreviewOwnerText(registry.locale.culture, currency ? "currencyPrecisionUnavailable" : "selectAValidCurrency");
   const [picker, setPicker] = useState<SelectionKind | null>(null);
   const [bundlePicker, setBundlePicker] = useState(false);
   const [viewOpen, setViewOpen] = useState(false);
-  useEffect(() => { if (operational) setBundlePicker(false); }, [operational]);
+  useEffect(() => { if (operational || !priceReady) setBundlePicker(false); }, [operational, priceReady]);
+  useEffect(() => { if (!priceReady) { setPicker(null); setViewOpen(false); } }, [priceReady]);
   if (previewIsLegacyRuleModel(campaign)) {
     return (
       <section className="min-w-0 space-y-2 text-start" data-testid="promotion-items-tab" data-legacy="true">
@@ -380,7 +385,7 @@ export function PreviewItemsTab({
   const unavailable = scopeState?.status === "unavailable" || (scopeState?.status === "ready" && scopeState.result.status !== "valid");
   const selectButton = (kind: SelectionKind, label: string) => (
     <Button type="button" tone="secondary" className="min-h-10 border border-primary/50 bg-surface px-4 text-sm font-semibold text-foreground hover:border-primary" data-testid={`items-select-${kind}`}
-      onClick={() => setPicker(kind)}>
+      disabled={!priceReady} onClick={() => { if (priceReady) setPicker(kind); }}>
       {label} ({formatCount(directCount(kind), registry.locale.culture)})
     </Button>
   );
@@ -396,21 +401,24 @@ export function PreviewItemsTab({
           {modeButton("direct", pm.itemsModeDirect)}
           {modeButton("dynamic", pm.itemsModeDynamic)}
         </div>
+        {!priceReady ? <p role="status" className="rounded-lg border border-border bg-secondary/30 px-3 py-2 text-xs text-muted" data-testid="items-currency-gate">{currencyReason}</p> : null}
         {scope.mode === "direct" ? (
           <div className="flex flex-wrap gap-1.5 pt-1" data-testid="items-direct-actions">
             {selectButton("offer", pm.itemsSelectOffers)}
             {selectButton("product", pm.itemsSelectProducts)}
             {selectButton("variant", pm.itemsSelectVariants)}
-            {operational ? <PreviewPaidBundlesSelection scope={scope} currency={currency} sellerId={sellerPreviewId} onChange={onChangeScope} /> :
-              <Button type="button" tone="secondary" className="min-h-10 border border-primary/50 bg-surface px-4 text-sm font-semibold text-foreground hover:border-primary" data-testid="items-select-bundle" onClick={() => setBundlePicker(true)}>{pm.itemsSelectBundles} ({formatCount(scope.bundleIds?.length ?? 0, registry.locale.culture)})</Button>}
+            {operational ? <PreviewPaidBundlesSelection scope={scope} currency={currency} currencyReady={currencyReady} sellerId={sellerPreviewId} onChange={onChangeScope} /> :
+              <Button type="button" tone="secondary" className="min-h-10 border border-primary/50 bg-surface px-4 text-sm font-semibold text-foreground hover:border-primary" data-testid="items-select-bundle" disabled={!priceReady} onClick={() => { if (priceReady) setBundlePicker(true); }}>{pm.itemsSelectBundles} ({formatCount(scope.bundleIds?.length ?? 0, registry.locale.culture)})</Button>}
           </div>
         ) : null}
         {scope.mode === "dynamic" ? (
           <div className="min-w-0 pt-1" data-testid="items-dynamic">
-            <PreviewCampaignCurrencyContext.Provider value={currency}>
-              <OwnerDynamicSelector value={scope.dynamic} type="offer" locale={locale} maxDepth={4} remaining={40}
-                onChange={(dynamic) => onChangeScope({ ...scope, mode: "dynamic", dynamic })} />
-            </PreviewCampaignCurrencyContext.Provider>
+            {priceReady ? (
+              <PreviewCampaignCurrencyContext.Provider value={currency}>
+                <OwnerDynamicSelector value={scope.dynamic} type="offer" locale={locale} maxDepth={4} remaining={40}
+                  onChange={(dynamic) => onChangeScope({ ...scope, mode: "dynamic", dynamic })} />
+              </PreviewCampaignCurrencyContext.Provider>
+            ) : null}
           </div>
         ) : null}
       </fieldset>
@@ -435,11 +443,11 @@ export function PreviewItemsTab({
               {ordinaryEmpty ? "" : scopeState?.status === "loading" || !scopeState ? pm.itemsLoading : unavailable ? pm.scopeUnavailable : ""}
             </span>
             <Button type="button" tone="secondary" className="min-h-10 border border-primary/50 bg-surface px-3 text-sm font-semibold text-foreground" data-testid="items-view"
-              disabled={!readyValid || (scopeState?.status === "ready" && scopeState.result.offerCount === 0)} onClick={() => setViewOpen(true)}>{pm.itemsViewAction}</Button>
+              disabled={!priceReady || !readyValid || (scopeState?.status === "ready" && scopeState.result.offerCount === 0)} onClick={() => { if (priceReady) setViewOpen(true); }}>{pm.itemsViewAction}</Button>
           </div>
         </div>
       ) : null}
-      {picker ? (
+      {picker && priceReady ? (
         <DirectSelectionDialog
           kind={picker}
           scope={scope}
@@ -451,8 +459,8 @@ export function PreviewItemsTab({
           onCommitted={ref => onCommitted(picker, ref)}
         />
       ) : null}
-      {!operational && bundlePicker && scope.mode === "direct" ? <BundleSelectionDialog selected={scope.bundleIds ?? []} currency={currency} sellerId={sellerPreviewId} locale={locale} onClose={() => setBundlePicker(false)} onConfirm={bundleIds => onChangeScope({ ...scope, bundleIds })} /> : null}
-      {viewOpen ? (
+      {!operational && bundlePicker && priceReady && scope.mode === "direct" ? <BundleSelectionDialog selected={scope.bundleIds ?? []} currency={currency} sellerId={sellerPreviewId} locale={locale} onClose={() => setBundlePicker(false)} onConfirm={bundleIds => onChangeScope({ ...scope, bundleIds })} /> : null}
+      {viewOpen && priceReady ? (
         <MatchedItemsDialog
           open={viewOpen}
           scope={scope}

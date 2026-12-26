@@ -12,6 +12,12 @@ import type {
 } from "../api/campaign-customer-tree-api.ts";
 import type { PreviewCustomerTarget } from "../approved/preview-model-customers.ts";
 import type { AppGridSelectionFilterSnapshot } from "../../../design-system/app-grid-selection/server-selection.ts";
+import {
+  isOperationalCustomerSelectionReference,
+  normalizeCustomerSelectionFilterSnapshot,
+  parseCustomerSelectionReference,
+  type OperationalCustomerSelectionReference,
+} from "../approved/preview-customer-selection-reference.ts";
 import { deterministicGuid, isGuid } from "./preview-ids.ts";
 
 export type CustomerMappingIssue = { code: string; ruleId?: string };
@@ -33,6 +39,8 @@ export type DirectCustomerCriterion = {
   operator: "in" | "not_in";
   side: CampaignCustomerSide;
   customerIds: readonly string[];
+  /** Committed server reference and staged edits hydrated from the campaign tree snapshot. */
+  reference?: OperationalCustomerSelectionReference;
   /** Frozen predicate for an all-matching selection, resolved authoritatively by the server at save. */
   selectAll?: AppGridSelectionFilterSnapshot;
   selectAllCount?: number;
@@ -54,23 +62,14 @@ const groupId = (rule: PreviewCustomerGroup): string => isGuid(rule.id) ? rule.i
 const rootId = (side: CampaignCustomerSide, id: string): string => isGuid(id) ? id.toLowerCase() : deterministicGuid("customer-root", side);
 const directCriterionId = (ruleId: string, side: CampaignCustomerSide): string =>
   isGuid(ruleId) ? ruleId.toLowerCase() : deterministicGuid(side === "exclude" ? "customer-direct-exclude" : "customer-direct", ruleId);
+export const directCustomerCriterionId = directCriterionId;
 
-type ExtractedRuleValues = { ok: true; ids: string[]; selectAll?: AppGridSelectionFilterSnapshot; selectAllCount?: number } | { ok: false; issue: string };
+type ExtractedRuleValues =
+  | { ok: true; ids: string[]; selectAll?: AppGridSelectionFilterSnapshot; selectAllCount?: number; reference?: OperationalCustomerSelectionReference }
+  | { ok: false; issue: string };
 
 function filterSnapshotOf(raw: unknown): AppGridSelectionFilterSnapshot | null {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const snapshot = raw as { search?: unknown; filters?: unknown; advancedFilter?: unknown };
-  if (!snapshot.filters || typeof snapshot.filters !== "object" || Array.isArray(snapshot.filters)) return null;
-  if (snapshot.search !== undefined && snapshot.search !== null && typeof snapshot.search !== "string") return null;
-  if (snapshot.advancedFilter !== undefined && snapshot.advancedFilter !== null
-      && (typeof snapshot.advancedFilter !== "object" || Array.isArray(snapshot.advancedFilter))) return null;
-  return {
-    search: typeof snapshot.search === "string" && snapshot.search.trim() ? snapshot.search.trim() : undefined,
-    filters: snapshot.filters as AppGridSelectionFilterSnapshot["filters"],
-    advancedFilter: snapshot.advancedFilter == null
-      ? undefined
-      : snapshot.advancedFilter as AppGridSelectionFilterSnapshot["advancedFilter"],
-  };
+  return normalizeCustomerSelectionFilterSnapshot(raw);
 }
 
 /** Mirrors previewCustomerValueIds; the all-matching marker becomes a frozen server-side predicate. */
@@ -128,7 +127,20 @@ function audienceRuleValues(rule: PreviewCustomerRule): { ok: true; ids: string[
   return { ok: true, ids: extracted.ids.map(id => id.toLowerCase()) };
 }
 
-function directRuleValues(rule: PreviewCustomerRule): ExtractedRuleValues {
+function directRuleValues(rule: PreviewCustomerRule, side: CampaignCustomerSide): ExtractedRuleValues {
+  if (isOperationalCustomerSelectionReference(rule.value)) {
+    const parsed = parseCustomerSelectionReference(rule.value, {
+      side, criterionId: directCriterionId(rule.id, side),
+    });
+    if (!parsed.ok) return parsed;
+    const matching = parsed.reference.staged?.matching;
+    return {
+      ok: true,
+      ids: [],
+      reference: parsed.reference,
+      ...(matching ? { selectAll: matching.filterSnapshot, selectAllCount: matching.expectedMatchingCount } : {}),
+    };
+  }
   const extracted = customerRuleValues(rule.value);
   if (!extracted.ok) return extracted;
   if (extracted.ids.some(id => !isGuid(id))) return { ok: false, issue: "customer.customer-identity-required" };
@@ -203,7 +215,7 @@ class CustomerTreeBuilder {
         continue;
       }
       if (rule.field === CUSTOMER_TREE_FIELD_NAMES.customerPartyId) {
-        const values = directRuleValues(rule);
+        const values = directRuleValues(rule, side);
         if (!values.ok) { this.issues.push({ code: values.issue, ruleId: rule.id }); continue; }
         if (side === "exclude" && rule.operator !== "in") { this.issues.push({ code: "customer.exclude-negation-unsupported", ruleId: rule.id }); continue; }
         if (rule.operator !== "in" && rule.operator !== "notIn") { this.issues.push({ code: "customer.invalid-operator", ruleId: rule.id }); continue; }
@@ -212,6 +224,7 @@ class CustomerTreeBuilder {
         sort += 1;
         this.directCriteria.push({
           criterionId, operator: rule.operator === "notIn" ? "not_in" : "in", side, customerIds: values.ids,
+          ...(values.reference ? { reference: values.reference } : {}),
           ...(values.selectAll ? { selectAll: values.selectAll, selectAllCount: values.selectAllCount } : {}),
         });
         continue;
@@ -283,7 +296,10 @@ export function mapPreviewCustomerTarget(target: PreviewCustomerTarget): Custome
 
 export type ReverseCustomerContext = {
   committed?: ReadonlyMap<string, CampaignCustomerCommitted> | null;
-  directMembers?: ReadonlyMap<string, readonly string[]> | null;
+  campaignId?: string;
+  campaignRevision?: number;
+  actorKey?: string;
+  ownerKey?: string;
 };
 
 function previewValue(ids: readonly string[]): unknown {
@@ -319,8 +335,28 @@ export function fromServerCustomerTree(
     if (node.kind === "group") return buildGroup(node);
     const operator = node.operator === "not_in" ? "notIn" : "in";
     if (node.kind === "direct_customer") {
-      const members = context.directMembers?.get(node.id);
-      return { id: node.id, field: CUSTOMER_TREE_FIELD_NAMES.customerPartyId, operator, value: previewValue(members ?? []) };
+      const entry = context.committed?.get(node.id);
+      if (!entry || entry.side !== node.side || entry.criterionId.toLowerCase() !== node.id.toLowerCase()
+          || !context.campaignId || !context.actorKey || !context.ownerKey
+          || (context.campaignRevision !== undefined && entry.campaignRevision !== context.campaignRevision)) {
+        throw new RangeError("customer.reference-unavailable");
+      }
+      const intentionallyEmpty = entry.memberCount === 0;
+      const reference: OperationalCustomerSelectionReference = {
+        kind: "operationalSelection",
+        campaignId: context.campaignId.toLowerCase(),
+        campaignRevision: entry.campaignRevision,
+        actorKey: context.actorKey,
+        ownerKey: context.ownerKey,
+        side: node.side,
+        criterionId: node.id.toLowerCase(),
+        selectionSetId: entry.selectionSetId ? entry.selectionSetId.toLowerCase() : null,
+        setRevision: entry.setRevision,
+        memberCount: entry.memberCount,
+        loadState: intentionallyEmpty ? "loaded" : "unloaded",
+        intentionallyEmpty,
+      };
+      return { id: node.id, field: CUSTOMER_TREE_FIELD_NAMES.customerPartyId, operator, value: reference };
     }
     return {
       id: node.id,

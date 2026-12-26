@@ -177,8 +177,14 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 var storedGifts = await db.Set<CampaignBenefitGiftItem>().AsNoTracking()
                     .Where(x => x.RevisionId == latest.RevisionId)
                     .Select(x => new { x.GiftItemId, x.SupplierPartyId }).ToArrayAsync(token);
-                previousGiftSuppliers = storedGifts.Where(x => x.SupplierPartyId.HasValue)
+                var storedTierGifts = await db.Set<CampaignBenefitTierGift>().AsNoTracking()
+                    .Where(x => x.RevisionId == latest.RevisionId)
+                    .Select(x => new { x.TierGiftId, x.SupplierPartyId }).ToArrayAsync(token);
+                var suppliers = storedGifts.Where(x => x.SupplierPartyId.HasValue)
                     .ToDictionary(x => x.GiftItemId, x => x.SupplierPartyId!.Value);
+                foreach (var tierGift in storedTierGifts.Where(x => x.SupplierPartyId.HasValue))
+                    suppliers[tierGift.TierGiftId] = tierGift.SupplierPartyId!.Value;
+                previousGiftSuppliers = suppliers;
             }
             // An omitted profile (legacy clients that only save the document) must never wipe an
             // already-persisted translation/description; explicit clears come only with a profile.
@@ -208,7 +214,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 normalized = CampaignContractRevisionIdentity.Clone(normalized, ids.NewId);
             var typedScope = await RequireTypedConditionScopeAsync(campaign, normalized.Currency, token);
             await RequireTierQuantityPrecisionAsync(campaign, normalized, token);
-            normalized = await RequireScopedPriceMatrixAsync(campaign, normalized, confirming: false, token, typedScope);
+            normalized = (await RequireScopedPriceMatrixAsync(campaign, normalized, confirming: false, token, typedScope)).Document;
             var scopeMaterial = await BuildScopeMaterialAsync(campaign.CampaignId, token);
 
             var targetRevisionId = latest switch
@@ -287,7 +293,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                     var tierGiftOrder = 0;
                     foreach (var g in t.Gifts)
                         tierGiftRows.Add(CampaignBenefitTierGift.Create(targetRevisionId, tier.TierId,
-                            tierGiftOrder++, g));
+                            tierGiftOrder++, g, ResolveGiftSupplier(g, references)));
                     foreach (var cap in t.Caps)
                         tierCapRows.Add(CampaignTierCap.Create(targetRevisionId, tier.TierId, cap));
                 }
@@ -442,7 +448,9 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                     throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
                 var qualificationScope = await RequireTypedConditionScopeAsync(campaign, revision.Currency, token);
                 await RequireTierQuantityPrecisionAsync(campaign, document, token);
-                await RequireScopedPriceMatrixAsync(campaign, document, confirming: true, token, qualificationScope);
+                var scoped = await RequireScopedPriceMatrixAsync(campaign, document, confirming: true, token,
+                    qualificationScope);
+                document = scoped.Document;
                 var references = await ValidateFrozenReferencesAsync(revision, document, token);
                 (giftCommitments, giftCommitmentShares) = await PrepareGiftCommitmentsAsync(revision,
                     campaign, document, references, now, token);
@@ -456,7 +464,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                     var responseDeadline = revision.ParticipationDeadline!.Value;
                     var persistedScope = qualificationScope ?? await BuildPersistedScopeAsync(campaign, token, expectedCurrency: revision.Currency);
                     var recipients = await ResolveParticipationRecipientsAsync(campaign, revision, document,
-                        references, persistedScope, token);
+                        references, persistedScope, scoped.Proof, token);
                     var frozenConditions = await FreezeConditionProductLabelsAsync(persistedScope.Conditions, token);
                     await CampaignConsentScopeStore.FreezeAsync(db, revision, verifiedScopeMaterial!,
                         persistedScope.Groups, frozenConditions, token, conditionSemanticFingerprint, semanticTermsFingerprint, frozenCurrencyScale);
@@ -698,7 +706,17 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
         var references = await ResolveReferencesAsync(document, revision.SellerPartyId, token);
         var storedGifts = await db.Set<CampaignBenefitGiftItem>().AsNoTracking()
             .Where(x => x.RevisionId == revision.RevisionId).ToArrayAsync(token);
+        var storedTierGifts = await db.Set<CampaignBenefitTierGift>().AsNoTracking()
+            .Where(x => x.RevisionId == revision.RevisionId).ToArrayAsync(token);
+        var storedTiers = await db.Set<CampaignBenefitTier>().AsNoTracking()
+            .Where(x => x.RevisionId == revision.RevisionId).ToArrayAsync(token);
         var storedById = storedGifts.ToDictionary(x => x.GiftItemId);
+        var storedTierGiftById = storedTierGifts.ToDictionary(x => x.TierGiftId);
+        var storedTierById = storedTiers.ToDictionary(x => x.TierId);
+        var documentBenefitIds = (document.Benefits ?? []).Select(x => x.BenefitId).ToHashSet();
+        if (storedTiers.Any(x => !documentBenefitIds.Contains(x.BenefitId))) Invalid();
+        var documentGiftIds = new HashSet<Guid>();
+        var documentTierGiftIds = new HashSet<Guid>();
         foreach (var benefit in document.Benefits ?? [])
         {
             var plan = EffectivePlan(document, benefit.BenefitId) ?? throw new ContractOperationException(
@@ -706,6 +724,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             var authority = CampaignContractRules.ExpectedGiftOfferAuthority(plan.Allocations ?? []);
             foreach (var row in benefit.GiftItems ?? [])
             {
+                documentGiftIds.Add(row.RowId);
                 var supplier = ResolveGiftSupplier(row, references);
                 if (authority == "supplier" && supplier != revision.SellerPartyId) Invalid();
                 if (!storedById.TryGetValue(row.RowId, out var stored)
@@ -716,12 +735,29 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                     Invalid();
             }
             foreach (var tier in benefit.Tiers ?? [])
+            {
+                // A tier gift is authorized only under its exact persisted tier/benefit/revision parent.
+                if (!storedTierById.TryGetValue(tier.TierId, out var storedTier)
+                    || storedTier.BenefitId != benefit.BenefitId)
+                    Invalid();
                 foreach (var row in tier.Gifts ?? [])
                 {
+                    documentTierGiftIds.Add(row.RowId);
                     var supplier = ResolveGiftSupplier(row, references);
                     if (authority == "supplier" && supplier != revision.SellerPartyId) Invalid();
+                    if (!storedTierGiftById.TryGetValue(row.RowId, out var stored)
+                        || stored.TierId != tier.TierId || stored.RowKind != row.RowKind
+                        || stored.OfferId != row.OfferId || stored.BundleId != row.BundleId
+                        || stored.BundleRevision != row.BundleRevision || stored.Quantity != row.Quantity
+                        || stored.SupplierPartyId != supplier)
+                        Invalid();
                 }
+            }
         }
+        if (storedGifts.Length != documentGiftIds.Count || storedTierGifts.Length != documentTierGiftIds.Count
+            || storedGifts.Any(x => !documentGiftIds.Contains(x.GiftItemId))
+            || storedTierGifts.Any(x => !documentTierGiftIds.Contains(x.TierGiftId)))
+            Invalid();
         return references;
     }
 
@@ -729,18 +765,18 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
     // gift suppliers; a browser-supplied recipient list or scope digest is never trusted.
     private async Task<SortedDictionary<Guid, SortedSet<string>>> ResolveParticipationRecipientsAsync(
         CommercialCampaign campaign, CampaignContractRevision revision, CampaignContractDocument document,
-        ResolvedReferences references, PersistedScope persisted, CancellationToken token)
+        ResolvedReferences references, PersistedScope persisted, PromotionScopedPriceProof? matrixProof,
+        CancellationToken token)
     {
         IReadOnlyList<Guid> selling;
         try
         {
-            if (persisted.BundleRevisions is { Count: > 0 } bundleKeys)
+            if (document.Benefits.Any(b => b.SetPriceScopeMode == "items"))
             {
-                // Matrix recipients must use the same full exact typed authority, not component
-                // Offers or a separately inferred seller list.
-                var proof = await scopeResolver.ReadScopedPriceOffersAsync(campaign.SellerPartyId, campaign.Market,
-                    revision.Currency, new(persisted.Spec, persisted.DirectBatches, persisted.StoredSelector,
-                        persisted.StoredSelector is null ? null : new StoredScopeProbe(db, persisted.Groups), bundleKeys), token);
+                // Every Items matrix, including Offer-only and mixed shapes, derives recipients from
+                // the same validated confirmation proof rather than a separate listing inference.
+                var proof = matrixProof ?? throw ScopeRejected();
+                var bundleKeys = persisted.BundleRevisions ?? [];
                 if (!proof.Complete || proof.Bundles is null
                     || !proof.Bundles.Select(x => x.Key).ToHashSet().SetEquals(bundleKeys)
                     || proof.Bundles.Count != bundleKeys.Count
@@ -756,8 +792,13 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 }
                 selling = proof.Offers.Select(x => x.SellerId).Concat(proof.Bundles.Select(x => x.SellerId))
                     .Distinct().OrderBy(x => x).ToArray();
-                if (selling.Any(id => id == Guid.Empty || campaign.SellerPartyId is { } owner && id != owner))
+                if (selling.Count == 0 || selling.Any(id => id == Guid.Empty
+                    || campaign.SellerPartyId is { } owner && id != owner))
                     throw ScopeRejected();
+            }
+            else if (persisted.BundleRevisions is { Count: > 0 })
+            {
+                throw ScopeRejected();
             }
             else selling = persisted.DirectBatches is { } batches
                 ? await scopeResolver.ListEligibleSellersFromDirectBatchesAsync(campaign.SellerPartyId, revision.Currency, batches, token)
@@ -2043,11 +2084,11 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 : EffectivePlan(previousDocument, benefit.BenefitId);
             var previousRows = previousBenefit is null ? null : GiftRowsOf(previousBenefit);
             foreach (var row in benefit.GiftItems ?? [])
-                ValidateGiftRowAuthority(scope, campaignSellerPartyId, authority, row, isTier: false,
+                ValidateGiftRowAuthority(scope, campaignSellerPartyId, authority, row, tierId: null,
                     ResolveGiftSupplier(row, references), previousPlan, plan, previousRows, previousGiftSuppliers);
             foreach (var tier in benefit.Tiers ?? [])
                 foreach (var row in tier.Gifts ?? [])
-                    ValidateGiftRowAuthority(scope, campaignSellerPartyId, authority, row, isTier: true,
+                    ValidateGiftRowAuthority(scope, campaignSellerPartyId, authority, row, tier.TierId,
                         ResolveGiftSupplier(row, references), previousPlan, plan, previousRows,
                         previousGiftSuppliers);
         }
@@ -2065,11 +2106,14 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             var previousAuthority = CampaignContractRules.ExpectedGiftOfferAuthority(
                 previousPlan.Allocations ?? []);
             var currentRows = currentBenefits.TryGetValue(previousBenefit.BenefitId, out var currentBenefit)
-                ? GiftRowsOf(currentBenefit) : new Dictionary<Guid, GiftRowInput>();
-            foreach (var previousRow in previousRows.Values)
+                ? GiftRowsOf(currentBenefit) : new Dictionary<Guid, PreviousGiftRow>();
+            foreach (var previousEntry in previousRows.Values)
             {
-                if (currentRows.TryGetValue(previousRow.RowId, out var currentRow)
-                    && SameGiftRow(previousRow, currentRow))
+                // Moving a row between ordinary/tier locations or tiers is a change of that row,
+                // never preservation of its previous authorization.
+                if (currentRows.TryGetValue(previousEntry.Row.RowId, out var currentEntry)
+                    && currentEntry.TierId == previousEntry.TierId
+                    && SameGiftRow(previousEntry.Row, currentEntry.Row))
                     continue;
                 var previousAuthorized = previousAuthority == "marketplace"
                     ? scope.CallerSellerId is null
@@ -2080,8 +2124,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
     }
 
     private static void ValidateGiftRowAuthority(PromotionCampaignScope scope, Guid? campaignSellerPartyId,
-        string authority, GiftRowInput row, bool isTier, Guid supplier, FundingPlanInput? previousPlan,
-        FundingPlanInput plan, IReadOnlyDictionary<Guid, GiftRowInput>? previousRows,
+        string authority, GiftRowInput row, Guid? tierId, Guid supplier, FundingPlanInput? previousPlan,
+        FundingPlanInput plan, IReadOnlyDictionary<Guid, PreviousGiftRow>? previousRows,
         IReadOnlyDictionary<Guid, Guid>? previousGiftSuppliers)
     {
         var authorized = authority == "marketplace"
@@ -2090,25 +2134,24 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
         if (authorized) return;
         var preserved = previousPlan is not null && SameFundingTerms(previousPlan, plan)
             && previousRows is not null && previousRows.TryGetValue(row.RowId, out var previousRow)
-            && SameGiftRow(previousRow, row);
+            && previousRow.TierId == tierId && SameGiftRow(previousRow.Row, row);
         if (preserved)
-        {
-            if (!isTier)
-                preserved = previousGiftSuppliers is not null
-                    && previousGiftSuppliers.TryGetValue(row.RowId, out var storedSupplier)
-                    && storedSupplier == supplier;
-            else if (authority == "supplier")
-                preserved = supplier == campaignSellerPartyId;
-        }
+            preserved = previousGiftSuppliers is not null
+                && previousGiftSuppliers.TryGetValue(row.RowId, out var storedSupplier)
+                && storedSupplier == supplier
+                && (authority != "supplier" || supplier == campaignSellerPartyId);
         if (!preserved) Invalid();
     }
 
-    private static Dictionary<Guid, GiftRowInput> GiftRowsOf(BenefitInput benefit)
+    private sealed record PreviousGiftRow(GiftRowInput Row, Guid? TierId);
+
+    private static Dictionary<Guid, PreviousGiftRow> GiftRowsOf(BenefitInput benefit)
     {
-        var rows = new Dictionary<Guid, GiftRowInput>();
-        foreach (var row in benefit.GiftItems ?? []) rows[row.RowId] = row;
+        var rows = new Dictionary<Guid, PreviousGiftRow>();
+        foreach (var row in benefit.GiftItems ?? []) rows[row.RowId] = new PreviousGiftRow(row, null);
         foreach (var tier in benefit.Tiers ?? [])
-            foreach (var row in tier.Gifts ?? []) rows[row.RowId] = row;
+            foreach (var row in tier.Gifts ?? [])
+                rows[row.RowId] = new PreviousGiftRow(row, tier.TierId);
         return rows;
     }
 

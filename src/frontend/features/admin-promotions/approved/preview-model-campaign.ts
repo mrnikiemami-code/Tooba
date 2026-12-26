@@ -186,12 +186,19 @@ export type PreviewCampaign = {
   benefitScope?: PreviewScopeDefinition;
   /** منبع واحد هدف‌گیری مشتری در سطح کمپین؛ در پپیش‌نمایش صریح مقداردهی می‌شود. */
   targetCustomers?: PreviewCustomerTarget;
+  /** Operational provenance: a fresh server draft versus a persisted contract record. */
+  authoringSource?: "new" | "persisted";
+  /** Server commercial name kept verbatim for display when no canonical translation exists. */
+  contractName?: string;
+  /** Persisted data that could not be read back losslessly; blocks lossy save/confirmation. */
+  authoringBlockers?: { code: string; detail?: string }[];
 };
 
 /** List projection is not an editable campaign or a condition/scope snapshot. */
 export type PreviewCampaignListRow = Pick<PreviewCampaign, "id" | "names" | "ownerSellerId" |
   "status" | "validFrom" | "validTo" | "qualifyingScope"> & {
   patternId?: string;
+  contractName?: string;
   limits: Pick<PreviewLimits, "budgetMinor">;
 };
 

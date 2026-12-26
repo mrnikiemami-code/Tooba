@@ -17,14 +17,84 @@ test("reopening a customer tree preserves persisted group and selection criterio
       { id: id(5), parentId: id(4), side: "exclude", sortOrder: 0, kind: "direct_customer", operator: "in" },
     ],
   };
+  const committed = new Map([
+    [id(3), {
+      selectionSetId: id(30), side: "include" as const, criterionId: id(3),
+      memberCount: 500_000, campaignRevision: 5, setRevision: 2,
+    }],
+    [id(5), {
+      selectionSetId: id(50), side: "exclude" as const, criterionId: id(5),
+      memberCount: 250_000, campaignRevision: 5, setRevision: 3,
+    }],
+  ]);
   const target = fromServerCustomerTree(definition, {
-    directMembers: new Map([[id(3), [id(6)]], [id(5), [id(7)]]]),
+    committed, campaignId: id(20), campaignRevision: 5, actorKey: "admin:test", ownerKey: "platform",
   });
+  const includeGroup = target.include.rules[0] as { rules?: readonly { value?: unknown }[] };
+  const includeValue = includeGroup.rules?.[0]?.value as {
+    memberCount: number; selectionSetId: string; loadState: string; intentionallyEmpty: boolean;
+  };
+  const excludeValue = (target.exclude.rules[0] as {
+    value: { memberCount: number; selectionSetId: string | null; criterionId: string; setRevision: number; loadState: string; intentionallyEmpty: boolean };
+  }).value;
+  assert.equal(includeValue.memberCount, 500_000);
+  assert.equal(includeValue.selectionSetId, id(30));
+  assert.equal(includeValue.loadState, "unloaded");
+  assert.equal(includeValue.intentionallyEmpty, false);
+  assert.equal(excludeValue.memberCount, 250_000);
+  assert.equal(excludeValue.selectionSetId, id(50));
+  assert.equal(excludeValue.criterionId, id(5));
+  assert.equal(excludeValue.setRevision, 3);
+  assert.equal(excludeValue.loadState, "unloaded");
+  assert.equal(excludeValue.intentionallyEmpty, false);
   const mapped = mapPreviewCustomerTarget(target);
   assert.equal(mapped.ok, true);
   if (!mapped.ok) return;
   assert.deepEqual(mapped.definition, definition);
   assert.deepEqual(mapped.directCriteria.map(row => row.criterionId), [id(3), id(5)]);
+  assert.equal(mapped.directCriteria[0]!.reference?.memberCount, 500_000);
+  assert.equal(mapped.directCriteria[0]!.reference?.selectionSetId, id(30));
+  assert.equal(mapped.directCriteria[1]!.reference?.memberCount, 250_000);
+  assert.equal(mapped.directCriteria[1]!.reference?.selectionSetId, id(50));
+  assert.equal(mapped.directCriteria[1]!.reference?.setRevision, 3);
+  assert.equal(mapped.directCriteria[1]!.reference?.intentionallyEmpty, false);
+  assert.deepEqual(mapped.directCriteria[0]!.customerIds, []);
+  assert.deepEqual(mapped.directCriteria[1]!.customerIds, []);
+});
+
+test("hydrated committed empty references are intentionally empty, not unloaded", () => {
+  const definition: CampaignCustomerTreeDefinition = {
+    mode: "selected",
+    nodes: [
+      { id: id(1), parentId: null, side: "include", sortOrder: 0, kind: "group", operator: "all" },
+      { id: id(3), parentId: id(1), side: "include", sortOrder: 0, kind: "direct_customer", operator: "in" },
+      { id: id(4), parentId: null, side: "exclude", sortOrder: 0, kind: "group", operator: "any" },
+    ],
+  };
+  const committed = new Map([
+    [id(3), {
+      side: "include" as const, criterionId: id(3),
+      memberCount: 0, campaignRevision: 5, setRevision: 0,
+    }],
+  ]);
+  const target = fromServerCustomerTree(definition, {
+    committed, campaignId: id(20), campaignRevision: 5, actorKey: "admin:test", ownerKey: "platform",
+  });
+  const value = (target.include.rules[0] as {
+    value?: unknown;
+  }).value as {
+    memberCount: number; selectionSetId: string | null; loadState: string; intentionallyEmpty: boolean;
+  };
+  assert.equal(value.memberCount, 0);
+  assert.equal(value.selectionSetId, null);
+  assert.equal(value.loadState, "loaded");
+  assert.equal(value.intentionallyEmpty, true);
+  const mapped = mapPreviewCustomerTarget(target);
+  assert.equal(mapped.ok, true);
+  if (!mapped.ok) return;
+  assert.deepEqual(mapped.definition, definition);
+  assert.equal(mapped.directCriteria[0]!.reference?.intentionallyEmpty, true);
+  assert.equal(mapped.directCriteria[0]!.reference?.loadState, "loaded");
 });
 
 test("negation of a conjunction preserves the approved AND semantics", () => {

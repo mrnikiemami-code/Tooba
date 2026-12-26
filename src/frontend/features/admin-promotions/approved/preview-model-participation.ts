@@ -171,7 +171,7 @@ export function previewParticipationScope(campaign: PreviewCampaign, edition: Pr
   const selling = new Set<string>();
   const gift = new Set<string>();
   let pending = false;
-  const ctx: PreviewItemScopeContext = { market: "IR", currency: campaign.currencyCode ?? "IRR", authorizedSellerId: null };
+  const ctx: PreviewItemScopeContext = { market: "IR", currency: campaign.currencyCode ?? "", authorizedSellerId: null };
   for (const rule of previewCampaignRules(campaign)) {
     const scope: PreviewItemScope | undefined = rule.itemScope;
     if (scope) {

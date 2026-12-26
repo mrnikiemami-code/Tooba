@@ -10,10 +10,15 @@ public sealed record CampaignWorkspaceOpenedCustomerSet(string Side, Guid Criter
 
 public sealed record CampaignWorkspaceMatchingSelection(GridQueryRequest Query, int ExpectedMatchingCount, string Fingerprint);
 
+/// <summary>Bounded edit relative to the opened committed set, applied inside the workspace transaction.</summary>
+public sealed record CampaignWorkspaceStagedSelection(bool Clear, IReadOnlyList<Guid> Add, IReadOnlyList<Guid> Remove,
+    CampaignWorkspaceMatchingSelection? Matching = null);
+
 /// <summary>Preserve an unchanged server-owned set, or replace it with explicit ids and an optional
 /// previously confirmed matching query. Membership ids are not stored in the tree.</summary>
 public sealed record CampaignWorkspaceCustomerSelection(string Side, Guid CriterionId, bool Preserve,
-    IReadOnlyList<Guid> CustomerIds, CampaignWorkspaceMatchingSelection? Matching = null);
+    IReadOnlyList<Guid> CustomerIds, CampaignWorkspaceMatchingSelection? Matching = null,
+    CampaignWorkspaceStagedSelection? Staged = null);
 
 /// <summary>One approved rule editor. Null identities mean the first rule of a genuinely empty campaign.</summary>
 public sealed record CampaignWorkspaceRuleEdit(Guid? PromotionId, Guid? VersionId, long? ExpectedVersionRevision,

@@ -597,6 +597,215 @@ public sealed class CampaignContractStoreTests
         Assert.Equal(Offer, draft.Document!.Benefits.Single().GiftItems.Single().OfferId);
     }
 
+    [Fact]
+    public async Task Tier_gift_supplier_binds_to_parent_and_survives_confirmed_successor()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts();
+        AddGiftOffer(facts, Offer, OfferSeller);
+        var store = Store(db, facts);
+        var scope = new PromotionCampaignScope(campaignId, null);
+        var benefitId = Guid.NewGuid();
+        var tierId = Guid.NewGuid();
+        var rowId = Guid.NewGuid();
+        var benefit = TieredGiftBenefit(benefitId,
+            [Tier(tierId, 1, 4, [new GiftRowInput(rowId, "offer", Offer, null, null, 1m)])]);
+
+        var draft = await store.SaveDraftAsync(scope, 1, "Tier gift", Now.AddMinutes(-1), null, "IR",
+            Document(benefit), default);
+        var stored = await db.Set<CampaignBenefitTierGift>().AsNoTracking().SingleAsync();
+        var savedTier = draft.Document!.Benefits.Single().Tiers.Single();
+        Assert.Equal(savedTier.Gifts.Single().RowId, stored.TierGiftId);
+        Assert.Equal(savedTier.TierId, stored.TierId);
+        Assert.Equal(OfferSeller, stored.SupplierPartyId);
+
+        facts.Offers[Offer] = OfferReference(Offer, OtherParty);
+        var rejected = await Assert.ThrowsAsync<ContractOperationException>(() =>
+            store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+        Assert.Equal("draft", (await store.GetAsync(scope, default)).Lifecycle);
+        Assert.Empty(await db.Set<CampaignGiftCommitment>().AsNoTracking().ToArrayAsync());
+
+        facts.Offers[Offer] = OfferReference(Offer, OfferSeller);
+        var confirmed = await store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null,
+            default);
+        var commitment = await db.Set<CampaignGiftCommitment>().AsNoTracking().SingleAsync();
+        Assert.Equal(savedTier.Gifts.Single().RowId, commitment.TierGiftId);
+        Assert.Equal(OfferSeller, commitment.SupplierPartyId);
+
+        var reopened = await store.GetAsync(scope, default);
+        var successor = await store.SaveDraftAsync(scope, confirmed.Snapshot.CampaignRevision, "Tier gift",
+            Now.AddMinutes(-1), null, "IR", reopened.Document!, default);
+        Assert.Equal(2, successor.RevisionNumber);
+        var nextGift = await db.Set<CampaignBenefitTierGift>().AsNoTracking()
+            .SingleAsync(x => x.RevisionId == successor.RevisionId);
+        var nextTier = successor.Document!.Benefits.Single().Tiers.Single();
+        Assert.NotEqual(savedTier.Gifts.Single().RowId, nextGift.TierGiftId);
+        Assert.Equal(nextTier.Gifts.Single().RowId, nextGift.TierGiftId);
+        Assert.Equal(nextTier.TierId, nextGift.TierId);
+        Assert.Equal(OfferSeller, nextGift.SupplierPartyId);
+    }
+
+    [Fact]
+    public async Task Supplier_funded_tier_gift_remains_authorized_for_owning_seller()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts();
+        AddGiftOffer(facts, Offer, Seller);
+        var store = Store(db, facts);
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+        var benefitId = Guid.NewGuid();
+        var benefit = TieredGiftBenefit(benefitId,
+            [Tier(Guid.NewGuid(), 1, 4, [new GiftRowInput(Guid.NewGuid(), "offer", Offer, null, null, 1m)])]);
+
+        var draft = await store.SaveDraftAsync(scope, 1, "Supplier tier gift", Now.AddMinutes(-1), null, "IR",
+            Document(benefit, new FundingPlanInput(Guid.NewGuid(), "campaign_default", null, "seller",
+                [new FundingAllocationInput(Guid.NewGuid(), "seller", null, null)])), default);
+        var stored = await db.Set<CampaignBenefitTierGift>().AsNoTracking().SingleAsync();
+        Assert.Equal(Seller, stored.SupplierPartyId);
+        var confirmed = await store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null,
+            default);
+        Assert.Equal("confirmed", confirmed.Snapshot.Lifecycle);
+        Assert.Equal("supplier", (await db.Set<CampaignGiftCommitment>().AsNoTracking().SingleAsync()).Authority);
+    }
+
+    [Fact]
+    public async Task Tier_gift_identity_cannot_authorize_relocation_or_ordinary_tier_move()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts();
+        AddGiftOffer(facts, Offer, OfferSeller);
+        var store = Store(db, facts);
+        var admin = new PromotionCampaignScope(campaignId, null);
+        var seller = new PromotionCampaignScope(campaignId, Seller);
+        var benefitId = Guid.NewGuid();
+        var tier1 = Guid.NewGuid();
+        var tier2 = Guid.NewGuid();
+        var rowId = Guid.NewGuid();
+        var gift = new GiftRowInput(rowId, "offer", Offer, null, null, 1m);
+        var component1 = new TierComponentInput(Guid.NewGuid(), "percentage", 500, null);
+        var component2 = new TierComponentInput(Guid.NewGuid(), "percentage", 700, null);
+        var initial = TieredGiftBenefit(benefitId,
+            [Tier(tier1, 1, 4, [gift], component1), Tier(tier2, 5, 9, [], component2)]);
+        var firstDraft = await store.SaveDraftAsync(admin, 1, "Tier relocation", Now.AddMinutes(-1), null, "IR",
+            Document(initial), default);
+        var saved = firstDraft.Document!.Benefits.Single();
+        benefitId = saved.BenefitId;
+        tier1 = saved.Tiers[0].TierId;
+        tier2 = saved.Tiers[1].TierId;
+        rowId = saved.Tiers[0].Gifts.Single().RowId;
+        component1 = new TierComponentInput(saved.Tiers[0].Components.Single().ComponentId, "percentage", 500,
+            null);
+        component2 = new TierComponentInput(saved.Tiers[1].Components.Single().ComponentId, "percentage", 700,
+            null);
+        gift = new GiftRowInput(rowId, "offer", Offer, null, null, 1m);
+
+        var relocated = TieredGiftBenefit(benefitId,
+            [Tier(tier1, 1, 4, [], component1), Tier(tier2, 5, 9, [gift], component2)]);
+        var rejected = await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(seller, 2,
+            "Seller cannot relocate tier gift", Now.AddMinutes(-1), null, "IR", Document(relocated), default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+        var stored = await db.Set<CampaignBenefitTierGift>().AsNoTracking().SingleAsync();
+        Assert.Equal(tier1, stored.TierId);
+        Assert.Equal(2, (await store.GetAsync(seller, default)).CampaignRevision);
+
+        var asOrdinary = GiftBenefit(benefitId, rowId, Offer, 1m);
+        rejected = await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(seller, 2,
+            "Seller cannot move tier gift to ordinary row", Now.AddMinutes(-1), null, "IR", Document(asOrdinary),
+            default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+        Assert.Equal(tier1, (await db.Set<CampaignBenefitTierGift>().AsNoTracking().SingleAsync()).TierId);
+
+        await store.SaveDraftAsync(admin, 2, "Admin relocates tier gift", Now.AddMinutes(-1), null, "IR",
+            Document(relocated), default);
+        Assert.Equal(tier2, (await db.Set<CampaignBenefitTierGift>().AsNoTracking().SingleAsync()).TierId);
+
+        var ordinaryCampaign = Guid.NewGuid();
+        await Seed(db, ordinaryCampaign);
+        var ordinaryStore = Store(db, facts);
+        var ordinaryAdmin = new PromotionCampaignScope(ordinaryCampaign, null);
+        var ordinarySeller = new PromotionCampaignScope(ordinaryCampaign, Seller);
+        var ordinaryBenefitId = Guid.NewGuid();
+        var ordinaryRow = Guid.NewGuid();
+        var ordinarySaved = await ordinaryStore.SaveDraftAsync(ordinaryAdmin, 1, "Ordinary gift",
+            Now.AddMinutes(-1), null, "IR", Document(GiftBenefit(ordinaryBenefitId, ordinaryRow, Offer, 1m)),
+            default);
+        var savedOrdinaryBenefit = ordinarySaved.Document!.Benefits.Single();
+        ordinaryBenefitId = savedOrdinaryBenefit.BenefitId;
+        ordinaryRow = savedOrdinaryBenefit.GiftItems.Single().RowId;
+        var promoted = TieredGiftBenefit(ordinaryBenefitId,
+            [Tier(Guid.NewGuid(), 1, 4, [new GiftRowInput(ordinaryRow, "offer", Offer, null, null, 1m)])]);
+        rejected = await Assert.ThrowsAsync<ContractOperationException>(() => ordinaryStore.SaveDraftAsync(
+            ordinarySeller, 2, "Seller cannot promote ordinary gift into tier", Now.AddMinutes(-1), null, "IR",
+            Document(promoted), default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+        Assert.Equal(ordinaryRow, (await db.Set<CampaignBenefitGiftItem>().AsNoTracking()
+            .SingleAsync(x => x.RevisionId == ordinarySaved.RevisionId)).GiftItemId);
+        await ordinaryStore.SaveDraftAsync(ordinaryAdmin, 2, "Admin promotes ordinary gift", Now.AddMinutes(-1),
+            null, "IR", Document(promoted), default);
+        var promotedRevision = (await ordinaryStore.GetAsync(ordinaryAdmin, default)).RevisionId!.Value;
+        Assert.Empty(await db.Set<CampaignBenefitGiftItem>().AsNoTracking()
+            .Where(x => x.RevisionId == promotedRevision).ToArrayAsync());
+        Assert.Equal(OfferSeller, (await db.Set<CampaignBenefitTierGift>().AsNoTracking()
+            .SingleAsync(x => x.RevisionId == promotedRevision)).SupplierPartyId);
+    }
+
+    [Fact]
+    public async Task Offer_only_items_matrix_derives_exact_recipients_and_rejects_stale_binding_before_writes()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        var effectiveFrom = Now.AddDays(10);
+        var effectiveTo = Now.AddDays(20);
+        var deadline = Now.AddDays(2);
+        await SeedApprovedOfferScope(db, campaignId, Offer, effectiveFrom, effectiveTo);
+        var facts = new Facts();
+        facts.Offers[Offer] = OfferReference(Offer, OfferSeller);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, true, false, false);
+        var resolver = new ScopeResolver
+        {
+            Proof = new PromotionScopedPriceProof(true,
+                [new ScopedPriceOfferFact(Offer, OfferSeller, 1000, "IRR")], []),
+        };
+        var store = Store(db, facts, resolver);
+        var scope = new PromotionCampaignScope(campaignId, null);
+        var benefitId = Guid.NewGuid();
+        var document = Document(MatrixBenefit(benefitId, Offer, 500)) with { ParticipationDeadline = deadline };
+
+        var draft = await store.SaveDraftAsync(scope, 1, "Matrix recipients", effectiveFrom, effectiveTo, "IR",
+            document, default);
+        Assert.Equal(1, resolver.ProofCalls);
+        Assert.Null(resolver.LastProofSeller);
+        Assert.Matches("^[0-9a-f]{64}$", draft.Document!.Benefits.Single().SetPriceScopeBinding);
+
+        resolver.Proof = new PromotionScopedPriceProof(true,
+            [new ScopedPriceOfferFact(Offer, OtherParty, 1000, "IRR")], []);
+        var stale = await Assert.ThrowsAsync<ContractOperationException>(() =>
+            store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default));
+        Assert.Equal(PromotionErrorCodes.CampaignConfirmRejected, stale.Code);
+        Assert.Equal("draft", (await store.GetAsync(scope, default)).Lifecycle);
+        Assert.Empty(await db.Set<CampaignParticipationRequest>().AsNoTracking().ToArrayAsync());
+        Assert.Empty(await db.Set<CampaignConsentScopeSnapshot>().AsNoTracking().ToArrayAsync());
+        Assert.Empty(await db.Set<CampaignGiftCommitment>().AsNoTracking().ToArrayAsync());
+        Assert.Equal(0, resolver.Calls);
+
+        resolver.Proof = new PromotionScopedPriceProof(true,
+            [new ScopedPriceOfferFact(Offer, OfferSeller, 1000, "IRR")], []);
+        var confirmed = await store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null,
+            default);
+        Assert.Equal("confirmed", confirmed.Snapshot.Lifecycle);
+        var request = await db.Set<CampaignParticipationRequest>().AsNoTracking().SingleAsync();
+        Assert.Equal(OfferSeller, request.SellerPartyId);
+        Assert.Contains(PromotionParticipationRoles.Selling, request.Roles);
+        Assert.Equal(0, resolver.Calls);
+    }
+
     private static async Task Seed(PromotionDbContext db, Guid campaignId)
     {
         db.Add(CommercialCampaign.CreateDraft(campaignId, Seller, "S11 Campaign", Now.AddMinutes(-1), null, Now, "IR"));
@@ -636,6 +845,57 @@ public sealed class CampaignContractStoreTests
             null, null, null,
             [new GiftRowInput(giftRowId, "offer", offerId, null, null, quantity)],
             [], [], [], [], []);
+
+    private static BenefitInput TieredGiftBenefit(Guid benefitId, IReadOnlyList<TierInput> tiers) =>
+        PercentageBenefit(benefitId, 0) with
+        {
+            Form = "tiered", Family = null, PercentageBps = null, ReceiptMode = null, TierBasis = "quantity",
+            TierMode = "final", QuantityPrecision = 0, Tiers = tiers,
+        };
+
+    private static TierInput Tier(Guid tierId, decimal from, decimal to, IReadOnlyList<GiftRowInput> gifts,
+        TierComponentInput? component = null) =>
+        new(tierId, "quantity", from, to, null, null, component is null ? [] : [component], gifts, []);
+
+    private static BenefitInput MatrixBenefit(Guid benefitId, Guid offerId, long specialPriceMinor) =>
+        PercentageBenefit(benefitId, 0) with
+        {
+            Family = "set_price", PercentageBps = null, SetPriceVariant = "unit",
+            SetPriceTargets = [new SetPriceTargetInput(Guid.NewGuid(), offerId, specialPriceMinor, "IRR")],
+            SetPriceScopeMode = "items",
+        };
+
+    private static void AddGiftOffer(Facts facts, Guid offerId, Guid sellerId)
+    {
+        facts.Offers[offerId] = OfferReference(offerId, sellerId);
+        facts.GiftFacts[offerId] = new OfferGiftEligibilityFact(offerId, true, false, true, true);
+        facts.GiftAvailability[offerId] = new OfferGiftAvailabilityFact(offerId, true, true, true, 5m);
+        facts.Prices[offerId] = new PriceQuote(Guid.NewGuid(), offerId, "IR", SalesChannel.Marketplace, 100000m,
+            "IRR", true, true);
+    }
+
+    private static async Task SeedApprovedOfferScope(PromotionDbContext db, Guid campaignId, Guid offerId,
+        DateTimeOffset effectiveFrom, DateTimeOffset effectiveTo)
+    {
+        var campaign = CommercialCampaign.CreateDraft(campaignId, null, "Matrix", effectiveFrom, effectiveTo, Now,
+            "IR");
+        db.Add(campaign);
+        var rule = campaign.CreateRuleDraft(Guid.NewGuid(), "Rule", Now);
+        db.Add(rule);
+        var versionId = Guid.NewGuid();
+        db.Add(PromotionVersion.CreateDraft(versionId, rule.PromotionId, 1, Now));
+        var root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), versionId, null, 0, "all", Now);
+        var itemScope = PromotionConditionNode.CreateGroup(Guid.NewGuid(), versionId, root, 0, "any", Now);
+        var conditions = PromotionConditionNode.CreateGroup(Guid.NewGuid(), versionId, root, 1, "all", Now);
+        db.AddRange(root, itemScope, conditions);
+        var node = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), versionId, itemScope, 0, "offer_id",
+            "in", false, Now);
+        node.ApplyMembershipDelta(1, 0);
+        var set = PromotionConditionSelectionSet.Create(Guid.NewGuid(), node, Now);
+        db.AddRange(node, set, PromotionConditionMember.Create(set, offerId));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+    }
 
     private static FundingPlanInput PlatformPlan() =>
         new(Guid.NewGuid(), "campaign_default", null, "platform",
@@ -804,6 +1064,17 @@ public sealed class CampaignContractStoreTests
         public List<Guid> Sellers { get; } = [];
         public int Calls { get; private set; }
         public PromotionItemScopeSpec? LastScope { get; private set; }
+        public PromotionScopedPriceProof? Proof { get; set; }
+        public int ProofCalls { get; private set; }
+        public Guid? LastProofSeller { get; private set; }
+
+        public Task<PromotionScopedPriceProof> ReadScopedPriceOffersAsync(Guid? ownerSellerId, string? market,
+            string currency, PromotionQualificationScope scope, CancellationToken token)
+        {
+            ProofCalls++;
+            LastProofSeller = ownerSellerId;
+            return Task.FromResult(Proof ?? new PromotionScopedPriceProof(false, []));
+        }
 
         public Task<IReadOnlyList<Guid>> ListAllEligibleSellerIdsAsync(Guid? ownerSellerId, string currency,
             PromotionItemScopeSpec scope, CancellationToken token)

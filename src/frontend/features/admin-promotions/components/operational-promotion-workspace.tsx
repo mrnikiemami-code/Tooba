@@ -15,7 +15,8 @@ import { previewMessages } from "../approved/preview-i18n.ts";
 import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
 import { adminCommercialCampaignOwner } from "../api/commercial-campaign-api.ts";
 import { Button } from "../../../design-system";
-import { PromotionPartnerRuntimeContext } from "../approved/partner-runtime-context.tsx";
+import { PromotionPartnerRuntimeContext, type PartnerRuntime } from "../approved/partner-runtime-context.tsx";
+import { customerSelectionActorKey, customerSelectionOwnerKey } from "../approved/preview-customer-selection-reference.ts";
 
 /** Operational admin screen: the approved campaign workspace bound to authoritative Host APIs. */
 export function OperationalPromotionWorkspace() {
@@ -46,7 +47,17 @@ export function OperationalPromotionWorkspace() {
     languageId: locale.languageId,
     edition: ownerSellerId ? "marketplace-seller" : "marketplace-platform",
     sellerAuthorized: false,
-  } : null), [request, locale.culture, locale.languageId, ownerSellerId]);
+    actorKey: actor?.trim() ? "admin:" + actor.trim() : undefined,
+  } : null), [actor, request, locale.culture, locale.languageId, ownerSellerId]);
+
+  const partnerRuntime = useMemo<PartnerRuntime>(() => runtime ? {
+    kind: "operational",
+    request: runtime.request,
+    lane: "admin",
+    owner: runtime.owner,
+    actorKey: customerSelectionActorKey(runtime.actorKey),
+    ownerKey: customerSelectionOwnerKey(runtime.owner),
+  } : { kind: "preview" }, [runtime]);
 
   const controller = useMemo(
     () => (runtime ? createPromotionWorkspaceController(runtime, () => setVersion((value) => value + 1)) : null),
@@ -84,7 +95,7 @@ export function OperationalPromotionWorkspace() {
   return (
     <ApprovedCatalogContext.Provider value={catalog}>
     {active?.failed ? <p role="alert">{promotionPreviewOwnerText(locale.culture, "operationalOpenError")}</p> : null}
-    <PromotionPartnerRuntimeContext.Provider value={{ kind: "operational", request: runtime.request, lane: "admin" }}>
+    <PromotionPartnerRuntimeContext.Provider value={partnerRuntime}>
       <PromotionDesignPreviewScreen
         key={ownerSellerId ?? "platform"}
         ownerContext={{ kind: "marketplace-admin" }}

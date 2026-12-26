@@ -116,10 +116,37 @@ public sealed class SaveCampaignWorkspaceCommandHandler(ICampaignWorkspaceTransa
             var edit = edits[key];
             if (edit.Preserve) continue;
             var setRevision = opened.TryGetValue(key, out var expected) ? expected.SetRevision : 0;
-            revision = await ReplaceSelectionAsync(scope, grant, key.Side, key.Id, setRevision,
-                revision, edit.CustomerIds, edit.Matching, token);
+            revision = edit.Staged is not null
+                ? await StageSelectionAsync(scope, grant, key.Side, key.Id, setRevision, revision, edit.Staged, token)
+                : await ReplaceSelectionAsync(scope, grant, key.Side, key.Id, setRevision,
+                    revision, edit.CustomerIds, edit.Matching, token);
         }
         return revision;
+    }
+
+    private async Task<long> StageSelectionAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
+        string side, Guid criterionId, long expectedSetRevision, long campaignRevision,
+        CampaignWorkspaceStagedSelection staged, CancellationToken token)
+    {
+        var session = await customers.BeginAsync(scope, grant, ids.NewId(), side, criterionId,
+            campaignRevision, expectedSetRevision, token);
+        if (staged.Clear && session.MemberCount > 0)
+            session = (await customers.ClearAsync(scope, grant, session.SessionId, ids.NewId(), session.Revision, token)).Session;
+        foreach (var batch in staged.Remove.Chunk(200))
+            session = (await customers.ApplyDeltaAsync(scope, grant, session.SessionId, ids.NewId(),
+                session.Revision, [], batch, token)).Session;
+        foreach (var batch in staged.Add.Chunk(200))
+            session = (await customers.ApplyDeltaAsync(scope, grant, session.SessionId, ids.NewId(),
+                session.Revision, batch, [], token)).Session;
+        if (staged.Matching is not null)
+        {
+            var plan = matching.PrepareMatches(scope, grant, staged.Matching.Query, token);
+            session = (await customers.SelectAllMatchingAsync(scope, grant, session.SessionId, ids.NewId(),
+                session.Revision, staged.Matching.ExpectedMatchingCount, staged.Matching.Fingerprint, plan, token)).Session;
+        }
+        var confirmed = await customers.ConfirmAsync(scope, grant, session.SessionId, session.Revision, token);
+        return confirmed.CommittedCampaignRevision
+            ?? throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
     }
 
     private async Task<long> ReplaceSelectionAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
@@ -162,11 +189,34 @@ public sealed class SaveCampaignWorkspaceCommandHandler(ICampaignWorkspaceTransa
             || x.Side is not ("include" or "exclude") || x.CustomerIds is null
             || x.CustomerIds.Count > CampaignCustomerSelectionSet.MaximumMembers
             || x.CustomerIds.Any(id => id == Guid.Empty) || x.CustomerIds.Distinct().Count() != x.CustomerIds.Count
-            || (x.Preserve && (x.CustomerIds.Count != 0 || x.Matching is not null || !oldNodes.Contains((x.Side, x.CriterionId))))
-            || (x.Matching is { } filter && (filter.Query is null || filter.ExpectedMatchingCount is < 0 or > CampaignCustomerSelectionSet.MaximumMembers
-                || filter.Fingerprint is null || filter.Fingerprint.Length != 64)))
+            || (x.Preserve && (x.CustomerIds.Count != 0 || x.Matching is not null || x.Staged is not null
+                || !oldNodes.Contains((x.Side, x.CriterionId))))
+            || (x.Matching is { } filter && !ValidMatching(filter))
+            || (x.Staged is not null && (x.Preserve || x.CustomerIds.Count != 0 || x.Matching is not null
+                || !ValidStaged(x.Staged, oldNodes.Contains((x.Side, x.CriterionId))))))
             || input.CustomerSelections.Count != nextNodes.Count
             || !nextNodes.SetEquals(input.CustomerSelections.Select(x => (x.Side, x.CriterionId)))) Invalid();
+    }
+
+    private static bool ValidMatching(CampaignWorkspaceMatchingSelection filter) =>
+        filter.Query is not null && filter.ExpectedMatchingCount is >= 0 and <= CampaignCustomerSelectionSet.MaximumMembers
+        && filter.Fingerprint is not null && filter.Fingerprint.Length == 64
+        && filter.Fingerprint.All(Uri.IsHexDigit);
+
+    private static bool ValidStaged(CampaignWorkspaceStagedSelection staged, bool existing)
+    {
+        if (staged.Add is null || staged.Remove is null
+            || staged.Add.Count > CampaignCustomerSelectionSet.MaximumMembers
+            || staged.Remove.Count > CampaignCustomerSelectionSet.MaximumMembers
+            || staged.Add.Any(id => id == Guid.Empty) || staged.Remove.Any(id => id == Guid.Empty)
+            || staged.Add.Distinct().Count() != staged.Add.Count
+            || staged.Remove.Distinct().Count() != staged.Remove.Count
+            || staged.Add.Any(staged.Remove.Contains)
+            || (staged.Clear && staged.Remove.Count != 0)
+            || (!existing && staged.Remove.Count != 0)
+            || (!staged.Clear && staged.Add.Count == 0 && staged.Remove.Count == 0 && staged.Matching is null))
+            return false;
+        return staged.Matching is null || ValidMatching(staged.Matching);
     }
 
     [System.Diagnostics.CodeAnalysis.DoesNotReturn]

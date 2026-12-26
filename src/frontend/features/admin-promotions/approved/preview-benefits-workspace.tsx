@@ -9,6 +9,7 @@ import { CircleDollarSign, Gift, Layers, Percent, ShieldAlert, Star, Tag, Truck,
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { resolveRegistryFixtureLabel } from "../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
+import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { PREVIEW_SHARED_BUNDLE } from "./preview-model-final-preview.ts";
 import { PREVIEW_GIFT_HARNESS_LABEL, previewGiftIsV2 } from "./preview-gift-candidates.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
@@ -118,7 +119,10 @@ export function PreviewBenefitsWorkspace({
   const culture = registry.locale.culture;
   const scopeManaged = itemScope !== undefined && onItemScopeChange !== undefined;
   const legacyReadonly = !scopeManaged;
-  const scaleAvailable = (!operational || currencyScaleReady) && scopedPriceMinor("0", currencyDecimals) !== null;
+  const scaleAvailable = currencyScaleReady && Boolean(currency) && scopedPriceMinor("0", currencyDecimals) !== null;
+  const currencyBlockedText = promotionPreviewOwnerText(culture, "currencyPrecisionUnavailable");
+  const monetaryType = (type: PreviewBenefitUiType | "legacy") => type === "fixed" || type === "set-price" || type === "tiered" || type === "shipping" || type === "cashback" || type === "loyalty";
+  const monetaryReward = (reward: PreviewReward) => monetaryType(previewBenefitUiType(reward));
   const priceAvailable = scaleAvailable && scopeManaged && scopedPriceAvailable(itemScope, scopeState, !operational);
   const matchedAvailable = previewRuleSelectsItems(condition);
   const [dialog, setDialog] = useState<null | { step: "catalog" } | { step: "edit"; type: PreviewBenefitUiType | "legacy"; draft: PreviewReward; isNew: boolean }>(null);
@@ -234,12 +238,12 @@ export function PreviewBenefitsWorkspace({
   const openAdd = () => { setMoneyInvalid(false); setDialog({ step: "catalog" }); };
   const openEdit = (reward: PreviewReward) => {
     const type = previewBenefitUiType(reward);
-    if (type === "set-price" && !priceAvailable) { setBlocked(m.spScopeLimit60); return; }
+    if (type === "set-price" && !priceAvailable) { setBlocked(!scaleAvailable ? currencyBlockedText : m.spScopeLimit60); return; }
     setMoneyInvalid(false);
     setDialog({ step: "edit", type, draft: structuredClone(reward), isNew: false });
   };
   const startEditor = (type: PreviewBenefitUiType) => {
-    if (type === "set-price" && !priceAvailable) { setBlocked(m.spScopeLimit60); return; }
+    if (type === "set-price" && !priceAvailable) { setBlocked(!scaleAvailable ? currencyBlockedText : m.spScopeLimit60); return; }
     const id = `benefit-${crypto.randomUUID()}`;
     setMoneyInvalid(false);
     setDialog({ step: "edit", type, draft: previewNewBenefitDraft(type, id, matchedAvailable), isNew: true });
@@ -298,6 +302,7 @@ export function PreviewBenefitsWorkspace({
     return m.benefitSaveBlocked;
   };
   const validateDraft = (draft: PreviewReward): boolean => {
+    if (!scaleAvailable && monetaryReward(draft)) { setBlocked(currencyBlockedText); return false; }
     if (moneyInvalid) { setBlocked(m.moneyInvalidInput); return false; }
     if (draft.kind === "shipping" && !operationalShippingSelectionValid(draft, catalog)) {
       setBlocked(m.scopeInvalidReference); return false;
@@ -360,6 +365,7 @@ export function PreviewBenefitsWorkspace({
   const saveDraft = async () => {
     if (!dialog || dialog.step !== "edit" || saving) return;
     const draft = dialog.draft;
+    if (!scaleAvailable && monetaryReward(draft)) { setBlocked(currencyBlockedText); return; }
     if (operational && dialog.type === "set-price" && (!scopedBundlesSupported(itemScope, false) || (!scopeManaged && draft.kind === "bundle-price"))) {
       setBlocked(m.spOperationalBundleUnavailable); return;
     }
@@ -370,7 +376,7 @@ export function PreviewBenefitsWorkspace({
       return;
     }
     if (dialog.type === "set-price") {
-      if (!priceAvailable || (!draft.design?.scopedPriceScopeKey && !scopedPriceRestored(draft))) { setBlocked(priceAvailable ? m.spSpecialPriceMissing : m.spScopeLimit60); return; }
+      if (!priceAvailable || (!draft.design?.scopedPriceScopeKey && !scopedPriceRestored(draft))) { setBlocked(!scaleAvailable ? currencyBlockedText : priceAvailable ? m.spSpecialPriceMissing : m.spScopeLimit60); return; }
       if (!validateDraft(draft)) return;
       setSaving(true);
       try {
@@ -392,6 +398,7 @@ export function PreviewBenefitsWorkspace({
   };
   const resolveStale = async () => {
     if (!stale || saving) return;
+    if (!scaleAvailable && monetaryReward(stale.draft)) { setBlocked(currencyBlockedText); return; }
     if (request === null) { setBlocked(m.spSelectionError); return; }
     setSaving(true);
     try {
@@ -426,7 +433,7 @@ export function PreviewBenefitsWorkspace({
   const empty = rewards.length === 0;
   const creditDraftInvalid = dialog?.step === "edit"
     && ((dialog.type === "cashback" || (dialog.type === "loyalty" && dialog.draft.kind === "loyalty-points" && dialog.draft.design?.loyaltyVersion === 2))
-      && (moneyInvalid || previewBenefitBlockingIssues(dialog.draft, { currency, sellerId, scopeManaged, giftContractAvailable, quantitySupport: previewTierQuantitySupport(itemScope, scopeState) }).length > 0));
+      && ((!scaleAvailable && monetaryReward(dialog.draft)) || moneyInvalid || previewBenefitBlockingIssues(dialog.draft, { currency, sellerId, scopeManaged, giftContractAvailable, quantitySupport: previewTierQuantitySupport(itemScope, scopeState) }).length > 0));
   useEffect(() => {
     onEditorInvalidChange?.(creditDraftInvalid);
     return () => { onEditorInvalidChange?.(false); };

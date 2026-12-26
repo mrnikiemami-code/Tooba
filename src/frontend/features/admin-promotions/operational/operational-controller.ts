@@ -20,7 +20,6 @@ import {
 } from "../api/campaign-customer-selection-api.ts";
 import {
   createCampaignCustomerTreeApi,
-  type CampaignCustomerTreeSnapshot,
 } from "../api/campaign-customer-tree-api.ts";
 import { createCampaignContractApi, type CampaignContractSnapshot } from "../api/campaign-contract-api.ts";
 import type { CampaignWorkspaceOpenedCustomerSet, CampaignWorkspaceCustomerSelection, CampaignWorkspaceRuleEdit } from "../api/campaign-workspace-api.ts";
@@ -40,6 +39,10 @@ import {
 import type { PreviewCampaign, PreviewCampaignListRow, PreviewRule } from "../approved/preview-model-campaign.ts";
 import { previewEmptyCustomerTarget } from "../approved/preview-model-customers.ts";
 import { previewEmptyItemScope } from "../approved/preview-model-item-scope.ts";
+import {
+  customerSelectionActorKey,
+  customerSelectionOwnerKey,
+} from "../approved/preview-customer-selection-reference.ts";
 import type { PreviewEdition } from "../approved/preview-model-final-preview.ts";
 import { isGuid } from "./preview-ids.ts";
 import { matchesOperationalBundleReadback } from "./operational-bundle-readback.ts";
@@ -65,6 +68,8 @@ export type OperationalRuntime = {
   authenticatedSellerPartyId?: string;
   /** Owner lane: seller lane resolves reference labels only through server-authenticated seller routes. */
   lane?: "admin" | "seller";
+  /** Stable authenticated actor/panel identity bound to hydrated customer selection references. */
+  actorKey?: string;
   now?: () => string;
 };
 
@@ -80,7 +85,8 @@ type OpenedWorkspace = {
   contract: CampaignContractSnapshot;
   rules: readonly CampaignConditionRule[];
   customerSets: readonly CampaignWorkspaceOpenedCustomerSet[];
-  directMembers: ReadonlyMap<string, readonly string[]>;
+  actorKey: string;
+  ownerKey: string;
 };
 type OperationalOpenResult = WorkspaceOpenResult & { opened?: OpenedWorkspace };
 
@@ -190,48 +196,6 @@ async function readFullTree(api: CampaignConditionApi, rule: CampaignConditionRu
   return { root: top.root, children, members };
 }
 
-async function readSelectedCustomerIds(
-  api: ReturnType<typeof createCampaignCustomerSelectionApi>,
-  sessionId: string, revision: number,
-): Promise<string[]> {
-  const ids: string[] = [];
-  let page = 1;
-  for (;;) {
-    const result = await api.page(sessionId, revision, { page, pageSize: 20, sorts: [], filters: {}, search: "" }, true);
-    for (const row of result.rows) ids.push(row.customerUserId.toLowerCase());
-    if (result.rows.length === 0 || ids.length >= result.total) break;
-    if (++page > 10000) break;
-  }
-  return [...new Set(ids)];
-}
-
-async function readDirectCustomers(
-  runtime: OperationalRuntime, campaignId: string, snapshot: CampaignCustomerTreeSnapshot,
-): Promise<Map<string, string[]>> {
-  const result = new Map<string, string[]>();
-  for (const node of snapshot.definition?.nodes ?? []) {
-    if (node.kind !== "direct_customer") continue;
-    const entry = snapshot.committed.get(node.id);
-    if (!entry || entry.memberCount === 0) continue;
-    const api = createCampaignCustomerSelectionApi({
-      campaignId, owner: runtime.owner, side: node.side, criterionId: node.id,
-    }, runtime.request);
-    let sessionId: string | null = null;
-    let revision = 0;
-    try {
-      const session = await api.begin(newUuid(), snapshot.campaignRevision, entry.setRevision);
-      sessionId = session.sessionId;
-      revision = session.revision;
-      const members = await readSelectedCustomerIds(api, sessionId, revision);
-      if (members.length !== entry.memberCount) throw new OperationalMappingError(["customer.readback-incomplete"]);
-      result.set(node.id, members);
-    } finally {
-      if (sessionId) await api.cancel(sessionId, revision).catch(() => undefined);
-    }
-  }
-  return result;
-}
-
 function buildReverseOptions(lookup: ReferenceLookup, currency: string): ContractReverseOptions {
   return {
     offerLabelOf: id => lookup.labelOf(id),
@@ -337,7 +301,6 @@ export async function loadOperationalCampaign(
     const componentOffers = await loadReferenceRows("offer", componentIds, runtime.request, "gift", refs);
     for (const [id, row] of componentOffers) offers.set(id, row);
     const lookup = buildReferenceLookup({ offers, products, variants, sellers, brands, categories, bundles, markets });
-    const directMembers = await readDirectCustomers(runtime, campaignId, customerTree);
     const finalRules = await readAllRules(conditionApi, campaignId);
     const versionKey = (rules: readonly CampaignConditionRule[]) => JSON.stringify(rules.map(rule => [rule.promotionId, rule.versionId, rule.revision]));
     if (finalRules.campaignRevision !== contract.campaignRevision || versionKey(finalRules.rules) !== versionKey(rulePage.rules))
@@ -346,17 +309,20 @@ export async function loadOperationalCampaign(
       side: row.side, criterionId: row.criterionId, selectionSetId: row.selectionSetId ?? null,
       setRevision: row.setRevision, memberCount: row.memberCount,
     }));
+    const actorKey = customerSelectionActorKey(runtime.actorKey);
+    const ownerKey = customerSelectionOwnerKey(runtime.owner);
     const assembled = assembleOperationalCampaign({
       commercial,
       contract,
       rules: rulePage.rules.map((rule, index) => ({ rule, tree: trees[index] ?? null })),
       customerTree,
-      directMembers,
+      actorKey,
+      ownerKey,
       reverse: buildReverseOptions(lookup, contract.document?.currency ?? ""),
       labelOf: lookup.labelOf,
     });
     return { campaign: assembled.campaign, issues: assembled.issues.map(issue => issue.code),
-      opened: { contract, rules: rulePage.rules, customerSets, directMembers } };
+      opened: { contract, rules: rulePage.rules, customerSets, actorKey, ownerKey } };
   } catch (error) {
     return { campaign: null, issues: issuesOf(error) };
   }
@@ -370,9 +336,10 @@ export async function listOperationalCampaigns(runtime: OperationalRuntime, page
   const campaigns = result.rows.map(row => {
     const summary = row.summary;
     if (!summary) throw new OperationalMappingError(["admin.invalid-response"]);
+    const localizedNames = summary.localizedNames && Object.keys(summary.localizedNames).length > 0 ? summary.localizedNames : null;
     return {
-      id: row.campaignId, names: summary.localizedNames && Object.keys(summary.localizedNames).length > 0
-        ? summary.localizedNames : { "lang-en": summary.name },
+      id: row.campaignId, names: localizedNames ?? {},
+      ...(localizedNames ? {} : { contractName: summary.name }),
       ownerSellerId: row.sellerPartyId, status: previewStatusOfLifecycle(summary.lifecycle),
       validFrom: summary.effectiveFrom, validTo: summary.effectiveTo ?? "",
       limits: { budgetMinor: summary.budgetCapMinor },
@@ -399,26 +366,89 @@ export async function createOperationalCampaign(
 
 /* ————————————————————— persistence ————————————————————— */
 
+type CustomerSelectionMatchingPayload = NonNullable<CampaignWorkspaceCustomerSelection["matching"]>;
+
+async function previewSelectionMatching(
+  runtime: OperationalRuntime, campaignId: string, side: DirectCustomerCriterion["side"], criterionId: string,
+  filter: NonNullable<DirectCustomerCriterion["selectAll"]>,
+): Promise<{ matchingCount: number; fingerprint: string; payload: CustomerSelectionMatchingPayload }> {
+  const api = createCampaignCustomerSelectionApi({ campaignId, owner: runtime.owner, side, criterionId }, runtime.request);
+  const query = { page: 1, pageSize: 20, sorts: [], search: filter.search ?? "",
+    filters: filter.filters, advancedFilter: filter.advancedFilter };
+  const preview = await api.preview(query);
+  return {
+    matchingCount: preview.matchingCount,
+    fingerprint: preview.fingerprint.toLowerCase(),
+    payload: { query: campaignCustomerMatchingQuery(query), expectedMatchingCount: preview.matchingCount, fingerprint: preview.fingerprint },
+  };
+}
+
 async function planCustomerSelections(
   runtime: OperationalRuntime, campaignId: string, opened: OpenedWorkspace, criteria: readonly DirectCustomerCriterion[],
 ): Promise<CampaignWorkspaceCustomerSelection[]> {
-  return Promise.all(criteria.map(async criterion => {
+  const actorKey = customerSelectionActorKey(runtime.actorKey);
+  const ownerKey = customerSelectionOwnerKey(runtime.owner);
+  const existingFor = (criterion: DirectCustomerCriterion) => opened.customerSets.find(
+    row => row.side === criterion.side && row.criterionId.toLowerCase() === criterion.criterionId.toLowerCase());
+  return Promise.all(criteria.map(async (criterion): Promise<CampaignWorkspaceCustomerSelection> => {
+    const existing = existingFor(criterion);
+    const reference = criterion.reference;
+    if (reference) {
+      if (reference.campaignId !== campaignId.toLowerCase()
+          || reference.campaignRevision !== opened.contract.campaignRevision
+          || reference.actorKey !== actorKey || reference.ownerKey !== ownerKey
+          || reference.side !== criterion.side
+          || reference.criterionId !== criterion.criterionId.toLowerCase()) {
+        throw new OperationalMappingError(["customer.reference-stale"]);
+      }
+      const committedSelectionSetId = existing?.selectionSetId?.toLowerCase() ?? null;
+      if ((existing && (reference.selectionSetId !== committedSelectionSetId
+              || reference.setRevision !== existing.setRevision
+              || reference.memberCount !== existing.memberCount))
+          || (!existing && (reference.selectionSetId !== null || reference.setRevision !== 0 || reference.memberCount !== 0))) {
+        throw new OperationalMappingError(["customer.reference-stale"]);
+      }
+      if (!reference.staged) {
+        return existing
+          ? { criterionId: criterion.criterionId, side: criterion.side, preserve: true, customerIds: [] }
+          : { criterionId: criterion.criterionId, side: criterion.side, preserve: false, customerIds: [] };
+      }
+      const staged = reference.staged;
+      let matching: CustomerSelectionMatchingPayload | undefined;
+      if (staged.matching) {
+        // Recheck the frozen predicate now, but keep the fingerprinted predicate the user confirmed.
+        const fresh = await previewSelectionMatching(runtime, campaignId, criterion.side, criterion.criterionId,
+          staged.matching.filterSnapshot);
+        if (fresh.matchingCount !== staged.matching.expectedMatchingCount
+            || fresh.fingerprint !== staged.matching.fingerprint.toLowerCase()) {
+          throw new OperationalMappingError(["customer.matching-changed"]);
+        }
+        matching = {
+          query: fresh.payload.query,
+          expectedMatchingCount: staged.matching.expectedMatchingCount,
+          fingerprint: staged.matching.fingerprint,
+        };
+      }
+      return {
+        criterionId: criterion.criterionId, side: criterion.side, preserve: false, customerIds: [],
+        staged: {
+          clear: staged.clear,
+          add: staged.add.map(id => id.toLowerCase()),
+          remove: staged.remove.map(id => id.toLowerCase()),
+          ...(matching ? { matching } : {}),
+        },
+      };
+    }
+    // Legacy explicit-ID/preview path has no committed reference to compare against; replace it explicitly.
     const target = [...new Set(criterion.customerIds.map(id => id.toLowerCase()))];
-    const existing = opened.customerSets.find(row => row.criterionId === criterion.criterionId && row.side === criterion.side);
-    const current = new Set(opened.directMembers.get(criterion.criterionId) ?? []);
-    const preserve = Boolean(existing && !criterion.selectAll && current.size === target.length
-      && target.every(id => current.has(id)));
     const edit: CampaignWorkspaceCustomerSelection = {
-      criterionId: criterion.criterionId, side: criterion.side, preserve, customerIds: preserve ? [] : target,
+      criterionId: criterion.criterionId, side: criterion.side, preserve: false, customerIds: target,
     };
     if (criterion.selectAll) {
-      const api = createCampaignCustomerSelectionApi({ campaignId, owner: runtime.owner, side: criterion.side, criterionId: criterion.criterionId }, runtime.request);
-      const query = { page: 1, pageSize: 20, sorts: [], search: criterion.selectAll.search ?? "",
-        filters: criterion.selectAll.filters, advancedFilter: criterion.selectAll.advancedFilter };
-      const preview = await api.preview(query);
-      if (criterion.selectAllCount !== undefined && preview.matchingCount !== criterion.selectAllCount)
+      const fresh = await previewSelectionMatching(runtime, campaignId, criterion.side, criterion.criterionId, criterion.selectAll);
+      if (criterion.selectAllCount !== undefined && fresh.matchingCount !== criterion.selectAllCount)
         throw new OperationalMappingError(["customer.matching-changed"]);
-      edit.matching = { query: campaignCustomerMatchingQuery(query), expectedMatchingCount: preview.matchingCount, fingerprint: preview.fingerprint };
+      edit.matching = fresh.payload;
     }
     return edit;
   }));
@@ -537,6 +567,9 @@ export async function saveOperationalCampaign(
       throw new OperationalMappingError(["contract.stale"]);
     const contract = opened.contract;
     if (contract.lifecycle !== "draft") throw new OperationalMappingError(["contract.not-draft"]);
+    if (customerSelectionActorKey(runtime.actorKey) !== opened.actorKey
+        || customerSelectionOwnerKey(runtime.owner) !== opened.ownerKey)
+      throw new OperationalMappingError(["customer.authority-changed"]);
 
     // The record owner is fixed by the authorized route scope at creation; the draft contract carries
     // no owner field, so an edited owner can never be persisted here. Reject the change instead of
@@ -610,6 +643,9 @@ export async function confirmOperationalCampaign(
     if (contract.lifecycle !== "draft") throw new OperationalMappingError(["contract.not-draft"]);
     if (contract.revisionId === null) throw new OperationalMappingError(["contract.revision-missing"]);
     if (contract.campaignRevision !== campaign.version) throw new OperationalMappingError(["contract.stale"]);
+    if (campaign.authoringBlockers && campaign.authoringBlockers.length > 0) {
+      throw new OperationalMappingError(campaign.authoringBlockers.map(blocker => blocker.code));
+    }
     await contractApi.transition(campaignId, {
       expectedRevision: contract.campaignRevision,
       revisionId: contract.revisionId,

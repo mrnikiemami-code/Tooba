@@ -14,6 +14,7 @@ import type { GridColumnDef } from "../../../design-system/data-grid/types";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { resolveRegistryFixtureLabel } from "../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
+import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { promotionReferenceMessagesFor } from "../../../lib/i18n/messages.ts";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import type { OwnerRef } from "./preview-owner-conditions.ts";
@@ -52,12 +53,13 @@ function integer(raw:string):number|undefined {
 
 type ScopeState = { status: "ready"; scope: BenefitOfferSelectionScope } | { status: "loading" } | { status: "unavailable" };
 
-function useSelectionScope(sellerId?: string, request?: PromotionReferenceRequest | null, lane: PromotionPartnerLane = "admin"): ScopeState {
-  const key = JSON.stringify([sellerId ?? null, lane]);
+function useSelectionScope(sellerId?: string, request?: PromotionReferenceRequest | null, lane: PromotionPartnerLane = "admin", enabled = true): ScopeState {
+  const key = JSON.stringify([sellerId ?? null, lane, enabled]);
   const [snapshot, setSnapshot] = useState<{ key: string; request: typeof request; state: ScopeState } | null>(null);
   useEffect(() => {
     let alive = true;
     const setState = (state: ScopeState) => setSnapshot({ key, request, state });
+    if (!enabled) { setState({ status: "loading" }); return () => { alive = false; }; }
     if (request === null) { setState({ status: "unavailable" }); return; }
     if (!sellerId && lane !== "seller") { setState({ status: "ready", scope: { kind: "platform" } }); return () => { alive = false; }; }
     setState({ status: "loading" });
@@ -65,12 +67,12 @@ function useSelectionScope(sellerId?: string, request?: PromotionReferenceReques
       if (alive) setState(scope ? { status: "ready", scope } : { status: "unavailable" });
     });
     return () => { alive = false; };
-  }, [sellerId, lane, request]);
-  return useMemo<ScopeState>(() => request === null ? { status: "unavailable" } : snapshot?.key === key && snapshot.request === request ? snapshot.state : { status: "loading" }, [snapshot, key, request]);
+  }, [sellerId, lane, request, enabled]);
+  return useMemo<ScopeState>(() => !enabled ? { status: "loading" } : request === null ? { status: "unavailable" } : snapshot?.key === key && snapshot.request === request ? snapshot.state : { status: "loading" }, [snapshot, key, request, enabled]);
 }
 
-function UnitCommonPrice({ reward, currency, currencyLabel, sellerId, locale, onChange, m, refM, fmt, money, registry }:
-  { reward: PreviewReward; currency: string; currencyLabel: string; sellerId?: string; locale: PreviewLocale;
+function UnitCommonPrice({ reward, currency, currencyLabel, sellerId, locale, currencyScaleReady, onChange, m, refM, fmt, money, registry }:
+  { reward: PreviewReward; currency: string; currencyLabel: string; sellerId?: string; locale: PreviewLocale; currencyScaleReady: boolean;
     onChange: (reward: PreviewReward) => void; m: ReturnType<typeof promotionPreviewMessagesFor>;
     refM: ReturnType<typeof promotionReferenceMessagesFor>;
     fmt: Intl.NumberFormat; money: (n: number) => string; registry: ReturnType<typeof useRegistryLocale> }) {
@@ -82,13 +84,14 @@ function UnitCommonPrice({ reward, currency, currencyLabel, sellerId, locale, on
   const price = reward.kind === "line-target-price" ? reward.priceMinor : 0;
   const selection = reward.kind === "line-target-price" ? reward.design?.offerSelection ?? null : null;
   const legacy = reward.kind === "line-target-price" && !selection && (reward.design?.offerPrices?.length ?? 0) > 0;
-  const scopeState = useSelectionScope(sellerId, request, lane);
+  const scopeReady = currencyScaleReady && Boolean(currency);
+  const scopeState = useSelectionScope(sellerId, request, lane, scopeReady);
   const scopeKey = scopeState.status === "ready"
     ? (scopeState.scope.kind === "platform" ? "platform" : scopeState.scope.kind === "seller-self" ? "seller-self" : scopeState.scope.sellerPartyId)
     : "";
 
   useEffect(() => {
-    if (request === null || legacy || !selection || scopeState.status !== "ready") return;
+    if (!scopeReady || request === null || legacy || !selection || scopeState.status !== "ready") return;
     let alive = true;
     const api = createBenefitOfferSelectionApi(scopeState.scope, request);
     void api.getSet(selection.selectionSetId).then((set) => {
@@ -102,9 +105,9 @@ function UnitCommonPrice({ reward, currency, currencyLabel, sellerId, locale, on
     return () => { alive = false; };
     // Only the server identity drives the metadata refresh; the reward object is read at effect time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [legacy, selection?.selectionSetId, scopeKey, request]);
+  }, [legacy, selection?.selectionSetId, scopeKey, request, scopeReady, currency]);
 
-  const canSelect = request !== null && !legacy && price > 0 && currency.length === 3 && scopeState.status === "ready";
+  const canSelect = scopeReady && request !== null && !legacy && price > 0 && currency.length === 3 && scopeState.status === "ready";
 
   const buildBinding = () => {
     if (request === null || !canSelect || scopeState.status !== "ready" || legacy || reward.kind !== "line-target-price") return null;
@@ -207,13 +210,13 @@ function UnitCommonPrice({ reward, currency, currencyLabel, sellerId, locale, on
   </div>;
 }
 
-function UnitCommonPriceScoped({reward,currency,currencyLabel,locale,onChange,itemScope,sellerPreviewId}:{reward:Extract<PreviewReward,{kind:"line-target-price"}>;currency:string;currencyLabel:string;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void;itemScope?:PreviewItemScope;sellerPreviewId?:string|null;scopeState?:ItemScopeResolutionState;onInvalidChange?:(invalid:boolean)=>void}) {
+function UnitCommonPriceScoped({reward,currency,currencyLabel,currencyScaleReady,locale,onChange,itemScope,sellerPreviewId}:{reward:Extract<PreviewReward,{kind:"line-target-price"}>;currency:string;currencyLabel:string;currencyScaleReady:boolean;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void;itemScope?:PreviewItemScope;sellerPreviewId?:string|null;scopeState?:ItemScopeResolutionState;onInvalidChange?:(invalid:boolean)=>void}) {
   const registry=useRegistryLocale();
   const active=registry.locale;
   const m=promotionPreviewMessagesFor(active.culture);
   const fmt=new Intl.NumberFormat(active.culture);
   const price=reward.priceMinor;
-  const eligibility=useSetPriceEligibility(itemScope, currency, active.culture, sellerPreviewId ?? null, price, true);
+  const eligibility=useSetPriceEligibility(itemScope, currency, active.culture, sellerPreviewId ?? null, price, Boolean(currency) && currencyScaleReady);
   const statusText = eligibility.status==="loading" ? m.spCheckingEligibility
     : eligibility.status==="unavailable" ? m.spScopeUnavailable
     : eligibility.status==="ready" ? (eligibility.eligible>0 ? promotionPreviewText(m.spEligibleOffers,{count:fmt.format(eligibility.eligible)}) : m.spNoEligibleOffers)
@@ -262,7 +265,7 @@ export function PreviewSetPriceFields({reward,currency,currencyLabel,currencyDec
     if(scopeManaged){
       return <div className="space-y-3 text-start" data-testid="promotion-preview-setprice">
         {header}
-        <UnitCommonPriceScoped reward={reward} currency={currency} currencyLabel={currencyLabel} locale={locale} onChange={onChange} itemScope={itemScope} sellerPreviewId={sellerPreviewId ?? sellerId ?? null}/>
+        <UnitCommonPriceScoped reward={reward} currency={currency} currencyLabel={currencyLabel} currencyScaleReady={currencyScaleReady} locale={locale} onChange={onChange} itemScope={itemScope} sellerPreviewId={sellerPreviewId ?? sellerId ?? null}/>
         {legacyRows?<p className="text-[11px] text-muted">{m.spLegacyUnitNote}</p>:null}
       </div>;
     }
@@ -274,7 +277,7 @@ export function PreviewSetPriceFields({reward,currency,currencyLabel,currencyDec
     }
     return <div className="space-y-3 text-start" data-testid="promotion-preview-setprice">
       {header}
-      <UnitCommonPrice reward={reward} currency={currency} currencyLabel={currencyLabel} sellerId={sellerId} locale={locale}
+      <UnitCommonPrice reward={reward} currency={currency} currencyLabel={currencyLabel} sellerId={sellerId} locale={locale} currencyScaleReady={currencyScaleReady}
         onChange={onChange} m={m} refM={refM} fmt={fmt} money={money} registry={registry}/>
     </div>;
   }
@@ -299,6 +302,7 @@ export function PreviewSetPriceFields({reward,currency,currencyLabel,currencyDec
     if(items[0]&&(!picked||!previewBundleSupported(picked)))return m.spBundleUnsupported;
     if(picked&&sellerId&&picked.sellerPartyId!==sellerId)return m.spBundleSellerScope;
     if(picked&&!currency)return m.spCampaignCurrencyMissing;
+    if(picked&&!currencyScaleReady)return promotionPreviewOwnerText(active.culture,"currencyPrecisionUnavailable");
     if(picked&&picked.currency!==currency)return m.spBundleCurrencyMismatch;
     return null;
   };

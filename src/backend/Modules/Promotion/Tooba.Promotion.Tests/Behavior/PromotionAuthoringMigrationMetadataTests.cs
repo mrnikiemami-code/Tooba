@@ -180,6 +180,25 @@ public sealed class PromotionAuthoringMigrationMetadataTests
             migrator.GenerateScript("20261206040000_CampaignCustomerMatchingOperations", "20261205195000_PromotionSelectionSetForeignKeyIndex"));
     }
 
+    [Fact]
+    public void Tier_gift_supplier_migration_is_additive_and_preserves_historical_rows()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var actual = db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(CampaignBenefitTierGift))!;
+        var frozen = db.GetService<IModelRuntimeInitializer>().Initialize(
+            db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model, designTime: true)
+            .FindEntityType(typeof(CampaignBenefitTierGift))!;
+        Assert.Equal(Describe(actual), Describe(frozen));
+        Assert.True(actual.FindProperty(nameof(CampaignBenefitTierGift.SupplierPartyId))!.IsNullable);
+        var migrator = db.GetService<IMigrator>();
+        var up = migrator.GenerateScript("20261226012000_PromotionTypedBundleScope", "20261226020000_PromotionTierGiftSupplier");
+        Assert.Contains("ADD COLUMN supplier_party_id uuid NULL", up);
+        Assert.Contains("ck_tier_gifts_supplier", up);
+        Assert.DoesNotContain("UPDATE promotion.campaign_benefit_tier_gifts", up);
+        var down = migrator.GenerateScript("20261226020000_PromotionTierGiftSupplier", "20261226012000_PromotionTypedBundleScope");
+        Assert.Contains("cannot drop frozen tier gift supplier provenance", down);
+    }
+
     private static string[] Describe(IEntityType entity)
     {
         var lines = new List<string> { $"table:{entity.GetSchema()}.{entity.GetTableName()}" };

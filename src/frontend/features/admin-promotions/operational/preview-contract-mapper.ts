@@ -18,7 +18,7 @@ import type {
   CampaignContractProfile,
 } from "../api/campaign-contract-api.ts";
 import type { PreviewCampaign } from "../approved/preview-model-campaign.ts";
-import { contractDefaultFunding, contractBenefitFundingOverride } from "../approved/preview-gift-reference-authority.ts";
+import { contractDefaultFunding, contractBenefitFundingOverride, derivedNewDraftFunding } from "../approved/preview-gift-reference-authority.ts";
 import type { PreviewFundingPlanV2 } from "../approved/preview-funding-model.ts";
 import { PREVIEW_FUNDING_MODES, previewFundingAllowedModes, previewFundingContextOf, previewFundingSplitOfPlan } from "../approved/preview-funding-model.ts";
 import type { PreviewFundingSplit } from "../approved/preview-model-money.ts";
@@ -42,6 +42,14 @@ export type { ContractReverseOptions, ReverseContractResult } from "./preview-co
 export type { ContractMapperIssue, ContractMapperOptions, ContractMappingResult } from "./preview-contract-core.ts";
 export type { PreviewCampaignStatus } from "../approved/preview-model-campaign.ts";
 
+function fundingContextOf(campaign: PreviewCampaign, options: ContractMapperOptions) {
+  return previewFundingContextOf(
+    options.edition ?? "marketplace-platform",
+    options.ownerSellerId ?? campaign.ownerSellerId ?? null,
+    options.sellerAuthorized === true,
+  );
+}
+
 function mapFundingPlan(
   campaign: PreviewCampaign,
   plan: PreviewFundingPlanV2,
@@ -55,7 +63,7 @@ function mapFundingPlan(
   if (!(PREVIEW_FUNDING_MODES as readonly string[]).includes(plan.mode)) {
     issues.push({ code: "funding.mode-unknown", detail: plan.mode });
   }
-  const context = previewFundingContextOf(options.edition ?? "marketplace-platform", options.ownerSellerId ?? null, options.sellerAuthorized === true);
+  const context = fundingContextOf(campaign, options);
   if ((PREVIEW_FUNDING_MODES as readonly string[]).includes(plan.mode) && !previewFundingAllowedModes(context).includes(plan.mode)) {
     issues.push({ code: "funding.mode-not-allowed", detail: plan.mode });
   }
@@ -229,11 +237,16 @@ function mapProfile(campaign: PreviewCampaign, issues: ContractMapperIssue[]): {
     }
     names[key] = value;
   }
+  if (campaign.authoringSource === "persisted" && Object.keys(names).length === 0) {
+    issues.push({ code: "profile.translation-missing" });
+  }
   const localizedNames = Object.keys(names).length > 0 ? names : null;
   const descriptionRaw = typeof campaign.description === "string" ? campaign.description.trim() : "";
   if (descriptionRaw.length > 2000) issues.push({ code: "profile.description-too-long" });
   const description = descriptionRaw.length > 0 && descriptionRaw.length <= 2000 ? descriptionRaw : null;
-  const contractName = (names["lang-fa"] ?? names["lang-en"] ?? Object.values(names)[0] ?? "").trim();
+  const explicitName = typeof campaign.contractName === "string" ? campaign.contractName.trim() : "";
+  const fallbackName = (names["lang-fa"] ?? names["lang-en"] ?? Object.values(names)[0] ?? "").trim();
+  const contractName = explicitName || fallbackName;
   if (!contractName) issues.push({ code: "profile.name-missing" });
   else if (contractName.length > 256) issues.push({ code: "profile.name-too-long" });
   return {
@@ -248,9 +261,16 @@ export function mapPreviewCampaignToContractDocument(
   options: ContractMapperOptions = {},
 ): ContractMappingResult {
   const issues: ContractMapperIssue[] = [];
-  const currencyRaw = String(options.currency ?? campaign.currencyCode ?? "IRR").trim().toUpperCase();
-  if (!/^[A-Z]{3}$/.test(currencyRaw)) issues.push({ code: "contract.currency-invalid", detail: currencyRaw });
-  const currency = /^[A-Z]{3}$/.test(currencyRaw) ? currencyRaw : "IRR";
+  const currencyRaw = String(options.currency ?? campaign.currencyCode ?? "").trim().toUpperCase();
+  const currencyValid = /^[A-Z]{3}$/.test(currencyRaw);
+  if (!currencyRaw) issues.push({ code: "contract.currency-missing" });
+  else if (!currencyValid) issues.push({ code: "contract.currency-invalid", detail: currencyRaw });
+  const currency = currencyValid ? currencyRaw : "";
+  const revalidated = new Set(["contract.currency-missing", "contract.currency-invalid", "profile.translation-missing", "funding.default-missing"]);
+  for (const blocker of campaign.authoringBlockers ?? []) {
+    if (revalidated.has(blocker.code)) continue;
+    issues.push(blocker.detail === undefined ? { code: blocker.code } : { code: blocker.code, detail: blocker.detail });
+  }
 
   const effectiveFrom = campaign.validFrom;
   if (!isInstant(effectiveFrom)) issues.push({ code: "contract.effective-from-invalid" });
@@ -275,10 +295,14 @@ export function mapPreviewCampaignToContractDocument(
     if (mapped) benefits.push(mapped);
   }
 
-  const defaultPlan = contractDefaultFunding(campaign);
-  const fundingPlans: CampaignContractFundingPlanInput[] = [
-    mapFundingPlan(campaign, defaultPlan, "campaign_default", null, options, issues),
-  ];
+  const context = fundingContextOf(campaign, options);
+  const storedDefaultPlan = contractDefaultFunding(campaign);
+  const defaultPlan = storedDefaultPlan
+    ?? (campaign.authoringSource === "new" ? derivedNewDraftFunding(campaign, context) : null);
+  if (!defaultPlan) issues.push({ code: "funding.default-missing" });
+  const fundingPlans: CampaignContractFundingPlanInput[] = defaultPlan
+    ? [mapFundingPlan(campaign, defaultPlan, "campaign_default", null, options, issues)]
+    : [];
   const overridesV2 = campaign.benefitFundingV2 ?? {};
   for (const reward of campaign.rewards) {
     const benefitId = benefitIdByReward.get(reward.id);
@@ -306,24 +330,21 @@ export function mapPreviewCampaignToContractDocument(
   return { ok: true, document, profile, contractName, effectiveFrom, effectiveTo, issues };
 }
 
-export type ContractFundingSplitLookup = (benefitId: string) => PreviewFundingSplit;
+export type ContractFundingSplitLookup = (benefitId: string) => PreviewFundingSplit | null;
 
 /** Resolves the effective funding split per mapped benefit from a contract document. */
 export function contractFundingSplitLookup(document: CampaignContractDocument): ContractFundingSplitLookup {
   const defaultPlan = document.fundingPlans.find(plan => plan.planScope === "campaign_default") ?? null;
-  const overrides = new Map<string, PreviewFundingPlanV2>();
-  if (defaultPlan) {
-    for (const plan of document.fundingPlans) {
-      if (plan.planScope !== "benefit_override" || !plan.benefitId) continue;
-      const mapped = reverseFundingPlan(plan, null);
-      if (mapped) overrides.set(plan.benefitId, mapped);
-    }
+  const defaultMapped = defaultPlan ? reverseFundingPlan(defaultPlan, null) : null;
+  const defaultSplit: PreviewFundingSplit | null = defaultMapped ? previewFundingSplitOfPlan(defaultMapped) : null;
+  const overrides = new Map<string, PreviewFundingSplit | null>();
+  for (const plan of document.fundingPlans) {
+    if (plan.planScope !== "benefit_override" || !plan.benefitId) continue;
+    const mapped = reverseFundingPlan(plan, null);
+    overrides.set(plan.benefitId, mapped ? previewFundingSplitOfPlan(mapped) : null);
   }
-  const defaultSplit: PreviewFundingSplit = defaultPlan
-    ? (reverseFundingPlan(defaultPlan, null) ? previewFundingSplitOfPlan(reverseFundingPlan(defaultPlan, null)!) : { platformBps: 10000, sellerBps: 0, partnerBps: 0 })
-    : { platformBps: 10000, sellerBps: 0, partnerBps: 0 };
   return (benefitId) => {
-    const override = overrides.get(benefitId);
-    return override ? previewFundingSplitOfPlan(override) : defaultSplit;
+    if (overrides.has(benefitId)) return overrides.get(benefitId) ?? null;
+    return defaultSplit;
   };
 }

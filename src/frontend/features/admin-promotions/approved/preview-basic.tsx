@@ -108,7 +108,7 @@ export function PreviewBasic({campaign, description, locale, messages, onPatch, 
     if(!editingLanguage)return;
     onPatch({names:previewRegistryNamePatch(campaign.names,editingLanguage,value)});
   };
-  const currency=campaign.currencyCode??(operational ? "" : PREVIEW_STORE_CURRENCY);
+  const currency=campaign.currencyCode??"";
   const currencyLocked=previewCampaignCurrencyLocked(campaign);
   return <section className="min-w-0" data-testid="promotion-preview-basic">
     <Card className="!p-4">

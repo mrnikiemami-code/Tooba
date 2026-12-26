@@ -4,6 +4,7 @@ import { previewEmptyItemScope, type PreviewItemScope } from "./preview-model-it
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import { PREVIEW_SET_PRICE_BUNDLES } from "./preview-model-set-price.ts";
 import { scopedBundleRows, scopedBundleMatrixMatches, scopedBundlesSupported, scopedPriceAvailable, scopedPriceMinor, scopedPriceInputMajor, scopedPriceMajorToken, scopedPriceDraftMatches, type ScopedPriceRow } from "./preview-scoped-price-model.ts";
+import { previewCurrencyReadiness } from "./preview-operational-guards.ts";
 
 const sample = PREVIEW_SET_PRICE_BUNDLES[0]!;
 const bundleScope: PreviewItemScope = { ...previewEmptyItemScope(), mode: "direct", bundleIds: [sample.id] };
@@ -76,6 +77,29 @@ test("F06 C: exact real bundle revisions require proof, never sample prices, and
   assert.equal(scopedPriceDraftMatches(reward, [rows[0]!, { ...rows[1]!, version: 3 }], "new"), false);
 });
 
+
+test("R04: currency readiness accepts valid zero precision and fails closed on missing or unresolved reference", () => {
+  const currencies = [
+    { code: "IRR", englishName: "Iranian Rial", nativeName: "ریال", decimalPlaces: 0 },
+    { code: "USD", englishName: "US Dollar", nativeName: "US Dollar", decimalPlaces: 2 },
+    { code: "BAD", englishName: "Bad", nativeName: "Bad" },
+  ] as never;
+  assert.deepEqual(previewCurrencyReadiness("IRR", currencies, "ready"), {
+    ready: true, currency: "IRR", reference: currencies[0], decimals: 0, reason: null,
+  });
+  assert.equal(previewCurrencyReadiness("irr", currencies, "ready").ready, false);
+  assert.equal(previewCurrencyReadiness("irr", currencies, "ready").reason, "selectAValidCurrency");
+  const loading = previewCurrencyReadiness("IRR", currencies, "loading");
+  assert.equal(loading.ready, false);
+  assert.equal(loading.reason, "currencyReferenceLoading");
+  const unavailable = previewCurrencyReadiness("IRR", currencies, "unavailable");
+  assert.equal(unavailable.ready, false);
+  assert.equal(unavailable.reason, "currencyReferenceUnavailable");
+  assert.equal(previewCurrencyReadiness("", currencies, "ready").reason, "selectAValidCurrency");
+  assert.equal(previewCurrencyReadiness("EUR", currencies, "ready").reason, "selectAValidCurrency");
+  assert.equal(previewCurrencyReadiness("BAD", currencies, "ready").reason, "currencyPrecisionUnavailable");
+  assert.equal(previewCurrencyReadiness("BAD", [{ ...currencies[2], decimalPlaces: Number.NaN }], "ready").reason, "currencyPrecisionUnavailable");
+});
 
 test("R04-02: final operational save accepts only a matching exact Items matrix", () => {
   const bundleId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

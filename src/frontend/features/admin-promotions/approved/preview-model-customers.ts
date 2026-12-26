@@ -3,6 +3,12 @@
  * درخت مشتریان از AppConditionBuilder می‌آید؛ استثناها همیشه مقدم‌اند.
  */
 import type { RuleGroupType, RuleType } from "react-querybuilder";
+import {
+  cloneCustomerSelectionReference,
+  customerSelectionEffectiveCount,
+  isOperationalCustomerSelectionReference,
+  parseCustomerSelectionReference,
+} from "./preview-customer-selection-reference.ts";
 
 export type PreviewCustomerCondition = RuleGroupType<RuleType<string, string, unknown>>;
 
@@ -36,13 +42,22 @@ export function previewEmptyCustomerTarget(): PreviewCustomerTarget {
   };
 }
 
+function previewCloneRuleValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => isOperationalCustomerSelectionReference(item)
+      ? cloneCustomerSelectionReference(item)
+      : item && typeof item === "object" ? { ...item } : item);
+  }
+  return isOperationalCustomerSelectionReference(value) ? cloneCustomerSelectionReference(value) : value;
+}
+
 export function previewCloneCustomerCondition(condition: PreviewCustomerCondition): PreviewCustomerCondition {
   return {
     ...condition,
     rules: condition.rules.map((rule) =>
       "rules" in rule
         ? previewCloneCustomerCondition(rule as PreviewCustomerCondition)
-        : { ...(rule as RuleType<string, string, unknown>), value: Array.isArray((rule as RuleType<string, string, unknown>).value) ? [...(rule as RuleType<string, string, unknown>).value as unknown[]] : (rule as RuleType<string, string, unknown>).value },
+        : { ...(rule as RuleType<string, string, unknown>), value: previewCloneRuleValue((rule as RuleType<string, string, unknown>).value) },
     ),
   };
 }
@@ -57,11 +72,13 @@ export function previewCloneCustomerTarget(target: PreviewCustomerTarget): Previ
 
 function previewCustomerValueIds(value: unknown): string[] {
   if (!Array.isArray(value)) {
+    if (isOperationalCustomerSelectionReference(value)) return [];
     if (value && typeof value === "object" && (value as { kind?: unknown }).kind === "serverSelectionPreview") return [];
     return value == null ? [] : [String(value)];
   }
   return value.flatMap((item) => {
     if (typeof item === "string") return item.trim() ? [item] : [];
+    if (isOperationalCustomerSelectionReference(item)) return [];
     if (item && typeof item === "object" && "id" in item) {
       const id = (item as { id: unknown }).id;
       return typeof id === "string" && id.trim() ? [id] : [];
@@ -77,12 +94,20 @@ export function previewCustomerConditionSelectedCount(condition: PreviewCustomer
       return total + previewCustomerConditionSelectedCount(node as PreviewCustomerCondition);
     }
     const value = (node as RuleType<string, string, unknown>).value;
+    if (isOperationalCustomerSelectionReference(value)) {
+      const parsed = parseCustomerSelectionReference(value);
+      return total + (parsed.ok ? customerSelectionEffectiveCount(parsed.reference) : 0);
+    }
     if (!Array.isArray(value)) {
       return total + (value == null || value === "" ? 0 : 1);
     }
     const selectedCount = value.reduce((count, item) => {
       if (typeof item === "string") return count + (item.trim() ? 1 : 0);
       if (!item || typeof item !== "object") return count;
+      if (isOperationalCustomerSelectionReference(item)) {
+        const parsed = parseCustomerSelectionReference(item);
+        return count + (parsed.ok ? customerSelectionEffectiveCount(parsed.reference) : 0);
+      }
       const preview = item as { kind?: unknown; selectedCount?: unknown; id?: unknown };
       if (preview.kind === "serverSelectionPreview") {
         const amount = Number(preview.selectedCount);

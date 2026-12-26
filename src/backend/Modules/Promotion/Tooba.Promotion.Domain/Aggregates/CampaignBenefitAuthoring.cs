@@ -556,11 +556,15 @@ public sealed class CampaignBenefitTierGift
     public long? BundleRevision { get; private set; }
     /// <summary>Gift quantity (positive, trusted precision).</summary>
     public decimal Quantity { get; private set; }
+    /// <summary>Resolved reference supplier captured when this revision is saved.</summary>
+    public Guid? SupplierPartyId { get; private set; }
 
     /// <summary>Creates one typed tier gift row.</summary>
-    public static CampaignBenefitTierGift Create(Guid revisionId, Guid tierId, int giftOrder, GiftRowInput input)
+    public static CampaignBenefitTierGift Create(Guid revisionId, Guid tierId, int giftOrder, GiftRowInput input,
+        Guid? supplierPartyId)
     {
         if (revisionId == Guid.Empty || tierId == Guid.Empty || input.RowId == Guid.Empty || giftOrder < 0
+            || supplierPartyId == Guid.Empty
             || !CampaignQuantity.IsExactAtAnyScale(input.Quantity, input.RowKind == "bundle" ? 0 : 6))
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         var offer = input.RowKind == "offer";
@@ -577,6 +581,7 @@ public sealed class CampaignBenefitTierGift
             TierGiftId = input.RowId, RevisionId = revisionId, TierId = tierId, GiftOrder = giftOrder,
             RowKind = input.RowKind, OfferId = input.OfferId, BundleId = input.BundleId,
             BundleRevision = input.BundleRevision, Quantity = input.Quantity,
+            SupplierPartyId = supplierPartyId,
         };
     }
 }

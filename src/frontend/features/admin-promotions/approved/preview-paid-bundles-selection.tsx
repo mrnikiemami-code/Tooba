@@ -15,8 +15,8 @@ import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import { operationalLane, usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 
 /** Same Items selection, using the central authorized Catalog selector and exact current server proof. */
-export function PreviewPaidBundlesSelection({ scope, currency, sellerId, onChange }: {
-  scope: PreviewItemScope; currency: string; sellerId?: string | null; onChange: (scope: PreviewItemScope) => void;
+export function PreviewPaidBundlesSelection({ scope, currency, currencyReady = true, sellerId, onChange }: {
+  scope: PreviewItemScope; currency: string; currencyReady?: boolean; sellerId?: string | null; onChange: (scope: PreviewItemScope) => void;
 }) {
   const { locale } = useRegistryLocale();
   const m = promotionPreviewMessagesFor(locale.culture);
@@ -24,10 +24,11 @@ export function PreviewPaidBundlesSelection({ scope, currency, sellerId, onChang
   const runtime = usePromotionPartnerRuntime();
   const lane = operationalLane(runtime);
   const request = runtime.kind === "operational" ? runtime.request : null;
+  const ready = currencyReady && Boolean(currency);
   const keys = scope.bundleRevisions ?? [];
   const selected = keys.map(row => paidBundleIdentity(row.bundleId, row.bundleRevision));
   const selectionKey = JSON.stringify(selected);
-  const contextKey = JSON.stringify([itemScopeSpecFor(scope), currency, sellerId, lane, locale.culture]);
+  const contextKey = JSON.stringify([itemScopeSpecFor(scope), currency, sellerId, lane, locale.culture, ready]);
   const live = useRef({ contextKey, request });
   live.current = { contextKey, request };
   const [open, setOpen] = useState(false);
@@ -38,7 +39,7 @@ export function PreviewPaidBundlesSelection({ scope, currency, sellerId, onChang
   useEffect(() => {
     setLabels(null);
     let active = true;
-    if (request && selected.length) {
+    if (request && ready && selected.length) {
       void loadBundleReferenceRevisions(selected, request, lane, sellerId ?? undefined).then(rows => {
         if (active) setLabels({ key: selectionKey, request, rows });
       }).catch(() => { if (active) setLabels(null); });
@@ -46,7 +47,7 @@ export function PreviewPaidBundlesSelection({ scope, currency, sellerId, onChang
     return () => { active = false; };
     // Exact revisions and actor request own the lookup.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectionKey, request, lane, sellerId, locale.culture]);
+  }, [selectionKey, request, lane, sellerId, locale.culture, ready]);
   useEffect(() => {
     setOpen(false);
     setBusy(false);
@@ -54,7 +55,7 @@ export function PreviewPaidBundlesSelection({ scope, currency, sellerId, onChang
     return () => read.current?.abort();
   }, [contextKey, request]);
   const admit = async (rows: PromotionReferenceRow[]) => {
-    if (!request || busy) return;
+    if (!request || busy || !ready) return;
     const additions = rows.map(row => ({ bundleId: row.id, bundleRevision: row.bundle?.bundleRevision }));
     const union = new Map(keys.map(key => [paidBundleIdentity(key.bundleId, key.bundleRevision), key]));
     for (const row of additions) {
@@ -83,7 +84,7 @@ export function PreviewPaidBundlesSelection({ scope, currency, sellerId, onChang
   const visible = labels?.key === selectionKey && labels.request === request ? labels.rows : [];
   return <>
     <Button type="button" tone="secondary" className="min-h-10 border border-primary/50 bg-surface px-4 text-sm font-semibold text-foreground hover:border-primary"
-      data-testid="items-select-bundle" disabled={!request || busy || keys.length >= 60 || !currency} onClick={() => setOpen(true)}>
+      data-testid="items-select-bundle" disabled={!request || busy || keys.length >= 60 || !ready} onClick={() => { if (ready) setOpen(true); }}>
       {m.itemsSelectBundles} ({new Intl.NumberFormat(locale.culture).format(keys.length)})
     </Button>
     {busy ? <p role="status" className="basis-full text-xs text-muted">{m.itemsLoading}</p> : null}
@@ -95,12 +96,12 @@ export function PreviewPaidBundlesSelection({ scope, currency, sellerId, onChang
         const label = name && name.toLowerCase() !== key.bundleId.toLowerCase() ? name : m.scopeUnavailable;
         return <li key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-2">
           <span>{label} · <bdi dir="ltr">v{key.bundleRevision}</bdi></span>
-          <Button type="button" tone="ghost" disabled={busy} onClick={() => onChange({ ...scope, bundleRevisions: keys.filter(row => paidBundleIdentity(row.bundleId, row.bundleRevision) !== id) })}
+          <Button type="button" tone="ghost" disabled={busy || !ready} onClick={() => { if (ready) onChange({ ...scope, bundleRevisions: keys.filter(row => paidBundleIdentity(row.bundleId, row.bundleRevision) !== id) }); }}
             aria-label={ref.refClear + " " + label}>{ref.refClear}</Button>
         </li>;
       })}
     </ul> : null}
-    {open && request ? <CampaignCatalogReferencePicker kind="bundle" title={m.itemsSelectBundles} maximum={60 - keys.length}
+    {open && request && ready ? <CampaignCatalogReferencePicker kind="bundle" title={m.itemsSelectBundles} maximum={60 - keys.length}
       offerPurpose="sale" requiredCurrency={currency} requiredSellerId={sellerId ?? undefined}
       request={request} lane={lane} sellerId={sellerId ?? undefined} onClose={() => setOpen(false)} onConfirm={rows => { void admit(rows); }} /> : null}
   </>;

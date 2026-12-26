@@ -77,7 +77,7 @@ export function PreviewReadOnly({ campaign, locale, messages }: { campaign: Prev
       <p role="note" className="rounded-ds border border-border bg-secondary/50 px-3 py-2 text-xs text-muted">{messages.readOnlyNote}</p>
       <Card className="!p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-base font-black text-foreground">{previewRegistryCampaignName(campaign.names, registry.locale, registry.languages) || messages.dash}</h3>
+          <h3 className="text-base font-black text-foreground">{previewRegistryCampaignName(campaign.names, registry.locale, registry.languages) || campaign.contractName || messages.dash}</h3>
           <Badge tone={previewStatusTone(campaign.status)}>{previewStatusLabel(campaign.status, locale)}</Badge>
           <Badge tone="neutral">{messages.readOnlyBadge}</Badge>
           <span className="text-[11px] text-muted">v{campaign.version}</span>

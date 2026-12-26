@@ -39,8 +39,9 @@ export function usePreviewParticipationDerived(input: {
   scopeCurrency: string;
   culture: string;
   sellerPreviewId: string | null;
+  enabled?: boolean;
 }) {
-  const { draft, edition, byRuleId, scopeCurrency, culture, sellerPreviewId } = input;
+  const { draft, edition, byRuleId, scopeCurrency, culture, sellerPreviewId, enabled = true } = input;
   const catalog = useApprovedCatalog();
   const runtime = usePromotionPartnerRuntime();
   const lane = operationalLane(runtime);
@@ -96,6 +97,7 @@ export function usePreviewParticipationDerived(input: {
   // Authoritative roster reader for the viewer: bound to the active rule's authored scope so the
   // read-only seller directory pages the exact distinct eligible population (never the 20-cap preview).
   const participationRosterQuery = useMemo(() => {
+    if (!enabled) return undefined;
     if (!draft || !Array.isArray(draft.rules) || draft.rules.length !== 1) return undefined;
     // The paged offer-based roster is authoritative only for its selling population. Do not
     // substitute it for a campaign-wide union when a separate gift dependency exists.
@@ -105,7 +107,7 @@ export function usePreviewParticipationDerived(input: {
     if (!scope) return undefined;
     return buildParticipationRosterQuery(itemScopeSpecForRule({ itemScope: scope }), scopeCurrency, culture, sellerPreviewId, request, lane);
     // Serialized scope identity owns the reader; the currency/locale/seller identity tighten the key.
-  }, [draft, resolvedParticipation, scopeCurrency, culture, sellerPreviewId, request, lane]);
+  }, [enabled, draft, resolvedParticipation, scopeCurrency, culture, sellerPreviewId, request, lane]);
 
   return { resolvedParticipation, simulatorParticipation, participationRosterQuery };
 }

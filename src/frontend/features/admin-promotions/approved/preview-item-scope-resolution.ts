@@ -85,6 +85,7 @@ export function useCampaignItemScopeResolutions(
   locale: string,
   sellerPreviewId?: string | null,
   retryToken = 0,
+  enabled = true,
 ): { legacy: boolean; byRuleId: ScopeResolutionMap } {
   const runtime = usePromotionPartnerRuntime();
   const catalog = useApprovedCatalog();
@@ -101,7 +102,7 @@ export function useCampaignItemScopeResolutions(
     // The retry token is part of the request identity so a user-initiated retry re-issues the read
     // for an otherwise unchanged spec (a failed request is never silently stuck).
     return { id: rule.id, spec, configured: spec.mode !== "none" && !emptyDirect,
-      key: JSON.stringify({ spec, currency, locale, seller: sellerPreviewId ?? null, lane, retry: retryToken }) };
+      key: JSON.stringify({ spec, currency, locale, seller: sellerPreviewId ?? null, lane, retry: retryToken, enabled }) };
   });
   const specsKey = JSON.stringify(requests.map(row => [row.id, row.key]));
   const cache = useRef<Record<string, Entry>>({});
@@ -113,12 +114,13 @@ export function useCampaignItemScopeResolutions(
     for (const row of requests) {
       const old = cache.current[row.id];
       next[row.id] = !row.configured ? { key: row.key, request, state: { status: "unconfigured" } }
+        : !enabled ? { key: row.key, request, state: { status: "loading" } }
         : old?.key === row.key && old.request === request && old.state.status === "ready" ? old
         : { key: row.key, request, state: { status: "loading" } };
     }
     cache.current = next;
     setEntries(next);
-    const pending = requests.filter(row => next[row.id]?.state.status === "loading");
+    const pending = enabled ? requests.filter(row => next[row.id]?.state.status === "loading") : [];
     if (!pending.length) return () => { alive = false; controller.abort(); };
     const publish = (id: string, key: string, state: ItemScopeResolutionState) => {
       if (!alive || cache.current[id]?.key !== key || cache.current[id]?.request !== request) return;

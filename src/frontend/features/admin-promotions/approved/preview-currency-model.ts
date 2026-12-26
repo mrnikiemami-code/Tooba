@@ -54,8 +54,8 @@ export function previewConditionCurrencyMismatch(node: PreviewConditionNode, cod
   return !code || node.operator !== "eq" || node.value.kind !== "enum" || node.value.value !== code;
 }
 export function previewCampaignCurrencyLocked(campaign: PreviewCampaign): boolean {
-  return Boolean(campaign.currencyCode ?? "IRR") && previewCampaignRules(campaign).some(rule => previewConditionUsesCurrency(rule.condition));
+  return Boolean(campaign.currencyCode ?? "") && previewCampaignRules(campaign).some(rule => previewConditionUsesCurrency(rule.condition));
 }
 export function previewCampaignCurrencyMismatch(campaign: PreviewCampaign): boolean {
-  return previewCampaignRules(campaign).some(rule => previewConditionCurrencyMismatch(rule.condition, campaign.currencyCode ?? "IRR"));
+  return previewCampaignRules(campaign).some(rule => previewConditionCurrencyMismatch(rule.condition, campaign.currencyCode ?? ""));
 }
