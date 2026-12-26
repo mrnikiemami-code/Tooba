@@ -31,7 +31,8 @@ public sealed record CampaignContractSnapshot(
     IReadOnlyDictionary<string, string>? LocalizedNames = null,
     string? Description = null,
     bool CombinableWithCampaigns = false,
-    IReadOnlyList<CampaignGiftCommitmentView>? GiftCommitments = null);
+    IReadOnlyList<CampaignGiftCommitmentView>? GiftCommitments = null,
+    bool AllowSellerGiftReplacement = false);
 
 /// <summary>Read-only immutable financial basis from the exact persisted revision; minor units use
 /// decimal strings to preserve all 64-bit integer values across browser JSON.</summary>
@@ -48,10 +49,21 @@ public sealed record CampaignGiftCommitmentShareView(Guid AllocationId, string P
 
 /// <summary>Authoring profile fields persisted with the campaign contract revision header.</summary>
 public sealed record CampaignContractProfile(IReadOnlyDictionary<string, string>? Names,
-    string? Description, bool CombinableWithCampaigns);
+    string? Description, bool CombinableWithCampaigns, bool AllowSellerGiftReplacement = false);
 
 /// <summary>Lifecycle transition outcome carrying the transition row identity and refreshed snapshot.</summary>
 public sealed record CampaignContractTransitionResult(CampaignContractSnapshot Snapshot, Guid TransitionId);
+
+/// <summary>
+/// Server-revalidated quote for replacing one seller gift row in the current confirmed revision.
+/// Both sides are frozen economic snapshots; nothing is persisted and no inventory is reserved.
+/// </summary>
+public sealed record CampaignGiftReplacementQuote(
+    Guid CampaignId, long CampaignRevision, Guid RevisionId, string RevisionTermsFingerprint,
+    DateTimeOffset ResponseDeadline, Guid SellerPartyId,
+    GiftReplacementSideTerms Original, GiftReplacementSideTerms Proposed,
+    string OriginalTermsFingerprint, string ProposedTermsFingerprint,
+    string OriginalTermsJson, string ProposedTermsJson);
 
 /// <summary>Store seam for the S11 frozen campaign contract aggregate.</summary>
 public interface ICampaignContractStore
@@ -82,4 +94,12 @@ public interface ICampaignContractStore
     /// <summary>Checks current live scope and fingerprint, never snapshot-only response authority.</summary>
     Task<CampaignParticipationTerms?> GetCurrentParticipationTermsAsync(Guid campaignId, long revisionNumber,
         CancellationToken token);
+
+    /// <summary>
+    /// Revalidates the current confirmed contract and owner references for replacing exactly one of
+    /// the seller's gift rows with that seller's own eligible Offer or Bundle. Never writes anything.
+    /// </summary>
+    Task<CampaignGiftReplacementQuote> QuoteGiftReplacementAsync(Guid campaignId, long revisionNumber,
+        Guid sellerPartyId, Guid giftRowId, string proposedRowKind, Guid proposedReferenceOfferId,
+        Guid? proposedBundleId, long? proposedBundleRevision, CancellationToken token);
 }

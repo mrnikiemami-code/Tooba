@@ -73,6 +73,18 @@ public sealed class PromotionDbContext : DbContext
     /// </summary>
     public DbSet<CampaignParticipationRequest> CampaignParticipationRequests => Set<CampaignParticipationRequest>();
 
+    /// <summary>Versioned seller proposals for replacing one seller-owned gift row.</summary>
+    public DbSet<CampaignGiftReplacementProposal> CampaignGiftReplacementProposals =>
+        Set<CampaignGiftReplacementProposal>();
+
+    /// <summary>Append-only approved seller gift replacement agreements.</summary>
+    public DbSet<CampaignGiftReplacementAgreement> CampaignGiftReplacementAgreements =>
+        Set<CampaignGiftReplacementAgreement>();
+
+    /// <summary>Append-only funding shares of approved seller gift replacement agreements.</summary>
+    public DbSet<CampaignGiftReplacementShare> CampaignGiftReplacementShares =>
+        Set<CampaignGiftReplacementShare>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -96,6 +96,11 @@ export function OperationalParticipationMonitor({ campaign, messages, registry, 
             <p className="text-xs font-bold text-foreground">{messages.participationMonitoringTitle}</p>
             <p className="text-xs text-muted tabular-nums" data-testid="participation-totals">{totals.map(([value, template]) =>
               promotionPreviewText(template, { count: fmt.format(value) })).join(" · ")}</p>
+            {(summary.pendingGiftReplacements > 0 || summary.approvedGiftReplacements > 0) && <p className="text-xs text-muted tabular-nums" data-testid="participation-gift-totals">
+              {promotionPreviewText(messages.participationTotalsGiftPending, { count: fmt.format(summary.pendingGiftReplacements) })}
+              {" · "}
+              {promotionPreviewText(messages.participationTotalsGiftApproved, { count: fmt.format(summary.approvedGiftReplacements) })}
+            </p>}
             {summary.pending === 0 && summary.accepted === 0 && <p className="text-xs text-danger">{messages.participationIssueNoAccepted}</p>}
           </div>
         </>}

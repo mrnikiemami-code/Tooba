@@ -47,6 +47,9 @@ public static class CampaignContractFingerprint
             b.Append("p=").Append(semanticComparison ? "-" : revision.LocalizedNamesJson ?? "-").Append('|')
                 .Append(semanticComparison ? "-" : revision.Description ?? "-").Append('|')
                 .Append(revision.CombinableWithCampaigns ? "1" : "0").Append('|');
+        // Emitted only when enabled so every historical fingerprint with the flag off stays byte-stable.
+        if (revision.AllowSellerGiftReplacement)
+            b.Append("gfr1|1\n");
         b.Append("scope=").Append(scopeMaterial).Append('\n');
 
         var orderedBenefits = benefits.OrderBy(x => x.BenefitOrder).ToArray();

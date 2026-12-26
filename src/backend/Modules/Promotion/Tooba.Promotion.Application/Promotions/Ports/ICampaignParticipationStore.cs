@@ -19,11 +19,16 @@ public sealed record ConfirmPromotionCampaignReceipt(
 public sealed record CampaignParticipationSummary(
     Guid CampaignId, string Status, long? ConfirmedRevision, DateTimeOffset? ResponseDeadline,
     int TotalRecipients, int Pending, int Accepted, int Declined, int Expired, int Superseded,
-    int Excluded = 0);
+    int Excluded = 0, int PendingGiftReplacements = 0, int ApprovedGiftReplacements = 0);
 
 /// <summary>One confirmed recipient, with current persisted response and optional Party display name.</summary>
 public sealed record CampaignParticipationRosterRow(Guid SellerPartyId, string? DisplayName,
-    IReadOnlyList<string> Roles, string Status, bool CanExclude);
+    IReadOnlyList<string> Roles, string Status, bool CanExclude,
+    bool AllowSellerGiftReplacement = false,
+    SellerGiftReplacementProposalView? PendingGiftReplacement = null,
+    IReadOnlyList<SellerGiftReplacementProposalView>? GiftReplacementHistory = null,
+    CampaignGiftReplacementAgreementView? EffectiveGiftReplacement = null,
+    Guid RequestId = default);
 
 /// <summary>Exactly one current confirmed revision; history is not included in the roster totals.</summary>
 public sealed record CampaignParticipationRosterPage(Guid CampaignId, long ConfirmedRevision, int Page,
@@ -67,7 +72,8 @@ public sealed record CampaignParticipationTerms(
     string TermsFingerprint, CampaignContractDocument Document,
     IReadOnlyList<CampaignParticipationScopeGroup> ItemScope,
     CampaignParticipationConditionSummary Conditions, string? ConditionSemanticFingerprint = null,
-    string? SemanticTermsFingerprint = null, int? CurrencyDecimalPlaces = null);
+    string? SemanticTermsFingerprint = null, int? CurrencyDecimalPlaces = null,
+    bool AllowSellerGiftReplacement = false);
 
 /// <summary>One seller inbox row for the authenticated recipient.</summary>
 public sealed record SellerParticipationInboxRow(
@@ -79,12 +85,64 @@ public sealed record SellerParticipationInboxRow(
 public sealed record SellerParticipationInboxPage(
     IReadOnlyList<SellerParticipationInboxRow> Rows, int TotalCount, int Page, int PageSize);
 
+/// <summary>One seller-owned frozen gift row eligible for replacement in the current letter.</summary>
+public sealed record SellerGiftReplacementRow(
+    Guid GiftRowId, Guid BenefitId, Guid? TierId, string RowKind, Guid ReferenceOfferId,
+    Guid? BundleId, long? BundleRevision, decimal Quantity);
+
+/// <summary>Server-revalidated comparison quote for one proposed seller gift replacement.</summary>
+public sealed record SellerGiftReplacementQuoteView(
+    Guid RequestId, Guid CampaignId, long CampaignRevision, Guid RevisionId,
+    string RevisionTermsFingerprint, DateTimeOffset ResponseDeadline, Guid SellerPartyId,
+    Guid GiftRowId, Guid BenefitId, Guid? TierId,
+    GiftReplacementSideTerms Original, GiftReplacementSideTerms Proposed,
+    string OriginalTermsFingerprint, string ProposedTermsFingerprint, string TermsFingerprint);
+
+/// <summary>Explicit seller agreement to the exact displayed replacement terms.</summary>
+public sealed record GiftReplacementSubmission(
+    Guid GiftRowId, string ProposedRowKind, Guid ProposedReferenceOfferId,
+    Guid? ProposedBundleId, long? ProposedBundleRevision,
+    string OriginalTermsFingerprint, string ProposedTermsFingerprint, string TermsFingerprint);
+
+/// <summary>One durable proposal version with both frozen displayed sides.</summary>
+public sealed record SellerGiftReplacementProposalView(
+    Guid ProposalId, Guid RequestId, Guid CampaignId, long CampaignRevision, Guid RevisionId,
+    int ProposalVersion, string Status, string TermsFingerprint,
+    string OriginalTermsFingerprint, string ProposedTermsFingerprint,
+    Guid BenefitId, Guid? TierId, Guid GiftRowId,
+    string OriginalRowKind, Guid OriginalReferenceOfferId, Guid? OriginalBundleId, long? OriginalBundleRevision,
+    string ProposedRowKind, Guid ProposedReferenceOfferId, Guid? ProposedBundleId, long? ProposedBundleRevision,
+    decimal Quantity, string Authority, Guid PlanId, string Market, string Currency, int CurrencyDecimalPlaces,
+    int SalesChannel, Guid ProposedPriceId, long ProposedUnitPriceMinor, long ProposedTotalMinor,
+    long CustomerChargeMinor, GiftReplacementSideTerms? Original, GiftReplacementSideTerms? Proposed,
+    DateTimeOffset ResponseDeadline, Guid SubmittedByPartyId, DateTimeOffset SubmittedAt,
+    Guid? DecidedByActorId, DateTimeOffset? DecidedAt);
+
+/// <summary>Append-only approved seller-specific replacement agreement.</summary>
+public sealed record CampaignGiftReplacementAgreementView(
+    Guid AgreementId, Guid ProposalId, Guid RequestId, Guid CampaignId, long CampaignRevision,
+    Guid RevisionId, string TermsFingerprint, Guid SellerPartyId, int ProposalVersion,
+    Guid BenefitId, Guid? TierId, Guid GiftRowId, GiftReplacementSideTerms? Original,
+    GiftReplacementSideTerms? Proposed, Guid ApprovedByActorId, DateTimeOffset ApprovedAt);
+
+/// <summary>Receipt for an admin approval or rejection decision bound to one exact proposal version.</summary>
+public sealed record CampaignGiftReplacementDecisionReceipt(
+    Guid CampaignId, long CampaignRevision, Guid RequestId, Guid SellerPartyId,
+    Guid ProposalId, int ProposalVersion, string ProposalStatus, string RequestStatus,
+    string TermsFingerprint, string OriginalTermsFingerprint, string ProposedTermsFingerprint,
+    CampaignGiftReplacementAgreementView? Agreement = null);
+
 /// <summary>Persisted participation letter metadata plus the frozen contract terms when bound.</summary>
 public sealed record SellerParticipationLetter(
     Guid RequestId, Guid CampaignId, string CampaignName, DateTimeOffset EffectiveFrom,
     DateTimeOffset? EffectiveTo, DateTimeOffset ResponseDeadline, string Status, IReadOnlyList<string> Roles,
     DateTimeOffset CreatedAt, DateTimeOffset? RespondedAt, bool CanRespond, bool CanAccept = false,
-    CampaignParticipationTerms? Terms = null, bool TermsStale = false);
+    CampaignParticipationTerms? Terms = null, bool TermsStale = false,
+    bool AllowSellerGiftReplacement = false, bool CanProposeGiftReplacement = false,
+    IReadOnlyList<SellerGiftReplacementRow>? ReplaceableGiftRows = null,
+    SellerGiftReplacementProposalView? PendingGiftReplacement = null,
+    IReadOnlyList<SellerGiftReplacementProposalView>? GiftReplacementHistory = null,
+    CampaignGiftReplacementAgreementView? EffectiveGiftReplacement = null);
 
 /// <summary>Receipt for excluding one seller from a confirmed campaign revision.</summary>
 public sealed record SellerParticipationExclusionReceipt(
@@ -121,4 +179,25 @@ public interface ICampaignParticipationStore
     /// <summary>Excludes exactly one seller recipient from the currently confirmed campaign revision.</summary>
     Task<SellerParticipationExclusionReceipt> ExcludeAsync(PromotionCampaignScope scope, long campaignRevision,
         Guid sellerPartyId, CancellationToken token);
+
+    /// <summary>Revalidates and quotes one replacement of this seller's gift row without writing anything.</summary>
+    Task<SellerGiftReplacementQuoteView> QuoteGiftReplacementAsync(Guid sellerPartyId, Guid requestId,
+        Guid giftRowId, string proposedRowKind, Guid proposedReferenceOfferId, Guid? proposedBundleId,
+        long? proposedBundleRevision, CancellationToken token);
+
+    /// <summary>Submits one seller proposal agreeing to the exact displayed replacement terms.</summary>
+    Task<SellerParticipationLetter> SubmitGiftReplacementAsync(Guid sellerPartyId, Guid requestId,
+        GiftReplacementSubmission submission, CancellationToken token);
+
+    /// <summary>Withdraws the seller's still-pending proposal bound to its exact version.</summary>
+    Task<SellerParticipationLetter> WithdrawGiftReplacementAsync(Guid sellerPartyId, Guid requestId,
+        Guid proposalId, int proposalVersion, CancellationToken token);
+
+    /// <summary>Approves one exact pending proposal version, finalizing participation atomically.</summary>
+    Task<CampaignGiftReplacementDecisionReceipt> ApproveGiftReplacementAsync(CampaignCustomerEditScope scope,
+        Guid requestId, Guid proposalId, int proposalVersion, string termsFingerprint, CancellationToken token);
+
+    /// <summary>Rejects one exact pending proposal version, keeping the letter unanswered on original terms.</summary>
+    Task<CampaignGiftReplacementDecisionReceipt> RejectGiftReplacementAsync(CampaignCustomerEditScope scope,
+        Guid requestId, Guid proposalId, int proposalVersion, string termsFingerprint, CancellationToken token);
 }

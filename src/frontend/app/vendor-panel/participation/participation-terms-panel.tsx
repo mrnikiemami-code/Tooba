@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../../design-system";
 import { loadSellerParticipationScopePage } from "../seller-participation-api";
 
@@ -31,6 +31,7 @@ type Props = {
   requestId?: string;
   locale: Pick<RegistryLocaleDefinition, "culture" | "calendar">;
   m: SellerParticipationMessages;
+  giftReplacement?: ReactNode;
 };
 
 function bps(value: number | null | undefined, culture: string): string {
@@ -547,7 +548,7 @@ function ConditionsDetails({ conditions, m, culture }: { conditions: SellerParti
   );
 }
 
-export function ParticipationTermsPanel({ terms, locale, m, sellerPartyId, requestId }: Props) {
+export function ParticipationTermsPanel({ terms, locale, m, sellerPartyId, requestId, giftReplacement }: Props) {
   const currency = terms.currency || terms.document.currency;
   const currencyScale = terms.currencyDecimalPlaces ?? null;
   const culture = locale.culture;
@@ -646,6 +647,8 @@ export function ParticipationTermsPanel({ terms, locale, m, sellerPartyId, reque
             sellerPartyId={sellerPartyId} requestId={requestId} culture={culture} m={m} />
         </div>
       </div>
+
+      {giftReplacement ? <div className="mt-4" data-testid="seller-participation-gift-replacement-slot">{giftReplacement}</div> : null}
     </section>
   );
 }

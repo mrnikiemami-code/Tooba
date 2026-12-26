@@ -56,6 +56,10 @@ export function giftReferenceEditAccess(campaign: GiftFundingCampaign, benefitId
     || (plan.mode === "shared" && plan.allocations.some(row => !Number.isSafeInteger(row.shareBps) || (row.shareBps ?? 0) <= 0))) return "none";
   if (plan.allocations.some(row => row.partyType === "platform" && (row.shareBps ?? 0) > 0))
     return lane === "admin" ? "all" : "none";
+  // S11 F04: an authorized platform admin may nominate the initial supplier gift even when the
+  // benefit is fully seller-funded; the server derives the supplier from the selected Offer/Bundle
+  // reference. Seller-owned campaigns keep their own lane, and sellers never gain admin draft access.
+  if (lane === "admin") return campaign.ownerSellerId ? "none" : "all";
   return lane === "seller" && actorSellerId && campaign.ownerSellerId
     && actorSellerId.toLowerCase() === campaign.ownerSellerId.toLowerCase() ? "own" : "none";
 }

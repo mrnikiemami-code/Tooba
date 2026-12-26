@@ -33,6 +33,8 @@ export const en: PromotionPreviewMessages = {
   combinable: "Can combine with other campaigns",
   combinableHint: "When off, this campaign cannot combine with other campaigns.",
   combinablePending: "The policy for choosing between campaigns is not yet finalized.",
+  giftReplacement: "Allow sellers to propose replacement gifts",
+  giftReplacementHint: "When on, eligible gift suppliers can propose an alternative from their own eligible Offer or Bundle in the participation letter; admin approval is required.",
   sequenceTitle: "Fixed economic sequence",
   sequenceText: "Authoritative price → eligibility → compatible campaigns → set price → %/fixed → gifts → shipping → Cashback → points.",
   familyPercentage: "Percentage discount",

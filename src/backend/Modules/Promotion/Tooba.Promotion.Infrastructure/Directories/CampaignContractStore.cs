@@ -129,7 +129,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 revision.Lifecycle, revision.Currency, revision.Market, revision.EffectiveFrom,
                 revision.EffectiveTo, revision.ParticipationDeadline, revision.TermsFingerprint,
                 document, metadata.Groups, metadata.Conditions, metadata.ConditionSemanticFingerprint, metadata.SemanticTermsFingerprint,
-                metadata.CurrencyDecimalPlaces);
+                metadata.CurrencyDecimalPlaces, revision.AllowSellerGiftReplacement);
             if (readTx is not null) await readTx.CommitAsync(token);
             return terms;
         }
@@ -191,11 +191,13 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             string? localizedNamesJson;
             string? profileDescription;
             bool combinableWithCampaigns;
+            bool allowSellerGiftReplacement;
             if (profile is null)
             {
                 localizedNamesJson = latest?.LocalizedNamesJson;
                 profileDescription = latest?.Description;
                 combinableWithCampaigns = latest?.CombinableWithCampaigns ?? false;
+                allowSellerGiftReplacement = latest?.AllowSellerGiftReplacement ?? false;
             }
             else
             {
@@ -203,6 +205,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 profileDescription = string.IsNullOrWhiteSpace(profile.Description) ? null : profile.Description.Trim();
                 if (profileDescription is { Length: > 2000 }) Invalid();
                 combinableWithCampaigns = profile.CombinableWithCampaigns;
+                allowSellerGiftReplacement = profile.AllowSellerGiftReplacement;
             }
 
             var references = await ResolveReferencesAsync(normalized, campaign.SellerPartyId, token);
@@ -317,7 +320,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                     funderLimitRows.Add(CampaignFunderLimit.Create(targetRevisionId, f));
             }
 
-            revision.UpdateProfile(localizedNamesJson, profileDescription, combinableWithCampaigns, now);
+            revision.UpdateProfile(localizedNamesJson, profileDescription, combinableWithCampaigns, now,
+                allowSellerGiftReplacement);
             var fingerprint = CampaignContractFingerprint.Compute(scopeMaterial, revision, benefitRows, giftRows,
                 targetRows, comboRows, shippingRows, tierRows, tierComponentRows, tierGiftRows, planRows,
                 allocationRows, [], limitsRow, benefitCapRows, tierCapRows, funderLimitRows);
@@ -344,6 +348,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                         && x.Status == CampaignParticipationStatuses.Pending)
                     .ToListAsync(token);
                 foreach (var open in openRequests) open.SupersedeIfOpen(now);
+                await InvalidatePendingGiftReplacementProposalsAsync(
+                    openRequests.Select(x => x.RequestId).ToArray(), now, token);
             }
             if (latest is not { IsDraft: true })
                 db.Set<CampaignContractRevision>().Add(revision);
@@ -478,6 +484,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                             && x.Status == CampaignParticipationStatuses.Pending)
                         .ToListAsync(token);
                     foreach (var open in openRequests) open.SupersedeIfOpen(now);
+                    await InvalidatePendingGiftReplacementProposalsAsync(
+                        openRequests.Select(x => x.RequestId).ToArray(), now, token);
                     foreach (var recipient in recipients)
                     {
                         db.CampaignParticipationRequests.Add(CampaignParticipationRequest.Create(ids.NewId(),
@@ -726,7 +734,10 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             {
                 documentGiftIds.Add(row.RowId);
                 var supplier = ResolveGiftSupplier(row, references);
-                if (authority == "supplier" && supplier != revision.SellerPartyId) Invalid();
+                // A platform-owned campaign may nominate a supplier-funded gift; on seller-owned
+                // campaigns the supplier must remain that owner.
+                if (authority == "supplier" && revision.SellerPartyId is not null
+                    && supplier != revision.SellerPartyId) Invalid();
                 if (!storedById.TryGetValue(row.RowId, out var stored)
                     || stored.BenefitId != benefit.BenefitId || stored.RowKind != row.RowKind
                     || stored.OfferId != row.OfferId || stored.BundleId != row.BundleId
@@ -744,7 +755,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 {
                     documentTierGiftIds.Add(row.RowId);
                     var supplier = ResolveGiftSupplier(row, references);
-                    if (authority == "supplier" && supplier != revision.SellerPartyId) Invalid();
+                    if (authority == "supplier" && revision.SellerPartyId is not null
+                        && supplier != revision.SellerPartyId) Invalid();
                     if (!storedTierGiftById.TryGetValue(row.RowId, out var stored)
                         || stored.TierId != tier.TierId || stored.RowKind != row.RowKind
                         || stored.OfferId != row.OfferId || stored.BundleId != row.BundleId
@@ -1807,20 +1819,53 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
     {
         var headers = await db.Set<CampaignGiftCommitment>().AsNoTracking()
             .Where(row => row.RevisionId == revisionId).OrderBy(row => row.CommitmentId).ToArrayAsync(token);
-        if (headers.Length == 0) return [];
+        var agreements = await db.Set<CampaignGiftReplacementAgreement>().AsNoTracking()
+            .Where(row => row.RevisionId == revisionId).OrderBy(row => row.AgreementId).ToArrayAsync(token);
+        if (headers.Length == 0 && agreements.Length == 0) return [];
         var shares = await db.Set<CampaignGiftCommitmentShare>().AsNoTracking()
             .Where(row => row.RevisionId == revisionId).OrderBy(row => row.AllocationOrder).ToArrayAsync(token);
+        var agreementShares = await db.Set<CampaignGiftReplacementShare>().AsNoTracking()
+            .Where(row => row.RevisionId == revisionId).OrderBy(row => row.AllocationOrder).ToArrayAsync(token);
         var grouped = shares.ToLookup(row => row.CommitmentId);
-        return headers.Select(row => new CampaignGiftCommitmentView(row.CommitmentId, row.RevisionId,
-            row.BenefitId, row.GiftItemId, row.TierGiftId, row.RowKind, row.ReferenceOfferId, row.BundleId,
-            row.BundleRevision, row.Quantity, row.SupplierPartyId, row.Authority, row.PlanId, row.Market,
-            // Legacy records were produced by the former fixed 0/2-scale writer, before this field.
-            row.Currency, row.CurrencyDecimalPlaces ?? (row.Currency is "IRR" or "JPY" or "KRW" ? 0 : 2),
-            row.SalesChannel, row.PriceId, row.UnitPriceMinor.ToString(CultureInfo.InvariantCulture),
-            row.TotalMinor.ToString(CultureInfo.InvariantCulture), row.CustomerChargeMinor.ToString(CultureInfo.InvariantCulture),
-            row.CommittedAt, grouped[row.CommitmentId].Select(share => new CampaignGiftCommitmentShareView(
-                share.AllocationId, share.PartyType, share.PartyId, share.ShareBps,
-                share.ShareAmountMinor.ToString(CultureInfo.InvariantCulture))).ToArray())).ToArray();
+        var agreementGrouped = agreementShares.ToLookup(row => row.AgreementId);
+        // Approved seller-specific agreements replace the baseline obligation for their exact gift
+        // row only; the immutable baseline stays untouched and effective rows are never summed.
+        var replacedGiftItems = agreements.Where(x => x.GiftItemId is not null)
+            .Select(x => x.GiftItemId!.Value).ToHashSet();
+        var replacedTierGifts = agreements.Where(x => x.TierGiftId is not null)
+            .Select(x => x.TierGiftId!.Value).ToHashSet();
+        var views = new List<CampaignGiftCommitmentView>();
+        foreach (var row in headers)
+        {
+            if ((row.GiftItemId is { } giftItemId && replacedGiftItems.Contains(giftItemId))
+                || (row.TierGiftId is { } tierGiftId && replacedTierGifts.Contains(tierGiftId)))
+                continue;
+            views.Add(new CampaignGiftCommitmentView(row.CommitmentId, row.RevisionId,
+                row.BenefitId, row.GiftItemId, row.TierGiftId, row.RowKind, row.ReferenceOfferId, row.BundleId,
+                row.BundleRevision, row.Quantity, row.SupplierPartyId, row.Authority, row.PlanId, row.Market,
+                // Legacy records were produced by the former fixed 0/2-scale writer, before this field.
+                row.Currency, row.CurrencyDecimalPlaces ?? (row.Currency is "IRR" or "JPY" or "KRW" ? 0 : 2),
+                row.SalesChannel, row.PriceId, row.UnitPriceMinor.ToString(CultureInfo.InvariantCulture),
+                row.TotalMinor.ToString(CultureInfo.InvariantCulture), row.CustomerChargeMinor.ToString(CultureInfo.InvariantCulture),
+                row.CommittedAt, grouped[row.CommitmentId].Select(share => new CampaignGiftCommitmentShareView(
+                    share.AllocationId, share.PartyType, share.PartyId, share.ShareBps,
+                    share.ShareAmountMinor.ToString(CultureInfo.InvariantCulture))).ToArray()));
+        }
+        foreach (var agreement in agreements)
+        {
+            views.Add(new CampaignGiftCommitmentView(agreement.AgreementId, agreement.RevisionId,
+                agreement.BenefitId, agreement.GiftItemId, agreement.TierGiftId, agreement.RowKind,
+                agreement.ReferenceOfferId, agreement.BundleId, agreement.BundleRevision, agreement.Quantity,
+                agreement.SellerPartyId, agreement.Authority, agreement.PlanId, agreement.Market,
+                agreement.Currency, agreement.CurrencyDecimalPlaces, agreement.SalesChannel, agreement.PriceId,
+                agreement.UnitPriceMinor.ToString(CultureInfo.InvariantCulture),
+                agreement.TotalMinor.ToString(CultureInfo.InvariantCulture),
+                agreement.CustomerChargeMinor.ToString(CultureInfo.InvariantCulture), agreement.ApprovedAt,
+                agreementGrouped[agreement.AgreementId].Select(share => new CampaignGiftCommitmentShareView(
+                    share.AllocationId, share.PartyType, share.PartyId, share.ShareBps,
+                    share.ShareAmountMinor.ToString(CultureInfo.InvariantCulture))).ToArray()));
+        }
+        return views.OrderBy(x => x.CommitmentId).ToArray();
     }
 
     private CampaignContractSnapshot ToSnapshot(CommercialCampaign campaign,
@@ -1849,7 +1894,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             revision.ConfirmedAt, revision.PublishedAt, revision.ActivatedAt, revision.EndedAt,
             revision.WithdrawnAt, revision.SupersededAt, document, publish.ToArray(), activation.ToArray(),
             ReadLocalizedNames(revision.LocalizedNamesJson), revision.Description,
-            revision.CombinableWithCampaigns);
+            revision.CombinableWithCampaigns, null, revision.AllowSellerGiftReplacement);
     }
 
     private async Task<string?> CanonicalLocalizedNamesAsync(IReadOnlyDictionary<string, string>? names,
@@ -2117,7 +2162,9 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                     continue;
                 var previousAuthorized = previousAuthority == "marketplace"
                     ? scope.CallerSellerId is null
-                    : scope.CallerSellerId is { } caller && caller == campaignSellerPartyId;
+                    : scope.CallerSellerId is { } caller
+                        ? caller == campaignSellerPartyId
+                        : campaignSellerPartyId is null;
                 if (!previousAuthorized) Invalid();
             }
         }
@@ -2130,7 +2177,9 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
     {
         var authorized = authority == "marketplace"
             ? scope.CallerSellerId is null
-            : scope.CallerSellerId is { } caller && caller == supplier && supplier == campaignSellerPartyId;
+            : scope.CallerSellerId is { } caller
+                ? caller == supplier && supplier == campaignSellerPartyId
+                : campaignSellerPartyId is null;
         if (authorized) return;
         var preserved = previousPlan is not null && SameFundingTerms(previousPlan, plan)
             && previousRows is not null && previousRows.TryGetValue(row.RowId, out var previousRow)
@@ -2139,7 +2188,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             preserved = previousGiftSuppliers is not null
                 && previousGiftSuppliers.TryGetValue(row.RowId, out var storedSupplier)
                 && storedSupplier == supplier
-                && (authority != "supplier" || supplier == campaignSellerPartyId);
+                && (authority != "supplier" || supplier == campaignSellerPartyId
+                    || campaignSellerPartyId is null);
         if (!preserved) Invalid();
     }
 

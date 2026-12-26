@@ -423,6 +423,127 @@ internal static class CampaignContractMapping
                 .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_commitment_shares_allocation");
         });
 
+        modelBuilder.Entity<CampaignGiftReplacementProposal>(b =>
+        {
+            b.ToTable("campaign_gift_replacement_proposals", t =>
+            {
+                t.HasCheckConstraint("ck_gift_replacement_proposals_version", "campaign_revision >= 1 AND proposal_version >= 1 AND version >= 1");
+                t.HasCheckConstraint("ck_gift_replacement_proposals_status", "status IN ('pending','approved','rejected','withdrawn','invalidated')");
+                t.HasCheckConstraint("ck_gift_replacement_proposals_kind", "original_row_kind IN ('offer','bundle') AND proposed_row_kind IN ('offer','bundle')");
+                t.HasCheckConstraint("ck_gift_replacement_proposals_target", "(gift_item_id IS NOT NULL AND tier_gift_id IS NULL AND tier_id IS NULL) OR (gift_item_id IS NULL AND tier_gift_id IS NOT NULL AND tier_id IS NOT NULL)");
+                t.HasCheckConstraint("ck_gift_replacement_proposals_original_identity", "(original_row_kind = 'offer' AND original_bundle_id IS NULL AND original_bundle_revision IS NULL) OR (original_row_kind = 'bundle' AND original_bundle_id IS NOT NULL AND original_bundle_revision IS NOT NULL AND original_bundle_revision >= 1)");
+                t.HasCheckConstraint("ck_gift_replacement_proposals_proposed_identity", "(proposed_row_kind = 'offer' AND proposed_bundle_id IS NULL AND proposed_bundle_revision IS NULL) OR (proposed_row_kind = 'bundle' AND proposed_bundle_id IS NOT NULL AND proposed_bundle_revision IS NOT NULL AND proposed_bundle_revision >= 1)");
+                t.HasCheckConstraint("ck_gift_replacement_proposals_refs", "proposal_id <> '00000000-0000-0000-0000-000000000000'::uuid AND request_id <> '00000000-0000-0000-0000-000000000000'::uuid AND campaign_id <> '00000000-0000-0000-0000-000000000000'::uuid AND revision_id <> '00000000-0000-0000-0000-000000000000'::uuid AND seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid AND benefit_id <> '00000000-0000-0000-0000-000000000000'::uuid AND original_reference_offer_id <> '00000000-0000-0000-0000-000000000000'::uuid AND proposed_reference_offer_id <> '00000000-0000-0000-0000-000000000000'::uuid AND plan_id <> '00000000-0000-0000-0000-000000000000'::uuid AND proposed_price_id <> '00000000-0000-0000-0000-000000000000'::uuid AND submitted_by_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                t.HasCheckConstraint("ck_gift_replacement_proposals_authority", "authority IN ('marketplace','supplier')");
+                t.HasCheckConstraint("ck_gift_replacement_proposals_market", "char_length(market) BETWEEN 1 AND 16 AND market = btrim(market)");
+                t.HasCheckConstraint("ck_gift_replacement_proposals_currency", "currency ~ '^[A-Z]{3}$'");
+                t.HasCheckConstraint("ck_gift_replacement_proposals_scale", "currency_decimal_places BETWEEN 0 AND 4 AND sales_channel BETWEEN 0 AND 5");
+                t.HasCheckConstraint("ck_gift_replacement_proposals_amounts", "quantity > 0 AND proposed_unit_price_minor > 0 AND proposed_total_minor > 0 AND customer_charge_minor = 0");
+                t.HasCheckConstraint("ck_gift_replacement_proposals_fingerprints", "terms_fingerprint ~ '^[0-9a-f]{64}$' AND original_terms_fingerprint ~ '^[0-9a-f]{64}$' AND proposed_terms_fingerprint ~ '^[0-9a-f]{64}$'");
+                t.HasCheckConstraint("ck_gift_replacement_proposals_timestamps", "response_deadline > submitted_at AND (decided_at IS NULL OR decided_at >= submitted_at)");
+            });
+            b.HasKey(x => x.ProposalId).HasName("pk_campaign_gift_replacement_proposals");
+            b.Property(x => x.ProposalId).ValueGeneratedNever();
+            b.Property(x => x.TermsFingerprint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.OriginalTermsFingerprint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.ProposedTermsFingerprint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            b.Property(x => x.OriginalRowKind).HasMaxLength(8).IsRequired();
+            b.Property(x => x.ProposedRowKind).HasMaxLength(8).IsRequired();
+            b.Property(x => x.Quantity).HasPrecision(20, 6);
+            b.Property(x => x.Authority).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Market).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+            b.Property(x => x.OriginalTermsJson).HasColumnType("jsonb").IsRequired();
+            b.Property(x => x.ProposedTermsJson).HasColumnType("jsonb").IsRequired();
+            b.Property(x => x.Version).IsConcurrencyToken();
+            b.HasIndex(x => new { x.RequestId, x.ProposalVersion }).IsUnique().HasDatabaseName("ux_gift_replacement_proposals_request_version");
+            b.HasIndex(x => x.RequestId).IsUnique().HasFilter("status = 'pending'").HasDatabaseName("ux_gift_replacement_proposals_pending");
+            b.HasIndex(x => x.RevisionId).HasDatabaseName("ix_gift_replacement_proposals_revision");
+            b.HasIndex(x => new { x.CampaignId, x.CampaignRevision, x.SellerPartyId }).HasDatabaseName("ix_gift_replacement_proposals_campaign_seller");
+            b.HasOne<CampaignContractRevision>().WithMany().HasForeignKey(x => x.RevisionId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_replacement_proposals_revision");
+            b.HasOne<CampaignParticipationRequest>().WithMany().HasForeignKey(x => x.RequestId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_replacement_proposals_request");
+            b.HasOne<CampaignBenefit>().WithMany().HasForeignKey(x => x.BenefitId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_replacement_proposals_benefit");
+            b.HasOne<CampaignBenefitGiftItem>().WithMany().HasForeignKey(x => x.GiftItemId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_replacement_proposals_gift_item");
+            b.HasOne<CampaignBenefitTierGift>().WithMany().HasForeignKey(x => x.TierGiftId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_replacement_proposals_tier_gift");
+        });
+
+        modelBuilder.Entity<CampaignGiftReplacementAgreement>(b =>
+        {
+            b.ToTable("campaign_gift_replacement_agreements", t =>
+            {
+                t.HasCheckConstraint("ck_gift_replacement_agreements_version", "campaign_revision >= 1 AND proposal_version >= 1");
+                t.HasCheckConstraint("ck_gift_replacement_agreements_kind", "row_kind IN ('offer','bundle')");
+                t.HasCheckConstraint("ck_gift_replacement_agreements_target", "(gift_item_id IS NOT NULL AND tier_gift_id IS NULL AND tier_id IS NULL) OR (gift_item_id IS NULL AND tier_gift_id IS NOT NULL AND tier_id IS NOT NULL)");
+                t.HasCheckConstraint("ck_gift_replacement_agreements_identity", "(row_kind = 'offer' AND bundle_id IS NULL AND bundle_revision IS NULL) OR (row_kind = 'bundle' AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_revision >= 1)");
+                t.HasCheckConstraint("ck_gift_replacement_agreements_refs", "agreement_id <> '00000000-0000-0000-0000-000000000000'::uuid AND proposal_id <> '00000000-0000-0000-0000-000000000000'::uuid AND request_id <> '00000000-0000-0000-0000-000000000000'::uuid AND campaign_id <> '00000000-0000-0000-0000-000000000000'::uuid AND revision_id <> '00000000-0000-0000-0000-000000000000'::uuid AND seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid AND benefit_id <> '00000000-0000-0000-0000-000000000000'::uuid AND reference_offer_id <> '00000000-0000-0000-0000-000000000000'::uuid AND plan_id <> '00000000-0000-0000-0000-000000000000'::uuid AND price_id <> '00000000-0000-0000-0000-000000000000'::uuid AND approved_by_actor_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                t.HasCheckConstraint("ck_gift_replacement_agreements_authority", "authority IN ('marketplace','supplier')");
+                t.HasCheckConstraint("ck_gift_replacement_agreements_market", "char_length(market) BETWEEN 1 AND 16 AND market = btrim(market)");
+                t.HasCheckConstraint("ck_gift_replacement_agreements_currency", "currency ~ '^[A-Z]{3}$'");
+                t.HasCheckConstraint("ck_gift_replacement_agreements_scale", "currency_decimal_places BETWEEN 0 AND 4 AND sales_channel BETWEEN 0 AND 5");
+                t.HasCheckConstraint("ck_gift_replacement_agreements_amounts", "quantity > 0 AND unit_price_minor > 0 AND total_minor > 0 AND customer_charge_minor = 0");
+                t.HasCheckConstraint("ck_gift_replacement_agreements_fingerprints", "terms_fingerprint ~ '^[0-9a-f]{64}$' AND original_terms_fingerprint ~ '^[0-9a-f]{64}$' AND proposed_terms_fingerprint ~ '^[0-9a-f]{64}$'");
+            });
+            b.HasKey(x => x.AgreementId).HasName("pk_campaign_gift_replacement_agreements");
+            b.Property(x => x.AgreementId).ValueGeneratedNever();
+            b.Property(x => x.TermsFingerprint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.OriginalTermsFingerprint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.ProposedTermsFingerprint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.RowKind).HasMaxLength(8).IsRequired();
+            b.Property(x => x.Quantity).HasPrecision(20, 6);
+            b.Property(x => x.Authority).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Market).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+            b.Property(x => x.OriginalTermsJson).HasColumnType("jsonb").IsRequired();
+            b.Property(x => x.ProposedTermsJson).HasColumnType("jsonb").IsRequired();
+            b.HasIndex(x => x.ProposalId).IsUnique().HasDatabaseName("ux_gift_replacement_agreements_proposal");
+            b.HasIndex(x => x.RequestId).IsUnique().HasDatabaseName("ux_gift_replacement_agreements_request");
+            b.HasIndex(x => x.GiftItemId).IsUnique().HasFilter("gift_item_id IS NOT NULL").HasDatabaseName("ux_gift_replacement_agreements_gift_item");
+            b.HasIndex(x => x.TierGiftId).IsUnique().HasFilter("tier_gift_id IS NOT NULL").HasDatabaseName("ux_gift_replacement_agreements_tier_gift");
+            b.HasIndex(x => x.RevisionId).HasDatabaseName("ix_gift_replacement_agreements_revision");
+            b.HasOne<CampaignGiftReplacementProposal>().WithMany().HasForeignKey(x => x.ProposalId)
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_gift_replacement_agreements_proposal");
+            b.HasOne<CampaignParticipationRequest>().WithMany().HasForeignKey(x => x.RequestId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_replacement_agreements_request");
+            b.HasOne<CampaignContractRevision>().WithMany().HasForeignKey(x => x.RevisionId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_replacement_agreements_revision");
+            b.HasOne<CampaignBenefit>().WithMany().HasForeignKey(x => x.BenefitId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_replacement_agreements_benefit");
+            b.HasOne<CampaignBenefitGiftItem>().WithMany().HasForeignKey(x => x.GiftItemId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_replacement_agreements_gift_item");
+            b.HasOne<CampaignBenefitTierGift>().WithMany().HasForeignKey(x => x.TierGiftId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_replacement_agreements_tier_gift");
+        });
+
+        modelBuilder.Entity<CampaignGiftReplacementShare>(b =>
+        {
+            b.ToTable("campaign_gift_replacement_shares", t =>
+            {
+                t.HasCheckConstraint("ck_gift_replacement_shares_order", "allocation_order >= 0");
+                t.HasCheckConstraint("ck_gift_replacement_shares_type", "party_type IN ('platform','seller','partner')");
+                t.HasCheckConstraint("ck_gift_replacement_shares_party", "party_id IS NULL OR party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                t.HasCheckConstraint("ck_gift_replacement_shares_bps", "share_bps BETWEEN 0 AND 10000");
+                t.HasCheckConstraint("ck_gift_replacement_shares_amount", "share_amount_minor >= 0");
+            });
+            b.HasKey(x => x.ShareId).HasName("pk_campaign_gift_replacement_shares");
+            b.Property(x => x.ShareId).ValueGeneratedNever();
+            b.Property(x => x.PartyType).HasMaxLength(16).IsRequired();
+            b.HasIndex(x => new { x.AgreementId, x.AllocationId }).IsUnique().HasDatabaseName("ux_gift_replacement_shares_alloc");
+            b.HasIndex(x => new { x.AgreementId, x.AllocationOrder }).IsUnique().HasDatabaseName("ux_gift_replacement_shares_order");
+            b.HasIndex(x => x.RevisionId).HasDatabaseName("ix_gift_replacement_shares_revision");
+            b.HasOne<CampaignGiftReplacementAgreement>().WithMany().HasForeignKey(x => x.AgreementId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_replacement_shares_agreement");
+            b.HasOne<CampaignContractRevision>().WithMany().HasForeignKey(x => x.RevisionId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_replacement_shares_revision");
+            b.HasOne<CampaignFundingAllocation>().WithMany().HasForeignKey(x => x.AllocationId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_replacement_shares_allocation");
+        });
+
         modelBuilder.Entity<CampaignLimits>(b =>
         {
             b.ToTable("campaign_limits", t =>

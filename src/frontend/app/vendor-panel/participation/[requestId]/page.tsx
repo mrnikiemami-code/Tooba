@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, ErrorState } from "../../../../design-system";
 import { useRegistryLocale, useLocalizedPath } from "../../../../lib/i18n/locale-context";
 import { sellerParticipationMessagesFor, formatSellerParticipationDate } from "../../../../lib/i18n/seller-participation-messages";
 import { readSellerPartyId, type HostReadSource } from "../../seller-api";
 import { ParticipationTermsPanel } from "../participation-terms-panel";
+import { ParticipationGiftReplacementPanel } from "../participation-gift-replacement-panel";
 import {
   formatParticipationRole,
   formatParticipationStatus,
@@ -32,6 +33,8 @@ export default function VendorParticipationLetterPage() {
   const [denied, setDenied] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [respondError, setRespondError] = useState<string | undefined>(undefined);
+  const [loadToken, setLoadToken] = useState(0);
+  const respondRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     setSellerPartyId(readSellerPartyId(window.location.search) ?? "");
@@ -42,42 +45,46 @@ export default function VendorParticipationLetterPage() {
       setSource("error");
       return;
     }
-    let active = true;
+    const controller = new AbortController();
     setSource("loading");
-    void loadSellerParticipationLetter(sellerPartyId, requestId).then((result) => {
-      if (!active) return;
+    void loadSellerParticipationLetter(sellerPartyId, requestId, controller.signal).then((result) => {
+      if (controller.signal.aborted) return;
       setSource(result.source);
       setLetter(result.letter);
       setDenied(Boolean(result.denied));
     });
-    return () => {
-      active = false;
-    };
-  }, [sellerPartyId, requestId]);
+    return () => controller.abort();
+  }, [sellerPartyId, requestId, loadToken]);
+
+  useEffect(() => () => respondRef.current?.abort(), [sellerPartyId, requestId]);
 
   function retry() {
     if (!sellerPartyId || !requestId) return;
     setSource("loading");
-    void loadSellerParticipationLetter(sellerPartyId, requestId).then((result) => {
-      setSource(result.source);
-      setLetter(result.letter);
-      setDenied(Boolean(result.denied));
-    });
+    setLoadToken(token => token + 1);
+  }
+
+  function applyLetter(updated: SellerParticipationLetter) {
+    setLetter(updated);
+    setSource("host");
   }
 
   async function respond(accept: boolean) {
-    if (!sellerPartyId || !requestId || submitting || !letter?.canRespond || (accept && !letter.canAccept)) return;
+    if (!sellerPartyId || !requestId || submitting || !letter?.canRespond || (accept && (!letter.canAccept || letter.pendingGiftReplacement !== null))) return;
+    respondRef.current?.abort();
+    const controller = new AbortController();
+    respondRef.current = controller;
     setSubmitting(true);
     setRespondError(undefined);
-    const result = await respondSellerParticipation(sellerPartyId, requestId, accept);
+    const result = await respondSellerParticipation(sellerPartyId, requestId, accept, controller.signal);
+    if (controller.signal.aborted) return;
     setSubmitting(false);
     if (!result.ok) {
-      setRespondError(result.errorCode === "seller.authorization.denied" ? m.denied : result.errorCode === "promotion.participation.terms_unavailable" ? m.termsUnavailable : m.respondFailed);
+      setRespondError(result.errorCode === "seller.authorization.denied" ? m.denied : result.errorCode === "promotion.participation.terms_unavailable" ? m.termsUnavailable : result.errorCode === "promotion.participation.gift_replacement_rejected" || result.errorCode === "promotion.participation.gift_replacement_missing" ? m.giftReplacementStale : m.respondFailed);
       return;
     }
     if (result.letter) {
-      setLetter(result.letter);
-      setSource("host");
+      applyLetter(result.letter);
     } else {
       retry();
     }
@@ -158,13 +165,43 @@ export default function VendorParticipationLetterPage() {
             </p>
           ) : null}
 
-          {letter.terms ? <ParticipationTermsPanel terms={letter.terms} locale={locale} m={m} sellerPartyId={sellerPartyId} requestId={requestId} /> : null}
+          {letter.terms ? (
+            <ParticipationTermsPanel
+              terms={letter.terms}
+              locale={locale}
+              m={m}
+              sellerPartyId={sellerPartyId}
+              requestId={requestId}
+              giftReplacement={(
+                <ParticipationGiftReplacementPanel
+                  sellerPartyId={sellerPartyId}
+                  requestId={requestId}
+                  letter={letter}
+                  locale={locale}
+                  m={m}
+                  onLetter={applyLetter}
+                  onReload={retry}
+                />
+              )}
+            />
+          ) : (
+            <ParticipationGiftReplacementPanel
+              sellerPartyId={sellerPartyId}
+              requestId={requestId}
+              letter={letter}
+              locale={locale}
+              m={m}
+              onLetter={applyLetter}
+              onReload={retry}
+            />
+          )}
 
           <div className="mt-6 border-t border-gray-100 pt-4">
-            {letter.canRespond && !letter.canAccept ? <p className="mb-3 text-sm text-muted" data-testid="seller-participation-terms-unavailable">{m.termsUnavailable}</p> : null}
+            {letter.canRespond && !letter.canAccept && letter.pendingGiftReplacement === null ? <p className="mb-3 text-sm text-muted" data-testid="seller-participation-terms-unavailable">{m.termsUnavailable}</p> : null}
+            {letter.pendingGiftReplacement !== null ? <p className="mb-3 text-sm text-muted" data-testid="seller-participation-accept-blocked">{m.giftReplacementPendingNotice}</p> : null}
             {letter.canRespond ? (
               <div className="flex flex-wrap items-center gap-3">
-                {letter.canAccept ? <Button type="button" tone="primary" disabled={submitting} onClick={() => void respond(true)}>
+                {letter.canAccept && letter.pendingGiftReplacement === null ? <Button type="button" tone="primary" disabled={submitting} onClick={() => void respond(true)} data-testid="seller-participation-accept">
                   {submitting ? m.submitting : m.accept}
                 </Button> : null}
                 <Button

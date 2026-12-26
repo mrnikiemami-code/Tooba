@@ -57,6 +57,9 @@ public static class PromotionErrorCodes
         ParticipationResponseRejected,
         ParticipationTermsUnavailable,
         ContractTransitionRejected,
+        GiftReplacementNotAllowed,
+        GiftReplacementProposalMissing,
+        GiftReplacementRejected,
 
         // Platform-side outbox translation fault.
         OutboxUnmappedEventType,
@@ -295,4 +298,13 @@ public static class PromotionErrorCodes
 
     /// <summary>The contract lifecycle transition is not allowed or its owner gates are still closed.</summary>
     public const string ContractTransitionRejected = "promotion.contract.transition_rejected";
+
+    /// <summary>Seller gift replacement is not enabled for this campaign or this seller/row is not eligible.</summary>
+    public const string GiftReplacementNotAllowed = "promotion.participation.gift_replacement_not_allowed";
+
+    /// <summary>The gift replacement proposal was not found for this campaign/seller scope.</summary>
+    public const string GiftReplacementProposalMissing = "promotion.participation.gift_replacement_proposal_missing";
+
+    /// <summary>The gift replacement submission or decision is stale, conflicting or based on changed facts.</summary>
+    public const string GiftReplacementRejected = "promotion.participation.gift_replacement_rejected";
 }

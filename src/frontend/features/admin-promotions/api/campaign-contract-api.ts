@@ -83,6 +83,7 @@ export type CampaignContractDocument = {
 
 export type CampaignContractProfile = {
   names: Record<string, string> | null; description: string | null; combinableWithCampaigns: boolean;
+  allowSellerGiftReplacement: boolean;
 };
 export type CampaignContractSnapshot = {
   campaignId: string; sellerPartyId: string | null; name: string;
@@ -96,6 +97,7 @@ export type CampaignContractSnapshot = {
   publishBlockers: string[]; activationBlockers: string[];
   localizedNames: Record<string, string> | null; description: string | null;
   combinableWithCampaigns: boolean;
+  allowSellerGiftReplacement: boolean;
   giftCommitments?: CampaignGiftCommitment[];
 };
 export type CampaignContractSaveInput = {
@@ -157,9 +159,11 @@ const readProfile = (raw: unknown): CampaignContractProfile | null => {
   const description = p.description == null ? null : stringOf(p.description);
   if (description !== null && description.length > 2000) return invalid();
   if (p.combinableWithCampaigns != null && typeof p.combinableWithCampaigns !== "boolean") return invalid();
+  if (p.allowSellerGiftReplacement != null && typeof p.allowSellerGiftReplacement !== "boolean") return invalid();
   return {
     names, description,
     combinableWithCampaigns: p.combinableWithCampaigns === true,
+    allowSellerGiftReplacement: p.allowSellerGiftReplacement === true,
   };
 };
 
@@ -321,6 +325,8 @@ function readSnapshot(raw: unknown): CampaignContractSnapshot {
     description: s.description == null ? null : stringOf(s.description),
     combinableWithCampaigns: s.combinableWithCampaigns == null ? false
       : typeof s.combinableWithCampaigns === "boolean" ? s.combinableWithCampaigns : invalid(),
+    allowSellerGiftReplacement: s.allowSellerGiftReplacement == null ? false
+      : typeof s.allowSellerGiftReplacement === "boolean" ? s.allowSellerGiftReplacement : invalid(),
   };
 }
 

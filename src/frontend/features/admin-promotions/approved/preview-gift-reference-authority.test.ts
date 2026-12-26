@@ -18,7 +18,9 @@ test("F04-05 reference editing follows the effective benefit funding, not unrela
   const context = previewFundingContextOf("marketplace-platform", null, false, true);
   const campaign = { fundingPlanV2: shared, benefitFundingV2: { gift: sellerPlan } };
   assert.equal(giftReferenceEditAccess(campaign, "other", context, "admin"), "all");
-  assert.equal(giftReferenceEditAccess(campaign, "gift", context, "admin"), "none");
+  // F04: platform admin may nominate the initial supplier gift even with zero platform share;
+  // the seller lane on a platform-owned campaign stays closed and never gains draft access.
+  assert.equal(giftReferenceEditAccess(campaign, "gift", context, "admin"), "all");
   assert.equal(giftReferenceEditAccess(campaign, "gift", context, "seller", seller), "none");
   const owner = { ownerSellerId: seller, fundingPlanV2: sellerPlan };
   const ownerContext = previewFundingContextOf("marketplace-seller", seller, false, true);

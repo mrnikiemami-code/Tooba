@@ -164,6 +164,8 @@ export type PreviewCampaign = {
   limits: PreviewLimits;
   /** S11-A final design: single combination checkbox (default off) and preview-only funding/limits state. */
   combinableWithCampaigns?: boolean;
+  /** S11 F04: eligible gift suppliers may propose a replacement from their own eligible items; admin approval required. */
+  allowSellerGiftReplacement?: boolean;
   fundingPlan?: import("./preview-model-final-preview.ts").PreviewFundingPlan;
   benefitFunding?: Record<string, import("./preview-model-final-preview.ts").PreviewFundingPlan>;
   /** Explicit v2 funding intent; legacy campaigns leave this absent and keep their historical split. */

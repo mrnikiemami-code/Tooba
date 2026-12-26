@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Tooba.BuildingBlocks.Presentation;
 using Tooba.Promotion.Application.Promotions.Commands;
+using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Application.Promotions.Queries;
 
 namespace Tooba.Promotion.Endpoints.Seller;
@@ -22,6 +23,9 @@ public static class SellerParticipationEndpoints
         group.MapGet("/{requestId:guid}/scope-members", ScopeMembers);
         group.MapPost("/{requestId:guid}/accept", Accept);
         group.MapPost("/{requestId:guid}/decline", Decline);
+        group.MapPost("/{requestId:guid}/gift-replacement/quote", QuoteGiftReplacement);
+        group.MapPost("/{requestId:guid}/gift-replacement", SubmitGiftReplacement);
+        group.MapPost("/{requestId:guid}/gift-replacement/{proposalId:guid}/withdraw", WithdrawGiftReplacement);
     }
 
     private static async Task<IResult> List(string? status, int? page, int? pageSize, IPromotionSellerAuthorizer authorizer,
@@ -62,4 +66,45 @@ public static class SellerParticipationEndpoints
         var sellerId = await authorizer.RequireSellerPartyIdAsync(context, token);
         return api.From(await sender.Send(new RespondCampaignParticipationCommand(sellerId, requestId, false), token));
     }
+
+    private static async Task<IResult> QuoteGiftReplacement(Guid requestId, GiftReplacementQuoteBody body,
+        IPromotionSellerAuthorizer authorizer, ISender sender, ApiResponseFactory api, HttpContext context,
+        CancellationToken token)
+    {
+        var sellerId = await authorizer.RequireSellerPartyIdAsync(context, token);
+        return api.From(await sender.Send(new QuoteSellerGiftReplacementCommand(sellerId, requestId,
+            body.GiftRowId, body.ProposedRowKind ?? "", body.ProposedReferenceOfferId, body.ProposedBundleId,
+            body.ProposedBundleRevision), token));
+    }
+
+    private static async Task<IResult> SubmitGiftReplacement(Guid requestId, SubmitGiftReplacementBody body,
+        IPromotionSellerAuthorizer authorizer, ISender sender, ApiResponseFactory api, HttpContext context,
+        CancellationToken token)
+    {
+        var sellerId = await authorizer.RequireSellerPartyIdAsync(context, token);
+        var submission = new GiftReplacementSubmission(body.GiftRowId, body.ProposedRowKind ?? "",
+            body.ProposedReferenceOfferId, body.ProposedBundleId, body.ProposedBundleRevision,
+            body.OriginalTermsFingerprint ?? "", body.ProposedTermsFingerprint ?? "",
+            body.TermsFingerprint ?? "");
+        return api.From(await sender.Send(new SubmitSellerGiftReplacementCommand(sellerId, requestId,
+            submission), token));
+    }
+
+    private static async Task<IResult> WithdrawGiftReplacement(Guid requestId, Guid proposalId,
+        WithdrawGiftReplacementBody body, IPromotionSellerAuthorizer authorizer, ISender sender,
+        ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        var sellerId = await authorizer.RequireSellerPartyIdAsync(context, token);
+        return api.From(await sender.Send(new WithdrawSellerGiftReplacementCommand(sellerId, requestId,
+            proposalId, body.ProposalVersion), token));
+    }
 }
+
+public sealed record GiftReplacementQuoteBody(Guid GiftRowId, string? ProposedRowKind,
+    Guid ProposedReferenceOfferId, Guid? ProposedBundleId, long? ProposedBundleRevision);
+
+public sealed record SubmitGiftReplacementBody(Guid GiftRowId, string? ProposedRowKind,
+    Guid ProposedReferenceOfferId, Guid? ProposedBundleId, long? ProposedBundleRevision,
+    string? OriginalTermsFingerprint, string? ProposedTermsFingerprint, string? TermsFingerprint);
+
+public sealed record WithdrawGiftReplacementBody(int ProposalVersion);

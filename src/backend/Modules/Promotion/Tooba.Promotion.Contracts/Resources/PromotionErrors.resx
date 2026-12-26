@@ -59,4 +59,7 @@
   <data name="promotion.participation.response_rejected" xml:space="preserve"><value>The participation response is no longer permitted.</value></data>
   <data name="promotion.participation.terms_unavailable" xml:space="preserve"><value>The complete campaign terms are not available for acceptance.</value></data>
   <data name="promotion.contract.transition_rejected" xml:space="preserve"><value>The campaign contract cannot move to the requested state.</value></data>
+  <data name="promotion.participation.gift_replacement_not_allowed" xml:space="preserve"><value>Replacing a gift is not allowed for this campaign or this gift row.</value></data>
+  <data name="promotion.participation.gift_replacement_proposal_missing" xml:space="preserve"><value>The gift replacement proposal was not found.</value></data>
+  <data name="promotion.participation.gift_replacement_rejected" xml:space="preserve"><value>The gift replacement is stale, conflicting or based on changed terms. Review the current terms and try again.</value></data>
 </root>

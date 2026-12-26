@@ -6,6 +6,9 @@ import {
   formatParticipationStatus,
   mapSellerParticipationInbox,
   mapSellerParticipationLetter,
+  quoteSellerGiftReplacement,
+  submitSellerGiftReplacement,
+  withdrawSellerGiftReplacement,
 } from "./seller-participation-api.ts";
 
 const defaultOfferId = "22222222-2222-4222-8222-222222222222";
@@ -392,4 +395,215 @@ test("Offer-only items price matrices enforce bounded, distinct and complete row
   assert.equal(matrix([offerTarget({ specialPriceMinor: "1000" })])?.canAccept, false);
   assert.equal(matrix([offerTarget({ currency: "USD" })])?.canAccept, false);
   assert.equal(matrix([offerTarget({ currency: "irr" })])?.canAccept, false);
+});
+
+const grantSellerId = "11111111-1111-4111-8111-111111111111";
+const grantRequestId = "22222222-2222-4222-8222-222222222222";
+const grantCampaignId = "33333333-3333-4333-8333-333333333333";
+const grantProposalId = "44444444-4444-4444-8444-444444444444";
+const grantRevisionId = "55555555-5555-4555-8555-555555555555";
+const grantBenefitId = "66666666-6666-4666-8666-666666666666";
+const grantGiftRowId = "77777777-7777-4777-8777-777777777777";
+const grantPlanId = "88888888-8888-4888-8888-888888888888";
+const grantPriceId = "99999999-9999-4999-8999-999999999999";
+const grantOfferA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const grantOfferB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const grantBundleId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const grantAgreementId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const grantActorId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+const grantAllocationId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+const grantFpA = "a".repeat(64);
+const grantFpB = "b".repeat(64);
+const grantFpC = "c".repeat(64);
+
+function grantSide(rowKind: "offer" | "bundle", referenceOfferId: string, overrides: Record<string, unknown> = {}) {
+  const bundle = rowKind === "bundle";
+  return {
+    revisionId: grantRevisionId, benefitId: grantBenefitId, tierId: null, giftRowId: grantGiftRowId,
+    rowKind, referenceOfferId, bundleId: bundle ? grantBundleId : null, bundleRevision: bundle ? 2 : null,
+    quantity: 1, authority: "platform", planId: grantPlanId, market: "ir", currency: "IRR",
+    currencyDecimalPlaces: 0, salesChannel: 1, priceId: grantPriceId,
+    unitPriceMinor: 200000, totalMinor: 200000, customerChargeMinor: 200000,
+    shares: [{ allocationId: grantAllocationId, allocationOrder: 0, partyType: "platform", partyId: null,
+      shareBps: 10000, shareAmountMinor: 200000 }],
+    ...overrides,
+  };
+}
+
+function grantProposal(overrides: Record<string, unknown> = {}) {
+  return {
+    proposalId: grantProposalId, requestId: grantRequestId, campaignId: grantCampaignId, campaignRevision: 4,
+    revisionId: grantRevisionId, proposalVersion: 2, status: "pending", termsFingerprint: grantFpA,
+    originalTermsFingerprint: grantFpB, proposedTermsFingerprint: grantFpC,
+    benefitId: grantBenefitId, tierId: null, giftRowId: grantGiftRowId,
+    originalRowKind: "offer", originalReferenceOfferId: grantOfferA, originalBundleId: null, originalBundleRevision: null,
+    proposedRowKind: "offer", proposedReferenceOfferId: grantOfferB, proposedBundleId: null, proposedBundleRevision: null,
+    quantity: 1, authority: "platform", planId: grantPlanId, market: "ir", currency: "IRR",
+    currencyDecimalPlaces: 0, salesChannel: 1, proposedPriceId: grantPriceId,
+    proposedUnitPriceMinor: 200000, proposedTotalMinor: 200000, customerChargeMinor: 200000,
+    original: grantSide("offer", grantOfferA), proposed: grantSide("offer", grantOfferB),
+    responseDeadline: "2026-12-28T12:00:00Z", submittedByPartyId: grantSellerId,
+    submittedAt: "2026-12-26T10:00:00Z", decidedByActorId: null, decidedAt: null, ...overrides,
+  };
+}
+
+function grantAgreement(overrides: Record<string, unknown> = {}) {
+  return {
+    agreementId: grantAgreementId, proposalId: grantProposalId, requestId: grantRequestId, campaignId: grantCampaignId,
+    campaignRevision: 4, revisionId: grantRevisionId, termsFingerprint: grantFpA, sellerPartyId: grantSellerId,
+    proposalVersion: 2, benefitId: grantBenefitId, tierId: null, giftRowId: grantGiftRowId,
+    original: grantSide("offer", grantOfferA), proposed: grantSide("offer", grantOfferB),
+    approvedByActorId: grantActorId, approvedAt: "2026-12-26T11:00:00Z", ...overrides,
+  };
+}
+
+function grantQuote(overrides: Record<string, unknown> = {}) {
+  return {
+    requestId: grantRequestId, campaignId: grantCampaignId, campaignRevision: 4, revisionId: grantRevisionId,
+    revisionTermsFingerprint: grantFpA, responseDeadline: "2026-12-28T12:00:00Z", sellerPartyId: grantSellerId,
+    giftRowId: grantGiftRowId, benefitId: grantBenefitId, tierId: null,
+    original: grantSide("offer", grantOfferA), proposed: grantSide("offer", grantOfferB),
+    originalTermsFingerprint: grantFpB, proposedTermsFingerprint: grantFpC, termsFingerprint: grantFpA, ...overrides,
+  };
+}
+
+function grantLetter(overrides: Record<string, unknown> = {}) {
+  return mapSellerParticipationLetter({
+    requestId: grantRequestId, status: "pending", canRespond: true, canAccept: true,
+    allowSellerGiftReplacement: true, canProposeGiftReplacement: true,
+    terms: { revisionId: grantRevisionId, termsFingerprint: grantFpA, currency: "IRR", itemScope: [],
+      conditions: { mode: "all_items" }, document: completeDocument() },
+    ...overrides,
+  });
+}
+
+test("F04: legacy letter defaults gift replacement off and stays ordinarily acceptable", () => {
+  const letter = acceptLetter(completeDocument());
+  assert.equal(letter?.allowSellerGiftReplacement, false);
+  assert.equal(letter?.canProposeGiftReplacement, false);
+  assert.deepEqual(letter?.replaceableGiftRows, []);
+  assert.equal(letter?.pendingGiftReplacement, null);
+  assert.deepEqual(letter?.giftReplacementHistory, []);
+  assert.equal(letter?.effectiveGiftReplacement, null);
+  assert.equal(letter?.canAccept, true);
+});
+
+test("F04: pending proposal blocks ordinary acceptance and malformed gift state fails closed while readable", () => {
+  const pendingLetter = grantLetter({ pendingGiftReplacement: grantProposal(),
+    replaceableGiftRows: [{ giftRowId: grantGiftRowId, benefitId: grantBenefitId, tierId: null,
+      rowKind: "offer", referenceOfferId: grantOfferA, bundleId: null, bundleRevision: null, quantity: 1 }] });
+  assert.equal(pendingLetter?.canAccept, false);
+  assert.equal(pendingLetter?.canProposeGiftReplacement, false);
+  assert.equal(pendingLetter?.pendingGiftReplacement?.proposalVersion, 2);
+  assert.equal(pendingLetter?.pendingGiftReplacement?.proposed.referenceOfferId, grantOfferB);
+  assert.equal(pendingLetter?.pendingGiftReplacement?.original.referenceOfferId, grantOfferA);
+  assert.equal(pendingLetter?.replaceableGiftRows[0].giftRowId, grantGiftRowId);
+  assert.ok(pendingLetter?.terms);
+
+  assert.equal(grantLetter({ pendingGiftReplacement: grantProposal({ status: "bogus" }) })?.canAccept, false);
+  assert.equal(grantLetter({ pendingGiftReplacement: grantProposal({ proposed: grantSide("offer", grantOfferA) }) })?.canAccept, false);
+  assert.equal(grantLetter({ pendingGiftReplacement: grantProposal({ proposedRowKind: "bundle" }) })?.canAccept, false);
+  assert.equal(grantLetter({ giftReplacementHistory: [grantProposal({ status: "approved" }), { bad: true }] })?.canAccept, false);
+  assert.equal(grantLetter({ giftReplacementHistory: "bad" })?.canAccept, false);
+  assert.equal(grantLetter({ effectiveGiftReplacement: { bad: true } })?.canAccept, false);
+  assert.equal(grantLetter({ replaceableGiftRows: [null] })?.canAccept, false);
+  assert.equal(grantLetter({ canProposeGiftReplacement: true, allowSellerGiftReplacement: false })?.canProposeGiftReplacement, false);
+  assert.equal(grantLetter({ canProposeGiftReplacement: true, pendingGiftReplacement: grantProposal() })?.canProposeGiftReplacement, false);
+  assert.equal(grantLetter({ canAccept: false })?.canAccept, false);
+});
+
+test("F04: approved agreement remains mapped and history keeps decided states", () => {
+  const approved = grantProposal({ status: "approved", decidedByActorId: grantActorId, decidedAt: "2026-12-26T11:00:00Z" });
+  const letter = grantLetter({ canAccept: false, canProposeGiftReplacement: false,
+    pendingGiftReplacement: null, giftReplacementHistory: [approved], effectiveGiftReplacement: grantAgreement() });
+  assert.equal(letter?.pendingGiftReplacement, null);
+  assert.equal(letter?.giftReplacementHistory[0].status, "approved");
+  assert.equal(letter?.effectiveGiftReplacement?.sellerPartyId, grantSellerId);
+  assert.equal(letter?.effectiveGiftReplacement?.termsFingerprint, grantFpA);
+  assert.equal(letter?.effectiveGiftReplacement?.proposed?.referenceOfferId, grantOfferB);
+  assert.equal(letter?.effectiveGiftReplacement?.proposed?.shares[0].shareAmountMinor, 200000);
+});
+
+test("F04: seller gift replacement quote, submit and withdraw bind exact payloads and fail closed", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: { url: string; init: RequestInit | undefined }[] = [];
+  let respond: () => Response = () => new Response("{}", { status: 200 });
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(input), init });
+    return respond();
+  }) as typeof fetch;
+  const json = (value: unknown, status = 200) =>
+    new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+  try {
+    const selection = { giftRowId: grantGiftRowId, proposedRowKind: "offer" as const,
+      proposedReferenceOfferId: grantOfferB, proposedBundleId: null, proposedBundleRevision: null };
+    const signal = new AbortController().signal;
+    respond = () => json(grantQuote());
+    const quoted = await quoteSellerGiftReplacement(grantSellerId, grantRequestId, selection, signal);
+    assert.equal(quoted.ok, true);
+    if (quoted.ok) {
+      assert.equal(quoted.quote.proposed.referenceOfferId, grantOfferB);
+      assert.equal(calls[0].url, `/v1/seller/promotion-participation-requests/${grantRequestId}/gift-replacement/quote`);
+      assert.equal(calls[0].init?.method, "POST");
+      assert.equal(calls[0].init?.signal, signal);
+      assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
+        giftRowId: grantGiftRowId, proposedRowKind: "offer", proposedReferenceOfferId: grantOfferB,
+        proposedBundleId: null, proposedBundleRevision: null,
+      });
+
+      respond = () => json(grantLetter({ pendingGiftReplacement: grantProposal(), canAccept: false }));
+      const submitted = await submitSellerGiftReplacement(grantSellerId, grantRequestId, quoted.quote, signal);
+      assert.equal(submitted.ok, true);
+      if (submitted.ok) assert.equal(submitted.letter?.pendingGiftReplacement?.proposalId, grantProposalId);
+      assert.equal(calls[1].url, `/v1/seller/promotion-participation-requests/${grantRequestId}/gift-replacement`);
+      assert.deepEqual(JSON.parse(String(calls[1].init?.body)), {
+        giftRowId: grantGiftRowId, proposedRowKind: "offer", proposedReferenceOfferId: grantOfferB,
+        proposedBundleId: null, proposedBundleRevision: null,
+        originalTermsFingerprint: grantFpB, proposedTermsFingerprint: grantFpC, termsFingerprint: grantFpA,
+      });
+
+      respond = () => json(grantLetter({ pendingGiftReplacement: null, canAccept: true }));
+      const withdrawn = await withdrawSellerGiftReplacement(grantSellerId, grantRequestId, grantProposalId, 2, signal);
+      assert.equal(withdrawn.ok, true);
+      assert.equal(calls[2].url,
+        `/v1/seller/promotion-participation-requests/${grantRequestId}/gift-replacement/${grantProposalId}/withdraw`);
+      assert.deepEqual(JSON.parse(String(calls[2].init?.body)), { proposalVersion: 2 });
+      assert.equal(calls[2].init?.signal, signal);
+    }
+
+    const before = calls.length;
+    const invalidSelection = await quoteSellerGiftReplacement(grantSellerId, grantRequestId,
+      { ...selection, proposedRowKind: "bundle" });
+    assert.deepEqual(invalidSelection, { ok: false, errorCode: "seller-participation-invalid-selection" });
+    assert.equal((await quoteSellerGiftReplacement(grantSellerId, grantRequestId,
+      { ...selection, proposedReferenceOfferId: "bad" })).ok, false);
+    assert.equal((await submitSellerGiftReplacement(grantSellerId, grantRequestId,
+      grantQuote({ sellerPartyId: grantOfferA }))).ok, false);
+    assert.equal((await withdrawSellerGiftReplacement(grantSellerId, grantRequestId, grantProposalId, 0)).ok, false);
+    assert.equal(calls.length, before);
+
+    respond = () => json({ errorCode: "promotion.participation.gift_replacement_not_allowed" }, 400);
+    assert.deepEqual(await quoteSellerGiftReplacement(grantSellerId, grantRequestId, selection),
+      { ok: false, errorCode: "promotion.participation.gift_replacement_not_allowed" });
+    respond = () => json({}, 403);
+    assert.deepEqual(await withdrawSellerGiftReplacement(grantSellerId, grantRequestId, grantProposalId, 2),
+      { ok: false, errorCode: "seller.authorization.denied", denied: true });
+    respond = () => json({ errorCode: "promotion.participation.gift_replacement_rejected" }, 409);
+    assert.deepEqual(await submitSellerGiftReplacement(grantSellerId, grantRequestId, grantQuote()),
+      { ok: false, errorCode: "promotion.participation.gift_replacement_rejected" });
+    respond = () => json(grantQuote({ requestId: grantOfferA }));
+    assert.deepEqual(await quoteSellerGiftReplacement(grantSellerId, grantRequestId, selection),
+      { ok: false, errorCode: "seller-participation-invalid" });
+    respond = () => json(grantQuote({ proposed: grantSide("bundle", grantOfferB) }));
+    assert.deepEqual(await quoteSellerGiftReplacement(grantSellerId, grantRequestId, selection),
+      { ok: false, errorCode: "seller-participation-invalid" });
+    respond = () => json(grantQuote({ proposed: grantSide("offer", grantOfferB, { giftRowId: grantOfferA }) }));
+    assert.deepEqual(await quoteSellerGiftReplacement(grantSellerId, grantRequestId, selection),
+      { ok: false, errorCode: "seller-participation-invalid" });
+    respond = () => json({ errorCode: "promotion.participation.gift_replacement_missing" }, 404);
+    assert.deepEqual(await withdrawSellerGiftReplacement(grantSellerId, grantRequestId, grantProposalId, 2),
+      { ok: false, errorCode: "promotion.participation.gift_replacement_missing" });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

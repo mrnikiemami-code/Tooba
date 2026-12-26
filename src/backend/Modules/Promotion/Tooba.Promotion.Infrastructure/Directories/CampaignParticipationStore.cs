@@ -6,6 +6,7 @@ using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Persistence;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
@@ -15,7 +16,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 /// Confirmation resolves the exact recipient set server-side, freezes it at one revision, and writes one
 /// request per distinct seller inside the same transaction (never a browser-supplied list, never a send step).
 /// </summary>
-internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
+internal sealed partial class CampaignParticipationStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
     IPromotionUseCaseGuard guard, IPromotionItemScopeResolver resolver,
     ICampaignContractStore contracts) : ICampaignParticipationStore
 {
@@ -127,13 +128,29 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
         var superseded = await db.CampaignParticipationRequests.AsNoTracking()
             .CountAsync(x => x.CampaignId == campaign.CampaignId && (current == null || x.CampaignRevision != current
                 || x.TermsFingerprint != campaign.ParticipationFingerprint), token);
+        var pendingReplacements = 0;
+        var approvedReplacements = 0;
+        if (current is { } currentRevision)
+        {
+            var openRequestIds = await currentRows
+                .Where(x => x.Status == CampaignParticipationStatuses.Pending && x.ResponseDeadline > now)
+                .Select(x => x.RequestId).ToArrayAsync(token);
+            if (openRequestIds.Length > 0)
+            {
+                pendingReplacements = await db.Set<CampaignGiftReplacementProposal>().AsNoTracking()
+                    .CountAsync(x => x.RequestId != Guid.Empty && openRequestIds.Contains(x.RequestId)
+                        && x.Status == GiftReplacementProposalStatuses.Pending, token);
+            }
+            approvedReplacements = await db.Set<CampaignGiftReplacementAgreement>().AsNoTracking()
+                .CountAsync(x => x.CampaignId == campaign.CampaignId && x.CampaignRevision == currentRevision, token);
+        }
         await tx.CommitAsync(token);
         return new CampaignParticipationSummary(campaign.CampaignId, campaign.Status, current,
             current != null ? campaign.ParticipationDeadline : null, counts.Sum(x => x.Count),
             Count(CampaignParticipationStatuses.Pending), Count(CampaignParticipationStatuses.Accepted),
             Count(CampaignParticipationStatuses.Declined), Count(CampaignParticipationStatuses.Expired),
             superseded + Count(CampaignParticipationStatuses.Superseded),
-            Count(CampaignParticipationStatuses.Excluded));
+            Count(CampaignParticipationStatuses.Excluded), pendingReplacements, approvedReplacements);
     }
 
     public async Task<CampaignParticipationRosterPage> GetRosterAsync(PromotionCampaignScope scope, long revision,
@@ -167,9 +184,34 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
         var total = await rows.CountAsync(token);
         var selected = await rows.OrderBy(x => x.SellerPartyId)
             .Skip((page - 1) * MaxPageSize).Take(MaxPageSize).ToArrayAsync(token);
-        var result = selected.Select(x => new CampaignParticipationRosterRow(x.SellerPartyId, null,
-            Roles(x.Roles), x.EffectiveStatus(now), x.Status == CampaignParticipationStatuses.Accepted
-            || (x.Status == CampaignParticipationStatuses.Pending && now < x.ResponseDeadline))).ToArray();
+        var revisionFlag = await db.Set<CampaignContractRevision>().AsNoTracking()
+            .Where(x => x.CampaignId == campaign.CampaignId && x.RevisionNumber == revision)
+            .Select(x => (bool?)x.AllowSellerGiftReplacement).SingleOrDefaultAsync(token) ?? false;
+        var requestIds = selected.Select(x => x.RequestId).ToArray();
+        var proposalsByRequest = new Dictionary<Guid, CampaignGiftReplacementProposal[]>();
+        var agreementsByRequest = new Dictionary<Guid, CampaignGiftReplacementAgreement>();
+        if (requestIds.Length > 0)
+        {
+            foreach (var group in (await db.Set<CampaignGiftReplacementProposal>().AsNoTracking()
+                .Where(x => requestIds.Contains(x.RequestId)).OrderByDescending(x => x.ProposalVersion)
+                .ToArrayAsync(token)).GroupBy(x => x.RequestId))
+                proposalsByRequest[group.Key] = group.ToArray();
+            foreach (var group in (await db.Set<CampaignGiftReplacementAgreement>().AsNoTracking()
+                .Where(x => requestIds.Contains(x.RequestId)).ToArrayAsync(token)).GroupBy(x => x.RequestId))
+                agreementsByRequest[group.Key] = group.OrderBy(x => x.ApprovedAt).Last();
+        }
+        var result = selected.Select(x =>
+        {
+            var history = (proposalsByRequest.TryGetValue(x.RequestId, out var own) ? own : [])
+                .Select(p => ToProposalView(p, x.Status, current: true, now)).ToArray();
+            var pending = history.FirstOrDefault(v => v.Status == GiftReplacementProposalStatuses.Pending);
+            return new CampaignParticipationRosterRow(x.SellerPartyId, null, Roles(x.Roles),
+                x.EffectiveStatus(now), x.Status == CampaignParticipationStatuses.Accepted
+                || (x.Status == CampaignParticipationStatuses.Pending && now < x.ResponseDeadline),
+                revisionFlag, pending, history,
+                agreementsByRequest.TryGetValue(x.RequestId, out var agreement)
+                    ? ToAgreementView(agreement) : null, x.RequestId);
+        }).ToArray();
         await tx.CommitAsync(token);
         return new CampaignParticipationRosterPage(campaign.CampaignId, revision, page, MaxPageSize, total, result);
     }
@@ -302,16 +344,28 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
             // fingerprint, deadline and an active lifecycle. Declining an open letter stays allowed.
             if (accept)
             {
+                if (!request.IsOpen(now))
+                    throw new ContractOperationException(PromotionErrorCodes.ParticipationResponseRejected);
                 var terms = await TryGetTermsAsync(request.CampaignId, request.CampaignRevision, token);
                 if (terms is null || !IsActiveLifecycle(terms.Lifecycle)
                     || !string.Equals(terms.TermsFingerprint, request.TermsFingerprint, StringComparison.Ordinal)
                     || terms.ParticipationDeadline != request.ResponseDeadline)
                     throw new ContractOperationException(PromotionErrorCodes.ParticipationTermsUnavailable);
+                // A pending replacement proposal blocks competing acceptance of the original terms;
+                // the seller must withdraw it or wait for the owner's decision first.
+                var pendingProposal = await db.Set<CampaignGiftReplacementProposal>()
+                    .AnyAsync(x => x.RequestId == request.RequestId
+                        && x.Status == GiftReplacementProposalStatuses.Pending, token);
+                if (pendingProposal)
+                    throw new ContractOperationException(PromotionErrorCodes.GiftReplacementRejected);
                 request.Accept(now);
             }
             else
             {
                 request.Decline(now);
+                // Declining the participation always remains allowed and invalidates any pending
+                // replacement proposal in the same transaction.
+                await InvalidateRequestProposalsAsync(request.RequestId, now, token);
             }
             await db.SaveChangesAsync(token);
             await tx.CommitAsync(token);
@@ -352,6 +406,7 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
             if (request.Status == CampaignParticipationStatuses.Pending && now >= request.ResponseDeadline)
                 throw new ContractOperationException(PromotionErrorCodes.ParticipationResponseRejected);
             request.Exclude(now);
+            await InvalidateRequestProposalsAsync(request.RequestId, now, token);
             await db.SaveChangesAsync(token);
             await tx.CommitAsync(token);
             return new SellerParticipationExclusionReceipt(campaign.CampaignId, request.CampaignRevision,
@@ -429,11 +484,35 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
             && terms.ParticipationDeadline == r.ResponseDeadline;
         var termsCurrent = termsMatch && IsActiveLifecycle(terms!.Lifecycle);
         var termsStale = hasContract && (!current || !termsCurrent);
+        var requestOpen = current && r.Status == CampaignParticipationStatuses.Pending && now < r.ResponseDeadline;
+        var proposals = await db.Set<CampaignGiftReplacementProposal>().AsNoTracking()
+            .Where(x => x.RequestId == r.RequestId).OrderByDescending(x => x.ProposalVersion)
+            .ToArrayAsync(token);
+        var history = proposals.Select(p => ToProposalView(p, r.Status, current, now)).ToArray();
+        var pending = history.FirstOrDefault(v => v.Status == GiftReplacementProposalStatuses.Pending);
+        var agreement = await db.Set<CampaignGiftReplacementAgreement>().AsNoTracking()
+            .Where(x => x.RequestId == r.RequestId).OrderBy(x => x.ApprovedAt).FirstOrDefaultAsync(token);
+        var allow = termsMatch && terms!.AllowSellerGiftReplacement;
+        var giftSupplier = Roles(r.Roles).Contains(PromotionParticipationRoles.GiftSupplier, StringComparer.Ordinal);
+        var canPropose = allow && termsCurrent && requestOpen && giftSupplier && pending is null;
+        SellerGiftReplacementRow[] replaceable = [];
+        if (allow && termsCurrent && requestOpen && giftSupplier)
+        {
+            var commitments = await db.Set<CampaignGiftCommitment>().AsNoTracking()
+                .Where(x => x.RevisionId == terms.RevisionId && x.SupplierPartyId == r.SellerPartyId)
+                .OrderBy(x => x.CommitmentId).ToArrayAsync(token);
+            replaceable = commitments.Select(c => new SellerGiftReplacementRow(
+                c.GiftItemId ?? c.TierGiftId!.Value, c.BenefitId,
+                c.TierGiftId is null ? null : FindTierId(terms.Document, c.BenefitId, c.TierGiftId.Value),
+                c.RowKind, c.ReferenceOfferId, c.BundleId, c.BundleRevision, c.Quantity)).ToArray();
+        }
         var canRespond = current && r.IsOpen(now) && (!hasContract || termsCurrent);
-        var canAccept = canRespond && termsCurrent;
+        var canAccept = canRespond && termsCurrent && pending is null;
         return new SellerParticipationLetter(r.RequestId, r.CampaignId, r.CampaignName, r.EffectiveFrom,
             r.EffectiveTo, r.ResponseDeadline, Status(r, now, current), Roles(r.Roles), r.CreatedAt,
-            r.RespondedAt, canRespond, canAccept, termsMatch ? terms : null, termsStale);
+            r.RespondedAt, canRespond, canAccept, termsMatch ? terms : null, termsStale,
+            allow, canPropose, replaceable, pending, history,
+            agreement is null ? null : ToAgreementView(agreement));
     }
 
     private static bool IsActiveLifecycle(string lifecycle) =>

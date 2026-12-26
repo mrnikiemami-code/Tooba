@@ -250,7 +250,8 @@ function mapProfile(campaign: PreviewCampaign, issues: ContractMapperIssue[]): {
   if (!contractName) issues.push({ code: "profile.name-missing" });
   else if (contractName.length > 256) issues.push({ code: "profile.name-too-long" });
   return {
-    profile: { names: localizedNames, description, combinableWithCampaigns: campaign.combinableWithCampaigns === true },
+    profile: { names: localizedNames, description, combinableWithCampaigns: campaign.combinableWithCampaigns === true,
+      allowSellerGiftReplacement: campaign.allowSellerGiftReplacement === true },
     contractName: contractName.slice(0, 256),
   };
 }

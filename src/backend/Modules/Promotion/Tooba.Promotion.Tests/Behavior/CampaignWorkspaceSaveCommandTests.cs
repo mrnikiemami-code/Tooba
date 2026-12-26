@@ -345,6 +345,11 @@ public sealed class CampaignWorkspaceSaveCommandTests
 
         public Task<CampaignParticipationTerms?> GetCurrentParticipationTermsAsync(Guid campaignId, long revisionNumber, CancellationToken token) =>
             Task.FromResult<CampaignParticipationTerms?>(null);
+
+        public Task<CampaignGiftReplacementQuote> QuoteGiftReplacementAsync(Guid campaignId, long revisionNumber,
+            Guid sellerPartyId, Guid giftRowId, string proposedRowKind, Guid proposedReferenceOfferId,
+            Guid? proposedBundleId, long? proposedBundleRevision, CancellationToken token) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FakeCampaignStore(PromotionAuthoringDraft rule) : IPromotionCampaignDraftStore

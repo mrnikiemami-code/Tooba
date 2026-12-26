@@ -168,6 +168,53 @@ export type SellerParticipationMessages = {
   previous: string;
   next: string;
   retry: string;
+  giftReplacementHeading: string;
+  giftReplacementIntro: string;
+  giftReplacementNotAllowed: string;
+  giftReplacementSelectRow: string;
+  giftReplacementOriginal: string;
+  giftReplacementProposed: string;
+  giftReplacementChooseKind: string;
+  giftReplacementKindOffer: string;
+  giftReplacementKindBundle: string;
+  giftReplacementPickOffer: string;
+  giftReplacementPickBundle: string;
+  giftReplacementChange: string;
+  giftReplacementItem: string;
+  giftReplacementUnitPrice: string;
+  giftReplacementTotal: string;
+  giftReplacementCustomerCharge: string;
+  giftReplacementShares: string;
+  giftReplacementDeadline: string;
+  giftReplacementGetQuote: string;
+  giftReplacementQuoting: string;
+  giftReplacementQuoteFailed: string;
+  giftReplacementAgree: string;
+  giftReplacementSubmit: string;
+  giftReplacementSubmitting: string;
+  giftReplacementSubmitFailed: string;
+  giftReplacementPending: string;
+  giftReplacementPendingNotice: string;
+  giftReplacementWithdraw: string;
+  giftReplacementWithdrawFailed: string;
+  giftReplacementStatusPending: string;
+  giftReplacementStatusApproved: string;
+  giftReplacementStatusRejected: string;
+  giftReplacementStatusWithdrawn: string;
+  giftReplacementStatusInvalidated: string;
+  giftReplacementHistory: string;
+  giftReplacementEffective: string;
+  giftReplacementEffectiveNote: string;
+  giftReplacementNoRows: string;
+  giftReplacementOfferRequired: string;
+  giftReplacementBundleRequired: string;
+  giftReplacementStale: string;
+  giftReplacementNotEligible: string;
+  giftReplacementConditionalNote: string;
+  giftReplacementQuantity: string;
+  giftReplacementProposalVersion: string;
+  giftReplacementNoHistory: string;
+  giftReplacementPriceUnavailable: string;
 };
 
 const fa: SellerParticipationMessages = {
@@ -334,6 +381,53 @@ const fa: SellerParticipationMessages = {
   roleSelling: "فروشندهٔ کالا",
   roleGiftSupplier: "تأمین‌کنندهٔ هدیه",
   previous: "قبلی", next: "بعدی", retry: "تلاش مجدد",
+  giftReplacementHeading: "پیشنهاد هدیهٔ جایگزین",
+  giftReplacementIntro: "می‌توانید یکی از هدایای خود در این نامه را با کالا یا بستهٔ واجد شرایط خودتان جایگزین کنید. شرایط دیگر کمپین ثابت می‌ماند و اعمال تغییر فقط با تأیید مدیر است.",
+  giftReplacementNotAllowed: "اجازهٔ پیشنهاد هدیهٔ جایگزین برای این کمپین فعال نیست.",
+  giftReplacementSelectRow: "هدیهٔ قابل جایگزینی",
+  giftReplacementOriginal: "هدیهٔ فعلی",
+  giftReplacementProposed: "هدیهٔ پیشنهادی",
+  giftReplacementChooseKind: "نوع جایگزین",
+  giftReplacementKindOffer: "کالا (Offer)",
+  giftReplacementKindBundle: "بسته (Bundle)",
+  giftReplacementPickOffer: "انتخاب کالای واجد شرایط شما",
+  giftReplacementPickBundle: "انتخاب بستهٔ واجد شرایط شما",
+  giftReplacementChange: "تغییر",
+  giftReplacementItem: "آیتم",
+  giftReplacementUnitPrice: "قیمت واحد",
+  giftReplacementTotal: "مبلغ کل",
+  giftReplacementCustomerCharge: "مبلغ پرداختی مشتری",
+  giftReplacementShares: "سهم تأمین هزینه",
+  giftReplacementDeadline: "مهلت پاسخ",
+  giftReplacementGetQuote: "محاسبه و نمایش شرایط جایگزینی",
+  giftReplacementQuoting: "در حال محاسبه…",
+  giftReplacementQuoteFailed: "محاسبهٔ شرایط جایگزینی ممکن نشد. کالا و مقادیر را دوباره بررسی کنید.",
+  giftReplacementAgree: "با شرایط دقیق جایگزینی نمایش‌داده‌شده، مشروط به تأیید مدیر، موافقم.",
+  giftReplacementSubmit: "ثبت پیشنهاد جایگزینی",
+  giftReplacementSubmitting: "در حال ثبت…",
+  giftReplacementSubmitFailed: "ثبت پیشنهاد جایگزینی ناموفق بود.",
+  giftReplacementPending: "در انتظار بررسی مدیر",
+  giftReplacementPendingNotice: "تا زمان تصمیم مدیر دربارهٔ پیشنهاد جایگزینی، تأیید عادی مشارکت مسدود است. رد مشارکت نیز پیشنهاد در انتظار را باطل می‌کند.",
+  giftReplacementWithdraw: "پس‌گرفتن پیشنهاد",
+  giftReplacementWithdrawFailed: "پس‌گرفتن پیشنهاد ناموفق بود.",
+  giftReplacementStatusPending: "در انتظار بررسی مدیر",
+  giftReplacementStatusApproved: "تأییدشده توسط مدیر",
+  giftReplacementStatusRejected: "ردشده توسط مدیر",
+  giftReplacementStatusWithdrawn: "پس‌گرفته‌شده",
+  giftReplacementStatusInvalidated: "باطل‌شده",
+  giftReplacementHistory: "تاریخچهٔ پیشنهادهای جایگزینی",
+  giftReplacementEffective: "جایگزینی تأییدشده و نافذ",
+  giftReplacementEffectiveNote: "شرایط زیر برای همین فروشنده اعمال شده است؛ شرایط اصلی و سایر فروشندگان تغییر نکرده است.",
+  giftReplacementNoRows: "برای این نامه هدیهٔ قابل جایگزینی وجود ندارد.",
+  giftReplacementOfferRequired: "کالای جایگزین را انتخاب کنید.",
+  giftReplacementBundleRequired: "بستهٔ جایگزین را انتخاب کنید.",
+  giftReplacementStale: "شرایط جایگزینی تغییر کرده است. شرایط را دوباره محاسبه و بررسی کنید.",
+  giftReplacementNotEligible: "امکان پیشنهاد هدیهٔ جایگزین برای این نامه وجود ندارد.",
+  giftReplacementConditionalNote: "در صورت رد پیشنهاد توسط مدیر، نامه با شرایط اصلی و بدون پاسخ بازمی‌گردد.",
+  giftReplacementQuantity: "تعداد",
+  giftReplacementProposalVersion: "نسخهٔ پیشنهاد",
+  giftReplacementNoHistory: "هنوز پیشنهادی ثبت نشده است.",
+  giftReplacementPriceUnavailable: "مبلغ این بخش در دسترس نیست.",
 };
 
 const en: SellerParticipationMessages = {
@@ -500,6 +594,53 @@ const en: SellerParticipationMessages = {
   roleSelling: "Selling seller",
   roleGiftSupplier: "Gift supplier",
   previous: "Previous", next: "Next", retry: "Retry",
+  giftReplacementHeading: "Propose a replacement gift",
+  giftReplacementIntro: "You can replace one of your gift rows in this letter with your own eligible Offer or Bundle. All other campaign terms stay fixed and the change applies only after administrator approval.",
+  giftReplacementNotAllowed: "Seller gift replacement is not enabled for this campaign.",
+  giftReplacementSelectRow: "Gift row to replace",
+  giftReplacementOriginal: "Current gift",
+  giftReplacementProposed: "Proposed gift",
+  giftReplacementChooseKind: "Replacement type",
+  giftReplacementKindOffer: "Offer",
+  giftReplacementKindBundle: "Bundle",
+  giftReplacementPickOffer: "Choose your eligible Offer",
+  giftReplacementPickBundle: "Choose your eligible Bundle",
+  giftReplacementChange: "Change",
+  giftReplacementItem: "Item",
+  giftReplacementUnitPrice: "Unit price",
+  giftReplacementTotal: "Total amount",
+  giftReplacementCustomerCharge: "Customer charge",
+  giftReplacementShares: "Funding shares",
+  giftReplacementDeadline: "Response deadline",
+  giftReplacementGetQuote: "Review replacement terms",
+  giftReplacementQuoting: "Calculating…",
+  giftReplacementQuoteFailed: "Replacement terms could not be calculated. Check the selected item and try again.",
+  giftReplacementAgree: "I agree to these exact replacement terms, conditional on administrator approval.",
+  giftReplacementSubmit: "Submit replacement proposal",
+  giftReplacementSubmitting: "Submitting…",
+  giftReplacementSubmitFailed: "Submitting the replacement proposal failed.",
+  giftReplacementPending: "Pending administrator review",
+  giftReplacementPendingNotice: "Ordinary acceptance is blocked while your replacement proposal is pending. Declining participation also invalidates the pending proposal.",
+  giftReplacementWithdraw: "Withdraw proposal",
+  giftReplacementWithdrawFailed: "Withdrawing the proposal failed.",
+  giftReplacementStatusPending: "Pending administrator review",
+  giftReplacementStatusApproved: "Approved by administrator",
+  giftReplacementStatusRejected: "Rejected by administrator",
+  giftReplacementStatusWithdrawn: "Withdrawn",
+  giftReplacementStatusInvalidated: "Invalidated",
+  giftReplacementHistory: "Replacement proposal history",
+  giftReplacementEffective: "Effective approved replacement",
+  giftReplacementEffectiveNote: "These terms apply to this seller only; the original terms and other sellers are unchanged.",
+  giftReplacementNoRows: "No replaceable gift rows are available for this letter.",
+  giftReplacementOfferRequired: "Choose your replacement Offer.",
+  giftReplacementBundleRequired: "Choose your replacement Bundle.",
+  giftReplacementStale: "Replacement terms changed. Review the terms again before submitting.",
+  giftReplacementNotEligible: "Gift replacement is not available for this letter.",
+  giftReplacementConditionalNote: "If the administrator rejects this proposal, the letter returns to its original terms and remains unanswered.",
+  giftReplacementQuantity: "Quantity",
+  giftReplacementProposalVersion: "Proposal version",
+  giftReplacementNoHistory: "No proposal has been submitted yet.",
+  giftReplacementPriceUnavailable: "Amount is unavailable.",
 };
 
 const ru: SellerParticipationMessages = {
@@ -653,6 +794,53 @@ const ru: SellerParticipationMessages = {
   termsScopeSeller: "Продавец",
   statusPending: "Ожидает вашего ответа", roleSelling: "Продавец товара", roleGiftSupplier: "Поставщик подарка",
   previous: "Назад", next: "Далее", retry: "Повторить",
+  giftReplacementHeading: "Предложить замену подарка",
+  giftReplacementIntro: "Вы можете заменить одну из своих строк подарка в этом письме на подходящий собственный товар или набор. Остальные условия кампании не меняются, а замена применяется только после одобрения администратора.",
+  giftReplacementNotAllowed: "Замена подарка продавцом для этой кампании не включена.",
+  giftReplacementSelectRow: "Строка подарка для замены",
+  giftReplacementOriginal: "Текущий подарок",
+  giftReplacementProposed: "Предлагаемый подарок",
+  giftReplacementChooseKind: "Тип замены",
+  giftReplacementKindOffer: "Товар (Offer)",
+  giftReplacementKindBundle: "Набор (Bundle)",
+  giftReplacementPickOffer: "Выберите подходящий товар",
+  giftReplacementPickBundle: "Выберите подходящий набор",
+  giftReplacementChange: "Изменить",
+  giftReplacementItem: "Позиция",
+  giftReplacementUnitPrice: "Цена за единицу",
+  giftReplacementTotal: "Общая сумма",
+  giftReplacementCustomerCharge: "Оплата покупателя",
+  giftReplacementShares: "Доли финансирования",
+  giftReplacementDeadline: "Срок ответа",
+  giftReplacementGetQuote: "Рассчитать условия замены",
+  giftReplacementQuoting: "Расчёт…",
+  giftReplacementQuoteFailed: "Не удалось рассчитать условия замены. Проверьте выбранный товар и повторите попытку.",
+  giftReplacementAgree: "Я согласен с указанными точными условиями замены при условии одобрения администратором.",
+  giftReplacementSubmit: "Отправить предложение о замене",
+  giftReplacementSubmitting: "Отправка…",
+  giftReplacementSubmitFailed: "Не удалось отправить предложение о замене.",
+  giftReplacementPending: "Ожидает проверки администратором",
+  giftReplacementPendingNotice: "Обычное принятие заблокировано, пока предложение о замене ожидает решения. Отказ от участия также аннулирует ожидающее предложение.",
+  giftReplacementWithdraw: "Отозвать предложение",
+  giftReplacementWithdrawFailed: "Не удалось отозвать предложение.",
+  giftReplacementStatusPending: "Ожидает проверки администратором",
+  giftReplacementStatusApproved: "Одобрено администратором",
+  giftReplacementStatusRejected: "Отклонено администратором",
+  giftReplacementStatusWithdrawn: "Отозвано",
+  giftReplacementStatusInvalidated: "Аннулировано",
+  giftReplacementHistory: "История предложений о замене",
+  giftReplacementEffective: "Действующая одобренная замена",
+  giftReplacementEffectiveNote: "Эти условия применяются только к этому продавцу; исходные условия и другие продавцы не изменены.",
+  giftReplacementNoRows: "Для этого письма нет строк подарка, доступных для замены.",
+  giftReplacementOfferRequired: "Выберите товар для замены.",
+  giftReplacementBundleRequired: "Выберите набор для замены.",
+  giftReplacementStale: "Условия замены изменились. Повторно рассмотрите условия перед отправкой.",
+  giftReplacementNotEligible: "Замена подарка недоступна для этого письма.",
+  giftReplacementConditionalNote: "Если администратор отклонит предложение, письмо вернётся к исходным условиям и останется без ответа.",
+  giftReplacementQuantity: "Количество",
+  giftReplacementProposalVersion: "Версия предложения",
+  giftReplacementNoHistory: "Предложения ещё не отправлялись.",
+  giftReplacementPriceUnavailable: "Сумма недоступна.",
 };
 
 const resources: Readonly<Record<string, SellerParticipationMessages>> = { fa, en, ru };

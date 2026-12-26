@@ -157,12 +157,148 @@ export interface SellerParticipationTerms {
   conditions: SellerParticipationConditionSummary;
 }
 
+export interface SellerGiftReplacementShare {
+  allocationId: string;
+  allocationOrder: number;
+  partyType: string;
+  partyId: string | null;
+  shareBps: number;
+  shareAmountMinor: number;
+}
+
+export interface SellerGiftReplacementSide {
+  revisionId: string;
+  benefitId: string;
+  tierId: string | null;
+  giftRowId: string;
+  rowKind: string;
+  referenceOfferId: string;
+  bundleId: string | null;
+  bundleRevision: number | null;
+  quantity: number;
+  authority: string;
+  planId: string;
+  market: string;
+  currency: string;
+  currencyDecimalPlaces: number;
+  salesChannel: number;
+  priceId: string;
+  unitPriceMinor: number;
+  totalMinor: number;
+  customerChargeMinor: number;
+  shares: SellerGiftReplacementShare[];
+}
+
+export interface SellerGiftReplacementRow {
+  giftRowId: string;
+  benefitId: string;
+  tierId: string | null;
+  rowKind: string;
+  referenceOfferId: string;
+  bundleId: string | null;
+  bundleRevision: number | null;
+  quantity: number;
+}
+
+export interface SellerGiftReplacementProposal {
+  proposalId: string;
+  requestId: string;
+  campaignId: string;
+  campaignRevision: number;
+  revisionId: string;
+  proposalVersion: number;
+  status: string;
+  termsFingerprint: string;
+  originalTermsFingerprint: string;
+  proposedTermsFingerprint: string;
+  benefitId: string;
+  tierId: string | null;
+  giftRowId: string;
+  originalRowKind: string;
+  originalReferenceOfferId: string;
+  originalBundleId: string | null;
+  originalBundleRevision: number | null;
+  proposedRowKind: string;
+  proposedReferenceOfferId: string;
+  proposedBundleId: string | null;
+  proposedBundleRevision: number | null;
+  quantity: number;
+  authority: string;
+  planId: string;
+  market: string;
+  currency: string;
+  currencyDecimalPlaces: number;
+  salesChannel: number;
+  proposedPriceId: string;
+  proposedUnitPriceMinor: number;
+  proposedTotalMinor: number;
+  customerChargeMinor: number;
+  original: SellerGiftReplacementSide | null;
+  proposed: SellerGiftReplacementSide | null;
+  responseDeadline: string;
+  submittedByPartyId: string;
+  submittedAt: string;
+  decidedByActorId: string | null;
+  decidedAt: string | null;
+}
+
+export interface SellerGiftReplacementAgreement {
+  agreementId: string;
+  proposalId: string;
+  requestId: string;
+  campaignId: string;
+  campaignRevision: number;
+  revisionId: string;
+  termsFingerprint: string;
+  sellerPartyId: string;
+  proposalVersion: number;
+  benefitId: string;
+  tierId: string | null;
+  giftRowId: string;
+  original: SellerGiftReplacementSide | null;
+  proposed: SellerGiftReplacementSide | null;
+  approvedByActorId: string;
+  approvedAt: string;
+}
+
+export interface SellerGiftReplacementQuote {
+  requestId: string;
+  campaignId: string;
+  campaignRevision: number;
+  revisionId: string;
+  revisionTermsFingerprint: string;
+  responseDeadline: string;
+  sellerPartyId: string;
+  giftRowId: string;
+  benefitId: string;
+  tierId: string | null;
+  original: SellerGiftReplacementSide;
+  proposed: SellerGiftReplacementSide;
+  originalTermsFingerprint: string;
+  proposedTermsFingerprint: string;
+  termsFingerprint: string;
+}
+
+export interface SellerGiftReplacementSelection {
+  giftRowId: string;
+  proposedRowKind: "offer" | "bundle";
+  proposedReferenceOfferId: string;
+  proposedBundleId: string | null;
+  proposedBundleRevision: number | null;
+}
+
 export interface SellerParticipationLetter extends SellerParticipationInboxRow {
   /** فقط برای گیرندهٔ تأییدشده و تا پیش از مهلت و در وضعیت pending صادق است. */
   canRespond: boolean;
   canAccept: boolean;
   terms: SellerParticipationTerms | null;
   termsStale: boolean;
+  allowSellerGiftReplacement: boolean;
+  canProposeGiftReplacement: boolean;
+  replaceableGiftRows: SellerGiftReplacementRow[];
+  pendingGiftReplacement: SellerGiftReplacementProposal | null;
+  giftReplacementHistory: SellerGiftReplacementProposal[];
+  effectiveGiftReplacement: SellerGiftReplacementAgreement | null;
 }
 
 function asRoles(value: unknown): string[] {
@@ -586,6 +722,226 @@ function safeMonetaryTerms(document: SellerParticipationTermsDocument): boolean 
     && limits.funderLimits.every(limit => safe(limit.capMinor))));
 }
 
+const hex64 = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+const guidOrNull = (value: unknown): string | null | undefined => {
+  if (value == null) return null;
+  return typeof value === "string" && scopeGuid(value) ? value.toLowerCase() : undefined;
+};
+const moneyMinor = (value: unknown): number | null =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+const rowKinds = ["offer", "bundle"] as const;
+const proposalStatuses = ["pending", "approved", "rejected", "withdrawn", "invalidated"] as const;
+
+function mapGiftReplacementShare(item: Record<string, unknown>): SellerGiftReplacementShare | null {
+  const allocationId = asString(readProp(item, "allocationId", "AllocationId"));
+  const partyType = asString(readProp(item, "partyType", "PartyType"));
+  const shareBps = asNullableNumber(readProp(item, "shareBps", "ShareBps"));
+  const shareAmountMinor = moneyMinor(readProp(item, "shareAmountMinor", "ShareAmountMinor"));
+  const order = readProp(item, "allocationOrder", "AllocationOrder");
+  const partyId = guidOrNull(readProp(item, "partyId", "PartyId"));
+  if (!scopeGuid(allocationId) || !partyType || shareBps === null || !Number.isSafeInteger(shareBps)
+      || shareBps < 0 || shareBps > 10000 || shareAmountMinor === null || partyId === undefined
+      || typeof order !== "number" || !Number.isSafeInteger(order) || order < 0) return null;
+  return { allocationId: allocationId.toLowerCase(), allocationOrder: order, partyType,
+    partyId, shareBps, shareAmountMinor };
+}
+
+function mapGiftReplacementSide(value: unknown): SellerGiftReplacementSide | null {
+  const item = asRecord(value);
+  if (!item) return null;
+  const revisionId = guidOrNull(readProp(item, "revisionId", "RevisionId"));
+  const benefitId = guidOrNull(readProp(item, "benefitId", "BenefitId"));
+  const tierId = guidOrNull(readProp(item, "tierId", "TierId"));
+  const giftRowId = guidOrNull(readProp(item, "giftRowId", "GiftRowId"));
+  const rowKind = asString(readProp(item, "rowKind", "RowKind"));
+  const referenceOfferId = guidOrNull(readProp(item, "referenceOfferId", "ReferenceOfferId"));
+  const bundleId = guidOrNull(readProp(item, "bundleId", "BundleId"));
+  const rawRevision = readProp(item, "bundleRevision", "BundleRevision");
+  const bundleRevision = rawRevision == null ? null : typeof rawRevision === "number" && Number.isSafeInteger(rawRevision) && rawRevision >= 1 ? rawRevision : undefined;
+  const quantity = readProp(item, "quantity", "Quantity");
+  const authority = asString(readProp(item, "authority", "Authority"));
+  const planId = guidOrNull(readProp(item, "planId", "PlanId"));
+  const market = asString(readProp(item, "market", "Market"));
+  const currency = asString(readProp(item, "currency", "Currency"));
+  const scale = readProp(item, "currencyDecimalPlaces", "CurrencyDecimalPlaces");
+  const salesChannel = readProp(item, "salesChannel", "SalesChannel");
+  const priceId = guidOrNull(readProp(item, "priceId", "PriceId"));
+  const unitPriceMinor = moneyMinor(readProp(item, "unitPriceMinor", "UnitPriceMinor"));
+  const totalMinor = moneyMinor(readProp(item, "totalMinor", "TotalMinor"));
+  const customerChargeMinor = moneyMinor(readProp(item, "customerChargeMinor", "CustomerChargeMinor"));
+  const shares = asRecords(readProp(item, "shares", "Shares")).map(mapGiftReplacementShare);
+  if (!revisionId || !benefitId || tierId === undefined || !giftRowId || !rowKinds.includes(rowKind as typeof rowKinds[number])
+      || !referenceOfferId || bundleId === undefined || bundleRevision === undefined
+      || (rowKind === "bundle" ? !bundleId || bundleRevision === null : bundleId !== null || bundleRevision !== null)
+      || typeof quantity !== "number" || !Number.isFinite(quantity) || quantity <= 0 || !authority
+      || !planId || !market || !/^[A-Z]{3}$/.test(currency)
+      || typeof scale !== "number" || !Number.isSafeInteger(scale) || scale < 0 || scale > 4
+      || typeof salesChannel !== "number" || !Number.isSafeInteger(salesChannel)
+      || !priceId || unitPriceMinor === null || totalMinor === null || customerChargeMinor === null
+      || shares.some(share => share === null)) return null;
+  return { revisionId, benefitId, tierId, giftRowId, rowKind, referenceOfferId, bundleId,
+    bundleRevision, quantity, authority, planId, market, currency, currencyDecimalPlaces: scale,
+    salesChannel, priceId, unitPriceMinor, totalMinor, customerChargeMinor,
+    shares: shares as SellerGiftReplacementShare[] };
+}
+
+function mapGiftReplacementRow(value: unknown): SellerGiftReplacementRow | null {
+  const item = asRecord(value);
+  if (!item) return null;
+  const giftRowId = guidOrNull(readProp(item, "giftRowId", "GiftRowId"));
+  const benefitId = guidOrNull(readProp(item, "benefitId", "BenefitId"));
+  const tierId = guidOrNull(readProp(item, "tierId", "TierId"));
+  const rowKind = asString(readProp(item, "rowKind", "RowKind"));
+  const referenceOfferId = guidOrNull(readProp(item, "referenceOfferId", "ReferenceOfferId"));
+  const bundleId = guidOrNull(readProp(item, "bundleId", "BundleId"));
+  const rawRevision = readProp(item, "bundleRevision", "BundleRevision");
+  const bundleRevision = rawRevision == null ? null : typeof rawRevision === "number" && Number.isSafeInteger(rawRevision) && rawRevision >= 1 ? rawRevision : undefined;
+  const quantity = readProp(item, "quantity", "Quantity");
+  if (!giftRowId || !benefitId || tierId === undefined || !rowKinds.includes(rowKind as typeof rowKinds[number])
+      || !referenceOfferId || bundleId === undefined || bundleRevision === undefined
+      || typeof quantity !== "number" || !Number.isFinite(quantity) || quantity <= 0) return null;
+  return { giftRowId, benefitId, tierId, rowKind, referenceOfferId, bundleId, bundleRevision, quantity };
+}
+
+function mapGiftReplacementProposal(value: unknown): SellerGiftReplacementProposal | null {
+  const item = asRecord(value);
+  if (!item) return null;
+  const proposalId = guidOrNull(readProp(item, "proposalId", "ProposalId"));
+  const requestId = guidOrNull(readProp(item, "requestId", "RequestId"));
+  const campaignId = guidOrNull(readProp(item, "campaignId", "CampaignId"));
+  const revisionId = guidOrNull(readProp(item, "revisionId", "RevisionId"));
+  const campaignRevision = readProp(item, "campaignRevision", "CampaignRevision");
+  const proposalVersion = readProp(item, "proposalVersion", "ProposalVersion");
+  const status = asString(readProp(item, "status", "Status"));
+  const termsFingerprint = readProp(item, "termsFingerprint", "TermsFingerprint");
+  const originalTermsFingerprint = readProp(item, "originalTermsFingerprint", "OriginalTermsFingerprint");
+  const proposedTermsFingerprint = readProp(item, "proposedTermsFingerprint", "ProposedTermsFingerprint");
+  const benefitId = guidOrNull(readProp(item, "benefitId", "BenefitId"));
+  const tierId = guidOrNull(readProp(item, "tierId", "TierId"));
+  const giftRowId = guidOrNull(readProp(item, "giftRowId", "GiftRowId"));
+  const originalRowKind = asString(readProp(item, "originalRowKind", "OriginalRowKind"));
+  const originalReferenceOfferId = guidOrNull(readProp(item, "originalReferenceOfferId", "OriginalReferenceOfferId"));
+  const originalBundleId = guidOrNull(readProp(item, "originalBundleId", "OriginalBundleId"));
+  const proposedRowKind = asString(readProp(item, "proposedRowKind", "ProposedRowKind"));
+  const proposedReferenceOfferId = guidOrNull(readProp(item, "proposedReferenceOfferId", "ProposedReferenceOfferId"));
+  const proposedBundleId = guidOrNull(readProp(item, "proposedBundleId", "ProposedBundleId"));
+  const quantity = readProp(item, "quantity", "Quantity");
+  const authority = asString(readProp(item, "authority", "Authority"));
+  const planId = guidOrNull(readProp(item, "planId", "PlanId"));
+  const market = asString(readProp(item, "market", "Market"));
+  const currency = asString(readProp(item, "currency", "Currency"));
+  const scale = readProp(item, "currencyDecimalPlaces", "CurrencyDecimalPlaces");
+  const salesChannel = readProp(item, "salesChannel", "SalesChannel");
+  const proposedPriceId = guidOrNull(readProp(item, "proposedPriceId", "ProposedPriceId"));
+  const proposedUnitPriceMinor = moneyMinor(readProp(item, "proposedUnitPriceMinor", "ProposedUnitPriceMinor"));
+  const proposedTotalMinor = moneyMinor(readProp(item, "proposedTotalMinor", "ProposedTotalMinor"));
+  const customerChargeMinor = moneyMinor(readProp(item, "customerChargeMinor", "CustomerChargeMinor"));
+  const rawOriginal = readProp(item, "original", "Original");
+  const rawProposed = readProp(item, "proposed", "Proposed");
+  const original = rawOriginal == null ? null : mapGiftReplacementSide(rawOriginal);
+  const proposed = rawProposed == null ? null : mapGiftReplacementSide(rawProposed);
+  const responseDeadline = asString(readProp(item, "responseDeadline", "ResponseDeadline"));
+  const submittedByPartyId = guidOrNull(readProp(item, "submittedByPartyId", "SubmittedByPartyId"));
+  const submittedAt = asString(readProp(item, "submittedAt", "SubmittedAt"));
+  const decidedByActorId = guidOrNull(readProp(item, "decidedByActorId", "DecidedByActorId"));
+  const decidedAt = asNullableString(readProp(item, "decidedAt", "DecidedAt"));
+  const bundleRevision = (key: "original" | "proposed") => {
+    const raw = readProp(item, key + "BundleRevision", key[0].toUpperCase() + key.slice(1) + "BundleRevision");
+    return raw == null ? null : typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 1 ? raw : undefined;
+  };
+  const originalBundleRevision = bundleRevision("original");
+  const proposedBundleRevision = bundleRevision("proposed");
+  if (!proposalId || !requestId || !campaignId || !revisionId
+      || typeof campaignRevision !== "number" || !Number.isSafeInteger(campaignRevision) || campaignRevision < 1
+      || typeof proposalVersion !== "number" || !Number.isSafeInteger(proposalVersion) || proposalVersion < 1
+      || !proposalStatuses.includes(status as typeof proposalStatuses[number])
+      || !hex64(termsFingerprint) || !hex64(originalTermsFingerprint) || !hex64(proposedTermsFingerprint)
+      || !benefitId || tierId === undefined || !giftRowId
+      || !rowKinds.includes(originalRowKind as typeof rowKinds[number])
+      || !rowKinds.includes(proposedRowKind as typeof rowKinds[number])
+      || !originalReferenceOfferId || originalBundleId === undefined || originalBundleRevision === undefined
+      || !proposedReferenceOfferId || proposedBundleId === undefined || proposedBundleRevision === undefined
+      || typeof quantity !== "number" || !Number.isFinite(quantity) || quantity <= 0 || !authority
+      || !planId || !market || !/^[A-Z]{3}$/.test(currency)
+      || typeof scale !== "number" || !Number.isSafeInteger(scale) || scale < 0 || scale > 4
+      || typeof salesChannel !== "number" || !Number.isSafeInteger(salesChannel)
+      || !proposedPriceId || proposedUnitPriceMinor === null || proposedTotalMinor === null || customerChargeMinor === null
+      || (rawOriginal != null && original === null) || (rawProposed != null && proposed === null)
+      || (original !== null && (original.giftRowId !== giftRowId || original.benefitId !== benefitId
+        || original.rowKind !== originalRowKind || original.referenceOfferId !== originalReferenceOfferId
+        || original.quantity !== quantity))
+      || (proposed !== null && (proposed.giftRowId !== giftRowId || proposed.benefitId !== benefitId
+        || proposed.rowKind !== proposedRowKind || proposed.referenceOfferId !== proposedReferenceOfferId
+        || proposed.quantity !== quantity))
+      || !responseDeadline || !submittedByPartyId || !submittedAt || decidedByActorId === undefined) return null;
+  return { proposalId, requestId, campaignId, campaignRevision, revisionId, proposalVersion, status,
+    termsFingerprint, originalTermsFingerprint, proposedTermsFingerprint, benefitId, tierId, giftRowId,
+    originalRowKind, originalReferenceOfferId, originalBundleId, originalBundleRevision,
+    proposedRowKind, proposedReferenceOfferId, proposedBundleId, proposedBundleRevision,
+    quantity, authority, planId, market, currency, currencyDecimalPlaces: scale, salesChannel,
+    proposedPriceId, proposedUnitPriceMinor, proposedTotalMinor, customerChargeMinor, original, proposed,
+    responseDeadline, submittedByPartyId, submittedAt, decidedByActorId, decidedAt };
+}
+
+function mapGiftReplacementAgreement(value: unknown): SellerGiftReplacementAgreement | null {
+  const item = asRecord(value);
+  if (!item) return null;
+  const agreementId = guidOrNull(readProp(item, "agreementId", "AgreementId"));
+  const proposalId = guidOrNull(readProp(item, "proposalId", "ProposalId"));
+  const requestId = guidOrNull(readProp(item, "requestId", "RequestId"));
+  const campaignId = guidOrNull(readProp(item, "campaignId", "CampaignId"));
+  const revisionId = guidOrNull(readProp(item, "revisionId", "RevisionId"));
+  const campaignRevision = readProp(item, "campaignRevision", "CampaignRevision");
+  const termsFingerprint = readProp(item, "termsFingerprint", "TermsFingerprint");
+  const sellerPartyId = guidOrNull(readProp(item, "sellerPartyId", "SellerPartyId"));
+  const proposalVersion = readProp(item, "proposalVersion", "ProposalVersion");
+  const benefitId = guidOrNull(readProp(item, "benefitId", "BenefitId"));
+  const tierId = guidOrNull(readProp(item, "tierId", "TierId"));
+  const giftRowId = guidOrNull(readProp(item, "giftRowId", "GiftRowId"));
+  const rawOriginal = readProp(item, "original", "Original");
+  const rawProposed = readProp(item, "proposed", "Proposed");
+  const original = rawOriginal == null ? null : mapGiftReplacementSide(rawOriginal);
+  const proposed = rawProposed == null ? null : mapGiftReplacementSide(rawProposed);
+  const approvedByActorId = guidOrNull(readProp(item, "approvedByActorId", "ApprovedByActorId"));
+  const approvedAt = asString(readProp(item, "approvedAt", "ApprovedAt"));
+  if (!agreementId || !proposalId || !requestId || !campaignId || !revisionId
+      || typeof campaignRevision !== "number" || !Number.isSafeInteger(campaignRevision) || campaignRevision < 1
+      || !hex64(termsFingerprint) || !sellerPartyId
+      || typeof proposalVersion !== "number" || !Number.isSafeInteger(proposalVersion) || proposalVersion < 1
+      || !benefitId || tierId === undefined || !giftRowId
+      || (rawOriginal != null && original === null) || (rawProposed != null && proposed === null)
+      || !approvedByActorId || !approvedAt) return null;
+  return { agreementId, proposalId, requestId, campaignId, campaignRevision, revisionId, termsFingerprint,
+    sellerPartyId, proposalVersion, benefitId, tierId, giftRowId, original, proposed, approvedByActorId, approvedAt };
+}
+
+function mapGiftReplacementQuote(payload: unknown): SellerGiftReplacementQuote | null {
+  const item = asRecord(payload);
+  if (!item) return null;
+  const requestId = guidOrNull(readProp(item, "requestId", "RequestId"));
+  const campaignId = guidOrNull(readProp(item, "campaignId", "CampaignId"));
+  const campaignRevision = readProp(item, "campaignRevision", "CampaignRevision");
+  const revisionId = guidOrNull(readProp(item, "revisionId", "RevisionId"));
+  const revisionTermsFingerprint = readProp(item, "revisionTermsFingerprint", "RevisionTermsFingerprint");
+  const responseDeadline = asString(readProp(item, "responseDeadline", "ResponseDeadline"));
+  const sellerPartyId = guidOrNull(readProp(item, "sellerPartyId", "SellerPartyId"));
+  const giftRowId = guidOrNull(readProp(item, "giftRowId", "GiftRowId"));
+  const benefitId = guidOrNull(readProp(item, "benefitId", "BenefitId"));
+  const tierId = guidOrNull(readProp(item, "tierId", "TierId"));
+  const original = mapGiftReplacementSide(readProp(item, "original", "Original"));
+  const proposed = mapGiftReplacementSide(readProp(item, "proposed", "Proposed"));
+  const originalTermsFingerprint = readProp(item, "originalTermsFingerprint", "OriginalTermsFingerprint");
+  const proposedTermsFingerprint = readProp(item, "proposedTermsFingerprint", "ProposedTermsFingerprint");
+  const termsFingerprint = readProp(item, "termsFingerprint", "TermsFingerprint");
+  if (!requestId || !campaignId || typeof campaignRevision !== "number" || !Number.isSafeInteger(campaignRevision) || campaignRevision < 1
+      || !revisionId || !hex64(revisionTermsFingerprint) || !responseDeadline || !sellerPartyId || !giftRowId || !benefitId
+      || tierId === undefined || !original || !proposed || !hex64(originalTermsFingerprint)
+      || !hex64(proposedTermsFingerprint) || !hex64(termsFingerprint)) return null;
+  return { requestId, campaignId, campaignRevision, revisionId, revisionTermsFingerprint, responseDeadline,
+    sellerPartyId, giftRowId, benefitId, tierId, original, proposed, originalTermsFingerprint,
+    proposedTermsFingerprint, termsFingerprint };
+}
+
 export function mapSellerParticipationLetter(payload: unknown): SellerParticipationLetter | null {
   if (!payload || typeof payload !== "object") return null;
   const item = payload as Record<string, unknown>;
@@ -596,14 +952,37 @@ export function mapSellerParticipationLetter(payload: unknown): SellerParticipat
   const terms = mapTerms(rawTerms);
   const termsStale = readProp(item, "termsStale", "TermsStale") === true;
   const canRespond = raw === true && !termsStale;
+  const allowSellerGiftReplacement = readProp(item, "allowSellerGiftReplacement", "AllowSellerGiftReplacement") === true;
+  const rawPending = readProp(item, "pendingGiftReplacement", "PendingGiftReplacement");
+  const pendingGiftReplacement = rawPending == null ? null : mapGiftReplacementProposal(rawPending);
+  const rawHistory = readProp(item, "giftReplacementHistory", "GiftReplacementHistory");
+  const historyRows = rawHistory == null ? [] : Array.isArray(rawHistory) ? rawHistory.map(mapGiftReplacementProposal) : [null];
+  const rawEffective = readProp(item, "effectiveGiftReplacement", "EffectiveGiftReplacement");
+  const effectiveGiftReplacement = rawEffective == null ? null : mapGiftReplacementAgreement(rawEffective);
+  const rawReplaceable = readProp(item, "replaceableGiftRows", "ReplaceableGiftRows");
+  const replaceableRows = rawReplaceable == null ? [] : Array.isArray(rawReplaceable) ? rawReplaceable.map(mapGiftReplacementRow) : [null];
+  const giftReplacementUnavailable = (rawPending != null && pendingGiftReplacement === null)
+    || historyRows.some(historyRow => historyRow === null)
+    || (rawEffective != null && effectiveGiftReplacement === null)
+    || replaceableRows.some(replaceableRow => replaceableRow === null);
+  const canProposeGiftReplacement = canRespond && allowSellerGiftReplacement && pendingGiftReplacement === null
+    && !giftReplacementUnavailable
+    && readProp(item, "canProposeGiftReplacement", "CanProposeGiftReplacement") === true;
   return {
     ...row,
     canRespond,
-    canAccept: canRespond && readProp(item, "canAccept", "CanAccept") === true && terms !== null && terms.conditions.complete && terms.document.benefits.every(benefit => benefit.complete)
+    canAccept: canRespond && pendingGiftReplacement === null && !giftReplacementUnavailable
+      && readProp(item, "canAccept", "CanAccept") === true && terms !== null && terms.conditions.complete && terms.document.benefits.every(benefit => benefit.complete)
       && validContractDocument(rawTerms, terms.document) && safeMonetaryTerms(terms.document)
       && matchingBundleTerms(terms.conditions.root, terms.document.benefits, terms.currency),
     terms,
     termsStale,
+    allowSellerGiftReplacement,
+    canProposeGiftReplacement,
+    replaceableGiftRows: replaceableRows.filter((replaceableRow): replaceableRow is SellerGiftReplacementRow => replaceableRow !== null),
+    pendingGiftReplacement,
+    giftReplacementHistory: historyRows.filter((historyRow): historyRow is SellerGiftReplacementProposal => historyRow !== null),
+    effectiveGiftReplacement,
   };
 }
 
@@ -647,10 +1026,12 @@ export async function loadSellerParticipationInbox(
 export async function loadSellerParticipationLetter(
   sellerPartyId: string,
   requestId: string,
+  signal?: AbortSignal,
 ): Promise<{ source: HostReadSource; letter: SellerParticipationLetter | null; message?: string; denied?: boolean }> {
   try {
     const response = await fetch(`/v1/seller/promotion-participation-requests/${encodeURIComponent(requestId)}`, {
       headers: sellerHeaders(sellerPartyId, currentActor()),
+      signal,
     });
     if (isDeniedStatus(response.status) || response.status === 404) {
       return { source: "error", letter: null, message: "seller.participation.missing", denied: true };
@@ -703,12 +1084,13 @@ export async function respondSellerParticipation(
   sellerPartyId: string,
   requestId: string,
   accept: boolean,
+  signal?: AbortSignal,
 ): Promise<{ ok: true; letter: SellerParticipationLetter | null } | { ok: false; errorCode: string; denied?: boolean }> {
   const action = accept ? "accept" : "decline";
   try {
     const response = await fetch(
       `/v1/seller/promotion-participation-requests/${encodeURIComponent(requestId)}/${action}`,
-      { method: "POST", headers: sellerHeaders(sellerPartyId, currentActor()) },
+      { method: "POST", headers: sellerHeaders(sellerPartyId, currentActor()), signal },
     );
     if (isDeniedStatus(response.status)) {
       return { ok: false, errorCode: "seller.authorization.denied", denied: true };
@@ -716,6 +1098,145 @@ export async function respondSellerParticipation(
     if (!response.ok) {
       const body = (await response.json().catch(() => null)) as { errorCode?: string } | null;
       return { ok: false, errorCode: body?.errorCode ?? `seller.participation.${action}-failed` };
+    }
+    return { ok: true, letter: mapSellerParticipationLetter(await readJson(response)) };
+  } catch {
+    return { ok: false, errorCode: "host-unreachable" };
+  }
+}
+
+async function readSellerErrorCode(response: Response, fallback: string): Promise<string> {
+  const body = (await response.json().catch(() => null)) as { errorCode?: string } | null;
+  return typeof body?.errorCode === "string" && body.errorCode.length > 0 ? body.errorCode : fallback;
+}
+
+/** Server-revalidated comparison quote for one replacement; writes nothing. */
+export async function quoteSellerGiftReplacement(
+  sellerPartyId: string,
+  requestId: string,
+  selection: SellerGiftReplacementSelection,
+  signal?: AbortSignal,
+): Promise<{ ok: true; quote: SellerGiftReplacementQuote } | { ok: false; errorCode: string; denied?: boolean }> {
+  if (!scopeGuid(sellerPartyId) || !scopeGuid(requestId) || !scopeGuid(selection.giftRowId)
+      || (selection.proposedRowKind !== "offer" && selection.proposedRowKind !== "bundle")
+      || !scopeGuid(selection.proposedReferenceOfferId)
+      || (selection.proposedRowKind === "bundle"
+        ? !selection.proposedBundleId || !scopeGuid(selection.proposedBundleId)
+          || !Number.isSafeInteger(selection.proposedBundleRevision) || (selection.proposedBundleRevision ?? 0) < 1
+        : selection.proposedBundleId !== null || selection.proposedBundleRevision !== null))
+    return { ok: false, errorCode: "seller-participation-invalid-selection" };
+  try {
+    const response = await fetch(
+      `/v1/seller/promotion-participation-requests/${encodeURIComponent(requestId)}/gift-replacement/quote`,
+      {
+        method: "POST",
+        headers: sellerHeaders(sellerPartyId, currentActor(), { "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          giftRowId: selection.giftRowId,
+          proposedRowKind: selection.proposedRowKind,
+          proposedReferenceOfferId: selection.proposedReferenceOfferId,
+          proposedBundleId: selection.proposedBundleId,
+          proposedBundleRevision: selection.proposedBundleRevision,
+        }),
+        signal,
+      },
+    );
+    if (isDeniedStatus(response.status)) {
+      return { ok: false, errorCode: "seller.authorization.denied", denied: true };
+    }
+    if (!response.ok) {
+      return { ok: false, errorCode: await readSellerErrorCode(response, "seller.participation.gift-replacement-quote-failed") };
+    }
+    const quote = mapGiftReplacementQuote(await readJson(response));
+    if (!quote || quote.requestId !== requestId.toLowerCase()
+        || quote.sellerPartyId !== sellerPartyId.toLowerCase()
+        || quote.giftRowId !== selection.giftRowId.toLowerCase()
+        || quote.original.giftRowId !== quote.giftRowId || quote.proposed.giftRowId !== quote.giftRowId
+        || quote.original.benefitId !== quote.benefitId || quote.proposed.benefitId !== quote.benefitId
+        || quote.original.quantity !== quote.proposed.quantity
+        || quote.proposed.rowKind !== selection.proposedRowKind
+        || quote.proposed.referenceOfferId !== selection.proposedReferenceOfferId.toLowerCase()
+        || quote.proposed.bundleId !== (selection.proposedBundleId?.toLowerCase() ?? null)
+        || quote.proposed.bundleRevision !== selection.proposedBundleRevision) {
+      return { ok: false, errorCode: "seller-participation-invalid" };
+    }
+    return { ok: true, quote };
+  } catch {
+    return { ok: false, errorCode: "host-unreachable" };
+  }
+}
+
+/** Submits the seller's explicit agreement to the exact displayed quotation terms. */
+export async function submitSellerGiftReplacement(
+  sellerPartyId: string,
+  requestId: string,
+  quote: SellerGiftReplacementQuote,
+  signal?: AbortSignal,
+): Promise<{ ok: true; letter: SellerParticipationLetter | null } | { ok: false; errorCode: string; denied?: boolean }> {
+  if (!scopeGuid(sellerPartyId) || !scopeGuid(requestId)
+      || quote.requestId !== requestId.toLowerCase()
+      || quote.sellerPartyId !== sellerPartyId.toLowerCase()
+      || !guidOrNull(quote.proposed.referenceOfferId)) {
+    return { ok: false, errorCode: "seller-participation-invalid-selection" };
+  }
+  try {
+    const response = await fetch(
+      `/v1/seller/promotion-participation-requests/${encodeURIComponent(requestId)}/gift-replacement`,
+      {
+        method: "POST",
+        headers: sellerHeaders(sellerPartyId, currentActor(), { "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          giftRowId: quote.giftRowId,
+          proposedRowKind: quote.proposed.rowKind,
+          proposedReferenceOfferId: quote.proposed.referenceOfferId,
+          proposedBundleId: quote.proposed.bundleId,
+          proposedBundleRevision: quote.proposed.bundleRevision,
+          originalTermsFingerprint: quote.originalTermsFingerprint,
+          proposedTermsFingerprint: quote.proposedTermsFingerprint,
+          termsFingerprint: quote.termsFingerprint,
+        }),
+        signal,
+      },
+    );
+    if (isDeniedStatus(response.status)) {
+      return { ok: false, errorCode: "seller.authorization.denied", denied: true };
+    }
+    if (!response.ok) {
+      return { ok: false, errorCode: await readSellerErrorCode(response, "seller.participation.gift-replacement-submit-failed") };
+    }
+    return { ok: true, letter: mapSellerParticipationLetter(await readJson(response)) };
+  } catch {
+    return { ok: false, errorCode: "host-unreachable" };
+  }
+}
+
+/** Withdraws the authenticated seller's own pending proposal bound to its exact version. */
+export async function withdrawSellerGiftReplacement(
+  sellerPartyId: string,
+  requestId: string,
+  proposalId: string,
+  proposalVersion: number,
+  signal?: AbortSignal,
+): Promise<{ ok: true; letter: SellerParticipationLetter | null } | { ok: false; errorCode: string; denied?: boolean }> {
+  if (!scopeGuid(sellerPartyId) || !scopeGuid(requestId) || !scopeGuid(proposalId)
+      || !Number.isSafeInteger(proposalVersion) || proposalVersion < 1) {
+    return { ok: false, errorCode: "seller-participation-invalid-selection" };
+  }
+  try {
+    const response = await fetch(
+      `/v1/seller/promotion-participation-requests/${encodeURIComponent(requestId)}/gift-replacement/${encodeURIComponent(proposalId)}/withdraw`,
+      {
+        method: "POST",
+        headers: sellerHeaders(sellerPartyId, currentActor(), { "Content-Type": "application/json" }),
+        body: JSON.stringify({ proposalVersion }),
+        signal,
+      },
+    );
+    if (isDeniedStatus(response.status)) {
+      return { ok: false, errorCode: "seller.authorization.denied", denied: true };
+    }
+    if (!response.ok) {
+      return { ok: false, errorCode: await readSellerErrorCode(response, "seller.participation.gift-replacement-withdraw-failed") };
     }
     return { ok: true, letter: mapSellerParticipationLetter(await readJson(response)) };
   } catch {

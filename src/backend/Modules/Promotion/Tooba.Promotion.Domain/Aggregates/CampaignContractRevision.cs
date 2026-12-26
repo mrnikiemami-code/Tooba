@@ -30,6 +30,8 @@ public sealed class CampaignContractRevision
     public string? Description { get; private set; }
     /// <summary>Whether this campaign may combine with other campaigns.</summary>
     public bool CombinableWithCampaigns { get; private set; }
+    /// <summary>Whether eligible suppliers may propose an alternative gift in their participation letter.</summary>
+    public bool AllowSellerGiftReplacement { get; private set; }
     /// <summary>Seller owner when the campaign is seller-owned; null for platform/standalone.</summary>
     public Guid? SellerPartyId { get; private set; }
     /// <summary>Explicit market scope.</summary>
@@ -110,7 +112,7 @@ public sealed class CampaignContractRevision
 
     /// <summary>Rewrites presentation profile fields while the revision is still draft.</summary>
     public void UpdateProfile(string? localizedNamesJson, string? description, bool combinableWithCampaigns,
-        DateTimeOffset now)
+        DateTimeOffset now, bool allowSellerGiftReplacement = false)
     {
         var trimmedDescription = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         if (Lifecycle != CampaignContractLifecycles.Draft
@@ -120,6 +122,7 @@ public sealed class CampaignContractRevision
         LocalizedNamesJson = localizedNamesJson;
         Description = trimmedDescription;
         CombinableWithCampaigns = combinableWithCampaigns;
+        AllowSellerGiftReplacement = allowSellerGiftReplacement;
         UpdatedAt = now;
     }
 

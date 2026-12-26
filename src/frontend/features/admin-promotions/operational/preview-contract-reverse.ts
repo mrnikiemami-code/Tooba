@@ -48,6 +48,7 @@ export type ReverseContractResult = {
   rewards: PreviewReward[];
   limits: PreviewLimits;
   combinableWithCampaigns: boolean;
+  allowSellerGiftReplacement: boolean;
   fundingPlanV2?: PreviewFundingPlanV2;
   benefitFundingV2: Record<string, PreviewFundingPlanV2>;
   limitsV2: PreviewLimitsV2;
@@ -731,6 +732,7 @@ export function fromServerContractSnapshot(
     rewards,
     limits,
     combinableWithCampaigns: snapshot.combinableWithCampaigns,
+    allowSellerGiftReplacement: snapshot.allowSellerGiftReplacement === true,
     ...(fundingPlanV2 ? { fundingPlanV2 } : {}),
     benefitFundingV2,
     limitsV2,

@@ -126,6 +126,7 @@ export function assembleOperationalCampaign(input: AssembleCampaignInput): Assem
     exclusiveGroup: null,
     limits: reversed.limits,
     combinableWithCampaigns: reversed.combinableWithCampaigns,
+    allowSellerGiftReplacement: reversed.allowSellerGiftReplacement,
     ...(reversed.fundingPlanV2 ? { fundingPlanV2: reversed.fundingPlanV2 } : {}),
     giftCommitments: contract.giftCommitments ?? [],
     benefitFundingV2: reversed.benefitFundingV2,

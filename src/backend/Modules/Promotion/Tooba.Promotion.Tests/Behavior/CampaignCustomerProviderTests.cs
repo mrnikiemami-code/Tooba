@@ -106,6 +106,11 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
             inner.GetParticipationTermsAsync(campaignId, revisionNumber, token);
         public Task<CampaignParticipationTerms?> GetCurrentParticipationTermsAsync(Guid campaignId, long revisionNumber, CancellationToken token) =>
             inner.GetCurrentParticipationTermsAsync(campaignId, revisionNumber, token);
+        public Task<CampaignGiftReplacementQuote> QuoteGiftReplacementAsync(Guid campaignId, long revisionNumber,
+            Guid sellerPartyId, Guid giftRowId, string proposedRowKind, Guid proposedReferenceOfferId,
+            Guid? proposedBundleId, long? proposedBundleRevision, CancellationToken token) =>
+            inner.QuoteGiftReplacementAsync(campaignId, revisionNumber, sellerPartyId, giftRowId,
+                proposedRowKind, proposedReferenceOfferId, proposedBundleId, proposedBundleRevision, token);
     }
 
     [CampaignCustomerProviderFact]

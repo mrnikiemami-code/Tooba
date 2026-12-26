@@ -43,6 +43,10 @@ internal static class CommercialCampaignEndpoints
             .WithMetadata(new CampaignCustomerRouteAuthority(owner));
         group.MapPost(item + "/participation/exclude", Exclude)
             .WithMetadata(new CampaignCustomerRouteAuthority(owner));
+        group.MapPost(item + "/participation/gift-replacement/approve", ApproveGiftReplacement)
+            .WithMetadata(new CampaignCustomerRouteAuthority(owner));
+        group.MapPost(item + "/participation/gift-replacement/reject", RejectGiftReplacement)
+            .WithMetadata(new CampaignCustomerRouteAuthority(owner));
     }
 
     private static async Task<AuthorizedCampaignOwner> RequireCollectionAsync(HttpContext context,
@@ -137,6 +141,24 @@ internal static class CommercialCampaignEndpoints
             body.SellerPartyId), token));
     }
 
+    private static async Task<IResult> ApproveGiftReplacement(Guid campaignId,
+        GiftReplacementDecisionBody body, CampaignCustomerAccess access, ISender sender, ApiResponseFactory api,
+        HttpContext context, CancellationToken token)
+    {
+        var authorized = await access.RequireAsync(context, campaignId, true, token);
+        return api.From(await sender.Send(new ApproveCampaignGiftReplacementCommand(authorized.Scope,
+            body.RequestId, body.ProposalId, body.ProposalVersion, body.TermsFingerprint ?? ""), token));
+    }
+
+    private static async Task<IResult> RejectGiftReplacement(Guid campaignId,
+        GiftReplacementDecisionBody body, CampaignCustomerAccess access, ISender sender, ApiResponseFactory api,
+        HttpContext context, CancellationToken token)
+    {
+        var authorized = await access.RequireAsync(context, campaignId, true, token);
+        return api.From(await sender.Send(new RejectCampaignGiftReplacementCommand(authorized.Scope,
+            body.RequestId, body.ProposalId, body.ProposalVersion, body.TermsFingerprint ?? ""), token));
+    }
+
     private static async Task<IResult> ReadRules(Guid campaignId, int? page, int? pageSize,
         CampaignCustomerAccess access, ISender sender, ApiResponseFactory api, HttpContext context,
         CancellationToken token)
@@ -163,6 +185,9 @@ public sealed record ConfirmCommercialCampaignBody(long ExpectedRevision, DateTi
     ItemScopeSpecBody? Scope, string? Currency, string? Locale);
 
 public sealed record ExcludeCampaignParticipantBody(long CampaignRevision, Guid SellerPartyId);
+
+public sealed record GiftReplacementDecisionBody(Guid RequestId, Guid ProposalId, int ProposalVersion,
+    string? TermsFingerprint);
 
 public sealed record AppendPromotionCampaignRuleBody(string? Name, long ExpectedRevision);
 

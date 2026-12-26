@@ -59,4 +59,7 @@
   <data name="promotion.participation.response_rejected" xml:space="preserve"><value>پاسخ به این درخواست دیگر مجاز نیست.</value></data>
   <data name="promotion.participation.terms_unavailable" xml:space="preserve"><value>شرایط کامل کمپین برای تأیید مشارکت در دسترس نیست.</value></data>
   <data name="promotion.contract.transition_rejected" xml:space="preserve"><value>قرارداد کمپین نمی‌تواند به وضعیت درخواستی منتقل شود.</value></data>
+  <data name="promotion.participation.gift_replacement_not_allowed" xml:space="preserve"><value>جایگزینی هدیه برای این کمپین یا این ردیف هدیه مجاز نیست.</value></data>
+  <data name="promotion.participation.gift_replacement_proposal_missing" xml:space="preserve"><value>پیشنهاد هدیه جایگزین یافت نشد.</value></data>
+  <data name="promotion.participation.gift_replacement_rejected" xml:space="preserve"><value>پیشنهاد هدیه جایگزین قدیمی، متعارض یا مبتنی بر شرایط تغییرکرده است. شرایط فعلی را بازبینی و دوباره تلاش کنید.</value></data>
 </root>

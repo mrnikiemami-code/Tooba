@@ -45,6 +45,9 @@ public sealed class PromotionErrorCatalogContributor : IErrorCatalogContributor
         D(PromotionErrorCodes.ParticipationResponseRejected, ErrorClassification.Business, 400, "Bad Request"),
         D(PromotionErrorCodes.ParticipationTermsUnavailable, ErrorClassification.Business, 400, "Bad Request"),
         D(PromotionErrorCodes.ContractTransitionRejected, ErrorClassification.Business, 400, "Bad Request"),
+        D(PromotionErrorCodes.GiftReplacementNotAllowed, ErrorClassification.Business, 400, "Bad Request"),
+        D(PromotionErrorCodes.GiftReplacementProposalMissing, ErrorClassification.NotFound, 404, "Not Found"),
+        D(PromotionErrorCodes.GiftReplacementRejected, ErrorClassification.Conflict, 409, "Conflict"),
     ];
 
     private static ErrorDescriptor D(string c, ErrorClassification k, int s, string f) =>

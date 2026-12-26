@@ -51,6 +51,34 @@ function snapshot(overrides: Record<string, unknown> = {}) {
   };
 }
 
+test("F04: campaign gift-replacement permission defaults off and round-trips through profile and snapshot", async () => {
+  const calls: { path: string; init: RequestInit }[] = [];
+  const api = createCampaignContractApi({ kind: "platform" }, async (path, init) => {
+    calls.push({ path, init });
+    return json(snapshot({ campaignRevision: 3, allowSellerGiftReplacement: true }));
+  });
+  const legacy = await createCampaignContractApi({ kind: "platform" }, async () => json(snapshot())).read(campaignId);
+  assert.equal(legacy.allowSellerGiftReplacement, false);
+  await assert.rejects(createCampaignContractApi({ kind: "platform" }, async () =>
+    json(snapshot({ allowSellerGiftReplacement: "yes" }))).read(campaignId),
+    (e: unknown) => e instanceof CampaignCustomerApiError && e.status === 0);
+
+  const saved = await api.save(campaignId, {
+    expectedRevision: 2, name: "Campaign", effectiveFrom: "2026-12-22T10:00:00Z", effectiveTo: null,
+    market: null, document: document(),
+    profile: { names: null, description: null, combinableWithCampaigns: false, allowSellerGiftReplacement: true },
+  });
+  assert.equal(saved.allowSellerGiftReplacement, true);
+  assert.deepEqual(JSON.parse(String(calls[0].init.body)).profile, {
+    names: null, description: null, combinableWithCampaigns: false, allowSellerGiftReplacement: true,
+  });
+  await assert.rejects(api.save(campaignId, {
+    expectedRevision: 2, name: "Campaign", effectiveFrom: "2026-12-22T10:00:00Z", effectiveTo: null,
+    market: null, document: document(),
+    profile: { names: null, description: null, combinableWithCampaigns: false, allowSellerGiftReplacement: "yes" as never },
+  }), (e: unknown) => e instanceof CampaignCustomerApiError && e.status === 0);
+});
+
 test("contract paths bind each owner scope and roundtrip explicit document shapes", async () => {
   const calls: { path: string; init: RequestInit }[] = [];
   const api = createCampaignContractApi({ kind: "admin-seller", sellerPartyId: seller }, async (path, init) => {
