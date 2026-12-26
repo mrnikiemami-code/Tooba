@@ -89,6 +89,13 @@ public sealed class CampaignCustomerTargetTree
             throw new ContractOperationException(PromotionErrorCodes.Missing);
     }
 
+    /// <summary>A temporary, revision-bound draft edit may stage a new ID, never an existing node of another kind or side.</summary>
+    public void RequireEditableDirectCriterion(string side, Guid criterionId)
+    {
+        if (criterionId == Guid.Empty || side is not ("include" or "exclude")) Invalid();
+        if (Read().Nodes.Any(n => n.Id == criterionId)) RequireDirectCriterion(side, criterionId);
+    }
+
     /// <summary>Membership criterion must be a membership_level or customer_group leaf on the requested side.</summary>
     public void RequireMembershipCriterion(string kind, string side, Guid criterionId)
     {

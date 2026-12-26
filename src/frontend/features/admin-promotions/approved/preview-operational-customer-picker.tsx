@@ -133,7 +133,7 @@ export function OperationalCustomerPicker(props: PickerProps) {
       reference={reference}
       side={props.side}
       criterionId={props.criterionId}
-      openable={persistedCriterion(props.ruleId)}
+      allowDraftCriterion={!persistedCriterion(props.ruleId)}
       onChange={props.onChange}
       label={props.label}
       copy={copy}
@@ -149,7 +149,7 @@ type SessionProps = {
   reference: OperationalCustomerSelectionReference;
   side: CustomerSelectionSide;
   criterionId: string;
-  openable: boolean;
+  allowDraftCriterion: boolean;
   onChange: (value: OperationalCustomerSelectionReference) => void;
   label: string;
   copy: PickerCopy;
@@ -164,7 +164,7 @@ type PreviewReceipt = {
 };
 
 function OperationalCustomerPickerSession({
-  context, reference, side, criterionId, openable, onChange, label, copy, presentation,
+  context, reference, side, criterionId, allowDraftCriterion, onChange, label, copy, presentation,
 }: SessionProps) {
   const { culture, direction, resourceLocale, calendar } = presentation;
   const [open, setOpen] = useState(false);
@@ -180,14 +180,14 @@ function OperationalCustomerPickerSession({
 
   const binding = useMemo(() => {
     const api = createCampaignCustomerSelectionApi(
-      { campaignId: context.campaignId, owner: context.owner, side, criterionId },
+      { campaignId: context.campaignId, owner: context.owner, side, criterionId, allowDraftCriterion },
       context.request,
     );
     return createCampaignCustomerSelectionAdapter(api, () => {
       const current = referenceRef.current;
       return { campaignRevision: current.campaignRevision, setRevision: current.setRevision };
     });
-  }, [context, side, criterionId]);
+  }, [context, side, criterionId, allowDraftCriterion]);
 
   useEffect(() => {
     disposedRef.current = false;
@@ -288,7 +288,6 @@ function OperationalCustomerPickerSession({
     };
     const applyStagedDelta = (add: readonly string[], remove: readonly string[], selectedCount: number) => {
       const existing = workingStagedRef.current;
-      if (existing?.matching) fail("customer.matching-reselect-required");
       const clear = existing?.clear ?? false;
       const addSet = new Set(existing?.add ?? []);
       const removeSet = new Set(clear ? [] : existing?.remove ?? []);
@@ -310,6 +309,7 @@ function OperationalCustomerPickerSession({
     };
     const previewMatchingReceipt = async (id: string, revision: number, filter: AppGridSelectionFilterSnapshot) => {
       requireActive(id, revision);
+      if (workingStagedRef.current?.matching) fail("customer.matching-reselect-required");
       const filterSnapshot = normalizeCustomerSelectionFilterSnapshot(filter);
       if (!filterSnapshot) fail();
       const result = await binding.previewMatchingReceipt(id, revision, filterSnapshot!);
@@ -366,7 +366,7 @@ function OperationalCustomerPickerSession({
           } else if (current.selectedCount !== referenceRef.current.memberCount) {
             fail();
           }
-          return current;
+          return { ...current, matchingSnapshotLocked: Boolean(workingStagedRef.current?.matching) };
         } catch (error) {
           const active = activeRef.current;
           if (active && active.selectionId === current.selectionId && active.revision >= current.revision) {
@@ -381,6 +381,7 @@ function OperationalCustomerPickerSession({
       probe: (id, ids) => binding.adapter.probe(id, ids),
       applyDelta: async (id, revision, add, remove) => {
         const prior = requireActive(id, revision);
+        if (workingStagedRef.current?.matching) fail("customer.matching-reselect-required");
         const next = await adopt(prior, binding.adapter.applyDelta(id, revision, add, remove));
         applyStagedDelta(add, remove, next.selectedCount);
         return next;
@@ -388,6 +389,7 @@ function OperationalCustomerPickerSession({
       previewMatching: async (id, revision, filter) => (await previewMatchingReceipt(id, revision, filter)).matchingCount,
       selectAllMatching: async (id, revision, filter, idempotencyKey) => {
         const prior = requireActive(id, revision);
+        if (workingStagedRef.current?.matching) fail("customer.matching-reselect-required");
         const filterSnapshot = normalizeCustomerSelectionFilterSnapshot(filter);
         if (!filterSnapshot) fail();
         const receipt = previewReceiptRef.current;
@@ -485,37 +487,34 @@ function OperationalCustomerPickerSession({
           {customerTargetText(copy.selectionCount, format.format(effectiveCount))}
         </p>
         {status ? <p className="mt-0.5 text-xs text-muted">{status}</p> : null}
-        {!openable ? <p className="mt-0.5 text-xs text-warning" role="note">{copy.selectionNewCriterionSaveFirst}</p> : null}
       </div>
-      <Button type="button" tone="secondary" disabled={!openable} onClick={() => setOpen(true)} data-testid="promotion-customer-open-picker">
+      <Button type="button" tone="secondary" onClick={() => setOpen(true)} data-testid="promotion-customer-open-picker">
         {copy.manageCustomers}
       </Button>
-      {openable ? (
-        <AppGridSelectionDialog<CampaignCustomerRow>
-          open={open}
-          onClose={() => setOpen(false)}
-          onConfirm={() => undefined}
-          title={label}
-          description={copy.useQuickAndAdvancedSearch}
-          columns={columns}
-          queryAdapter={queryAdapter}
-          locale={resourceLocale}
-          direction={direction}
-          culture={culture}
-          gridId="grid.promotion.customer-target"
-          testId="promotion-customer-picker"
-          allLabel={copy.allCustomers}
-          selectedLabel={copy.selectedCustomers}
-          confirmLabel={copy.confirmSelection}
-          cancelLabel={copy.cancel}
-          emptyLabel={copy.noCustomersSelectedYet}
-          clearLabel={copy.clearAllSelections}
-          rowNoun={{ fa: copy.customerRowNoun, en: copy.customerRowNoun }}
-          pickerOptions={{ pageSize: 20, single: false, searchDebounceMs: 250 }}
-          serverSelection={serverSelection}
-          onConfirmServerSelection={confirmServerSelection}
-        />
-      ) : null}
+      <AppGridSelectionDialog<CampaignCustomerRow>
+        open={open}
+        onClose={() => setOpen(false)}
+        onConfirm={() => undefined}
+        title={label}
+        description={copy.useQuickAndAdvancedSearch}
+        columns={columns}
+        queryAdapter={queryAdapter}
+        locale={resourceLocale}
+        direction={direction}
+        culture={culture}
+        gridId="grid.promotion.customer-target"
+        testId="promotion-customer-picker"
+        allLabel={copy.allCustomers}
+        selectedLabel={copy.selectedCustomers}
+        confirmLabel={copy.confirmSelection}
+        cancelLabel={copy.cancel}
+        emptyLabel={copy.noCustomersSelectedYet}
+        clearLabel={copy.clearAllSelections}
+        rowNoun={{ fa: copy.customerRowNoun, en: copy.customerRowNoun }}
+        pickerOptions={{ pageSize: 20, single: false, searchDebounceMs: 250 }}
+        serverSelection={serverSelection}
+        onConfirmServerSelection={confirmServerSelection}
+      />
     </div>
   );
 }

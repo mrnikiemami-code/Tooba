@@ -14,6 +14,8 @@ export type AppGridServerSelectionSnapshot = {
   selectedCount: number;
   state: "editing" | "confirmed" | "cancelled" | "expired";
   expiresAt?: string;
+  /** A restored staged matching predicate must be cleared before further edits. */
+  matchingSnapshotLocked?: boolean;
 };
 
 export type AppGridServerSelectionCommit = {
