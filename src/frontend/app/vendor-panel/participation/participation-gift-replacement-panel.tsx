@@ -195,9 +195,9 @@ export function ParticipationGiftReplacementPanel({ sellerPartyId, requestId, le
   const currency = letter.terms?.currency ?? quote?.original.currency ?? "";
   const pending = letter.pendingGiftReplacement;
   const giftTitle = useReplacementTitles(referenceRequest, JSON.stringify([requestId, currentActor()]),
-    locale.culture, m.termsUnavailable, letter.replaceableGiftRows,
+    locale.culture, m.sourceError, letter.replaceableGiftRows,
     pending ? [pending, ...letter.giftReplacementHistory] : letter.giftReplacementHistory,
-    [quote, letter.effectiveGiftReplacement], sellerPartyId);
+    [quote, letter.effectiveGiftReplacement], m.termsScopeBundle, sellerPartyId);
   const showPanel = letter.allowSellerGiftReplacement || letter.canProposeGiftReplacement || pending !== null
     || letter.giftReplacementHistory.length > 0 || letter.effectiveGiftReplacement !== null;
 
@@ -294,13 +294,13 @@ export function ParticipationGiftReplacementPanel({ sellerPartyId, requestId, le
     const row = rows[0];
     if (!row) return;
     if (proposedKind === "offer") {
-      setPicked({ kind: "offer", label: row.label || m.termsUnavailable, offerId: row.id });
+      setPicked({ kind: "offer", label: [row.offer?.productTitle, row.offer?.variantLabel].filter(Boolean).join(" · ") || m.sourceError, offerId: row.id });
     } else {
       const bundle = row.bundle;
       const components = bundle?.components ?? [];
       const referenceOfferId = components[0]?.offerId;
       if (!bundle || !referenceOfferId || typeof bundle.bundleRevision !== "number") return;
-      setPicked({ kind: "bundle", label: row.label || m.termsUnavailable, bundleId: row.id, bundleRevision: bundle.bundleRevision, referenceOfferId });
+      setPicked({ kind: "bundle", label: (row.label && row.label !== row.id ? row.label : m.sourceError) + " · " + m.termsScopeBundle + " " + qty(bundle.bundleRevision, locale.culture), bundleId: row.id, bundleRevision: bundle.bundleRevision, referenceOfferId });
     }
     setQuote(null);
     setAgreed(false);
@@ -495,9 +495,10 @@ export function ParticipationGiftReplacementPanel({ sellerPartyId, requestId, le
                     {giftSides(item).map(giftTitle).join(" → ")}
                     {" · "}{minor(item.proposedTotalMinor, item.currency, locale.culture, item.currencyDecimalPlaces)}
                   </p>
-                  {item.proposed ? (
-                    <div className="mt-2">
-                      <SideDetails giftTitle={giftTitle} side={item.proposed} title={m.giftReplacementProposed} culture={locale.culture} m={m} testId="seller-gift-replacement-history-proposed" />
+                  {item.original || item.proposed ? (
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      {item.original ? <SideDetails giftTitle={giftTitle} side={item.original} title={m.giftReplacementOriginal} culture={locale.culture} m={m} testId="seller-gift-replacement-history-original" /> : null}
+                      {item.proposed ? <SideDetails giftTitle={giftTitle} side={item.proposed} title={m.giftReplacementProposed} culture={locale.culture} m={m} testId="seller-gift-replacement-history-proposed" /> : null}
                     </div>
                   ) : null}
                 </li>

@@ -63,15 +63,15 @@ public sealed class GetAllowedMarketReferencesHandler(ICurrentStoreCommerceConte
     }
 }
 
-public sealed record GetOfferReferencesQuery(Guid[] Ids, string Locale) : IRequest<Result<GridPageResponse<SellerOfferListItem>>>;
+public sealed record GetOfferReferencesQuery(Guid[] Ids, string Locale, Guid? SellerPartyId = null) : IRequest<Result<GridPageResponse<SellerOfferListItem>>>;
 public sealed class GetOfferReferencesHandler(IOfferListQueryPort reader, OfferReadModelComposer composer)
     : IRequestHandler<GetOfferReferencesQuery, Result<GridPageResponse<SellerOfferListItem>>>
 {
     public async Task<Result<GridPageResponse<SellerOfferListItem>>> Handle(GetOfferReferencesQuery request, CancellationToken token)
     {
-        if (request.Ids.Length is < 1 or > 20 || request.Ids.Any(id => id == Guid.Empty))
+        if (request.Ids.Length is < 1 or > 20 || request.Ids.Any(id => id == Guid.Empty) || request.SellerPartyId == Guid.Empty)
             return Result.Failure<GridPageResponse<SellerOfferListItem>>(new SemanticError(OfferErrorCodes.ReferenceRequestInvalid));
-        var page = await reader.QueryAsync(new OfferListCriteria(null, null, null, 1, 20, null, false, request.Ids), token);
+        var page = await reader.QueryAsync(new OfferListCriteria(request.SellerPartyId, null, null, 1, 20, null, false, request.Ids), token);
         return Result.Success(new GridPageResponse<SellerOfferListItem>(
             await composer.ListAsync(page.Items, token, request.Locale), page.Page, page.PageSize, page.TotalCount));
     }

@@ -126,7 +126,7 @@ export function OperationalParticipationRoster({ campaignId, revision, request, 
     if (canMutate && pageReady && !busy && row.canExclude) { setFailure(false); setSelected(row); }
   }, [canMutate, pageReady, busy]);
   const askReview = useCallback((row: Row) => {
-    if (canMutate && pageReady && !busy && (row.pendingGiftReplacement || row.giftReplacementHistory.length || row.effectiveGiftReplacement)) { setDecisionFailure(false); setReview(row); }
+    if (pageReady && !busy && (row.pendingGiftReplacement || row.giftReplacementHistory.length || row.effectiveGiftReplacement)) { setDecisionFailure(false); setReview(row); }
   }, [canMutate, pageReady, busy]);
   const confirm = async () => {
     if (!selected || !selected.canExclude || !canMutate || !pageReady || mutation.current) return;
@@ -211,7 +211,7 @@ export function OperationalParticipationRoster({ campaignId, revision, request, 
     { id: "action", header: messages.participationColAction, accessor: () => "",
       cell: row => <div className="flex flex-wrap items-center gap-1.5">
         {row.pendingGiftReplacement || row.giftReplacementHistory.length || row.effectiveGiftReplacement ? <Button type="button" tone="primary" className="min-h-8 px-2 text-xs"
-          disabled={busy || !canMutate || !pageReady} onClick={() => askReview(row)}
+          disabled={busy || !pageReady} onClick={() => askReview(row)}
           data-testid="participation-gift-review">{messages.participationGiftReview}</Button> : null}
         {row.canExclude ? <Button type="button" tone="danger" className="min-h-8 px-2 text-xs"
           disabled={busy || !canMutate || !pageReady} onClick={() => askExclude(row)}
@@ -223,8 +223,8 @@ export function OperationalParticipationRoster({ campaignId, revision, request, 
   const pending = review?.pendingGiftReplacement ?? null;
   const history = review?.giftReplacementHistory.filter(item => item.proposalId !== pending?.proposalId) ?? [];
   const giftTitle = useReplacementTitles(request, JSON.stringify([campaignId, revision, review?.sellerPartyId]),
-    culture, messages.participationNameUnavailable, [], pending ? [pending, ...history] : history,
-    [review?.effectiveGiftReplacement]);
+    culture, messages.giftChoiceUnavailable, [], pending ? [pending, ...history] : history,
+    [review?.effectiveGiftReplacement], messages.participationGiftVersion);
 
   return <>
     <AppGridSelectionDialog<Row> open onClose={() => { if (!busy) onClose(); }} onConfirm={() => undefined}
@@ -243,15 +243,15 @@ export function OperationalParticipationRoster({ campaignId, revision, request, 
         <Button type="button" tone="danger" disabled={busy || !canMutate || !pageReady}
           onClick={() => void confirm()}>{messages.participationExclude}</Button>
       </>} />
-    <MessageBox open={review !== null && canMutate} title={messages.participationGiftReviewTitle}
+    <MessageBox open={review !== null} title={messages.participationGiftReviewTitle}
       text={review && pending ? (review.displayName ?? messages.participationNameUnavailable) + " — " + messages.participationGiftApproveConfirm : ""}
       onClose={() => { if (!busy) setReview(null); }} testId="participation-gift-review-dialog"
       actions={<>
         <Button type="button" tone="secondary" disabled={busy} onClick={() => setReview(null)}>{messages.participationClose}</Button>
-        {pending ? <>
+        {pending && canMutate ? <>
           <Button type="button" tone="danger" disabled={busy || !canMutate || !pageReady}
             onClick={() => void decide(false)} data-testid="participation-gift-reject">{messages.participationGiftReject}</Button>
-          <Button type="button" tone="primary" disabled={busy || !canMutate || !pageReady}
+          <Button type="button" tone="primary" disabled={busy || !canMutate || !pageReady || !pending.original || !pending.proposed}
             onClick={() => void decide(true)} data-testid="participation-gift-approve">{messages.participationGiftApprove}</Button>
         </> : null}
       </>}>
@@ -260,9 +260,13 @@ export function OperationalParticipationRoster({ campaignId, revision, request, 
           {messages.participationGiftVersion} {fmt.format(item.proposalVersion)} · <bdi>{giftSides(item).map(giftTitle).join(" → ")}</bdi>
         </div>
       ))}
-      {review?.effectiveGiftReplacement?.proposed ? (
-        <GiftSideView giftTitle={giftTitle} side={review.effectiveGiftReplacement.proposed}
-          title={messages.participationGiftApproved} messages={messages} locale={registry.locale} testId="participation-gift-effective" />
+      {review?.effectiveGiftReplacement ? (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {review.effectiveGiftReplacement.original ? <GiftSideView giftTitle={giftTitle} side={review.effectiveGiftReplacement.original}
+            title={messages.participationGiftOriginal} messages={messages} locale={registry.locale} testId="participation-gift-effective-original" /> : null}
+          {review.effectiveGiftReplacement.proposed ? <GiftSideView giftTitle={giftTitle} side={review.effectiveGiftReplacement.proposed}
+            title={messages.participationGiftEffective} messages={messages} locale={registry.locale} testId="participation-gift-effective" /> : null}
+        </div>
       ) : null}
       {pending ? <div className="space-y-2">
         <p className="text-xs text-muted">
@@ -270,7 +274,8 @@ export function OperationalParticipationRoster({ campaignId, revision, request, 
           {" · "}{messages.participationGiftDeadline}:{" "}
           <span className="tabular-nums">{formatSellerParticipationDate(pending.responseDeadline, registry.locale, true)}</span>
         </p>
-        <p className="text-xs text-muted">{messages.participationGiftRejectConfirm}</p>
+        {canMutate ? <p className="text-xs text-muted">{messages.participationGiftRejectConfirm}</p> : null}
+        {!pending.original || !pending.proposed ? <p className="text-xs text-muted">{giftSides(pending).map(giftTitle).join(" · ")}</p> : null}
         <div className="grid gap-2 sm:grid-cols-2">
           {pending.original ? <GiftSideView giftTitle={giftTitle} side={pending.original} title={messages.participationGiftOriginal} messages={messages} locale={registry.locale} testId="participation-gift-original" /> : null}
           {pending.proposed ? <GiftSideView giftTitle={giftTitle} side={pending.proposed} title={messages.participationGiftProposed} messages={messages} locale={registry.locale} testId="participation-gift-proposed" /> : null}

@@ -23,6 +23,7 @@ using Tooba.Offer.Application.Offers.Queries.GetOfferHistory;
 using Tooba.Offer.Application.Offers.Queries.GetOfferShippingMethods;
 using Tooba.Offer.Application.Offers.Queries.ListSellerOffers;
 using Tooba.Offer.Application.Offers.Queries.QueryOffers;
+using Tooba.Offer.Application.Offers.Queries.References;
 using Tooba.BuildingBlocks.Grid;
 using Tooba.BuildingBlocks.Results;
 using Tooba.Offer.Contracts.Dtos;
@@ -43,6 +44,7 @@ public static class OfferSellerEndpoints
         ArgumentNullException.ThrowIfNull(group);
         group.MapGet("/offers", ListOffersAsync);
         group.MapPost("/offers/query", QueryOffersAsync);
+        group.MapGet("/offers/references", ReferencesAsync);
         group.MapGet("/offers/allowed-channels", AllowedChannelsAsync);
         group.MapGet("/offers/currencies", CurrenciesAsync);
         group.MapGet("/offers/return-policy", ReturnPolicyAsync);
@@ -86,6 +88,15 @@ public static class OfferSellerEndpoints
         var (_, sellerId) = await authorizer.RequireAuthorizedAsync(context, token);
         var result = await sender.Send(new QuerySellerOffersQuery(sellerId, body, localeResolver.ResolveRequestLocale(context).Name), token);
         return api.From(result);
+    }
+
+    private static async Task<IResult> ReferencesAsync(Guid[] includeId, ISender sender,
+        IOfferSellerAuthorizer authorizer, IRequestLocaleResolver localeResolver,
+        ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        var (_, sellerId) = await authorizer.RequireAuthorizedAsync(context, token);
+        return api.From(await sender.Send(new GetOfferReferencesQuery(includeId,
+            localeResolver.ResolveRequestLocale(context).Name, sellerId), token));
     }
 
     private static async Task<IResult> AllowedChannelsAsync(
