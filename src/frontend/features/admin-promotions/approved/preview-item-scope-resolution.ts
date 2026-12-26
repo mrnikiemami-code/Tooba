@@ -262,20 +262,23 @@ export function useSellerDisplayNames(sellerIds: readonly string[], culture?: st
   const request = runtime.kind === "operational" ? runtime.request : null;
   const lane = operationalLane(runtime);
   const sellerId = runtime.kind === "operational" ? runtime.sellerId ?? undefined : undefined;
-  const idsKey = [...new Set(sellerIds.filter(isItemScopeGuid).map(id => id.toLowerCase()))].slice(0, 20).join(",");
+  const idsKey = [...new Set(sellerIds.filter(isItemScopeGuid).map(id => id.toLowerCase()))].join(",");
   const key = JSON.stringify([idsKey, culture ?? "", lane, sellerId]);
   const [snapshot, setSnapshot] = useState<{ request: NonNullable<typeof request>; key: string; value: Record<string, string> } | null>(null);
   useEffect(() => {
     if (!request || !idsKey) { setSnapshot(null); return; }
     if (lane === "seller" && !sellerId) { setSnapshot(null); return; }
     let alive = true;
-    const load = lane === "seller"
-      ? loadSellerReferencePage("seller", "", 1, idsKey.split(","), "gift", request, { sellerId })
-      : loadPromotionReferencePage("seller", "", 1, idsKey.split(","), "gift", request);
-    void load.then(page => {
+    const batches = partnerResolveBatches(idsKey.split(","));
+    const load = Promise.all(batches.map(ids => lane === "seller"
+      ? loadSellerReferencePage("seller", "", 1, ids, "gift", request, { sellerId })
+      : loadPromotionReferencePage("seller", "", 1, ids, "gift", request)));
+    void load.then(pages => {
       if (!alive) return;
       const value: Record<string, string> = {};
-      for (const row of page.rows) value[row.id.toLowerCase()] = row.label;
+      for (const page of pages) {
+        for (const row of page.rows) value[row.id.toLowerCase()] = row.label;
+      }
       setSnapshot({ request, key, value });
     }).catch(() => { if (alive) setSnapshot(null); });
     return () => { alive = false; };
