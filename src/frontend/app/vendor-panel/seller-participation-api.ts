@@ -17,6 +17,7 @@ import {
 } from "./seller-api.ts";
 
 import { matchingBundleTerms, readBundleRevisionKeys, readSellerSetPriceTargets, type SellerParticipationBundleKey } from "./seller-participation-bundle-terms.ts";
+import { hasRawText, validBenefitCaps, validContractDocument } from "./seller-participation-contract-rules.ts";
 
 import type {
   SellerParticipationGiftRow,
@@ -258,17 +259,18 @@ function mapTier(item: Record<string, unknown>): SellerParticipationTier {
 }
 
 function mapBenefitCap(item: Record<string, unknown>): SellerParticipationBenefitCap {
-  const unit = asString(readProp(item, "unit", "Unit"));
+  const rawUnit = readProp(item, "unit", "Unit");
+  const unit = asString(rawUnit);
   const rawAmount = readProp(item, "capAmount", "CapAmount");
   const rawQuantity = readProp(item, "quantityAmount", "QuantityAmount");
   const rawPrecision = readProp(item, "quantityPrecision", "QuantityPrecision");
   const quantityPrecision = precisionOf(rawPrecision);
   const quantityAmountExact = quantityPrecision === null ? null : quantityEcho(item, "quantityAmount", quantityPrecision);
-  const complete = unit === "quantity"
+  const complete = typeof rawUnit === "string" && (unit === "quantity"
     ? rawAmount == null && quantityPrecision !== null && (rawQuantity == null
         ? readProp(item, "quantityAmountExact", "QuantityAmountExact") == null : quantityAmountExact !== null)
     : ["money", "count", "points"].includes(unit) && rawQuantity == null && rawPrecision == null
-      && (rawAmount == null || (typeof rawAmount === "number" && Number.isSafeInteger(rawAmount) && rawAmount >= 0));
+      && (rawAmount == null || (typeof rawAmount === "number" && Number.isSafeInteger(rawAmount) && rawAmount >= 0)));
   return {
     benefitId: asString(readProp(item, "benefitId", "BenefitId")), unit,
     capAmount: asNullableNumber(rawAmount), quantityAmount: asNullableNumber(rawQuantity),
@@ -277,16 +279,21 @@ function mapBenefitCap(item: Record<string, unknown>): SellerParticipationBenefi
 }
 
 function mapBenefit(item: Record<string, unknown>): SellerParticipationBenefit {
+  const rawId = readProp(item, "benefitId", "BenefitId");
+  const benefitId = asString(rawId);
   const caps = asRecords(readProp(item, "caps", "Caps")).map(mapBenefitCap);
-  const mode = asNullableString(readProp(item, "setPriceScopeMode", "SetPriceScopeMode"));
-  const binding = asNullableString(readProp(item, "setPriceScopeBinding", "SetPriceScopeBinding"));
+  const rawMode = readProp(item, "setPriceScopeMode", "SetPriceScopeMode");
+  const rawBinding = readProp(item, "setPriceScopeBinding", "SetPriceScopeBinding");
+  const mode = asNullableString(rawMode);
+  const binding = asNullableString(rawBinding);
   const precision = precisionOf(readProp(item, "quantityPrecision", "QuantityPrecision"));
-  const targets = readSellerSetPriceTargets(readProp(item, "setPriceTargets", "SetPriceTargets"));
-  const complete = targets !== null && caps.every(cap => cap.complete) && (mode === null ? binding === null
-    : mode === "items" && binding !== null && /^[0-9a-f]{64}$/.test(binding));
+  const targets = readSellerSetPriceTargets(readProp(item, "setPriceTargets", "SetPriceTargets"), rawMode === "items");
+  const scopeComplete = rawMode == null ? rawBinding == null
+    : rawMode === "items" && typeof rawBinding === "string" && /^[0-9a-f]{64}$/.test(rawBinding);
+  const complete = hasRawText(rawId) && targets !== null && validBenefitCaps(item, benefitId, caps) && scopeComplete;
   return {
     complete, setPriceScopeMode: mode, setPriceScopeBinding: binding,
-    benefitId: asString(readProp(item, "benefitId", "BenefitId")),
+    benefitId,
     form: asString(readProp(item, "form", "Form")),
     family: asString(readProp(item, "family", "Family")),
     tierBasis: asNullableString(readProp(item, "tierBasis", "TierBasis")),
@@ -592,7 +599,8 @@ export function mapSellerParticipationLetter(payload: unknown): SellerParticipat
   return {
     ...row,
     canRespond,
-    canAccept: canRespond && readProp(item, "canAccept", "CanAccept") === true && terms !== null && terms.conditions.complete && terms.document.benefits.every(benefit => benefit.complete) && safeMonetaryTerms(terms.document)
+    canAccept: canRespond && readProp(item, "canAccept", "CanAccept") === true && terms !== null && terms.conditions.complete && terms.document.benefits.every(benefit => benefit.complete)
+      && validContractDocument(rawTerms, terms.document) && safeMonetaryTerms(terms.document)
       && matchingBundleTerms(terms.conditions.root, terms.document.benefits, terms.currency),
     terms,
     termsStale,

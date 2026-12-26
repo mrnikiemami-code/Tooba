@@ -29,10 +29,12 @@ export function readBundleRevisionKeys(value: unknown): SellerParticipationBundl
 }
 
 /** Legacy Offer rows remain readable; typed rows cannot be silently treated as ordinary Offers. */
-export function readSellerSetPriceTargets(value: unknown): SellerParticipationSetPriceTarget[] | null {
-  if (value == null) return [];
+export function readSellerSetPriceTargets(value: unknown, itemsBound = false): SellerParticipationSetPriceTarget[] | null {
+  if (value == null) return itemsBound ? null : [];
   if (!Array.isArray(value)) return null;
+  if (itemsBound && (value.length < 1 || value.length > 60)) return null;
   const mixed = value.some(v => { const r = record(v); return r !== null && readProp(r, "targetKind", "TargetKind") === "bundle"; });
+  const strictOffer = itemsBound || mixed;
   const rows: SellerParticipationSetPriceTarget[] = [];
   for (const v of value) {
     const row = record(v);
@@ -50,11 +52,15 @@ export function readSellerSetPriceTargets(value: unknown): SellerParticipationSe
       rows.push({ targetKind: "bundle", targetId: id.toLowerCase(), offerId: null,
         bundleId: bundle.toLowerCase(), bundleRevision: revision, specialPriceMinor: price, currency });
     } else {
-      if ((kind != null && kind !== "offer") || bundle != null || revision != null
-        || mixed && (!guid(id) || !guid(offer) || !positive(price)
-          || typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency))) return null;
-      rows.push({ targetKind: "offer", targetId: asString(id), offerId: asString(offer),
-        bundleId: null, bundleRevision: null, specialPriceMinor: asNumber(price), currency: asString(currency) });
+      if ((kind != null && kind !== "offer") || bundle != null || revision != null) return null;
+      if (strictOffer) {
+        if (!guid(id) || !guid(offer) || !positive(price) || typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) return null;
+        rows.push({ targetKind: "offer", targetId: id, offerId: offer,
+          bundleId: null, bundleRevision: null, specialPriceMinor: price, currency });
+      } else {
+        rows.push({ targetKind: "offer", targetId: asString(id), offerId: asString(offer),
+          bundleId: null, bundleRevision: null, specialPriceMinor: asNumber(price), currency: asString(currency) });
+      }
     }
   }
   return rows;
@@ -70,9 +76,8 @@ export function matchingBundleTerms(root: SellerParticipationConditionNode | nul
   }
   if (root) visit(root);
   const hasBundleRows = benefits.some(b => b.setPriceTargets.some(t => t.targetKind === "bundle"));
-  if (leaves.length === 0) return !hasBundleRows;
-  if (leaves.length !== 1 || !hasBundleRows) return false;
-  const expected = new Set(leaves[0].map(keyOf));
+  if (leaves.length > 1 || (leaves.length === 1 && (!hasBundleRows || leaves[0].length === 0))) return false;
+  const expected = leaves.length === 1 ? new Set(leaves[0].map(keyOf)) : null;
   let count = 0;
   for (const b of benefits) {
     const rows = b.setPriceTargets;
@@ -83,13 +88,16 @@ export function matchingBundleTerms(root: SellerParticipationConditionNode | nul
     }
     count++;
     if (b.family !== "set_price" || b.setPriceVariant !== "unit"
-      || rows.length < 1 || rows.length > 60 || bundles.length !== expected.size
+      || rows.length < 1 || rows.length > 60
+      || (expected === null ? bundles.length > 0 : bundles.length !== expected.size)
       || new Set(rows.map(t => t.targetId.toLowerCase())).size !== rows.length
       || rows.some(t => !guid(t.targetId) || t.currency !== currency || !positive(t.specialPriceMinor))) return false;
     const offers = rows.filter(t => t.targetKind === "offer");
     if (offers.some(t => !guid(t.offerId)) || new Set(offers.map(t => t.offerId!.toLowerCase())).size !== offers.length) return false;
-    const exact = new Set(bundles.map(t => t.bundleId!.toLowerCase() + "@" + t.bundleRevision));
-    if (exact.size !== expected.size || [...exact].some(k => !expected.has(k))) return false;
+    if (expected !== null) {
+      const exact = new Set(bundles.map(t => t.bundleId!.toLowerCase() + "@" + t.bundleRevision));
+      if (exact.size !== expected.size || [...exact].some(k => !expected.has(k))) return false;
+    }
   }
-  return count > 0;
+  return expected === null || count > 0;
 }

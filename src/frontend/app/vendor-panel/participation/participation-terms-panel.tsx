@@ -63,6 +63,10 @@ function familyLabel(family: string, m: SellerParticipationMessages): string {
   }
 }
 
+function benefitLabel(family: string, ordinal: number, culture: string, m: SellerParticipationMessages): string {
+  return `#${ordinal.toLocaleString(culture)} ${familyLabel(family, m)}`;
+}
+
 function planScopeLabel(scope: string, m: SellerParticipationMessages): string {
   return scope === "benefit_override" ? m.termsPlanOverride : m.termsPlanDefault;
 }
@@ -211,12 +215,12 @@ function TierDetails({ tier, currency, culture, m, currencyScale }: { tier: Sell
   );
 }
 
-function BenefitDetails({ benefit, currency, culture, m, currencyScale }: { benefit: SellerParticipationBenefit; currency: string; culture: string; m: SellerParticipationMessages; currencyScale: number | null }) {
+function BenefitDetails({ benefit, ordinal, currency, culture, m, currencyScale }: { benefit: SellerParticipationBenefit; ordinal: number; currency: string; culture: string; m: SellerParticipationMessages; currencyScale: number | null }) {
   const tiered = benefit.form === "tiered";
   return (
     <li className="rounded-xl border border-gray-100 bg-gray-50/50 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-semibold text-gray-900">{familyLabel(benefit.family, m)}</p>
+        <p className="font-semibold text-gray-900">{benefitLabel(benefit.family, ordinal, culture, m)}</p>
         <span className="rounded-full bg-white px-2 py-0.5 text-xs text-gray-600">
           {tiered ? m.termsFormTiered : m.termsFormSingle}
         </span>
@@ -547,6 +551,8 @@ export function ParticipationTermsPanel({ terms, locale, m, sellerPartyId, reque
   const currency = terms.currency || terms.document.currency;
   const currencyScale = terms.currencyDecimalPlaces ?? null;
   const culture = locale.culture;
+  const benefitLabels = new Map<string, string>(terms.document.benefits.map((benefit, index) =>
+    [benefit.benefitId.toLowerCase(), benefitLabel(benefit.family, index + 1, culture, m)] as const));
   return (
     <section
       className="mt-6 rounded-2xl border border-gray-200 bg-gray-50/60 p-4"
@@ -573,8 +579,8 @@ export function ParticipationTermsPanel({ terms, locale, m, sellerPartyId, reque
           <p className="mt-1 text-sm text-muted">—</p>
         ) : (
           <ul className="mt-2 space-y-2">
-            {terms.document.benefits.map((benefit) => (
-              <BenefitDetails key={benefit.benefitId} benefit={benefit} currency={currency} currencyScale={currencyScale} culture={culture} m={m} />
+            {terms.document.benefits.map((benefit, index) => (
+              <BenefitDetails key={benefit.benefitId} benefit={benefit} ordinal={index + 1} currency={currency} currencyScale={currencyScale} culture={culture} m={m} />
             ))}
           </ul>
         )}
@@ -590,7 +596,12 @@ export function ParticipationTermsPanel({ terms, locale, m, sellerPartyId, reque
               <li key={plan.planId} className="rounded-lg border border-gray-100 p-2 text-sm">
                 <p className="font-medium">
                   {planScopeLabel(plan.planScope, m)}
-                  {plan.benefitId ? <span className="font-mono text-xs"> · {plan.benefitId}</span> : null}
+                  {plan.benefitId ? (
+                    <span className="text-xs text-gray-600">
+                      {" · "}
+                      {benefitLabels.get(plan.benefitId.toLowerCase()) ?? m.termsConditionMissing}
+                    </span>
+                  ) : null}
                   {" · "}
                   {planModeLabel(plan.mode, m)}
                 </p>

@@ -8,6 +8,48 @@ import {
   mapSellerParticipationLetter,
 } from "./seller-participation-api.ts";
 
+const defaultOfferId = "22222222-2222-4222-8222-222222222222";
+const defaultOfferTargetId = "33333333-3333-4333-8333-333333333333";
+const platformDefault = {
+  planId: "p1",
+  planScope: "campaign_default",
+  mode: "platform",
+  allocations: [{ allocationId: "a1", partyType: "platform", shareBps: 10000 }],
+};
+const percentageBenefit = { benefitId: "b1", form: "single", family: "percentage_off", percentageBps: 1000 };
+
+function completeDocument(overrides: Record<string, unknown> = {}) {
+  return { currency: "IRR", benefits: [percentageBenefit], fundingPlans: [platformDefault], ...overrides };
+}
+
+function offerTarget(overrides: Record<string, unknown> = {}) {
+  return {
+    targetKind: "offer",
+    targetId: defaultOfferTargetId,
+    offerId: defaultOfferId,
+    specialPriceMinor: 1000,
+    currency: "IRR",
+    ...overrides,
+  };
+}
+
+function acceptLetter(document: unknown, conditions: unknown = { mode: "all_items" }, currency = "IRR") {
+  return mapSellerParticipationLetter({
+    requestId: "r1",
+    status: "pending",
+    canRespond: true,
+    canAccept: true,
+    terms: {
+      revisionId: "rev1",
+      termsFingerprint: "fp",
+      currency,
+      itemScope: [],
+      conditions,
+      document,
+    },
+  });
+}
+
 test("participation inbox maps rows, preserves total and paging", () => {
   const page = mapSellerParticipationInbox({
     rows: [
@@ -131,7 +173,7 @@ test("F07 large seller letter is metadata only; malformed snapshot identity bloc
   };
   const makeLetter = (itemScope: unknown) => mapSellerParticipationLetter({
     requestId: "r1", canRespond: true, canAccept: true,
-    terms: { revisionId: "rev1", termsFingerprint: "fp", itemScope, document: {},
+    terms: { revisionId: "rev1", termsFingerprint: "fp", itemScope, document: completeDocument(),
       conditions: { mode: "conditions", root: { kind: "predicate", operator: "in", fact: "offer_id", memberCount: 500000, children: [] } } },
   });
   const group = { kind: "offer_id", ids: [], selections: [selection] };
@@ -152,7 +194,7 @@ test("F06 frozen typed condition values survive and missing or invalid operands 
     salePrice: { operator: "between", threshold: "900719925474099.0001", upperThreshold: "900719925474099.0002", currency: "IRR" } };
   const map = (children: unknown[]) => mapSellerParticipationLetter({
     requestId: "r1", canRespond: true, canAccept: true,
-    terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "IRR", itemScope: [], document: {},
+    terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "IRR", itemScope: [], document: completeDocument(),
       conditions: { mode: "conditions", productLabels: { "en-US": { [productId]: "Product A" } }, root: { kind: "group", operator: "all", memberCount: 1, children } } },
   });
   const valid = map([quantity, price]);
@@ -171,8 +213,9 @@ test("F06 separate physical and money caps preserve exact quantity, zero, unlimi
   const make = (amount: number | null, echo: string | null, binding = "a".repeat(64)) => mapSellerParticipationLetter({
     requestId: "r1", canRespond: true, canAccept: true,
     terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "IRR", itemScope: [], conditions: { mode: "all_items" },
-      document: { benefits: [{ benefitId: "b1", family: "set_price", quantityPrecision: 6, setPriceScopeMode: "items",
-        setPriceScopeBinding: binding, caps: [
+      document: { currency: "IRR", fundingPlans: [platformDefault], benefits: [{ benefitId: "b1", form: "single",
+        family: "set_price", setPriceVariant: "unit", quantityPrecision: 6, setPriceScopeMode: "items",
+        setPriceScopeBinding: binding, setPriceTargets: [offerTarget()], caps: [
           { benefitId: "b1", unit: "money", capAmount: 0 },
           { benefitId: "b1", unit: "quantity", quantityAmount: amount, quantityAmountExact: echo, quantityPrecision: 6 },
         ] }] } },
@@ -197,7 +240,8 @@ test("frozen currency scale formats exact minor amounts without locale inference
     requestId: "r1", canRespond: true, canAccept: true,
     terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "KWD", currencyDecimalPlaces: scale,
       itemScope: [], conditions: { mode: "all_items" },
-      document: { benefits: [{ benefitId: "b1", caps: [{ benefitId: "b1", unit: "money", capAmount }] }] } },
+      document: { currency: "KWD", fundingPlans: [platformDefault], benefits: [{ benefitId: "b1", form: "single",
+        family: "percentage_off", percentageBps: 1000, caps: [{ benefitId: "b1", unit: "money", capAmount }] }] } },
   });
   assert.equal(make(3, 1234)?.terms?.currencyDecimalPlaces, 3);
   assert.equal(make(3, 1234)?.canAccept, true);
@@ -219,8 +263,9 @@ test("R04-02 seller letter retains exact bundle revision and mixed target obliga
     terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "USD", itemScope: [],
       conditions: { mode: "conditions", root: { kind: "predicate", operator: "in", fact: "bundle_revision",
         memberCount: 2, bundleRevisions: revisions, children: [] } },
-      document: { benefits: [{ benefitId: "b1", family: "set_price", setPriceVariant: "unit", setPriceScopeMode: "items",
-        setPriceScopeBinding: "a".repeat(64), setPriceTargets: rows }] } },
+      document: { currency: "USD", fundingPlans: [platformDefault],
+        benefits: [{ benefitId: "b1", form: "single", family: "set_price", setPriceVariant: "unit", setPriceScopeMode: "items",
+          setPriceScopeBinding: "a".repeat(64), setPriceTargets: rows }] } },
   });
   const valid = make({ keys }, targets);
   assert.equal(valid?.canAccept, true);
@@ -233,4 +278,118 @@ test("R04-02 seller letter retains exact bundle revision and mixed target obliga
   assert.equal(make({ keys }, [...targets.slice(0, 2), { ...targets[2], bundleRevision: 3 }])?.canAccept, false);
   assert.equal(make({ keys }, [...targets.slice(0, 2), { ...targets[2], offerId }])?.canAccept, false);
   assert.equal(make({ keys }, [...targets.slice(0, 2), { ...targets[2], specialPriceMinor: Number.MAX_SAFE_INTEGER + 1 }])?.canAccept, false);
+});
+
+test("participation letter blocks acceptance for incomplete or inconsistent contract economics while staying readable", () => {
+  const valid = acceptLetter(completeDocument());
+  assert.equal(valid?.canAccept, true);
+
+  const withCaps = (caps: unknown) =>
+    acceptLetter(completeDocument({ benefits: [{ ...percentageBenefit, caps }] }));
+  const zero = withCaps([{ benefitId: "b1", unit: "money", capAmount: 0 }]);
+  assert.equal(zero?.canAccept, true);
+  assert.equal(zero?.terms?.document.benefits[0].caps[0].capAmount, 0);
+  const unlimited = withCaps([{ benefitId: "b1", unit: "money", capAmount: null }]);
+  assert.equal(unlimited?.canAccept, true);
+  assert.equal(unlimited?.terms?.document.benefits[0].caps[0].capAmount, null);
+  assert.equal(withCaps([{ benefitId: "b1", unit: "money", capAmount: "100" }])?.canAccept, false);
+  assert.equal(withCaps([
+    { benefitId: "b1", unit: "money", capAmount: 100 },
+    { benefitId: "b1", unit: "money", capAmount: 200 },
+  ])?.canAccept, false);
+  assert.equal(withCaps([{ benefitId: "b2", unit: "money", capAmount: 100 }])?.canAccept, false);
+  const malformedCaps = withCaps([null]);
+  assert.equal(malformedCaps?.canAccept, false);
+  assert.ok(malformedCaps?.terms);
+  assert.equal(malformedCaps?.terms?.document.benefits[0].caps.length, 0);
+
+  const emptyBenefits = acceptLetter(completeDocument({ benefits: [] }));
+  assert.equal(emptyBenefits?.canAccept, false);
+  assert.ok(emptyBenefits?.terms);
+  assert.equal(emptyBenefits?.terms?.document.benefits.length, 0);
+  const malformedBenefit = acceptLetter(completeDocument({ benefits: [null] }));
+  assert.equal(malformedBenefit?.canAccept, false);
+  assert.ok(malformedBenefit?.terms);
+  assert.equal(malformedBenefit?.terms?.document.benefits.length, 0);
+  assert.equal(acceptLetter(completeDocument({ benefits: [percentageBenefit, percentageBenefit] }))?.canAccept, false);
+  assert.equal(acceptLetter(completeDocument({ benefits: [{ ...percentageBenefit, benefitId: "" }] }))?.canAccept, false);
+  assert.equal(acceptLetter(completeDocument({ benefits: [{ ...percentageBenefit, benefitId: 5 }] }))?.canAccept, false);
+
+  const missingFunding = acceptLetter({ currency: "IRR", benefits: [percentageBenefit] });
+  assert.equal(missingFunding?.canAccept, false);
+  assert.ok(missingFunding?.terms);
+  assert.equal(missingFunding?.terms?.document.fundingPlans.length, 0);
+  assert.equal(acceptLetter(completeDocument({ fundingPlans: [] }))?.canAccept, false);
+
+  const withPlans = (fundingPlans: unknown) => acceptLetter(completeDocument({ fundingPlans }));
+  const withDefaultAllocations = (allocations: unknown) =>
+    withPlans([{ ...platformDefault, allocations }]);
+  assert.equal(withDefaultAllocations([{ allocationId: "a1", partyType: "platform" }])?.canAccept, true);
+  assert.equal(withDefaultAllocations([{ allocationId: "a1", partyType: "platform", shareBps: null }])?.canAccept, true);
+  assert.equal(withDefaultAllocations([{ allocationId: "a1", partyType: "platform", shareBps: 0 }])?.canAccept, false);
+  assert.equal(withDefaultAllocations([{ allocationId: "a1", partyType: "platform", shareBps: 9999 }])?.canAccept, false);
+  assert.equal(withDefaultAllocations([{ allocationId: "a1", partyType: "platform", partyId: "seller-1" }])?.canAccept, false);
+  assert.equal(withDefaultAllocations([])?.canAccept, false);
+  assert.equal(withDefaultAllocations([null])?.canAccept, false);
+
+  const shared = { ...platformDefault, mode: "shared", allocations: [
+    { allocationId: "a1", partyType: "platform", shareBps: 6000 },
+    { allocationId: "a2", partyType: "seller", shareBps: 4000 },
+  ] };
+  assert.equal(withPlans([shared])?.canAccept, true);
+  assert.equal(withPlans([{ ...shared, allocations: [shared.allocations[0], { ...shared.allocations[1], shareBps: 3999 }] }])?.canAccept, false);
+  assert.equal(withPlans([{ ...shared, allocations: [shared.allocations[0], { ...shared.allocations[1], shareBps: null }] }])?.canAccept, false);
+  assert.equal(withPlans([{ ...shared, allocations: [shared.allocations[0], { ...shared.allocations[1], shareBps: 0 }] }])?.canAccept, false);
+  assert.equal(withPlans([{ ...shared, allocations: [shared.allocations[0]] }])?.canAccept, false);
+  assert.equal(withPlans([{ ...shared, allocations: [shared.allocations[0], { allocationId: "a2", partyType: "platform", shareBps: 4000 }] }])?.canAccept, false);
+
+  const partner = { planId: "p2", planScope: "campaign_default", mode: "partner",
+    allocations: [{ allocationId: "a2", partyType: "partner", partyId: "partner-1", shareBps: null }] };
+  assert.equal(withPlans([partner])?.canAccept, true);
+  assert.equal(withPlans([{ ...partner, allocations: [{ allocationId: "a2", partyType: "partner", shareBps: 10000 }] }])?.canAccept, false);
+
+  const override = { planId: "p2", planScope: "benefit_override", benefitId: "b1", mode: "seller",
+    allocations: [{ allocationId: "a2", partyType: "seller", shareBps: 10000 }] };
+  assert.equal(withPlans([platformDefault, override])?.canAccept, true);
+  assert.equal(withPlans([platformDefault, { ...override, benefitId: "b2" }])?.canAccept, false);
+  assert.equal(withPlans([platformDefault, override, { ...override, planId: "p3",
+    allocations: [{ allocationId: "a3", partyType: "seller", shareBps: 10000 }] }])?.canAccept, false);
+  assert.equal(withPlans([platformDefault, { ...override, planId: "p1" }])?.canAccept, false);
+  assert.equal(withPlans([platformDefault, { ...override, allocations: [{ allocationId: "a1", partyType: "seller", shareBps: 10000 }] }])?.canAccept, false);
+  assert.equal(withPlans([platformDefault, { ...platformDefault, planId: "p2",
+    allocations: [{ allocationId: "a2", partyType: "platform", shareBps: 10000 }] }])?.canAccept, false);
+  assert.equal(withPlans([{ ...platformDefault, benefitId: "b1" }])?.canAccept, false);
+  assert.equal(withPlans([override])?.canAccept, false);
+});
+
+test("Offer-only items price matrices enforce bounded, distinct and complete rows without bundle revisions", () => {
+  const matrix = (targets: unknown) => acceptLetter(completeDocument({
+    benefits: [{ benefitId: "b1", form: "single", family: "set_price", setPriceVariant: "unit",
+      setPriceScopeMode: "items", setPriceScopeBinding: "a".repeat(64), setPriceTargets: targets }],
+  }));
+  const guidFor = (value: number) => `00000000-0000-4000-8000-${value.toString(16).padStart(12, "0")}`;
+  const rows = (count: number) => Array.from({ length: count }, (_, index) => offerTarget({
+    targetId: guidFor(index + 1),
+    offerId: guidFor(1000 + index),
+  }));
+  const valid = matrix([offerTarget()]);
+  assert.equal(valid?.canAccept, true);
+  assert.equal(valid?.terms?.document.benefits[0].setPriceTargets[0].targetKind, "offer");
+  assert.equal(matrix(rows(60))?.canAccept, true);
+  assert.equal(matrix(rows(61))?.canAccept, false);
+  assert.equal(matrix([])?.canAccept, false);
+  assert.equal(matrix(null)?.canAccept, false);
+  assert.equal(matrix([null])?.canAccept, false);
+  assert.equal(matrix([offerTarget(), offerTarget({ targetId: guidFor(2) })])?.canAccept, false);
+  assert.equal(matrix([offerTarget(), offerTarget({ offerId: guidFor(1001) })])?.canAccept, false);
+  assert.equal(matrix([offerTarget({ targetId: "not-a-guid" })])?.canAccept, false);
+  assert.equal(matrix([offerTarget({ offerId: "offer-1" })])?.canAccept, false);
+  assert.equal(matrix([offerTarget({ targetKind: "bundle" })])?.canAccept, false);
+  assert.equal(matrix([{ ...offerTarget(), bundleId: "11111111-1111-4111-8111-111111111111" }])?.canAccept, false);
+  assert.equal(matrix([offerTarget({ specialPriceMinor: 0 })])?.canAccept, false);
+  assert.equal(matrix([offerTarget({ specialPriceMinor: -1 })])?.canAccept, false);
+  assert.equal(matrix([offerTarget({ specialPriceMinor: Number.MAX_SAFE_INTEGER + 1 })])?.canAccept, false);
+  assert.equal(matrix([offerTarget({ specialPriceMinor: "1000" })])?.canAccept, false);
+  assert.equal(matrix([offerTarget({ currency: "USD" })])?.canAccept, false);
+  assert.equal(matrix([offerTarget({ currency: "irr" })])?.canAccept, false);
 });
