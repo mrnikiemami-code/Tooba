@@ -18,10 +18,13 @@ using Tooba.CustomerAudience.Contracts.Errors;
 using Tooba.CustomerAudience.Contracts.Ports;
 using Tooba.CustomerAudience.Domain.Aggregates;
 using Tooba.CustomerAudience.Infrastructure.Directories;
+using Tooba.Catalog.Infrastructure.Persistence;
 using Tooba.CustomerAudience.Infrastructure.Persistence;
 using Tooba.Localization.Infrastructure.Persistence;
 using Tooba.Offer.Contracts.Ports;
+using Tooba.Offer.Infrastructure.Persistence;
 using Tooba.Persistence;
+using Tooba.Pricing.Infrastructure.Persistence;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
@@ -264,8 +267,9 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
 
     // S12 specifically exercises the frozen snapshot reader through the real cart/card adapter
     // and the real batched CustomerAudience owner. Unlike S08 this is not the old tree reader.
-    // All generated rows are uncommitted and rolled back together; an actual owner-approved
-    // Offer is only read. This is a controlled runtime fixture, not confirmation-command proof.
+    // All generated rows are uncommitted and rolled back together. Alpha reads existing
+    // owner-approved Offers; Marketplace creates 40 synthetic published catalog/offer/price
+    // rows inside the same rollback-only transaction, leaving committed data untouched.
     [SkippableTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -278,11 +282,17 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
         var dbName = marketplace ? "tooba_marketplace" : "tooba_alpha";
         var connection = await VerifyTargetAsync(dbName);
         var market = Env("TOOBA_S08_HTTP_MARKET");
-        var offerSetting = marketplace ? "TOOBA_S12_MARKETPLACE_OFFER_IDS" : "TOOBA_S12_ALPHA_OFFER_IDS";
-        var offers = Env(offerSetting).Split(',', StringSplitOptions.TrimEntries).Select(Guid.Parse).ToArray();
+        static Guid FixtureId(long value) => Guid.Parse($"5a120000-0000-4000-8000-{value:x12}");
+        var offers = marketplace
+            ? Enumerable.Range(0, 40).Select(i => FixtureId(420000000000L + i)).ToArray()
+            : Env("TOOBA_S12_ALPHA_OFFER_IDS").Split(',', StringSplitOptions.TrimEntries).Select(Guid.Parse).ToArray();
         Assert.InRange(offers.Length, 1, 40);
         Assert.DoesNotContain(Guid.Empty, offers);
         Assert.Equal(offers.Length, offers.Distinct().Count());
+        if (marketplace) Assert.Equal(40, offers.Length);
+        var productId = FixtureId(400100000000L);
+        var variants = Enumerable.Range(0, 40).Select(i => FixtureId(410000000000L + i)).ToArray();
+        var priceIds = Enumerable.Range(0, 40).Select(i => FixtureId(430000000000L + i)).ToArray();
 
         await using var factory = new EligibilityFactory(marketplace, connection);
         await using var scope = factory.Services.CreateAsyncScope();
@@ -294,11 +304,20 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
         provider.GetRequiredService<IStoreCommerceContextAssigner>().Assign(
             new StoreCommerceContext(market, "IRR", "Marketplace") { AllowedMarkets = [market] });
 
-        var identities = await provider.GetRequiredService<IOfferLookupGateway>().FindOffersBatchAsync(offers, default);
-        Assert.Equal(offers.Length, identities.Count);
-        var seller = identities[offers[0]].SellerPartyId;
-        Assert.NotEqual(Guid.Empty, seller);
-        Assert.All(offers, id => Assert.Equal(seller, identities[id].SellerPartyId));
+        Guid seller;
+        if (marketplace)
+        {
+            seller = Guid.NewGuid();
+            Assert.NotEqual(Guid.Empty, seller);
+        }
+        else
+        {
+            var identities = await provider.GetRequiredService<IOfferLookupGateway>().FindOffersBatchAsync(offers, default);
+            Assert.Equal(offers.Length, identities.Count);
+            seller = identities[offers[0]].SellerPartyId;
+            Assert.NotEqual(Guid.Empty, seller);
+            Assert.All(offers, id => Assert.Equal(seller, identities[id].SellerPartyId));
+        }
         var groupId = Guid.NewGuid();
         var campaignId = Guid.NewGuid();
         var revisionId = Guid.NewGuid();
@@ -318,15 +337,60 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
 
         var promotion = provider.GetRequiredService<PromotionDbContext>();
         var audience = provider.GetRequiredService<CustomerAudienceDbContext>();
+        OfferDbContext? offerDb = marketplace ? provider.GetRequiredService<OfferDbContext>() : null;
+        CatalogDbContext? catalogDb = marketplace ? provider.GetRequiredService<CatalogDbContext>() : null;
+        PricingDbContext? pricingDb = marketplace ? provider.GetRequiredService<PricingDbContext>() : null;
         using var observed = new S12SqlCapture(promotion, audience);
-        // Same verified physical DEV connection and transaction for these two fixture owners.
-        // No product registration or cross-schema query is changed; all runtime reads use their own DbContexts.
-        audience.Database.SetDbConnection(promotion.Database.GetDbConnection(), contextOwnsConnection: false);
+        // Same verified physical DEV connection and transaction for the fixture owners.
+        // Marketplace cards read a synthetic published catalog/offer/price fixture inside
+        // this rollback-only transaction; no committed owner row is changed.
+        var fixtureConnection = promotion.Database.GetDbConnection();
+        audience.Database.SetDbConnection(fixtureConnection, contextOwnsConnection: false);
+        if (offerDb is not null) offerDb.Database.SetDbConnection(fixtureConnection, contextOwnsConnection: false);
+        if (catalogDb is not null) catalogDb.Database.SetDbConnection(fixtureConnection, contextOwnsConnection: false);
+        if (pricingDb is not null) pricingDb.Database.SetDbConnection(fixtureConnection, contextOwnsConnection: false);
         await using (var tx = await promotion.Database.BeginTransactionAsync())
         {
             await audience.Database.UseTransactionAsync(tx.GetDbTransaction());
+            if (offerDb is not null) await offerDb.Database.UseTransactionAsync(tx.GetDbTransaction());
+            if (catalogDb is not null) await catalogDb.Database.UseTransactionAsync(tx.GetDbTransaction());
+            if (pricingDb is not null) await pricingDb.Database.UseTransactionAsync(tx.GetDbTransaction());
             try
             {
+                if (marketplace)
+                {
+                    Assert.Equal(1, await promotion.Database.ExecuteSqlInterpolatedAsync($"""
+                        INSERT INTO catalog.products
+                            (product_id, kind, status, created_at, updated_at)
+                        VALUES ({productId}, 'PhysicalGood', 'Published', {now}, {now})
+                        """));
+                    for (var index = 0; index < offers.Length; index++)
+                    {
+                        var variantId = variants[index];
+                        var offerId = offers[index];
+                        var priceId = priceIds[index];
+                        var variantFingerprint = "s12-" + productId.ToString("N") + ":" + index;
+                        var sku = "S12-" + offerId.ToString("N");
+                        Assert.Equal(1, await promotion.Database.ExecuteSqlInterpolatedAsync($"""
+                            INSERT INTO catalog.variants
+                                (variant_id, product_id, combination_fingerprint, status, created_at, updated_at)
+                            VALUES ({variantId}, {productId}, {variantFingerprint}, 'Published', {now}, {now})
+                            """));
+                        Assert.Equal(1, await promotion.Database.ExecuteSqlInterpolatedAsync($"""
+                            INSERT INTO offer.offers
+                                (offer_id, catalog_variant_id, seller_party_id, seller_sku, status, channel, created_at, updated_at, sale_capable, gift_capable)
+                            VALUES ({offerId}, {variantId}, {seller}, {sku}, 'Active', 'Marketplace', {now}, {now}, true, false)
+                            """));
+                        Assert.Equal(1, await promotion.Database.ExecuteSqlInterpolatedAsync($"""
+                            INSERT INTO pricing.prices
+                                (price_id, offer_id, market, channel, currency, amount, valid_from, valid_to, status, qualifier_kind, qualifier_key, created_at, updated_at)
+                            VALUES ({priceId}, {offerId}, {market}, 'Marketplace', 'IRR', {1_000_000m}, {from}, NULL, 'Active', 'Base', NULL, {now}, {now})
+                            """));
+                    }
+                    var identities = await provider.GetRequiredService<IOfferLookupGateway>().FindOffersBatchAsync(offers, default);
+                    Assert.Equal(offers.Length, identities.Count);
+                    Assert.All(offers, id => Assert.Equal(seller, identities[id].SellerPartyId));
+                }
                 var master = AudienceMaster.Create(groupId, audienceScope, AudienceReferenceKind.CustomerGroup,
                     "S12-" + seed, [new(language, "S12 test group")], now);
                 audience.Masters.Add(master);
@@ -454,10 +518,16 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
             }
             finally
             {
-                // Never commit generated customers, active snapshot or membership.
+                // Never commit generated customers, active snapshot, membership or synthetic cards.
                 // Roll back on the owning connection even when an assertion failed.
                 try { await tx.RollbackAsync(); }
-                finally { await audience.Database.UseTransactionAsync(null); }
+                finally
+                {
+                    await audience.Database.UseTransactionAsync(null);
+                    if (offerDb is not null) await offerDb.Database.UseTransactionAsync(null);
+                    if (catalogDb is not null) await catalogDb.Database.UseTransactionAsync(null);
+                    if (pricingDb is not null) await pricingDb.Database.UseTransactionAsync(null);
+                }
             }
         }
         // Independent connections verify rollback, not EF tracked state.
@@ -467,6 +537,23 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
         Assert.False(await verifyAudience.Set<AudienceAssignmentPeriod>().AnyAsync(x => x.ReferenceId == groupId));
         Assert.False(await verifyPromotion.Set<CommercialCampaign>().AnyAsync(x => x.CampaignId == campaignId));
         Assert.False(await verifyPromotion.Set<CampaignContractRevision>().AnyAsync(x => x.RevisionId == revisionId));
+        if (marketplace)
+        {
+            await using var verifyOffer = Db<OfferDbContext>(connection, OfferDbContext.Schema, x => new(x));
+            await using var verifyCatalog = Db<CatalogDbContext>(connection, CatalogDbContext.Schema, x => new(x));
+            await using var verifyPricing = Db<PricingDbContext>(connection, PricingDbContext.Schema, x => new(x));
+            Assert.False(await verifyOffer.Offers.AnyAsync(x => offers.Contains(x.OfferId)));
+            Assert.False(await verifyCatalog.Products.AnyAsync(x => x.ProductId == productId));
+            Assert.False(await verifyCatalog.Variants.AnyAsync(x => variants.Contains(x.VariantId)));
+            Assert.False(await verifyPricing.Prices.AnyAsync(x => priceIds.Contains(x.PriceId)));
+            await using var fenceConnection = new NpgsqlConnection(connection);
+            await fenceConnection.OpenAsync();
+            await using var fence = new NpgsqlCommand(
+                "SELECT count(*)::int FROM offer.reference_fences WHERE offer_id = ANY(@ids)", fenceConnection);
+            fence.Parameters.Add(new NpgsqlParameter("ids", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Uuid)
+                { Value = offers });
+            Assert.Equal(0, (int)(await fence.ExecuteScalarAsync())!);
+        }
         output.WriteLine($"S12 {dbName}: 500000 real dynamic assignments; verified fixture rollback.");
     }
 
