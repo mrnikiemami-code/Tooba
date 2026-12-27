@@ -4401,6 +4401,50 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_merchandising_promotion_type_translations_merchandising_pro");
                 });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.EligibilityHeader", b =>
+                {
+                    b.Property<Guid>("RevisionId").HasColumnType("uuid").HasColumnName("revision_id");
+                    b.Property<string>("TermsFingerprint").IsRequired().HasColumnType("text").HasColumnName("terms_fingerprint");
+                    b.Property<string>("Audience").IsRequired().HasColumnType("jsonb").HasColumnName("audience");
+                    b.Property<int>("RuleCount").HasColumnType("integer").HasColumnName("rule_count");
+                    b.HasKey("RevisionId").HasName("pk_eligibility_headers");
+                    b.ToTable("eligibility_headers", "promotion");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.EligibilityRule", b =>
+                {
+                    b.Property<Guid>("RevisionId").HasColumnType("uuid").HasColumnName("revision_id");
+                    b.Property<Guid>("PromotionId").HasColumnType("uuid").HasColumnName("promotion_id");
+                    b.Property<Guid>("PromotionVersionId").HasColumnType("uuid").HasColumnName("promotion_version_id");
+                    b.Property<int>("VersionNumber").HasColumnType("integer").HasColumnName("version_number");
+                    b.Property<string>("Payload").IsRequired().HasColumnType("jsonb").HasColumnName("payload");
+                    b.HasKey("RevisionId", "PromotionId").HasName("pk_eligibility_rules");
+                    b.ToTable("eligibility_rules", "promotion");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.EligibilityMember", b =>
+                {
+                    b.Property<Guid>("RevisionId").HasColumnType("uuid").HasColumnName("revision_id");
+                    b.Property<Guid>("SelectionSetId").HasColumnType("uuid").HasColumnName("selection_set_id");
+                    b.Property<Guid>("ReferenceId").HasColumnType("uuid").HasColumnName("reference_id");
+                    b.Property<string>("Kind").IsRequired().HasColumnType("text").HasColumnName("kind");
+                    b.HasKey("RevisionId", "Kind", "SelectionSetId", "ReferenceId").HasName("pk_eligibility_members");
+                    b.HasIndex("Kind", "ReferenceId", "RevisionId", "SelectionSetId").HasDatabaseName("ix_eligibility_members_lookup");
+                    b.ToTable("eligibility_members", "promotion");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.EligibilityHeader", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null).WithMany().HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade).IsRequired().HasConstraintName("fk_eligibility_headers_revision");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.EligibilityRule", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.EligibilityHeader", null).WithMany().HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade).IsRequired().HasConstraintName("fk_eligibility_rules_revision");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.EligibilityMember", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.EligibilityHeader", null).WithMany().HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade).IsRequired().HasConstraintName("fk_eligibility_members_revision");
+                });
 #pragma warning restore 612, 618
         }
     }

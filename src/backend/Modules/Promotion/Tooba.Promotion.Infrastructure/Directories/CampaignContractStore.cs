@@ -542,6 +542,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 nextStatus, actorPartyId, reason, now, revision.TermsFingerprint);
             db.Set<CampaignContractTransition>().Add(transition);
             await db.SaveChangesAsync(token);
+            if (nextStatus == CampaignContractLifecycles.Confirmed)
+                await FreezeEligibilityAsync(revision, token);
             if (giftCommitments is { Count: > 0 })
             {
                 db.Set<CampaignGiftCommitment>().AddRange(giftCommitments);

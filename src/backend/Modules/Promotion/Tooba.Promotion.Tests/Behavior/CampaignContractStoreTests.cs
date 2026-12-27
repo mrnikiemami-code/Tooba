@@ -136,6 +136,10 @@ public sealed class CampaignContractStoreTests
         Assert.Equal("confirmed", confirmed.Snapshot.Lifecycle);
         Assert.NotNull(confirmed.Snapshot.ConfirmedAt);
         Assert.Equal(3, confirmed.Snapshot.CampaignRevision);
+        var frozen = await db.Set<EligibilityHeader>().AsNoTracking().SingleAsync(x => x.RevisionId == revisionId);
+        Assert.Equal(0, frozen.RuleCount);
+        Assert.Equal((await db.Set<CampaignContractRevision>().AsNoTracking()
+            .SingleAsync(x => x.RevisionId == revisionId)).TermsFingerprint, frozen.TermsFingerprint);
         var published = await store.TransitionAsync(scope, 3, revisionId, "published", null, null, default);
         Assert.Equal("published", published.Snapshot.Lifecycle);
         Assert.NotNull(published.Snapshot.PublishedAt);
