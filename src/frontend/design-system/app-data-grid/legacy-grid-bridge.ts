@@ -75,8 +75,12 @@ export function buildLegacyGridBridge<T>(
       // (accessor + colId) می‌آید، پس حذف آن رفتار visible را عوض نمی‌کند.
       headerName: col.header,
       sortable: col.sortable ?? false,
-      width: col.width,
+      // Initial sizing preserves manual resize and saved layouts on data updates.
+      ...(col.flex != null && col.flex > 0 && !col.sticky
+        ? { initialWidth: col.width, initialFlex: col.flex }
+        : { width: col.width }),
       minWidth: col.minWidth,
+      headerTooltip: col.header,
       // سقف فقط وقتی صریح تعیین شده باشد — همان الگوی ستون actions.
       ...(col.maxWidth != null ? { maxWidth: col.maxWidth } : {}),
       hide: col.defaultVisible === false,

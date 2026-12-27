@@ -650,6 +650,7 @@ export function PromotionDesignPreviewScreen({
           {mode === "view" ? <PreviewReadOnly campaign={draft} locale={locale} messages={m} /> : null}
 
           {mode === "edit" ? (
+            <>
             {catalogFailed && onRetryCatalog ? <Button type="button" tone="secondary" onClick={onRetryCatalog}>{promotionPreviewOwnerText(locale, "operationalRetry")}</Button> : null}
             <fieldset disabled={busy || Boolean(controller?.saving || controller?.confirming) || !catalogReady} className="min-w-0 space-y-3">
               <div role="tablist" className="flex max-w-full flex-wrap gap-1" aria-label={m.screenNavLabel}>
@@ -778,6 +779,7 @@ export function PromotionDesignPreviewScreen({
               ) : null}
               </>)}
             </fieldset>
+            </>
           ) : null}
         </section>
       ) : null}

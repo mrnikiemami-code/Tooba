@@ -436,6 +436,7 @@ internal sealed partial class CampaignParticipationStore
         }
         catch (InvalidOperationException)
         {
+            // A failed statement can already complete the EF transaction; preserve the original typed outcome.
         }
     }
 

@@ -99,6 +99,8 @@ export interface GridColumnDef<T> {
   align?: GridAlign;
   width: number;
   minWidth: number;
+  /** Opt-in proportional width for non-pinned data columns; minWidth is preserved. */
+  flex?: number;
   /**
    * سقف اختیاری عرض. نبودنش یعنی هیچ حداکثری اعمال نمی‌شود — همان قرارداد واقعی
    * `ColDef.maxWidth` در AG Grid که اختیاری است و `undefined` را نادیده می‌گیرد.
@@ -114,6 +116,8 @@ export interface GridColumnLayout {
   order: string[];
   visibility: Record<string, boolean>;
   widths: Record<string, number>;
+  /** Responsive columns store weights, not viewport-dependent pixel widths. */
+  flexes?: Record<string, number>;
 }
 
 /**

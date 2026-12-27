@@ -740,6 +740,27 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
                 await cleanup.Set<CampaignCustomerEditSession>().Where(x => x.CampaignId == id).ExecuteDeleteAsync();
                 await cleanup.Set<CampaignCustomerSelectionSet>().Where(x => x.CampaignId == id).ExecuteDeleteAsync();
                 await cleanup.Set<CampaignCustomerTargetTree>().Where(x => x.CampaignId == id).ExecuteDeleteAsync();
+                var revisionIds = await cleanup.Set<CampaignContractRevision>().Where(x => x.CampaignId == id)
+                    .Select(x => x.RevisionId).ToArrayAsync();
+                if (revisionIds.Length > 0)
+                {
+                    await cleanup.Set<CampaignGiftValuation>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignTierCap>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignBenefitTierComponent>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignBenefitTierGift>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignBenefitTier>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignBenefitCap>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignBenefitGiftItem>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignBenefitSetPriceTarget>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignBenefitCombinationItem>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignBenefitShippingMethod>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignFundingAllocation>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignFundingPlan>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignFunderLimit>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignLimits>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignBenefit>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                    await cleanup.Set<CampaignContractRevision>().Where(x => revisionIds.Contains(x.RevisionId)).ExecuteDeleteAsync();
+                }
                 await cleanup.Set<CommercialCampaign>().Where(x => x.CampaignId == id).ExecuteDeleteAsync();
                 await tx.CommitAsync();
                 Assert.False(await cleanup.Set<CommercialCampaign>().AnyAsync(x => x.CampaignId == id));
