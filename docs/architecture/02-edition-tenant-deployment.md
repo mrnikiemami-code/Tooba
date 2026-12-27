@@ -1,6 +1,23 @@
 # Tooba — Edition, Deployment & Tenant Architecture
 
-Status:
+## Owner decision — binding deployment and database topology
+
+This decision supersedes the candidate wording below for deployment count, routing and data isolation. It applies to every module, cache provider, background job and migration. Other P00 proposals retain their original status.
+
+| Commercial publish | Database ownership | Routing |
+| --- | --- | --- |
+| Marketplace | Exactly one dedicated business database for the entire marketplace. All sellers share this database, isolated by authorization and seller scope. | Deployment selects its single MarketplaceConnectionReference. Tenant is null. Neither seller nor domain selects a different database. |
+| SingleStore | One shared application publish serving many stores. Every store owns a separate database, disjoint from every other store and from Marketplace. | Trusted normalized domain → active registry record → stable TenantId → ConnectionReference → that store’s database. Aliases of one store resolve to the same identity and database. |
+
+Both publishes use the same source. Each running process serves one configured Edition. Scaling instances does not change the ownership model. Never substitute a shared table, schema per store, or a tenant filter for a separate SingleStore database. A registry may serve multiple stores but holds routing metadata, never shared business records. Unknown or inactive domains, missing context and ambiguous routes must fail closed before business reads or cache hits. Do not fall back to a default store, a previous request or Marketplace.
+
+Bind the database target once per request or worker scope. An operation must never use a different store’s database, even for lookup, retry, cache refill or migration. A database target has exactly one owner. Reject duplicate references across stores and duplicate resolved targets under distinct references. Provisioning must verify actual database ownership across the two deployments, including aliases and proxies that cannot be distinguished from process-local configuration. Do not expose database names, connection strings or credentials as cache keys.
+
+All shared state, including locks, in-flight loads, invalidation, cursors and idempotency keys, must use the deployment and Edition plus stable TenantId for SingleStore. Marketplace uses its deployment and the relevant seller/platform authorization scope. An alias change preserves store identity. A transferred domain must resolve to its new owner before any lookup. Background work validates recorded ownership against the polled target and uses a fresh scope. Apply schema and backfill per database, once per logical target regardless of domain count.
+
+Implementation references: [tenant resolution](30-tenant-edition-database-foundation.md), [Outbox](33-outbox-domain-events-background-foundation.md), [cache](35-cache-abstraction-foundation.md).
+
+Historical design status:
 
 ```text
 P00 architecture design — candidate for later ADR; not an ADR lock
@@ -26,7 +43,7 @@ Documentation only. No middleware, schemas, themes, caches, or infrastructure im
 | Market | Commercial market context. Not Locale. Not Tenant. |
 | Locale | Language/presentation locale. Not Market. Not Currency. |
 | Theme | Visual/brand presentation for a store. Not tenant identity. |
-| Database | Persistence unit. Marketplace: one marketplace DB (current model). Single-Store: one DB per store. |
+| Database | Persistence unit. Marketplace: exactly one dedicated marketplace DB. Single-Store: one DB per store. |
 | Tenant Context | Immutable per-request (or per-job) identifiers/references after successful resolution. |
 | Request Context | Ambient request scope including tenant/deployment context, correlation, and later auth subject. |
 
@@ -41,9 +58,9 @@ Theme != Tenant identity
 TenantId != DomainName
 ```
 
-## B. Recommended Edition Architecture
+## B. Edition Architecture
 
-**Recommendation:** one shared modular-monolith product (shared solution/modules) composed into **two commercial deployments**, not two forked codebases.
+**Owner decision:** one shared modular-monolith product (shared solution/modules) composed into **two commercial deployments**, not two forked codebases.
 
 | Difference belongs in | Examples |
 | --- | --- |
