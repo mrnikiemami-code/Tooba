@@ -6,6 +6,11 @@ S12 integration/delta audit: `3f1e077f4c390c862eefc28cdca4b8486346a81f` (35 inte
 Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدون فعال‌سازی اقتصادی؛ پذیرش runtime صادر نشده؛ این سند برای اجرای پس از اتمام و تحویل S12 است.**
 مجری: Claude. این فایل TASK و plan یکپارچه است؛ طرح موازی، گزارش میانی و Evidence جدید نساز. روی HEAD فعلی پس از دریافت تکمیل S12 کار کن. ابتدا اختلاف HEAD با baseline را در مسیرهای مشخص‌شده بررسی کن، کد جدید S12 و اصلاحات معمار را حفظ کن. اگر تغییر هم‌زمان وجود دارد، merge غیرمخرب؛ نه force push، reset یا branch جدید. هیچ دسترسی به لوکال مالک برای این ممیزی انجام نشده است.
 
+## نقطه بازیابی معمار — checkpoint O (S13-04، نقدی پایه)
+
+- والد `a659f6fa1aa83aee10d1945531e41718a4d49b07`. **DONE_SOURCE:** `CampaignRewardGoodsScope` تطابق exact matched LineIds/owner/price/quantity و base/remaining؛ `CampaignRewardGoodsPolicy` و `CampaignRewardGoodsResults` proposals مستقل percentage once، fixed total once، fixed per_unit once، cap صریح null/zero، rational group weights و allocator یکپارچه، conservation مبلغ و remaining و no award/blocked/invalid متمایز. هیچ Checkout/claim/funding execution؛ نیاز به S14 composition همیشه حفظ می‌شود. per-unit فقط UOM مشترک یا whole bundle-only، نه تبدیل واحد.
+- **ادامه فوری:** repeating_combination فعلاً explicit `CASH_COMBINATION_PENDING` (به عمد قبل از اتصال runtime). تکمیل cursor مصرف per product و native cap طبق §5، سپس اتصال proposal مستقل به S13 batch قبل از final fence، صرفاً روی scope/paid facts معتبر، و تکمیل targeted source cases. Source only; build/DEV/Graphify NOT_RUN. از محور۵ شروع نکن.
+
 ## نقطه بازیابی معمار — checkpoint N (تصمیم مالک درباره گردکردن S13-03)
 
 - والد `4a43ad50d7e15f33e982cff7c6cb78116bafcf99`. تصمیم صریح مالک محصول: همان تنظیم موجود فروشگاه `GlobalRoundingMode` برای محاسبه مالی استفاده شود. مرجع واقعی `CatalogDirectory.GetGlobalRoundingModeAsync` از `StoreQuantitySettings.SingletonId` می‌خواند؛ `FinancialRounder` همان حالت را برای محاسبه مالی تعریف کرده است. پیش‌فرض Nearest در صورت نبود row فقط رفتار رسمی خود Catalog است؛ Promotion هیچ پیش‌فرض مستقلی ندارد.
