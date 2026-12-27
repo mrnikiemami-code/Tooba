@@ -79,7 +79,9 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<CampaignRewardFactsReader>();
         services.AddScoped<CampaignRewardSetPriceProofReader>();
         services.AddScoped<CampaignRewardEconomicBundleProofReader>();
-        services.AddScoped<ICampaignRewardBatchReader, CampaignRewardBatchReader>();
+        services.AddScoped<CampaignRewardBatchReader>();
+        services.AddScoped<ICampaignRewardBatchReader>(sp => sp.GetRequiredService<CampaignRewardBatchReader>());
+        services.AddScoped<ICampaignRewardGiftChoiceBatchReader>(sp => sp.GetRequiredService<CampaignRewardBatchReader>());
         services.AddScoped<CampaignCustomerMembershipDirectory>();
         services.AddScoped<ICampaignCustomerMembershipAdmission>(sp => sp.GetRequiredService<CampaignCustomerMembershipDirectory>());
         services.AddScoped<ICampaignCustomerTargetingSource>(sp => sp.GetRequiredService<CampaignCustomerMembershipDirectory>());

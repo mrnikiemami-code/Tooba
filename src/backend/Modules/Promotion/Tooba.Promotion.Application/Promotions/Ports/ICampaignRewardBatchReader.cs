@@ -10,11 +10,13 @@ public sealed record CampaignRewardCandidatePreparation(CampaignCartEligibilityD
     IReadOnlyList<CampaignRewardTierProposal>? TierProposals = null,
     IReadOnlyList<CampaignRewardSetPriceProposal>? SetPriceProposals = null,
     IReadOnlyList<CampaignRewardEconomicBundleProposal>? EconomicBundleProposals = null,
-    IReadOnlyList<CampaignRewardGiftProposal>? GiftProposals = null);
+    IReadOnlyList<CampaignRewardGiftProposal>? GiftProposals = null,
+    IReadOnlyList<CampaignRewardGiftChoiceProposal>? GiftChoiceProposals = null);
 
 /// <summary>Non-economic reward inputs and independent diagnostic proposals from one verified cart version.</summary>
 public sealed record CampaignRewardBatchPreparation(CampaignCartEligibilityPreview Eligibility,
-    IReadOnlyList<CampaignRewardCandidatePreparation> Candidates);
+    IReadOnlyList<CampaignRewardCandidatePreparation> Candidates,
+    CampaignRewardGiftChoiceStatus? GiftChoiceRequestStatus = null);
 
 /// <summary>Internal use case; customer identity is resolved by the MediatR handler.</summary>
 public interface ICampaignRewardBatchReader
@@ -22,4 +24,13 @@ public interface ICampaignRewardBatchReader
     /// <summary>Prepares version-bound terms once without recomputing S12 or granting a reward.</summary>
     Task<CampaignRewardBatchPreparation> ReadAsync(Guid cartId, Guid? authenticatedUserId, string? guestSecret,
         CampaignSelectedPaymentMethod? selectedPayment, CancellationToken token);
+}
+
+/// <summary>Internal targeted choice re-evaluation; never accepts previously computed economics
+/// and never uses a preview as current authority. S15 owns public selection transport.</summary>
+public interface ICampaignRewardGiftChoiceBatchReader
+{
+    Task<CampaignRewardBatchPreparation> ReadWithGiftChoiceAsync(Guid cartId, Guid? authenticatedUserId,
+        string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment,
+        CampaignRewardGiftChoiceRequest request, CancellationToken token);
 }

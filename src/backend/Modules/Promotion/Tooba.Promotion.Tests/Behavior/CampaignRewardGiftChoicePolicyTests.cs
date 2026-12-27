@@ -1,4 +1,6 @@
 using Tooba.BuildingBlocks;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Xunit;
@@ -233,5 +235,61 @@ public sealed class CampaignRewardGiftChoicePolicyTests
         Assert.Equal(7L, Calc(terms, f, Select(terms, fresh.Selection)).Calculation!.ProposedCostMinor);
         Assert.Equal(CampaignRewardGiftChoiceStatus.GiftUnavailable, Calc(terms, f with
             { Gifts = [approval with { SupplierRequestId = null }] }, Select(terms, fresh.Selection)).Status);
+    }
+
+    [Fact]
+    public void Optional_choice_owner_failures_do_not_relax_mandatory_gift_gate()
+    {
+        var (terms, f) = Fixture();
+        var gifts = f.Gifts!.Take(1).ToArray();
+        Assert.Empty(CampaignRewardFactsReader.MandatoryGiftGates(terms, gifts, [f.GiftSupply![0]]));
+        var mandatory = Choice(Offer(100, 5, 1)) with { BenefitId = Id(101), Family = "gift_product", ChooseCount = null };
+        var original = terms.Gifts[0] with { CommitmentId = Id(102), BenefitId = mandatory.BenefitId,
+            GiftItemId = Id(100), ReferenceOfferId = Id(1005) };
+        terms = terms with { Gifts = terms.Gifts.Append(original).ToArray(),
+            Document = terms.Document with { Benefits = terms.Document.Benefits.Append(mandatory).ToArray() } };
+        Assert.Contains("GIFT_SUPPLIER_OR_AGREEMENT_UNPROVED",
+            CampaignRewardFactsReader.MandatoryGiftGates(terms, gifts, [f.GiftSupply[0]]));
+        var bound = gifts.Append(new CampaignRewardEffectiveGift(original, original, null, null, null, null)).ToArray();
+        var stock = Supply(original, Component(5, 1, 100));
+        Assert.Empty(CampaignRewardFactsReader.MandatoryGiftGates(terms, bound, [f.GiftSupply[0], stock]));
+        Assert.Contains("GIFT_SUPPLY_FACTS_UNPROVED",
+            CampaignRewardFactsReader.MandatoryGiftGates(terms, bound, [f.GiftSupply[0], stock with { Blocker = "MISSING" }]));
+    }
+
+    [Fact]
+    public void Final_fence_binds_options_and_selected_row_and_no_outcome_for_unknown_target()
+    {
+        var (terms, f) = Fixture();
+        var preview = Calc(terms, f);
+        var request = Select(terms, preview.Options[1].Selection);
+        var selected = Calc(terms, f, request);
+        var d = new CampaignCartEligibilityDecision("IRR", terms.CampaignId, terms.PromotionId, 1,
+            terms.RevisionId, terms.PromotionVersionId, 1, terms.TermsFingerprint, true, "ELIGIBLE", [Id(50)], [], [], [])
+            with { CampaignId = terms.CampaignId, RevisionId = terms.RevisionId, TermsFingerprint = terms.TermsFingerprint };
+        Assert.True(CampaignRewardBatchReader.ProposalsMatch(d, 0, [], [], [], [], [], [preview]));
+        Assert.True(CampaignRewardBatchReader.ProposalsMatch(d, 0, [], [], [], [], [], [selected]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(d with { LineIds = [Id(51)] }, 0, [], [], [], [], [], [preview]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(d with { RevisionId = Id(999) }, 0, [], [], [], [], [], [selected]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(d with { TermsFingerprint = "stale" }, 0, [], [], [], [], [], [preview]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(d with { Currency = "USD" }, 0, [], [], [], [], [], [selected]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(d, 2, [], [], [], [], [], [selected]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(d, 0, [], [], [], [], [], [preview with { Calculation = selected.Calculation }]));
+        Assert.True(CampaignRewardBatchReader.ChoiceSelectionMatchesRequest([selected], request));
+        Assert.False(CampaignRewardBatchReader.ChoiceSelectionMatchesRequest([selected], null));
+        Assert.False(CampaignRewardBatchReader.ChoiceSelectionMatchesRequest([selected], Select(terms, preview.Options[0].Selection)));
+        var ready = new CampaignRewardCandidatePreparation(d, "GIFT_CHOICE_PROPOSALS_NOT_ADMITTED", terms, "hash",
+            GiftChoiceProposals: [selected]);
+        Assert.Equal(CampaignRewardGiftChoiceStatus.Selected,
+            CampaignRewardBatchReader.ResolveChoiceRequestStatus(request, [ready], false, true)!.Value);
+        Assert.Equal(CampaignRewardGiftChoiceStatus.GiftUnavailable,
+            CampaignRewardBatchReader.ResolveChoiceRequestStatus(request, [], false, true)!.Value);
+        Assert.Equal(CampaignRewardGiftChoiceStatus.InvalidChoice,
+            CampaignRewardBatchReader.ResolveChoiceRequestStatus(request, [], false, false)!.Value);
+        Assert.Equal(CampaignRewardGiftChoiceStatus.Blocked,
+            CampaignRewardBatchReader.ResolveChoiceRequestStatus(request, [], true, true)!.Value);
+        Assert.Equal(CampaignRewardGiftChoiceStatus.InvalidChoice,
+            CampaignRewardBatchReader.ResolveChoiceRequestStatus(Select(terms, preview.Options[0].Selection, preview.Options[1].Selection),
+                [], false, true)!.Value);
     }
 }

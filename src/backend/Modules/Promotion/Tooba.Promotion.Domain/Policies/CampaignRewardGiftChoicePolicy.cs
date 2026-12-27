@@ -25,6 +25,7 @@ public static partial class CampaignRewardGiftPolicy
         // Explicit foreign/stale target may never select an otherwise eligible row.
         if (request is not null && !MatchesChoiceTarget(terms, request))
             return [ChoiceResult(terms, request.BenefitId, matchedIds, CampaignRewardGiftChoiceStatus.InvalidChoice, "INVALID_CHOICE")];
+        if (request is not null) benefits = benefits.Where(b => b.BenefitId == request.BenefitId).ToArray();
         if (benefits.Length == 0) return [];
         CampaignRewardGoodsScope? scope = null;
         if (facts.PaidMoneyBasis is { } basis)
