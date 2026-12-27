@@ -35,8 +35,14 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment, CampaignRewardGiftChoiceRequest? request,
         CancellationToken token)
     {
-        var prepared = await eligibility.PrepareCartAsync(cartId, authenticatedUserId, guestSecret, token, selectedPayment);
         var budget = new CampaignRewardWorkBudget(settings);
+        var prepared = await eligibility.PrepareCartAsync(cartId, authenticatedUserId, guestSecret, token, selectedPayment, budget);
+        if (prepared.RewardResourceLimited)
+        {
+            var limitedPreview = await eligibility.FinalizeCartAsync(prepared, token);
+            return new(limitedPreview, [], ResolveChoiceRequestStatus(request, [], true, false),
+                CampaignRewardResourceLimitException.Code);
+        }
         IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots = new Dictionary<Guid, RewardSnapshotRead>();
         RewardFactRead facts = new(new Dictionary<Guid, CampaignRewardCandidateFacts>());
         IReadOnlySet<Guid> staleOwners = new HashSet<Guid>();
@@ -239,7 +245,8 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 limitProposal, costProposals);
         }).ToArray();
         eligibility.RequirePreparedScope(prepared, token);
-        return new(verified, candidates, ResolveChoiceRequestStatus(request, candidates, limited, choiceTargetSeen));
+        return new(verified, candidates, ResolveChoiceRequestStatus(request, candidates, limited, choiceTargetSeen),
+            limited ? CampaignRewardResourceLimitException.Code : null);
     }
 
     internal static bool ProposalsMatch(CampaignCartEligibilityDecision decision, int currencyScale,

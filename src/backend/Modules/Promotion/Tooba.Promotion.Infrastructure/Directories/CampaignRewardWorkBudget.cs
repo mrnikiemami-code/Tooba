@@ -32,7 +32,16 @@ internal sealed class CampaignRewardResourceLimitException : Exception
 internal sealed class CampaignRewardWorkBudget(CampaignRewardEvaluationSettings settings)
 {
     private long remainingWork = settings.MaxWorkItems;
+    internal long RemainingWork => remainingWork;
     internal long RemainingSnapshotBytes { get; private set; } = settings.MaxSnapshotBytes;
+
+    // One sentinel row beyond the affordable cardinality; never accept a truncated result.
+    internal int BoundedTake(long workPerRow = 1)
+    {
+        if (workPerRow <= 0) throw new CampaignRewardResourceLimitException();
+        long affordable = remainingWork / workPerRow;
+        return affordable >= int.MaxValue ? int.MaxValue : (int)affordable + 1;
+    }
 
     internal void ChargeWork(long amount)
     {

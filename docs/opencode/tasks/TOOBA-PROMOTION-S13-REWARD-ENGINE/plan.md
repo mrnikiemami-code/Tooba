@@ -19,7 +19,7 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 | S13-R04 | P1 | OPEN |
 | S13-R05 | P1 | OPEN |
 | S13-R06 | P1 | OPEN |
-| S13-R07 | P0 | OPEN |
+| S13-R07 | P0 | DONE_SOURCE (NOT_RUN) |
 | S13-R08 | P1 | OPEN |
 | S13-R09 | P1 | OPEN |
 | S13-R10 | P1 | OPEN |
@@ -29,6 +29,8 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 | S13-R14 | P2 | OPEN |
 
 ### تاریخچه اصلاح‌های سورس
+
+- R07 — بودجه واحد قبل از آماده‌سازی cart ایجاد و پس از احراز هویت شارژ می‌شود؛ discovery و rule/member/consent projection دارای sentinel limit+1 و رد کامل قبل از fanout هستند؛ payload descriptor پیش از cache/DB materialization شارژ می‌شود؛ محدودیت در RequestStatus حتی با صفر candidate قابل مشاهده است؛ S12 مستقل بدون budget باقی است. fixture بودجه ثبت شد، اجرا NOT_RUN.
 
 - R01 / R02 — سیاست monetary rounding مالک در paid group حفظ شد؛ تطبیق قیمت وعده‌شده با accounting و award مستقل، بدون haircut؛ ظرفیت واقعی در همان گروه اقتصادی برای combination/SetPrice/economic bundle به‌صورت canonical مصرف می‌شود؛ line allocation تنها از قسمت مصرف‌شده و سقف گروه، بدون تغییر owner/qualifier. fixtureهای fractional split/merge و promised-price اصلاح/افزوده شدند؛ اجرا NOT_RUN.
 

@@ -58,7 +58,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
 
     internal async Task<EligibilityPreparedBatch?> PrepareDiscoveryBatchAsync(
         IReadOnlyList<EligibilityContext> contexts, string channel, Guid? customerUserId,
-        CancellationToken token, DateTimeOffset? evaluatedAt = null)
+        CancellationToken token, DateTimeOffset? evaluatedAt = null, CampaignRewardWorkBudget? rewardBudget = null)
     {
         token.ThrowIfCancellationRequested();
         if (contexts.Count == 0) return null;
@@ -94,13 +94,19 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
                 || !restricted.Any(h => h.RevisionId == r.RevisionId && h.TermsFingerprint == r.TermsFingerprint));
         }
 
-        var candidates = await active.Select(r => new { r.RevisionId, r.TermsFingerprint, r.SellerPartyId }).ToArrayAsync(token);
+        // Charge the worst relevant context/line fanout BEFORE expanding any candidate.
+        // The sentinel is a rejection, not a first-N discovery result.
+        long candidateCost = (long)nonempty.Length + lines.Length;
+        var candidateQuery = active.Select(r => new { r.RevisionId, r.TermsFingerprint, r.SellerPartyId });
+        if (rewardBudget is not null) candidateQuery = candidateQuery.Take(rewardBudget.BoundedTake(candidateCost));
+        var candidates = await candidateQuery.ToArrayAsync(token);
         RequireCurrentScope(context, token);
+        rewardBudget?.ChargeProduct(candidates.LongLength, candidateCost);
         var batch = nonempty.SelectMany(c => candidates.Where(x => x.SellerPartyId is null
                 || c.Facts.Purchases.Any(p => p.SellerId == x.SellerPartyId))
             .Select(x => new EligibilityInput(x.RevisionId, x.TermsFingerprint, channel, c.Facts,
                 customerUserId, c.Id, true, c.CartId, c.CartVersion, c.CartSelection))).ToArray();
-        return await ReadCoreAsync(batch, now, token);
+        return await ReadCoreAsync(batch, now, token, rewardBudget);
     }
 
     // A valid bundle intentionally has no Offer/Product/Variant keys. With only
@@ -151,7 +157,8 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
     }
 
     private async Task<EligibilityPreparedBatch?> ReadCoreAsync(
-        IReadOnlyList<EligibilityInput> batch, DateTimeOffset now, CancellationToken token)
+        IReadOnlyList<EligibilityInput> batch, DateTimeOffset now, CancellationToken token,
+        CampaignRewardWorkBudget? rewardBudget = null)
     {
         token.ThrowIfCancellationRequested();
         if (batch.Count == 0) return null;
@@ -184,9 +191,24 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
             .Where(x => activeIds.Contains(x.RevisionId)).ToDictionaryAsync(x => x.RevisionId, token);
         RequireCurrentScope(context, token);
         // Always query authoritative descriptors; neither candidate selection nor authorization is cached.
-        var rules = await db.Set<EligibilityRule>().AsNoTracking().Where(x => activeIds.Contains(x.RevisionId))
-            .OrderBy(x => x.PromotionId).Select(x => new EligibilityRuleIdentity(x.RevisionId, x.PromotionId,
-                x.PromotionVersionId, x.VersionNumber)).ToArrayAsync(token);
+        var ruleQuery = db.Set<EligibilityRule>().AsNoTracking().Where(x => activeIds.Contains(x.RevisionId));
+        EligibilityRuleIdentity[] rules;
+        if (rewardBudget is null)
+            rules = await ruleQuery.OrderBy(x => x.PromotionId).Select(x => new EligibilityRuleIdentity(
+                x.RevisionId, x.PromotionId, x.PromotionVersionId, x.VersionNumber)).ToArrayAsync(token);
+        else
+        {
+            long ruleCost = baskets.Sum(b => (long)b.Count + 1);
+            var descriptors = await ruleQuery.Select(x => new { x.RevisionId, x.PromotionId,
+                x.PromotionVersionId, x.VersionNumber, PayloadLength = x.Payload.Length })
+                .Take(rewardBudget.BoundedTake(ruleCost)).ToArrayAsync(token);
+            RequireCurrentScope(context, token);
+            rewardBudget.ChargeProduct(descriptors.LongLength, ruleCost);
+            // Upper bound on UTF-8 bytes per UTF-16 code unit; precharge before DB/cache payload reads.
+            foreach (var row in descriptors) rewardBudget.ChargePayload(4L * row.PayloadLength);
+            rules = descriptors.OrderBy(x => x.PromotionId).Select(x => new EligibilityRuleIdentity(
+                x.RevisionId, x.PromotionId, x.PromotionVersionId, x.VersionNumber)).ToArray();
+        }
         RequireCurrentScope(context, token);
         var grouped = rules.ToLookup(x => x.RevisionId);
         var decoded = await ReadFrozenRulesAsync(rules, revisions, headers, context, market, currency, batch[0].Channel, token);
@@ -204,11 +226,14 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
         }
         var references = keys.ToArray();
         var buyer = batch[0].CustomerUserId;
-        var members = await db.Set<EligibilityMember>().AsNoTracking()
+        var memberQuery = db.Set<EligibilityMember>().AsNoTracking()
             .Where(x => activeIds.Contains(x.RevisionId) &&
                 ((x.Kind == "condition" && references.Contains(x.ReferenceId))
-                || (x.Kind == "customer" && x.ReferenceId == buyer))).ToArrayAsync(token);
+                || (x.Kind == "customer" && x.ReferenceId == buyer)));
+        if (rewardBudget is not null) memberQuery = memberQuery.Take(rewardBudget.BoundedTake());
+        var members = await memberQuery.ToArrayAsync(token);
         RequireCurrentScope(context, token);
+        rewardBudget?.ChargeWork(members.LongLength);
         var matches = members.ToLookup(x => (x.RevisionId, x.Kind, x.SelectionSetId), x => x.ReferenceId);
         var routingMembers = members.Where(x => x.Kind == "condition").ToLookup(x => x.RevisionId, x => x.ReferenceId);
 
@@ -222,6 +247,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
         }
         var probes = requests.Values.OfType<IReadOnlyDictionary<Guid, AudienceProbe>>()
             .SelectMany(x => x.Values).Distinct().ToArray();
+        rewardBudget?.ChargeWork(probes.LongLength);
         IReadOnlyDictionary<AudienceProbe, bool?> answers = new Dictionary<AudienceProbe, bool?>();
         if (probes.Length > 0 && buyer is Guid user && user != Guid.Empty)
         {
@@ -232,7 +258,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
         }
         RequireCurrentScope(context, token);
         HashSet<(Guid Revision, Guid Seller)> consent = marketplace && revisions.Values.Any(x => x.SellerPartyId is null)
-            ? await ReadConsentsAsync(Active(now), sellers, token) : [];
+            ? await ReadConsentsAsync(Active(now), sellers, token, rewardBudget) : [];
         RequireCurrentScope(context, token);
         var output = new List<EligibilityDecision>();
         var pending = new List<(CampaignContractRevision Revision, EligibilityRuleIdentity Rule, EligibilityRuleWork Work)>();
@@ -302,6 +328,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
                     output.Add(Result(null, "RULE_SCOPE"));
                     continue;
                 }
+                rewardBudget?.ChargeProduct(1L + frozen.Nodes.Count() + frozen.Sets.Count(), 1L + lines.Length);
                 var conditionMembers = frozen.Sets.ToDictionary(x => x.NodeId,
                     x => (IReadOnlySet<Guid>)matches[(id, "condition", x.SelectionSetId)]
                         .Where(permittedReferences.Contains).ToHashSet());
@@ -339,9 +366,10 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
     }
 
     private async Task<HashSet<(Guid Revision, Guid Seller)>> ReadConsentsAsync(
-        IQueryable<CampaignContractRevision> active, Guid[] sellers, CancellationToken token)
+        IQueryable<CampaignContractRevision> active, Guid[] sellers, CancellationToken token,
+        CampaignRewardWorkBudget? rewardBudget = null)
     {
-        var rows = await (from r in active
+        var query = (from r in active
                           join c in db.Set<CommercialCampaign>().AsNoTracking() on r.CampaignId equals c.CampaignId
                           join p in db.Set<CampaignParticipationRequest>().AsNoTracking() on r.CampaignId equals p.CampaignId
                           where r.SellerPartyId == null && c.SellerPartyId == null
@@ -351,7 +379,10 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
                               && p.ResponseDeadline == r.ParticipationDeadline
                               && p.RespondedAt != null && p.RespondedAt < p.ResponseDeadline
                               && sellers.Contains(p.SellerPartyId) && p.Status == CampaignParticipationStatuses.Accepted
-                          select new { r.RevisionId, p.SellerPartyId, p.Roles, p.RespondedAt, p.ResponseDeadline }).ToArrayAsync(token);
+                          select new { r.RevisionId, p.SellerPartyId, p.Roles, p.RespondedAt, p.ResponseDeadline });
+        if (rewardBudget is not null) query = query.Take(rewardBudget.BoundedTake());
+        var rows = await query.ToArrayAsync(token);
+        rewardBudget?.ChargeWork(rows.LongLength);
         return rows.Where(x => IsTimelySellingConsent(x.Roles, x.RespondedAt, x.ResponseDeadline))
             .Select(x => (x.RevisionId, x.SellerPartyId)).ToHashSet();
     }

@@ -21,7 +21,8 @@ public sealed record CampaignRewardCandidatePreparation(CampaignCartEligibilityD
 /// <summary>Non-economic reward inputs and independent diagnostic proposals from one verified cart version.</summary>
 public sealed record CampaignRewardBatchPreparation(CampaignCartEligibilityPreview Eligibility,
     IReadOnlyList<CampaignRewardCandidatePreparation> Candidates,
-    CampaignRewardGiftChoiceStatus? GiftChoiceRequestStatus = null);
+    CampaignRewardGiftChoiceStatus? GiftChoiceRequestStatus = null,
+    string? RequestStatus = null);
 
 /// <summary>Internal use case; customer identity is resolved by the MediatR handler.</summary>
 public interface ICampaignRewardBatchReader

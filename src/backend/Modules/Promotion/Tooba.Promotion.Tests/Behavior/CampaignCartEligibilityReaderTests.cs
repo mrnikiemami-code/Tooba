@@ -19,6 +19,19 @@ public sealed class CampaignCartEligibilityReaderTests
         new(Guid.NewGuid(), 1, Guid.NewGuid(), "IR", SalesChannel.Marketplace, lines);
 
     [Fact]
+    public void Reward_discovery_budget_rejects_the_sentinel_instead_of_returning_a_prefix()
+    {
+        var budget = new CampaignRewardWorkBudget(new(11, 100));
+        budget.ChargeWork(2);
+        Assert.Equal(4, budget.BoundedTake(3));
+        Assert.Throws<CampaignRewardResourceLimitException>(() => budget.ChargeProduct(4, 3));
+        Assert.Equal(9L, budget.RemainingWork);
+        budget.ChargeProduct(3, 3);
+        Assert.Equal(1, budget.BoundedTake());
+        Assert.Throws<CampaignRewardResourceLimitException>(() => budget.ChargeWork(1));
+    }
+
+    [Fact]
     public void Currency_partitions_preserve_all_authoritative_lines_and_merchandising_identity()
     {
         var first = Line("IRR");
