@@ -13,10 +13,11 @@ internal sealed partial class CampaignContractStore
 
     // Confirmation and legacy recovery share the identical serialization and SQL copy path.
     // Callers must first verify the S11 terms inside their serializable transaction.
-    private async Task FreezeEligibilityAsync(CampaignContractRevision revision, CancellationToken token)
+    private async Task<EligibilitySnapshotMaterial> FreezeEligibilityAsync(CampaignContractRevision revision, CancellationToken token)
     {
         var material = await BuildEligibilityMaterialAsync(revision, token);
         await PersistEligibilityMaterialAsync(material, token);
+        return material;
     }
 
     private async Task<EligibilitySnapshotMaterial> BuildEligibilityMaterialAsync(CampaignContractRevision revision,

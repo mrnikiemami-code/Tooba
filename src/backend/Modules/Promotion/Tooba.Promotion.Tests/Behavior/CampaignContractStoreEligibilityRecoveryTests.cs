@@ -24,10 +24,22 @@ public sealed partial class CampaignContractStoreTests
         var confirmed = await store.TransitionAsync(scope.Campaign, 2, revision, "confirmed", null, null, default);
         var original = await db.Set<EligibilityRule>().AsNoTracking().SingleAsync();
         var originalMember = await db.Set<EligibilityMember>().AsNoTracking().SingleAsync();
+        var reward = await db.Set<CampaignRewardSnapshot>().AsNoTracking().SingleAsync();
+        var terms = Assert.IsType<Tooba.Promotion.Domain.ValueObjects.CampaignRewardSnapshotTerms>(
+            CampaignRewardSnapshotCodec.Decode(reward));
+        Assert.Equal(confirmed.Snapshot.TermsFingerprint, terms.TermsFingerprint);
+        Assert.Equal(version, terms.PromotionVersionId);
+        Assert.Equal(0, terms.CurrencyScale);
+        var verified = await store.RecoverAsync(scope, grant, revision, 3, default);
+        Assert.Equal("ALREADY_PRESENT", verified.Status);
+        Assert.Null(verified.Reason);
+        Assert.Equal(reward.PayloadHash, (await db.Set<CampaignRewardSnapshot>().AsNoTracking().SingleAsync()).PayloadHash);
         await RemoveSnapshotForLegacyFixtureAsync(db, revision);
 
         var recovered = await store.RecoverAsync(scope, grant, revision, 3, default);
         Assert.Equal("RECOVERED", recovered.Status);
+        Assert.Equal("REWARD_RECONFIRM_REQUIRED", recovered.Reason); // No frozen historical scale remains.
+        Assert.False(await db.Set<CampaignRewardSnapshot>().AnyAsync());
         var row = await db.Set<EligibilityRule>().AsNoTracking().SingleAsync();
         Assert.Equal(version, row.PromotionVersionId);
         Assert.Equal(original.Payload, row.Payload);
@@ -133,6 +145,8 @@ public sealed partial class CampaignContractStoreTests
 
     private static async Task RemoveSnapshotForLegacyFixtureAsync(PromotionDbContext db, Guid revisionId)
     {
+        // InMemory fixture only: simulate a pre-S13 revision, never an allowed production delete.
+        db.RemoveRange(await db.Set<CampaignRewardSnapshot>().Where(r => r.RevisionId == revisionId).ToArrayAsync());
         db.RemoveRange(await db.Set<EligibilityMember>().Where(m => m.RevisionId == revisionId).ToArrayAsync());
         db.RemoveRange(await db.Set<EligibilityRule>().Where(r => r.RevisionId == revisionId).ToArrayAsync());
         db.RemoveRange(await db.Set<EligibilityHeader>().Where(h => h.RevisionId == revisionId).ToArrayAsync());

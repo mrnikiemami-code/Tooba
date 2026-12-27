@@ -96,10 +96,12 @@ internal sealed partial class CampaignContractStore
                     if (!await SameRecoverySnapshotAsync(material.Header, material, token)) throw ScopeRejected();
                 }
 
+                var rewardRecovered = await RecoverRewardAsync(revision, material, document, token);
                 if (!ReferenceEquals(context, ownerCommerce.Current))
                     throw new InvalidOperationException("Commerce changed during eligibility recovery.");
                 await tx.CommitAsync(token);
-                return Result(status);
+                // Preserve the existing S12 recovery status; missing historical economics is not a reward grant.
+                return Result(status, rewardRecovered ? null : "REWARD_RECONFIRM_REQUIRED");
             }
             catch (Exception ex) when (ex is ContractOperationException or JsonException or ArgumentException or OverflowException)
             {

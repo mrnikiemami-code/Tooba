@@ -545,14 +545,17 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 nextStatus, actorPartyId, reason, now, revision.TermsFingerprint);
             db.Set<CampaignContractTransition>().Add(transition);
             await db.SaveChangesAsync(token);
-            if (nextStatus == CampaignContractLifecycles.Confirmed)
-                await FreezeEligibilityAsync(revision, token);
+            var eligibility = nextStatus == CampaignContractLifecycles.Confirmed
+                ? await FreezeEligibilityAsync(revision, token) : null;
             if (giftCommitments is { Count: > 0 })
             {
                 db.Set<CampaignGiftCommitment>().AddRange(giftCommitments);
                 db.Set<CampaignGiftCommitmentShare>().AddRange(giftCommitmentShares!);
                 await db.SaveChangesAsync(token);
             }
+            if (eligibility is not null)
+                await FreezeRewardAsync(revision, eligibility, document, giftCommitments ?? [],
+                    giftCommitmentShares ?? [], frozenCurrencyScale, token);
             var commitments = await ReadGiftCommitmentsAsync(revision.RevisionId, token);
             await tx.CommitAsync(token);
             return new CampaignContractTransitionResult(ToSnapshot(campaign, revision, document) with { GiftCommitments = commitments },

@@ -4432,6 +4432,25 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.HasIndex("Kind", "ReferenceId", "RevisionId", "SelectionSetId").HasDatabaseName("ix_eligibility_members_lookup");
                     b.ToTable("eligibility_members", "promotion");
                 });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignRewardSnapshot", b =>
+                {
+                    b.Property<Guid>("RevisionId").HasColumnType("uuid").HasColumnName("revision_id");
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id");
+                    b.Property<string>("TermsFingerprint").IsRequired().HasColumnType("text").HasColumnName("terms_fingerprint");
+                    b.Property<int>("Format").HasColumnType("integer").HasColumnName("format");
+                    b.Property<int>("Algorithm").HasColumnType("integer").HasColumnName("algorithm");
+                    b.Property<string>("PayloadHash").IsRequired().HasColumnType("text").HasColumnName("payload_hash");
+                    b.Property<string>("Payload").IsRequired().HasColumnType("text").HasColumnName("payload");
+                    b.HasKey("RevisionId").HasName("pk_campaign_reward_snapshots");
+                    b.ToTable("campaign_reward_snapshots", "promotion", t =>
+                        t.HasCheckConstraint("ck_reward_snapshot_format", "format > 0 AND algorithm > 0"));
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignRewardSnapshot", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.EligibilityHeader", null).WithOne()
+                        .HasForeignKey("Tooba.Promotion.Infrastructure.Persistence.CampaignRewardSnapshot", "RevisionId")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_reward_snapshot_eligibility");
+                });
             modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.EligibilityHeader", b =>
                 {
                     b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null).WithMany().HasForeignKey("RevisionId")
