@@ -36,6 +36,60 @@
 - adapter Redis را در پروژه زیرساخت مستقل کنار Host بگذار؛ فقط همان پروژه مجاز به وابستگی مستقیم به کتابخانه Redis است. Host فقط ثبت adapter را فراخوانی کند. اتصال اشتراکی با عمر Host، تنظیم از secret/config، بدون درج رمز یا connection string در سورس، کلید یا لاگ. نمونه انتخابی واحد برای ICache و ICacheInvalidator و مسیر دسته‌ای. Get/Set/GetOrCreate/Remove، tag و namespace، TTL مطلق و لغزان، null محدود، ناسازگاری نوع/نسخه و cancellation با semantics فعلی یکسان باشند. ابطال نسخه‌ای یا شاخص محدود، بدون KEYS، پیمایش کل مخزن یا Flush. از CacheInstrumentation با ابعاد محدود موجود استفاده کن.
 - HostCachingAmcGuardTests.Provider_policy_remains_memory_or_none_and_redis_is_rejected و CacheFoundationTests.Redis_packages_are_absent با provider اختیاری تعارض دارند. در همان تغییر، سیاست را به کنترل مرز وابستگی تبدیل کن؛ بسته فقط در پروژه adapter، ممنوعیت در BuildingBlocks، Host عمومی و تمام Modules برقرار بماند. فهرست دقیق فایل‌ها و namespace و ثبت Program و کنترل‌های single-flight را حفظ کن. هیچ guard را حذف، skip یا با استثنای عمومی تضعیف نکن. تغییر سیاست فقط برای همین مرز است.
 
+### نقشه تغییر فایل و قرارداد پیاده‌سازی
+
+همه مسیرهای این بخش نسبت به src/backend هستند. نوع‌های زیر که در سورس موجود نیستند، نام‌های مصوب برای کد جدید این تحویل‌اند. ترتیب وابستگی قرارداد ← provider ← ثبت Host ← خواننده snapshot ← handler است. binding، قراردادهای مالک و قواعد پذیرش بقیه سند همچنان برقرارند.
+
+**BuildingBlocks/Tooba.BuildingBlocks/Cache.cs** — امضای ICache و ICacheInvalidator را عوض نکن. این قراردادها را با توضیحات فارسی عمومی مطابق Directory.Build.props اضافه کن:
+
+```csharp
+public sealed record CacheWrite<T>(CacheKey Key, T Value, CachePolicy Policy) where T : class;
+
+public interface ICacheBatch
+{
+    Task<IReadOnlyDictionary<CacheKey,T>> GetManyAsync<T>(
+        IReadOnlyCollection<CacheKey> keys, CancellationToken ct) where T : class;
+    Task SetManyAsync<T>(IReadOnlyCollection<CacheWrite<T>> entries,
+        CancellationToken ct) where T : class;
+}
+
+public interface ICacheProvider : ICache, ICacheInvalidator { }
+```
+
+GetMany فقط hit غیرnull با نوع صحیح می‌دهد. نبود کلید در پاسخ یعنی miss؛ کلید اضافی ممنوع. ورودی خالی صفر I/O، کلیدهای تکراری خواندن یکتا، نوشتن متعارض رد شود. هر policy پیش از write با EnsureBounded اعتبارسنجی شود. CacheNull در API تکی حفظ شود. interface دسته‌ای برای داده غیرnull است.
+
+**Host/Tooba.Host/Caching** — چهار فایل مجاز فعلی را حفظ کن. در MemoryToobaCache.cs هر دو کلاس MemoryToobaCache و DisabledToobaCache قرارداد ICacheProvider و ICacheBatch را اجرا کنند. در Memory از TryRead و Store با همان قواعد انقضا و telemetry استفاده کن. None نتیجه خالی و write بی‌اثر دارد؛ cancellation را رعایت کند. CacheInflightCoordinator فعلی internal و مخصوص عملیات تک‌کلیدی است؛ آن را به Promotion منتقل نکن. CacheInstrumentation هم internal است. برای telemetry آداپتر جدید، در Cache.cs یک interface کوچک ICacheObserver با همان متدهای شمارش موردنیاز CacheInstrumentation تعریف کن و کلاس فعلی را در CacheInstrumentation.cs پیاده‌ساز آن قرار بده؛ پروژه آداپتر به Host ارجاع معکوس نداشته باشد.
+
+در CacheRegistration.cs یک ثبت مشترک AddToobaCacheProvider(name, validateSelected, factory) با descriptor تغییرناپذیر و مقایسه OrdinalIgnoreCase بساز. descriptorها صرفاً نام و delegate دارند. نام تکراری یا خالی خطاست. CacheOptionsValidator در CacheHostOptions.cs فقط descriptorها را دریافت کند؛ دریافت provider یا IOptions همان نوع داخل validator چرخه می‌سازد. ابتدا Enabled=false را به None نگاشت کن، سپس اعتبار تنظیمات provider منتخب را بدون اتصال شبکه انجام بده. با factory انتخابی تنها یک singleton متعلق به DI بساز. سه سرویس ICache، ICacheInvalidator و ICacheBatch به همان backend متصل شوند؛ disposal اتصال یک‌بار و idempotent باشد. برای adapter آینده بدون ICacheBatch، ثبت batch به پیاده‌ساز خالی بدون I/O منتهی شود تا هر بار بارگذاری SQL دسته‌ای انجام شود. هیچ switch بر نام Redis در Modules یا validator نساز.
+
+در Program.cs ثبت فعلی AddOptions، ValidateOnStart، CacheOptionsValidator و تنها فراخوانی AddToobaCache() را نگه دار. ثبت نام Redis را در composition root با factory تنبل و helper بالا اضافه کن. Memory و None داخل AddToobaCache ثبت شوند تا CacheFoundationTests.CreateProvider بدون تنظیم Redis کار کند. AddMemoryCache موجود Program.cs برای سایر مصرف‌کنندگان را تغییر نده؛ خواننده S12 از IMemoryCache مستقیم استفاده نکند.
+
+**Host/Tooba.Cache.Redis/Tooba.Cache.Redis.csproj** — پروژه net8.0 با ارجاع به BuildingBlocks/Tooba.BuildingBlocks و تنها PackageReference مستقیم StackExchange.Redis؛ در Tooba.slnx زیر Host و در Tooba.Host.csproj با ProjectReference ثبت شود. RedisToobaCache.cs شامل ICacheProvider و ICacheBatch و RedisCacheOptions.cs مخصوص تنظیمات خود adapter باشد. تنها پروژه Redis نوع اتصال و دستورات Redis را می‌شناسد. تنظیمات پیشنهادی شروع، قابل تنظیم در Host:
+
+| کلید | رفتار |
+|---|---|
+| Tooba:Cache:Provider | Memory پیش‌فرض، None خاموش، Redis اختیاری |
+| Tooba:Cache:Redis:ConnectionString | فقط هنگام انتخاب Redis، از secret یا متغیر محیطی Tooba__Cache__Redis__ConnectionString |
+| Tooba:Cache:Redis:OperationTimeoutMs | ۱۰۰ برای عملیات cache، مستقل از timeout منبع معتبر |
+| Tooba:Cache:Redis:FailureThreshold / BreakSeconds | پس از ۳ خرابی متوالی، ۱۵ ثانیه bypass و سپس یک probe |
+| Tooba:Cache:Redis:BatchSize / Tooba:Cache:MaxEntryBytes | ۱۲۸ کلید در هر بخش و ۲۵۶ کیبی‌بایت برای هر ورودی؛ بزرگ‌تر bypass |
+| Tooba:Cache:StampedeProtection / EntryCountLimit | از تنظیمات موجود استفاده کن. سقف فعلی Memory بر تعداد است؛ برای DTO مربوط به S12 همان سقف اندازه را داخل provider منتخب پیش از ذخیره اعمال کن. None هیچ اندازه‌گیری ندارد. |
+
+اتصال Redis را به شکل اشتراکی و lazy با بازیابی پس از خطای اولیه بساز. خطای اتصال نباید به صورت Task معیوب دائمی در Lazy بماند. در batch خواندن و نوشتن، عملیات هر chunk را پیش از انتظار ارسال و سپس یکجا await کن؛ عملیات داخل حلقه await نشود. نوع payload را از T مورد انتظار تعیین کن؛ JSON با نسخه قالب، شناسه نوع، نشانگر null، مهلت مطلق، sliding و نسل namespace/tag ذخیره شود. فعال‌سازی نوع دلخواه از متن ممنوع. برای ابطال از token تصادفی نسل در کلیدهای metadata هر namespace/tag استفاده کن. نسل گم‌شده با ایجاد اتمیک مقدار تازه بسازد، هرگز مقدار اولیه ثابت را احیا نکند. ابتدا payloadها، سپس نسل‌های متمایز را دسته‌ای بخوان؛ mismatch یا فقدان metadata هنگام خواندن miss است. نسل‌ها پیش از اجرای factory گرفته شوند تا پاسخ دیرهنگام نسل قبلی معتبر نشود. برای sliding فقط در صورت یکسان بودن نسخه ورودی مهلت را تا حداقل sliding و زمان باقیمانده مطلق تمدید کن. پاکسازی ورودی معیوب با شرط تطابق همان نسخه باشد. S12 فقط TTL مطلق دارد و از null caching استفاده نمی‌کند. هیچ serialization یا اتصال شبکه در None انجام نشود.
+
+در CacheRegistration.cs تنظیمات عمومی فعال بودن batch، StampedeProtection، سقف اندازه و TTL را از options منتخب به یک قرارداد read-only عمومی CacheBatchSettings در BuildingBlocks نگاشت کن. Enabled فقط وقتی provider فعال و دارای batch است true باشد. برای Enabled=false خواننده مستقیماً SQL دسته‌ای را فراخوانی کند و هیچ single-flight مشترک یا نوشتن cache انجام ندهد. برای Redis.GetOrCreateAsync تکی، single-flight داخل adapter با کلید و نوع و پاکسازی شرطی در finally اجرا شود. خطای factory هرگز دوباره اجرا یا به عنوان miss شبکه بلعیده نشود. اعتبارسنجی secret فقط هنگام انتخاب Redis و از طریق delegate متصل به IConfiguration در Program انجام شود. CacheInstrumentation را به همان singleton از ICacheObserver متصل کن. کلاس عمومی جدید بدون XML فارسی باقی نماند.
+
+**Modules/Promotion/Tooba.Promotion.Infrastructure/Directories/CampaignEligibilitySnapshotReader.cs** — خواننده scoped تنها نقطه اتصال کش به ارزیابی باشد. در DependencyInjection/PromotionModule.cs خواننده را به پورت خواندن Application وصل کن. در Application و Domain هیچ شرطی بر نام provider وجود نداشته باشد. داده ثابت هر قانون با نام EligibilityRulePayload شامل شناسه‌های نسخه، اثرانگشت، نسخه فرمت، درخت معتبر و عملوندهای کوچک است. لیست اعضای بزرگ، هدف مستقیم مشتری و نتیجه eligibility از payload حذف شوند. header و شمار اعضا در خواندن معتبر نسخه کنترل شوند. برای provider حافظه و Redis لایه مشترک دوم نساز؛ در هر درخواست فقط memo محلی همان batch و یک provider انتخابی وجود دارد.
+
+مسیر واحد ReadBatchAsync در همان خواننده:
+
+1. با query ایندکس‌شده، descriptorهای معتبر نسخه و دامنه را بخوان. همان کلیدهای قابل اثبات را بساز. ورودی‌های فاقد کلید امن را مستقیم در مجموعه DB قرار بده.
+2. GetManyAsync روی کلیدهای متمایز. پاسخ را با descriptor همان درخواست اعتبارسنجی کن. هویت، قالب یا اثرانگشت ناسازگار miss است. محتوای hit هیچ‌گاه جای کنترل مالکیت و وضعیت فعال را نگیرد.
+3. برای missها در CampaignEligibilityLoadCoordinator.cs کنار reader یک singleton بدون DbContext با ConcurrentDictionary<CacheKey, TaskCompletionSource<EligibilityRulePayload?>> و RunContinuationsAsynchronously ثبت کن. این هماهنگ‌کننده فقط تا پایان خواندن درحال‌اجرا داده نگه دارد. با GetOrAdd و مقایسه reference ابتدا برنده و منتظر را تعیین کن. برنده‌ها را پیش از انتظار روی بقیه در یک query مجموعه‌ای از snapshot بگیر. ابتدا نتیجه هر برنده را منتشر کن، سپس SetManyAsync برای داده معتبر و پس از آن انتظار سایر کلیدها. کلید ثبت‌شده در finally فقط با تطابق همان instance حذف شود. خطای DB به منتظر منتقل شود. لغو منتظر فقط WaitAsync خودش را قطع کند؛ لغو صاحب، منتظرهای زنده را برای خواندن دسته‌ای با context خودشان آزاد کند. هیچ scope یا factory درخواست را در singleton نگه ندار. اگر StampedeProtection=false باشد مستقیم مسیر دسته‌ای DB را طی کن.
+4. نبود snapshot معتبر نتیجه Unknown دارد؛ خطای Redis به‌تنهایی Unknown نیست. خطای شبکه در adapter مدیریت شود، catch عمومی دور source یا factory مجاز نیست. عضوهای مرتبط، facts جاری و کنترل مجدد نهایی برای hit و miss مشترک باشند. هیچ مسیر اقتصادی از cache-only پاسخ ندهد.
+
+**کنترل مرز و تحویل** — در Host/Tooba.Host.Tests/Architecture/HostCachingAmcGuardTests.cs سیاست قدیمی را با انتخاب provider ثبت‌شده، رد ناشناس و حفظ محدودیت چهار فایل جایگزین کن. در Host/Tooba.Host.Tests/CacheFoundationTests.cs ارجاع مستقیم package را بر اساس مسیر دقیق csproj بالا کنترل کن. تست متمرکز یک provider آزمایشی چهارم را فقط در fixture ثبت کند تا تغییرپذیری بدون تغییر validator یا Promotion سنجیده شود. آزمون‌های موجود Memory/None، لغو هم‌زمان و جداسازی tenant را حفظ کن. در صورت نبود Redis واقعی، وضعیت مسیر Redis را «اجرانشده» اعلام کن و از شبیه‌ساز نتیجه موفق واقعی نساز. هیچ نصب، تغییر محیط، پروژه آزمایش جدا یا فایل Evidence لازم نیست.
+
 ### مسیر گرم، سرد و بدون کش
 
 - در هر فراخوانی EvaluateCampaignEligibilityBatch یک حافظه موقت مشترک برای ورودی‌های تکراری همان batch داشته باش. کلید تفکیک facts شامل مالک، کاربر، زمینه، انتخاب‌ها، زمان و نسخه مؤثر است. پس از خاتمه درخواست نگهداری نشود. ۴۰ کارت مستقل از نتایج مشترک خواندن استفاده کنند ولی سبد یکدیگر نشوند.
