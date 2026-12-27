@@ -9,7 +9,7 @@ public static class CampaignRewardGiftPolicy
 {
     private static readonly IReadOnlyList<string> Gates = Array.AsReadOnly(new[]
     { "GATE-COMPOSITION-CONFLICT", "GATE-GIFT-SUPPLY-VALUATION-CONTRACT" });
-    private sealed record Wanted(GiftRowInput Row, Guid? TierId);
+    private sealed record Wanted(GiftRowInput Row, Guid? TierId, long? CountCap = null);
     private sealed record Verified(Wanted Wanted, CampaignRewardEffectiveGift Binding,
         CampaignRewardGiftCommitment Effective, CampaignRewardGiftSupply Supply);
     private sealed record Demand(CampaignRewardSupplyComponent Source, decimal Quantity);
@@ -80,7 +80,7 @@ public static class CampaignRewardGiftPolicy
                         || intent.Blocker is not null || intent.ProposedQuantity is not decimal qty
                         || qty != 0 && qty != row.Quantity)
                         return Fail(id, "GIFT_TIER_CONTEXT_UNPROVED");
-                    if (qty > 0) wanted.Add(new(row, reached.TierId));
+                    if (qty > 0) wanted.Add(new(row, reached.TierId, intent.CountCap));
                 }
             }
         }
@@ -120,7 +120,8 @@ public static class CampaignRewardGiftPolicy
             if (countCap == 0) repeats = 0;
             if (repeats > 0) wanted.AddRange(b.GiftItems.Select(g => new Wanted(g, null)));
         }
-        if (wanted.Count == 0) return Finish(b, terms, matchedIds, repeats, countCap, 0, [], []);
+        var tierGates = b.Form == CampaignContractRules.Tiered ? tiers[0].ExecutionGates : null;
+        if (wanted.Count == 0) return Finish(b, terms, matchedIds, repeats, countCap, 0, [], [], tierGates);
         if (wanted.Select(w => w.Row.RowId).Distinct().Count() != wanted.Count || facts.PaidOfferDemand is null)
             return Fail(id, "GIFT_OWNER_FACTS_UNPROVED");
 
@@ -133,6 +134,10 @@ public static class CampaignRewardGiftPolicy
             if (o.Length != 1 || binding.Length != 1 || !CampaignRewardGiftEconomics.TryVerify(terms, b, w.Row,
                     w.TierId.HasValue, o[0], binding[0], plan, partners, marketplace, market, channel, out var effective))
                 return Fail(id, "GIFT_COMMITMENT_UNPROVED");
+            if (w.CountCap is > 0 && binding[0].AgreementId is not null
+                && (binding[0].Original.RowKind != effective!.RowKind
+                    || effective.RowKind == "offer" && binding[0].Original.ReferenceOfferId != effective.ReferenceOfferId))
+                return Fail(id, "GIFT_CAP_UNIT_AMBIGUOUS");
             var proof = supplies[effective!.CommitmentId].ToArray();
             if (proof.Length != 1 || !ValidSupply(effective, proof[0], facts.RoundingMode!.Value))
                 return Fail(id, "GIFT_SUPPLY_FACTS_UNPROVED");
@@ -156,7 +161,7 @@ public static class CampaignRewardGiftPolicy
             if (!TryFloor(limit, perSet, out var allowed))
                 return Fail(id, "GIFT_ARITHMETIC_INVALID", CampaignRewardGoodsStatus.Invalid);
             repeats = Math.Min(n, allowed);
-            if (repeats == 0) return Finish(b, terms, matchedIds, repeats, countCap, 0, [], []);
+            if (repeats == 0) return Finish(b, terms, matchedIds, repeats, countCap, 0, [], [], tierGates);
         }
 
         var allDemand = new Dictionary<Guid, Demand>();
@@ -219,7 +224,7 @@ public static class CampaignRewardGiftPolicy
             catch (OverflowException) { return Fail(id, "GIFT_ARITHMETIC_INVALID", CampaignRewardGoodsStatus.Invalid); }
             demand.Add(new(offerId, c.Offer.VariantId, c.Offer.SellerId, paid, d.Quantity, available));
         }
-        return Finish(b, terms, matchedIds, repeats, countCap, totalCost, award.AsReadOnly(), demand.AsReadOnly());
+        return Finish(b, terms, matchedIds, repeats, countCap, totalCost, award.AsReadOnly(), demand.AsReadOnly(), tierGates);
     }
 
     private static bool ValidSupply(CampaignRewardGiftCommitment gift, CampaignRewardGiftSupply proof,
@@ -271,9 +276,11 @@ public static class CampaignRewardGiftPolicy
 
     private static CampaignRewardGiftProposal Finish(BenefitInput b, CampaignRewardSnapshotTerms terms,
         IReadOnlyCollection<Guid> matchedIds, long? repeats, long? cap, long value,
-        IReadOnlyList<CampaignRewardGiftAwardRow> rows, IReadOnlyList<CampaignRewardGiftDemand> demand)
+        IReadOnlyList<CampaignRewardGiftAwardRow> rows, IReadOnlyList<CampaignRewardGiftDemand> demand,
+        IReadOnlyList<string>? tierGates = null)
     {
         var gates = new SortedSet<string>(Gates, StringComparer.Ordinal);
+        if (tierGates is not null) gates.UnionWith(tierGates);
         if (rows.Any(r => r.RowKind == "bundle")) gates.Add("GATE-BUNDLE-CATALOG-CONTRACT");
         if (b.ReceiptMode == "repeating") gates.Add("GATE-GIFT-REPEAT-SCOPE-PROOF");
         return new(b.BenefitId, rows.Count != 0 ? CampaignRewardGoodsStatus.Calculated : CampaignRewardGoodsStatus.NoAward,

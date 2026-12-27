@@ -1,4 +1,8 @@
 using Tooba.BuildingBlocks;
+using Tooba.Offer.Contracts.Dtos;
+using Tooba.Offer.Contracts.Ports;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Xunit;
@@ -198,5 +202,62 @@ public sealed class CampaignRewardGiftPolicyTests
         Assert.Equal(Id(101), row.TierId!.Value);
         Assert.Equal(2m, row.ProposedQuantity);
         Assert.Equal(10L, row.ProposedCostMinor);
+    }
+
+    [Fact]
+    public void Approved_supplier_overlay_uses_effective_frozen_value_and_funding_shares_only()
+    {
+        var b = Gift(Offer(10, 2, 0.25m));
+        var (terms, f) = Setup(b, Paid(Purchase(50, 1, 90, 100)));
+        var plan = new FundingPlanInput(Id(80), "campaign_default", null, "shared",
+            [new(Id(81), "platform", null, 6000), new(Id(82), "seller", null, 4000)]);
+        var original = terms.Gifts[0] with { Authority = "marketplace",
+            Shares = [new(Id(900), Id(81), 0, "platform", null, 6000, 1),
+                new(Id(901), Id(82), 1, "seller", null, 4000, 0)] };
+        var effective = original with { CommitmentId = Id(550), ReferenceOfferId = Id(1003),
+            PriceId = Id(650), UnitPriceMinor = 7, TotalMinor = 2,
+            Shares = [new(Id(902), Id(81), 0, "platform", null, 6000, 1),
+                new(Id(903), Id(82), 1, "seller", null, 4000, 1)] };
+        terms = terms with { SellerPartyId = null, Gifts = [original],
+            Document = terms.Document with { FundingPlans = [plan] } };
+        var binding = new CampaignRewardEffectiveGift(original, effective, Id(7001), effective.CommitmentId,
+            new string('c', 64), 2);
+        f = f with { Gifts = [binding], GiftSupply = [Supply(effective, Component(3, 1, 100, 2, 0.25m))] };
+        var row = Assert.Single(Calc(terms, f).Calculation!.Rows);
+        Assert.Equal(original.CommitmentId, row.OriginalCommitmentId);
+        Assert.Equal(effective.CommitmentId, row.EffectiveCommitmentId);
+        Assert.Equal(effective.PriceId, row.PriceId);
+        Assert.Equal(5L, row.ProposedCostMinor);
+        Assert.Equal(new long[] { 3, 2 }, row.Shares.Select(s => s.ProposedMinor).ToArray());
+        Assert.Equal("GIFT_COMMITMENT_UNPROVED", Calc(terms, f with
+            { Gifts = [binding with { SupplierRequestId = null }] }).Reason);
+        Assert.Equal("GIFT_COMMITMENT_UNPROVED", Calc(terms, f with
+            { Gifts = [binding with { AgreementId = null }] }).Reason);
+    }
+
+    [Fact]
+    public void Gift_only_explicit_owner_proof_and_final_fence()
+    {
+        var channel = SalesChannel.Marketplace;
+        var offer = new OfferReference(Id(1002), Id(2002), Seller, channel, OfferStatus.Active, null,
+            FulfillmentResponsibility: OfferFulfillmentResponsibility.Seller, FulfillmentShippingTypeId: Id(800));
+        var proof = new OfferIdentityCapabilityFact(offer, new(Id(1002), true, false, true, true));
+        Assert.True(CampaignRewardSupplyReader.TryGiftOwnerProof(offer.OfferId, channel, proof, out _));
+        Assert.False(CampaignRewardSupplyReader.TryGiftOwnerProof(offer.OfferId, channel, proof with
+        { Capability = proof.Capability with { GiftCapable = false } }, out _));
+        Assert.False(CampaignRewardSupplyReader.TryGiftOwnerProof(offer.OfferId, channel, proof with
+        { Identity = offer with { FulfillmentShippingTypeId = null } }, out _));
+        var (terms, f) = Setup(Gift(Offer(10, 2, 1)), Paid(Purchase(50, 1, 60, 100)));
+        f = f with { GiftSupply = [Supply(terms.Gifts[0], Component(2, 1, 100))] };
+        var proposal = Calc(terms, f);
+        var decision = new CampaignCartEligibilityDecision("IRR", terms.CampaignId, terms.PromotionId, 1,
+            terms.RevisionId, terms.PromotionVersionId, 1, terms.TermsFingerprint, true, "ELIGIBLE", [Id(50)], [], [], []);
+        // Keep exact constructor order independent of the S12 DTO's historical property ordering.
+        decision = decision with { RevisionId = terms.RevisionId, TermsFingerprint = terms.TermsFingerprint };
+        Assert.True(CampaignRewardBatchReader.ProposalsMatch(decision, 0, [], [], [], [], [proposal]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision with { LineIds = [Id(51)] }, 0, [], [], [], [], [proposal]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision with { RevisionId = Id(999) }, 0, [], [], [], [], [proposal]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision with { TermsFingerprint = "stale" }, 0, [], [], [], [], [proposal]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision, 2, [], [], [], [], [proposal]));
     }
 }
