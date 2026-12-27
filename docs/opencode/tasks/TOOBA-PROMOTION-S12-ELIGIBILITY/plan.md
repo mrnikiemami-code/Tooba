@@ -2,14 +2,14 @@
 
 ## نقطه ادامه پیاده‌سازی — ۲۰۲۶/۱۲/۲۷
 
-کار جاری روی شاخه `architect/s11-f04-f09-parallel` است. از HEAD همین شاخه ادامه بده. آخرین کد این نوبت `c79c97b6aa54d27eee903eec9c007ae69790a365` است. تغییرات شاخه اجرایی تا `bf28c3dde7e7ed509ba7b946cf00a253dc021de4` در `89f0c7ce143414451c3ccc0bef519b0a02bf7794` ادغام شده‌اند. قبل از ادامه اختلاف دو شاخه را دوباره بررسی کن. این بخش وضعیت واقعی کار است و بخش‌های بعدی معیار مقصد هستند. S12 باز است.
+کار جاری روی شاخه `architect/s11-f04-f09-parallel` است. از HEAD همین شاخه ادامه بده. آخرین کد این نوبت `d7434a188e19b0f5b40f73cf1b29768e4c1008c4` است. تغییرات شاخه اجرایی تا `bf28c3dde7e7ed509ba7b946cf00a253dc021de4` در `89f0c7ce143414451c3ccc0bef519b0a02bf7794` ادغام شده‌اند. قبل از ادامه اختلاف دو شاخه را دوباره بررسی کن. این بخش وضعیت واقعی کار است و بخش‌های بعدی معیار مقصد هستند. S12 باز است.
 
 ### مسیر کد موجود
 
 - در Promotion، `CampaignContractStore.TransitionAsync → FreezeEligibilityAsync` در تراکنش تأیید، سرآیند، قانون و اعضا را می‌نویسد. نگاشت در `Infrastructure/Persistence/EligibilityMapping.cs` و migration شماره `20261227090000_CampaignEligibilitySnapshots` است. نسخه JSON فعلی ۱ است. داده قبل از migration خودکار بازسازی نمی‌شود.
 - `Infrastructure/Directories/EligibilityRuleDecoder.cs` در کامیت aedc11ea گره‌ها را با factoryهای دامنه بازسازی می‌کند. `CampaignEligibilitySnapshotReader.ReadBatchAsync` و `FrozenAudience` از b00ea39a در مسیر خواندن حضور دارند. reader در PromotionModule به صورت scoped ثبت شده؛ هنوز endpoint یا مصرف‌کننده عمومی ندارد. Evaluation روی دادهٔ یک سبد و فهرست RevisionId متمایز اجرا می‌شود. DTO داخلی EligibilityInput فقط برای داده معتبر سمت سرور است و نباید مدل درخواست HTTP شود.
 - c79c97b6 عضویت مستقیم را از snapshot و گروه/سطح را از `CustomerAudience.Contracts/Ports/IAudienceMembershipBatch.cs` و `AudienceMembershipDirectory.ProbeBatchAsync` می‌گیرد. برای یک کاربر و حداکثر ۲۰۰ کلید متمایز در هر chunk، scope guard و کلید کامل مالک/نوع/مرجع برقرار است. مقدار نامعلوم را زیر NOT به مجوز تبدیل نکن.
-- خواننده فعلی فقط کاندیداهای ورودی فعال را در نظر می‌گیرد. غیرفعال در خروجی نیست. fingerprint نامعتبر، سرآیند مفقود یا RuleCount صفر به RECONFIRM_REQUIRED می‌رسد. دامنه فروشنده و رضایت پلتفرمی کنترل می‌شوند. پیش از بازگشت نتیجه وضعیت و رضایت دوباره خوانده می‌شوند. این کد هنوز مسیر نهایی اعطای تخفیف نیست.
+- از d7434a18 برای یک سبد معتبر از CampaignEligibilitySnapshotReader.DiscoverAndReadAsync استفاده کن. ReadBatchAsync همچنان برای ارزیابی نسخه‌های مشخص و مقایسه در تست موجود است. CampaignCandidateRouting هنگام تأیید، ضرورت وجود کلید مثبت Offer، محصول، وارینت یا فروشنده را برای همه قوانین می‌سنجد. در AND یک پیش‌شرط لازم کافی است و در OR تمام راه‌ها باید مشروط باشند. NOT و شرایط فاقد کلید قطعی به‌تنهایی مجوز حذف نمی‌دهند. ستون requires_purchase_key با migration افزایشی 20261227103000_EligibilityCandidateRouting اضافه می‌شود. پیش‌فرض false مسیر نسخه‌های قبلی را حفظ می‌کند. جست‌وجو قبل از خواندن بدنه، از عضویت‌های condition و وضعیت معتبر نسخه استفاده می‌کند. hit فقط کاندیداست و دامنه نهایی در evaluator بررسی می‌شود. غیرفعال در خروجی نیست. fingerprint نامعتبر، سرآیند مفقود یا RuleCount صفر به RECONFIRM_REQUIRED می‌رسد. دامنه فروشنده و رضایت پلتفرمی کنترل می‌شوند. پیش از بازگشت نتیجه وضعیت و رضایت دوباره خوانده می‌شوند. این کد هنوز مسیر نهایی اعطای تخفیف نیست.
 
 ### ادامه مستقیم بدون بازنویسی کار انجام‌شده
 
@@ -20,7 +20,7 @@ dotnet test src/backend/Modules/Promotion/Tooba.Promotion.Tests/Tooba.Promotion.
 dotnet test src/backend/Modules/CustomerAudience/Tooba.CustomerAudience.Tests/Tooba.CustomerAudience.Tests.csproj --filter "FullyQualifiedName~AudienceMembershipDirectoryTests"
 ```
 
-۲. در Application/Promotions، پورت و handler برای EvaluateCampaignEligibilityBatch را وصل کن. ابتدا مشخصات فعال را با کلیدهای مثبت الزامی و مسیر عمومی OR/NOT از DB بگیر؛ caller نباید revision، زمان، مالک، مبلغ یا هویت مشتری را تعیین کند. در writer هنوز شاخص تشخیص مسیر عمومی/محدود ذخیره نمی‌شود. ایندکس معکوس members به‌تنهایی برای حذف کاندیدا کافی نیست. بازیابی نسخه‌های قدیمی فقط با تطبیق کامل شرایط و اثرانگشت انجام شود.
+۲. مرحله بعدی را به ساخت ورودی معتبر سبد از Offer، Catalog و Pricing اختصاص بده. در Application/Promotions پورت و handler برای EvaluateCampaignEligibilityBatch را به DiscoverAndReadAsync وصل کن. caller نباید revision، زمان، مالک، مبلغ یا هویت مشتری را تعیین کند. داده‌های وابسته به NodeId مانند history و shipping باید پس از decode و به شکل دسته‌ای بارگذاری شوند. کشف کاندیدا را دوباره نساز. روی PostgreSQL ایزوله ترجمه Contains/Any و استفاده از ix_eligibility_members_lookup را بررسی کن؛ نتیجه InMemory به تنهایی اثبات کارایی نیست. بازیابی نسخه‌های قدیمی فقط با تطبیق کامل شرایط و اثرانگشت انجام شود.
 
 ۳. ورودی‌های فعلی EligibilityFacts شامل Purchases، History، Shipping، PaymentMethod، LocalTime و زمینه قیمت هنوز از reader بالادستی دریافت می‌شوند. آن‌ها را با قراردادهای دسته‌ای مالک بخش‌های بعدی تکمیل کن. خطوط معتبر قبل از aggregate و scope پلتفرم/فروشنده را تفکیک کن. ارزیابی ۴۰ کارت باید مستقل باشد. خروجی نهایی باید CampaignId، زمان، مقادیر هر خط و نسخه منابع را نیز داشته باشد. رفتار بدون شرط و RuleCount صفر را با داده واقعی S11 بررسی کن؛ تا قبل از اثبات، مجوز عمومی نساز.
 
