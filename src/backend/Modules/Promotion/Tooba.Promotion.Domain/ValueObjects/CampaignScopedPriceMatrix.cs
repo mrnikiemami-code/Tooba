@@ -15,6 +15,11 @@ public sealed record ScopedBundleKey(Guid BundleId, long BundleRevision);
 public sealed record ScopedPriceBundleFact(ScopedBundleKey Key, Guid SellerId, long BasePriceMinor,
     string Currency, Guid PriceId, string CompositionFingerprint);
 
+/// <summary>Identity-only owner facts for recomputing a frozen matrix binding without today's price.</summary>
+public sealed record ScopedPriceOfferIdentity(Guid OfferId, Guid SellerId);
+
+public sealed record ScopedPriceBundleIdentity(ScopedBundleKey Key, Guid SellerId, string CompositionFingerprint);
+
 /// <summary>Exact matrix admission. The browser cannot supply authoritative membership or price facts.</summary>
 public static class CampaignScopedPriceMatrix
 {
@@ -88,6 +93,42 @@ public static class CampaignScopedPriceMatrix
                 throw Invalid();
         }
 
+        return RequireIdentityBinding(complete,
+            facts.Select(x => new ScopedPriceOfferIdentity(x.OfferId, x.SellerId)).ToArray(),
+            targets, market, currency, ownerSellerId,
+            bundles.Select(x => new ScopedPriceBundleIdentity(x.Key, x.SellerId, x.CompositionFingerprint)).ToArray());
+    }
+
+    /// <summary>Recompute the exact owner/membership/composition binding only. In runtime the
+    /// current paid quote can be lower than the special price; that is NoAward, not invalid
+    /// frozen membership. The caller must provide owner-proved identities for ALL persisted
+    /// targets, not a sample, current cart subset, or newly expanded dynamic selector.</summary>
+    public static string RequireIdentityBinding(bool complete, IReadOnlyList<ScopedPriceOfferIdentity> facts,
+        IReadOnlyList<SetPriceTargetInput> targets, string? market, string currency, Guid? ownerSellerId,
+        IReadOnlyList<ScopedPriceBundleIdentity>? bundleFacts = null)
+    {
+        var bundles = bundleFacts ?? [];
+        var count = facts.Count + bundles.Count;
+        if (!complete || market is null || market.Length is < 1 or > 16 || market.Trim() != market
+            || currency is not { Length: 3 } || currency.Any(ch => ch is < 'A' or > 'Z')
+            || ownerSellerId == Guid.Empty || count is < 1 or > MaximumOffers || targets.Count != count
+            || facts.Any(x => x is null || x.OfferId == Guid.Empty || x.SellerId == Guid.Empty
+                || ownerSellerId is { } owner && x.SellerId != owner)
+            || facts.Select(x => x.OfferId).Distinct().Count() != facts.Count
+            || bundles.Any(x => x is null || x.Key is null || x.Key.BundleId == Guid.Empty || x.Key.BundleRevision < 1
+                || x.SellerId == Guid.Empty || ownerSellerId is { } owner && x.SellerId != owner
+                || x.CompositionFingerprint is not { Length: 64 }
+                || x.CompositionFingerprint.Any(ch => ch is not (>= '0' and <= '9') and not (>= 'a' and <= 'f')))
+            || bundles.Select(x => x.Key).Distinct().Count() != bundles.Count
+            || targets.Any(x => x is null || x.TargetId == Guid.Empty || !HasValidTargetKey(x)
+                || x.Currency != currency || x.SpecialPriceMinor is <= 0 or > MaximumSafeMinor)
+            || targets.Select(x => x.TargetId).Distinct().Count() != targets.Count
+            || targets.Select(TargetKey).Distinct().Count() != targets.Count) throw Invalid();
+
+        var keys = facts.Select(x => ("offer", x.OfferId, 0L))
+            .Concat(bundles.Select(x => ("bundle", x.Key.BundleId, x.Key.BundleRevision))).ToHashSet();
+        if (!keys.SetEquals(targets.Select(TargetKey))) throw Invalid();
+
         // v1 must remain byte-for-byte identical for every historical Offer-only matrix.
         var canonical = new StringBuilder(bundles.Count == 0 ? "scoped-price-v1|" : "scoped-price-v2|")
             .Append(market.Length).Append(':').Append(market)
@@ -103,6 +144,22 @@ public static class CampaignScopedPriceMatrix
                 .Append(row.Key.BundleRevision.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(':')
                 .Append(row.SellerId.ToString("D")).Append(':').Append(row.CompositionFingerprint);
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToString()))).ToLowerInvariant();
+    }
+
+    /// <summary>Verify a confirmed Items matrix against the exact owner-resolved target identities.
+    /// Historic unbound explicit matrices remain non-executable; no implicit reinterpretation.</summary>
+    public static bool VerifyFrozenBinding(BenefitInput benefit, bool complete,
+        IReadOnlyList<ScopedPriceOfferIdentity> offers, IReadOnlyList<ScopedPriceBundleIdentity> bundles,
+        string? market, string currency, Guid? ownerSellerId)
+    {
+        if (benefit.SetPriceScopeMode != "items") return false;
+        try
+        {
+            RequireShape(benefit, requireBinding: true);
+            return benefit.SetPriceScopeBinding == RequireIdentityBinding(complete, offers,
+                benefit.SetPriceTargets, market, currency, ownerSellerId, bundles);
+        }
+        catch (ContractOperationException) { return false; }
     }
 
     /// <summary>Keep historic explicit targets distinct; only a single unit SetPrice may carry an Items matrix.</summary>
