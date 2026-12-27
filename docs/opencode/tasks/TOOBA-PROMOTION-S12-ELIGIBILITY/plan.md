@@ -1,5 +1,33 @@
 # S12 | اجرای کامل تشخیص صلاحیت کمپین
 
+## ممیزی ادامه کار و فهرست اجرایی باقی‌مانده — ۲۰۲۶/۱۲/۲۷
+
+مبنای ممیزی سورس: `db8608ddb631151969163fd307391e5c48e9139a` روی `architect/s11-f04-f09-parallel`. نسخه اجرایی `e5d06566fac05024f8a2091d43f65972783b139e` جد مشترک مستقیم است؛ معمار ۱۹ کامیت و ۴۲ مسیر تغییر جلوتر است (شامل merge و docs)، صفر عقب. این ممیزی فقط روی ریموت انجام شد. S11 طبق گزارش موجود همچنان پذیرش رسمی ندارد. توسعه مستقل S12 ادامه می‌یابد، اما فعال‌سازی اقتصادی و تحویل وابسته به S13 تا پذیرش‌های لازم مجاز اعلام نمی‌شود.
+
+### کار انجام‌شده در سورس (بدون ادعای اجرای موفق)
+
+- **هسته شروط:** `CampaignConditionEvaluator` اجرای خالص typed برای COND-01…19 و خانواده‌های تکمیلی product quantity، bundle revision و sale price دارد. منطق سه‌مقداری و تطبیق یک خط در درخت وجود دارد. پوشش اجرایی همه ۱۹ شرط هنوز کامل نیست.
+- **نسخه و کشف:** `FreezeEligibilityAsync` در تراکنش تأیید، rule، سرآیند مخاطب و اعضا را می‌نویسد. `EligibilityMapping`، reverse index، migrationهای 20261227090000 و 20261227103000، decoder و `CampaignCandidateRouting` وجود دارند. `DiscoverAndReadAsync` روی lifecycle، بازار، ارز، فروشنده و کلید خرید کاندیدا می‌گیرد. در Marketplace فقط selling + accepted همان revision/fingerprint و کنترل مجدد نسخه/رضایت موجود است.
+- **مخاطب:** `FrozenAudience` عضویت مستقیم snapshot و `IAudienceMembershipBatch` برای گروه و سطح، با scope کامل مالک و بازار را مصرف می‌کند.
+- **ورودی خرید:** `EvaluateCampaignEligibilityBatchQuery → CampaignCartEligibilityReader → ICartEligibilitySnapshotReader` از سبد مجاز فعال و identity معتبر مالک یا مهمان استفاده می‌کند. Offer، Catalog، Pricing، وزن، سیاست مقدار و قیمت merchandising به‌صورت دسته‌ای از مراجع واقعی خوانده می‌شوند. ارزها تفکیک می‌شوند و نسخه سبد دوباره کنترل می‌شود. مسیر واقعی ۱–۷، ۱۱–۱۴ و ۱۹ برای خرید معمولی از نظر ساختار وصل است. این ۱۲ شرط PASS اجرایی محسوب نمی‌شوند.
+- **باندل:** شکل داخلی `EligibilityPurchase.ForBundle` و سنجش نسخه دقیق بسته اضافه شده‌اند. در `CartLine` و `CartEligibilityLine` هنوز فقط هویت Offer وجود دارد. fact معتبر باندل در مسیر سبد تولید نمی‌شود.
+
+### ترتیب کدنویسی باقی‌مانده (یک تحویل پیوسته)
+
+| اولویت | خروجی لازم | مبنای واقعی |
+|---|---|---|
+| ۱ | تکمیل بارگذاری facts وابسته به هر گره پس از decode و اعمال scope دقیق مشتری/فروشنده؛ قرارداد خروجی S13 شامل CampaignId، مقدار هر خط و شرط، مبنای پولی/نسخه منابع. ارزیابی مستقل کارت‌های storefront، مسیر بدون سبد و جدایی ارز. | `CampaignCartEligibilityReader` فعلاً دیکشنری‌های history/shipping را خالی و LocalTime/PaymentMethod را null می‌دهد. `ICampaignCartEligibilityReader` فقط CartId/version و تصمیم با RevisionId و LineIds دارد. |
+| ۲ | fact خواندن خرید واقعی نسخه‌دار بسته با sale readiness، قیمت مستقل بسته، وزن/مقدار معتبر و مالک. اتصال ورودی فقط از قرارداد مالک. در نبود خط واقعی بسته، adapter و قرارداد را تکمیل کن و ورود آن به سبد را وابستگی شفاف S15/owner نگه دار؛ خط مصنوعی یا Checkout اقتصادی در S12 نساز. | `CartLine`، `CartEligibilitySnapshotReader`، `CampaignPurchaseFactReader`، قراردادهای Offer/Pricing bundle. |
+| ۳ | تاریخچه خرید ۸–۱۰: خواننده سفارش معتبر و مأخذ زمان پرداخت، allocation فروشنده، مرجوعی موفق یکتا، نرخ تاریخی معتبر و aggregation دسته‌ای per node/window/scope؛ policy خالص برای بازه و شمارش. | `CheckoutGroup.PlacedByUserId`، SellerOrder، `IPaymentSettlementReader` تک پرداختی، `IReturnHistoryReader` دسته‌ای موجود. قرارداد تاریخچه Promotion و نرخ تاریخی هنوز در تغییرات S12 وجود ندارند. |
+| ۴ | شرایط ۱۵–۱۸: روش ارسال معتبر همان خطوط/فروشنده از انتخاب نسخه‌دار، روش پرداخت از مرجع Payment، timezone معتبر فروشگاه/زمینه و لحظه واحد؛ بدون فرض انتخاب یا ساعت ماشین. | `CartShippingDraft.SelectionRevision` و گروه‌های ارسال، Payment method references؛ فراخوانی خوانندگان در S12 هنوز وجود ندارد. اگر انتخاب واقعاً نشده Unknown معتبر است. |
+| ۵ | بازیابی کنترل‌شده snapshot نسخه‌های قدیمی، idempotent و با تطبیق کامل اطلاعات و fingerprint، یا RECONFIRM_REQUIRED. رفتار کمپین بی‌شرط و RuleCount صفر را با قرارداد S11 تعیین کن. | `FreezeEligibilityAsync` فقط تأیید جدید؛ فرمان recovery فعلی در Application وجود ندارد. |
+| ۶ | cache ثابت rule به شکل batch، single-flight و fencing، provider قابل انتخاب None/Memory/Redis طبق بخش مصوب پایین، جداسازی edition/tenant/DB و fallback معتبر. | `CampaignEligibilitySnapshotReader` همه rules را از EF می‌خواند؛ ICache عمومی و Memory/None موجودند، integration S12 و Redis هنوز ساخته نشده‌اند. سیاست مرز وابستگی Redis را طبق طرح هماهنگ کن؛ حذف، skip یا کاهش پوشش گارد ممنوع. |
+| ۷ | تکمیل پذیرش لازم برای ۱۹ شرط، خانواده‌های اضافه، owner facts، snapshot SQL، candidate index و scope، ایزولاسیون و عملکرد batch/cache. | ۷ فایل تست تغییر کرده‌اند، نتیجه اجرای آن‌ها در این ممیزی قابل مشاهده نیست. پیشرفت pure evaluator، reader و migration به معنی PASS نیست. |
+
+**قاعده اجرا:** زیرساخت موجود را بازنویسی نکن. اول کد و اتصال‌های فوق. تست فقط در صورت اثر تغییر روی نتیجه یا وجود gap واقعی، یک‌بار پس از نهایی‌شدن همان مسیر. کارهای تأییدشده S11 و بیلد/تست‌های غیرمرتبط تکرار نشوند. دسترسی معمار فقط GitHub. اجرای DEV و migration با runner مجاز و سیاست `DEV-HOST-TEST-POLICY.md` (همان دو دیتابیس موجود با بکاپ/Prepare در نوبت مجاز، بدون ساخت دیتابیس/Host جدید) انجام شود. دستورهای ایزوله در متن تاریخی مجوز ساخت دیتابیس نیستند. هیچ migration یا استقرار در مرحله ممیزی اجرا نشد.
+
+---
+
 ## نقطه ادامه پیاده‌سازی — ۲۰۲۶/۱۲/۲۷
 
 کار جاری روی شاخه `architect/s11-f04-f09-parallel` است. از HEAD همین شاخه ادامه بده. آخرین کد این نوبت `0e472c020f480629120ea90e00bd4109516aac4e` است. تغییرات شاخه اجرایی تا `e5d06566fac05024f8a2091d43f65972783b139e` در `b66f05054e7a5207d96927217e47400afb4c049f` بدون تعارض ادغام شده‌اند. قبل از ادامه اختلاف دو شاخه را دوباره بررسی کن. این بخش وضعیت واقعی کار است و بخش‌های بعدی معیار مقصد هستند. S12 باز است.
