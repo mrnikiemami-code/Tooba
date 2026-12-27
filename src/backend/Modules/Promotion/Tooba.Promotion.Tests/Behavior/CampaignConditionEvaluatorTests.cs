@@ -1,6 +1,9 @@
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
+using System.Text.Json;
+using Tooba.Promotion.Infrastructure.Directories;
+using Tooba.Promotion.Infrastructure.Persistence;
 using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
@@ -75,5 +78,28 @@ public sealed class CampaignConditionEvaluatorTests
             new PromotionScalarOperands("clock_range", "between", TimeFrom: new TimeOnly(22, 0), TimeTo: new TimeOnly(2, 0)), Now);
         Assert.Equal<bool?>(expected, CampaignConditionEvaluator.Evaluate(version, [root, node],
             Facts() with { LocalTime = Now.AddHours(hour) }).Eligible);
+    }
+
+    [Fact]
+    public void Frozen_rule_restores_threshold_and_rejects_wrong_version_or_format()
+    {
+        var root = Root();
+        var node = PromotionConditionNode.CreateScalar(Guid.NewGuid(), version, root, 0,
+            new PromotionScalarOperands("cart_quantity", "gte", Value: 30), Now);
+        EligibilityRule Stored(Guid key, int format) => new()
+        {
+            RevisionId = Guid.NewGuid(), PromotionId = Guid.NewGuid(), VersionNumber = 1,
+            PromotionVersionId = key,
+            Payload = JsonSerializer.Serialize(new
+            {
+                Format = format, EffectiveFrom = Now, Nodes = new[] { root, node },
+                Sets = Array.Empty<object>(), Quantities = Array.Empty<object>()
+            })
+        };
+        var frozen = Assert.IsType<FrozenRule>(EligibilityRuleDecoder.Decode(Stored(version, 1)));
+        Assert.True(CampaignConditionEvaluator.Evaluate(version, frozen.Nodes, Facts()).Eligible);
+        Assert.False(CampaignConditionEvaluator.Evaluate(version, frozen.Nodes, Facts() with { Purchases = [a] }).Eligible);
+        Assert.Null(EligibilityRuleDecoder.Decode(Stored(Guid.NewGuid(), 1)));
+        Assert.Null(EligibilityRuleDecoder.Decode(Stored(version, 2)));
     }
 }
