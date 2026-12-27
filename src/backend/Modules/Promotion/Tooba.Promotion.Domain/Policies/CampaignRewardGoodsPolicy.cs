@@ -48,7 +48,7 @@ public static partial class CampaignRewardGoodsPolicy
         if (scope is null)
             return Failure(id, CampaignRewardGoodsStatus.Blocked, "CASH_PAID_SCOPE_UNPROVED");
         if (benefit.FixedMode == "repeating_combination")
-            return Failure(id, CampaignRewardGoodsStatus.Blocked, "CASH_COMBINATION_PENDING");
+            return CalculateCombination(benefit, scope, cap);
         var perUnit = benefit.FixedMode == "per_unit";
         if (perUnit && !scope.HasComparableUnits(allowBundles: true))
             return Failure(id, CampaignRewardGoodsStatus.Blocked, "CASH_UNIT_CONTEXT_UNPROVED");
@@ -95,8 +95,9 @@ public static partial class CampaignRewardGoodsPolicy
     {
         cap = null;
         if (!Supports(b) || b.BenefitId == Guid.Empty || b.RepeatStep is not null
-            || b.GiftItems.Count != 0 || b.SetPriceTargets.Count != 0 || b.ShippingMethods.Count != 0
-            || b.Tiers.Count != 0 || b.Caps.Count > 1) return false;
+            || b.GiftItems is not { Count: 0 } || b.SetPriceTargets is not { Count: 0 }
+            || b.ShippingMethods is not { Count: 0 } || b.Tiers is not { Count: 0 }
+            || b.CombinationItems is null || b.Caps is null || b.Caps.Count > 1) return false;
         if (b.Caps.Count == 1)
         {
             var row = b.Caps[0];
@@ -123,13 +124,13 @@ public static partial class CampaignRewardGoodsPolicy
     private static CampaignRewardGoodsProposal Finish(Guid id, CampaignRewardGoodsScope scope,
         CampaignRewardFraction raw, CampaignRewardFraction consumedBase, long? cap, bool groupCapped,
         long? repetitions, IReadOnlyList<Portion> portions, IReadOnlyList<string> executionGates,
-        bool repeatCapApplied = false)
+        bool moneyCapReducedRepetitions = false, long? availableRepetitions = null, bool repeatCapApplied = false)
     {
         if (!raw.TryCompare(consumedBase, out var baseComparison)
             || !TryMin(raw, consumedBase, out var bounded)
             || !TryWhole(scope.Remaining, out var remaining)
             || !TryMin(bounded, remaining, out bounded)) return InvalidMath(id);
-        bool capApplied = repeatCapApplied;
+        bool capApplied = moneyCapReducedRepetitions;
         if (cap is long limit)
         {
             if (!TryWhole(limit, out var capFraction) || !bounded.TryCompare(capFraction, out var comparison)
@@ -181,7 +182,8 @@ public static partial class CampaignRewardGoodsPolicy
             return InvalidMath(id);
         var calculation = new CampaignRewardGoodsCalculation(scope.Currency.Code!, scope.Currency.Scale,
             scope.OriginalBase, scope.Remaining, consumedBase, raw, cap, capApplied, groupCapped || baseComparison > 0,
-            repetitions, discount, post, Array.AsReadOnly(output.OrderBy(x => x.LineId).ToArray()));
+            repetitions, discount, post, Array.AsReadOnly(output.OrderBy(x => x.LineId).ToArray()),
+            availableRepetitions, repeatCapApplied);
         return new(id, discount == 0 ? CampaignRewardGoodsStatus.NoAward : CampaignRewardGoodsStatus.Calculated,
             discount == 0 ? "NO_CASH_AWARD" : "CASH_PROPOSAL", calculation,
             Array.AsReadOnly(executionGates.Append(CompositionGate).Distinct(StringComparer.Ordinal)
