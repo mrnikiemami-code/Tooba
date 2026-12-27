@@ -52,6 +52,7 @@ export function preview(overrides: Partial<AdminShipmentDispatchPlanPreview> = {
     blockerFa: null,
     missingCapturedInputs: null,
     schedulingReasonCode: "shipping.scheduling.ok",
+    historyOnly: false,
     ...overrides,
   };
 }
