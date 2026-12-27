@@ -49,6 +49,8 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         var shipping = new Dictionary<Guid, IReadOnlyList<CampaignRewardShippingProposal>>();
         var credits = new Dictionary<Guid, IReadOnlyList<CampaignRewardCreditProposal>>();
         var loyalty = new Dictionary<Guid, IReadOnlyList<CampaignRewardLoyaltyProposal>>();
+        var limits = new Dictionary<Guid, CampaignRewardLimitProposal>();
+        var costs = new Dictionary<Guid, IReadOnlyList<CampaignRewardCostProposal>>();
         bool choiceTargetSeen = false;
         var limited = false;
         try
@@ -120,6 +122,20 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                     // selected net merchandise plan or admitted Loyalty program.
                     loyalty.Add(decision.RevisionId, CampaignRewardLoyaltyPolicy.PrepareIndependent(
                         terms, stamp, ownerFacts.CurrencyScale, ownerFacts.PaidMoneyBasis));
+                    // Bound provisional seller × allocation work before building the
+                    // independent cost vector. No extra owner lookups or balance reads.
+                    var benefitsCount = terms.Document.Benefits.Count;
+                    var allocationCount = terms.Document.FundingPlans.Select(p => p.Allocations.Count).DefaultIfEmpty(0).Max();
+                    budget.ChargeProduct(allocationCount, (long)benefitsCount * Math.Max(1, decision.Purchases.Count));
+                    budget.ChargeProduct(benefitsCount, (long)benefitsCount + terms.Gifts.Count
+                        + (terms.Document.Limits?.FunderLimits.Count ?? 0) + (ownerFacts.EligiblePartnerIds?.Count ?? 0));
+                    var limit = CampaignRewardLimitPolicy.Prepare(terms, stamp);
+                    limits.Add(decision.RevisionId, limit);
+                    costs.Add(decision.RevisionId, CampaignRewardCostPolicy.ProjectIndependent(terms, stamp, ownerFacts,
+                        prepared.Context.Edition.Edition == ToobaEdition.Marketplace, limit,
+                        new(goods[decision.RevisionId], tiers[decision.RevisionId], setPrices[decision.RevisionId],
+                            economicBundles[decision.RevisionId], gifts[decision.RevisionId], choices[decision.RevisionId],
+                            shipping[decision.RevisionId], credits[decision.RevisionId], loyalty[decision.RevisionId])));
                 }
             staleOwners = await factsReader.VerifyAsync(prepared, facts, token);
         }
@@ -137,6 +153,8 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             shipping.Clear();
             credits.Clear();
             loyalty.Clear();
+            limits.Clear();
+            costs.Clear();
         }
         var verified = await eligibility.FinalizeCartAsync(prepared, token,
             snapshots.ToDictionary(x => x.Key, x => x.Value.PayloadHash));
@@ -177,11 +195,18 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 || !loyalty.TryGetValue(d.RevisionId, out var loyaltyProposals))
                 return new CampaignRewardCandidatePreparation(d, "DEFERRED_PROPOSALS_UNPROVED",
                     read.Terms, read.PayloadHash, ownerFacts);
+            if (!limits.TryGetValue(d.RevisionId, out var limitProposal)
+                || !costs.TryGetValue(d.RevisionId, out var costProposals))
+                return new CampaignRewardCandidatePreparation(d, "COST_PROPOSALS_UNPROVED",
+                    read.Terms, read.PayloadHash, ownerFacts);
             // Bind every calculated proposal to the exact verified S12 paid IDs and currency/scale.
             if (!ProposalsMatch(d, read.Terms.CurrencyScale, proposals, tierProposals, setPriceProposals, bundleProposals, giftProposals, choiceProposals)
                 || !ChoiceSelectionMatchesRequest(choiceProposals, request)
                 || !CampaignRewardDeferredPreviewFence.Matches(verified.CartId, verified.CartVersion, d,
-                    read.Terms, shippingProposals, creditProposals, loyaltyProposals))
+                    read.Terms, shippingProposals, creditProposals, loyaltyProposals)
+                || !CampaignRewardCostPreviewFence.Matches(verified.CartId, verified.CartVersion, d,
+                    read.Terms, limitProposal, costProposals,
+                    prepared.Context.Edition.Edition == ToobaEdition.Marketplace))
                 return new CampaignRewardCandidatePreparation(d, "STALE_REWARD_OWNER_FACTS", null, null);
 
             var status = ownerFacts.UnresolvedGates.Count > 0 ? "OWNER_FACTS_BLOCKED"
@@ -191,7 +216,8 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             // campaign; even Calculated is a diagnostic that requires S14 admission.
             return new CampaignRewardCandidatePreparation(d, status,
                 read.Terms, read.PayloadHash, ownerFacts, proposals, tierProposals, setPriceProposals, bundleProposals,
-                giftProposals, choiceProposals, shippingProposals, creditProposals, loyaltyProposals);
+                giftProposals, choiceProposals, shippingProposals, creditProposals, loyaltyProposals,
+                limitProposal, costProposals);
         }).ToArray();
         return new(verified, candidates, ResolveChoiceRequestStatus(request, candidates, limited, choiceTargetSeen));
     }
