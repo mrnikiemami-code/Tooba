@@ -1,0 +1,68 @@
+using Tooba.BuildingBlocks;
+using Tooba.Catalog.Contracts.Ports;
+using Tooba.Offer.Contracts.Dtos;
+using Tooba.Pricing.Contracts.Ports;
+using Tooba.Promotion.Infrastructure.Directories;
+using Xunit;
+
+namespace Tooba.Promotion.Tests.Behavior;
+
+public sealed class CampaignPurchaseFactReaderTests
+{
+    private readonly AuthorizedOfferPurchase line = new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1.25m, "IRR");
+
+    private OfferReference Identity => new(line.OfferId, line.VariantId, line.SellerId,
+        SalesChannel.Marketplace, OfferStatus.Active, null);
+    private OfferGiftEligibilityFact Capability => new(line.OfferId, true, true, false, false);
+    private PriceQuote Quote => new(Guid.NewGuid(), line.OfferId, "IR", SalesChannel.Marketplace,
+        200m, line.Currency, true, true);
+    private CatalogPromotionPurchaseFact Product => new(line.VariantId, Guid.NewGuid(), Guid.NewGuid(),
+        new HashSet<Guid>(), new HashSet<Guid>());
+
+    [Fact]
+    public void Only_active_sale_capable_identity_in_exact_owner_and_channel_is_admitted()
+    {
+        Assert.True(CampaignPurchaseFactReader.HasSaleIdentity(line, Identity, Capability, SalesChannel.Marketplace));
+        Assert.False(CampaignPurchaseFactReader.HasSaleIdentity(line, Identity with { SellerPartyId = Guid.NewGuid() }, Capability, SalesChannel.Marketplace));
+        Assert.False(CampaignPurchaseFactReader.HasSaleIdentity(line, Identity with { CatalogVariantId = Guid.NewGuid() }, Capability, SalesChannel.Marketplace));
+        Assert.False(CampaignPurchaseFactReader.HasSaleIdentity(line, Identity with { Status = OfferStatus.Suspended }, Capability, SalesChannel.Marketplace));
+        Assert.False(CampaignPurchaseFactReader.HasSaleIdentity(line, Identity, Capability with { SaleCapable = false, GiftCapable = true }, SalesChannel.Marketplace));
+        Assert.False(CampaignPurchaseFactReader.HasSaleIdentity(line, Identity, Capability, SalesChannel.Direct));
+        Assert.False(CampaignPurchaseFactReader.HasSaleIdentity(line, Identity with { MinimumOrderQuantity = 2 }, Capability, SalesChannel.Marketplace));
+    }
+
+    [Fact]
+    public void Batch_fact_uses_authoritative_unit_price_and_preserves_fractional_quantity()
+    {
+        var product = Product;
+        var fact = CampaignPurchaseFactReader.BuildLine(line, Identity, product, Quote, 100, "IR", "IRR", SalesChannel.Marketplace);
+        Assert.Equal(1.25m, fact.Quantity);
+        Assert.Equal(200m, fact.SalePrice);
+        Assert.Equal(250m, fact.MerchandiseAmount);
+        Assert.Equal(100m, fact.UnitGrams);
+        Assert.Equal(product.ProductId, fact.ProductId);
+        Assert.Equal(line.SellerId, fact.SellerId);
+    }
+
+    [Fact]
+    public void Missing_foreign_tax_inclusive_or_merchandising_price_is_never_a_fabricated_base_price()
+    {
+        var product = Product;
+        foreach (var quote in new PriceQuote?[] { null, Quote with { Currency = "USD" },
+            Quote with { Market = "US" }, Quote with { OfferId = Guid.NewGuid() },
+            Quote with { Channel = SalesChannel.Direct }, Quote with { TaxExclusive = false },
+            Quote with { IsAuthored = false } })
+        {
+            var fact = CampaignPurchaseFactReader.BuildLine(line, Identity, product, quote, null, "IR", "IRR", SalesChannel.Marketplace);
+            Assert.Null(fact.SalePrice);
+            Assert.Null(fact.MerchandiseAmount);
+            Assert.Null(fact.UnitGrams);
+        }
+
+        var promotional = CampaignPurchaseFactReader.BuildLine(line with { MerchandisingCampaignId = Guid.NewGuid() },
+            Identity, product, Quote, -1, "IR", "IRR", SalesChannel.Marketplace);
+        Assert.Null(promotional.SalePrice);
+        Assert.Null(promotional.MerchandiseAmount);
+        Assert.Null(promotional.UnitGrams);
+    }
+}

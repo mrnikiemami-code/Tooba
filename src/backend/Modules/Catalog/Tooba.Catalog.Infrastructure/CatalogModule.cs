@@ -86,6 +86,7 @@ public sealed class CatalogModule : IToobaModule
         services.AddScoped<ICatalogOfferReadGateway, CatalogOfferReadGateway>();
         services.AddScoped<ICatalogGiftOfferSearchLookup, CatalogGiftOfferSearchLookup>();
         services.AddScoped<ICatalogItemScopeQuery, Adapters.CatalogItemScopeQuery>();
+        services.AddScoped<ICatalogPromotionPurchaseFacts, Adapters.CatalogPromotionPurchaseFacts>();
         services.AddScoped<ICatalogAdminProductCountGateway, CatalogAdminProductCountGateway>();
         services.AddScoped<ICatalogAdminProductWorkspaceReadGateway, CatalogAdminProductWorkspaceReadGateway>();
         services.AddScoped<ICatalogAdminProductWorkspaceListGateway, CatalogAdminProductWorkspaceListGateway>();

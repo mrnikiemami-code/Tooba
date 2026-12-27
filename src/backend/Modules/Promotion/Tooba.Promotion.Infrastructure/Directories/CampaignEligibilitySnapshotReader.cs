@@ -24,7 +24,7 @@ internal sealed class CampaignEligibilitySnapshotReader(
         EligibilityFacts facts, string channel, Guid? customerUserId, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var context = RequireContext();
+        var context = EligibilityCommerceScope.Require(commerce);
         if (string.IsNullOrWhiteSpace(channel) || string.IsNullOrWhiteSpace(facts.Market)
             || string.IsNullOrWhiteSpace(facts.Currency) || customerUserId == Guid.Empty)
             throw new ArgumentException("Incomplete eligibility context.", nameof(facts));
@@ -63,16 +63,6 @@ internal sealed class CampaignEligibilitySnapshotReader(
         return await ReadCoreAsync(batch, now, token);
     }
 
-    private CommerceContext RequireContext()
-    {
-        var context = commerce.Current;
-        if (context is null || string.IsNullOrWhiteSpace(context.Edition.DeploymentId)
-            || string.IsNullOrWhiteSpace(context.DatabaseConnectionReference.Value)
-            || !ValidOwner(context))
-            throw new InvalidOperationException("Eligibility requires a resolved store context.");
-        return context;
-    }
-
     private IQueryable<CampaignContractRevision> ActiveScope(DateTimeOffset instant, string market,
         string currency, Guid[] sellers) =>
         db.Set<CampaignContractRevision>().AsNoTracking().Where(r =>
@@ -90,7 +80,7 @@ internal sealed class CampaignEligibilitySnapshotReader(
     {
         token.ThrowIfCancellationRequested();
         if (batch.Count == 0) return [];
-        var context = RequireContext();
+        var context = EligibilityCommerceScope.Require(commerce);
 
         var ids = batch.Select(x => x.RevisionId).Distinct().ToArray();
         if (ids.Length != batch.Count || ids.Contains(Guid.Empty)
@@ -226,11 +216,4 @@ internal sealed class CampaignEligibilitySnapshotReader(
             ? x with { Eligible = null, Lines = Array.Empty<Guid>(), Reason = "STALE_REVISION" } : x).ToArray();
     }
 
-    private static bool ValidOwner(CommerceContext context) => context.Edition.Edition switch
-    {
-        ToobaEdition.Marketplace => context.Tenant is null,
-        ToobaEdition.SingleStore => context.Tenant is { Status: TenantStatus.Active } t
-            && !string.IsNullOrWhiteSpace(t.TenantId.Value) && t.ConnectionReference == context.DatabaseConnectionReference,
-        _ => false
-    };
 }
