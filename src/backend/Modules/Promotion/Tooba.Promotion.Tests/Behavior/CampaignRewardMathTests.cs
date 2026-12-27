@@ -97,35 +97,39 @@ public sealed class CampaignRewardMathTests
         Assert.Equal(new CampaignRewardAllocation(Id(1), 0), shares[1]);
         Assert.False(CampaignRewardAllocator.TryAllocateFunding(1, [new(Id(1), 1, 9999)], out _));
     }
-    [Fact]
-    public void Paid_basis_groups_identical_price_before_distribution_without_inventing_rounding()
+    [Theory]
+    [InlineData(QuantityRoundingMode.Floor, 1L)]
+    [InlineData(QuantityRoundingMode.Ceiling, 2L)]
+    [InlineData(QuantityRoundingMode.Nearest, 2L)]
+    public void Paid_basis_groups_identical_price_and_uses_the_configured_store_rounding(
+        QuantityRoundingMode mode, long expectedFractionalBase)
     {
         Assert.True(CampaignRewardCurrency.TryCreate("IRR", 0, out var currency));
         var now = new DateTimeOffset(2026, 12, 27, 0, 0, 0, TimeSpan.Zero);
         var price = new CampaignRewardPriceFact(Id(8), "Base", "owner-v1", now, null, "IRR", null, null, false);
-        var policy = new CampaignRewardQuantityFact(Id(9), 1, 0.1m, QuantityRoundingMode.Nearest);
+        var policy = new CampaignRewardQuantityFact(Id(9), 1, 0.1m, mode);
         EligibilityPurchase Purchase(int id, decimal qty) =>
             new EligibilityPurchase(Id(id), Id(5), Id(6), Id(7), Id(10), qty, 3m, 3m * qty, null, PriceId: price.PriceId)
             {
                 RewardFacts = new(Id(id), policy, new(Id(5), Id(7), Id(6), true, false, null), null, price)
             };
         var split = new[] { Purchase(1, 0.5m), Purchase(2, 0.5m) };
-        Assert.True(CampaignRewardPaidBasisCompiler.TryCompile(currency, QuantityRoundingMode.Nearest,
+        Assert.True(CampaignRewardPaidBasisCompiler.TryCompile(currency, mode,
             null, now, split, out var basis, out _));
         Assert.Equal(3L, basis!.TotalMinor);
         Assert.Equal(new long[] { 2, 1 }, basis.Groups.Single().Lines.Select(x => x.BaseMinor).ToArray());
         Assert.True(basis.Groups.Single().TryConsumed(5, out var consumed));
         Assert.Equal(Fraction(3, 2), consumed);
-        Assert.True(CampaignRewardPaidBasisCompiler.TryCompile(currency, QuantityRoundingMode.Nearest,
+        Assert.True(CampaignRewardPaidBasisCompiler.TryCompile(currency, mode,
             null, now, [Purchase(3, 1m)], out var merged, out _));
         Assert.Equal(basis.TotalMinor, merged!.TotalMinor);
-        Assert.False(CampaignRewardPaidBasisCompiler.TryCompile(currency, QuantityRoundingMode.Nearest,
+        Assert.False(CampaignRewardPaidBasisCompiler.TryCompile(currency, mode,
             null, now, [split[0]], out _, out var blocker));
         Assert.Equal("PAID_BASE_ROUNDING_UNPROVED", blocker);
-        Assert.True(CampaignRewardPaidBasisCompiler.TryCompile(currency, QuantityRoundingMode.Nearest,
-            QuantityRoundingMode.Nearest, now, [split[0]], out var proven, out _));
-        Assert.Equal(2L, proven!.TotalMinor);
-        Assert.False(CampaignRewardPaidBasisCompiler.TryCompile(currency, QuantityRoundingMode.Nearest,
+        Assert.True(CampaignRewardPaidBasisCompiler.TryCompile(currency, mode,
+            mode, now, [split[0]], out var proven, out _));
+        Assert.Equal(expectedFractionalBase, proven!.TotalMinor);
+        Assert.False(CampaignRewardPaidBasisCompiler.TryCompile(currency, mode,
             null, now, [split[0] with { MerchandiseAmount = 1m }, split[1]], out _, out _));
     }
 

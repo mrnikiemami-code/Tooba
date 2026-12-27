@@ -91,14 +91,15 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
                 lines.Add(facts);
             }
             CampaignRewardPaidMoneyBasis? paidMoney = null;
-            // Cart/S12 and current Checkout provide exact raw extensions, not an owner-approved
-            // rounded economic-group base. The global quantity mode alone is not that proof.
+            // The existing store GlobalRoundingMode is the approved financial rounding policy.
+            // Use it once for the unrounded group basis, with the Pricing registry currency scale.
+            // Do not re-round authored unit prices or use a Promotion-specific default.
             if (scale is int currencyScale && rounding is { } quantityMode
                 && !gates.Any(g => g.StartsWith("PAID_", StringComparison.Ordinal)
                     || g == "BUNDLE_COMPONENT_FACTS_UNPROVED")
                 && CampaignRewardCurrency.TryCreate(terms.Document.Currency, currencyScale, out var currency))
             {
-                if (!CampaignRewardPaidBasisCompiler.TryCompile(currency, quantityMode, null, prepared.At,
+                if (!CampaignRewardPaidBasisCompiler.TryCompile(currency, quantityMode, quantityMode, prepared.At,
                     candidate.Purchases, out paidMoney, out var blocker))
                     gates.Add(blocker ?? "PAID_MONEY_BASIS_UNPROVED");
             }
