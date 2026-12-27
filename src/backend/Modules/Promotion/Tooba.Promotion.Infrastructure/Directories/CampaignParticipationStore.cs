@@ -12,9 +12,8 @@ using Tooba.Promotion.Infrastructure.Persistence;
 namespace Tooba.Promotion.Infrastructure.Directories;
 
 /// <summary>
-/// Owning-module store for campaign confirmation and the durable seller participation lifecycle.
-/// Confirmation resolves the exact recipient set server-side, freezes it at one revision, and writes one
-/// request per distinct seller inside the same transaction (never a browser-supplied list, never a send step).
+/// Owning-module store for historical confirmation replay and the durable seller participation lifecycle.
+/// New confirmations are owned by the campaign contract store.
 /// </summary>
 internal sealed partial class CampaignParticipationStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
     IPromotionUseCaseGuard guard, IPromotionItemScopeResolver resolver,
@@ -27,14 +26,13 @@ internal sealed partial class CampaignParticipationStore(PromotionDbContext db, 
         await guard.EnsureCanMutateAsync(token);
         if (db.ChangeTracker.HasChanges()) Invalid();
         var scope = request.Scope;
-        var now = clock.UtcNow;
         var fingerprint = request.TermsFingerprint?.Trim() ?? "";
         if (fingerprint.Length is 0 or > 128) Invalid();
 
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
         try
         {
-            var campaign = await RequireCampaignAsync(scope, tracked: true, token);
+            var campaign = await RequireCampaignAsync(scope, tracked: false, token);
             if (campaign.SellerPartyId != scope.CallerSellerId || campaign.SellerPartyId.HasValue)
                 throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
 
@@ -53,65 +51,11 @@ internal sealed partial class CampaignParticipationStore(PromotionDbContext db, 
                 return new ConfirmPromotionCampaignReceipt(campaign.ConfirmedRevision.Value, campaign.ParticipationDeadline!.Value, existing, true);
             }
 
-            // A legacy confirmation has no persisted benefits to freeze; historical confirmed
-            // revisions remain readable and replayable above, but new confirmations are rejected.
-            var revisionIds = db.Set<CampaignContractRevision>().AsNoTracking()
-                .Where(x => x.CampaignId == campaign.CampaignId)
-                .Select(x => x.RevisionId);
-            var hasBenefits = await db.Set<CampaignBenefit>().AsNoTracking()
-                .AnyAsync(x => revisionIds.Contains(x.RevisionId), token);
-            if (!hasBenefits)
-                throw new ContractOperationException(PromotionErrorCodes.ParticipationTermsUnavailable);
-
-            campaign.Confirm(request.ExpectedRevision, request.ResponseDeadline, fingerprint, now);
-
-            // Resolve the exact distinct eligible seller population from the authored scope. This is the
-            // only authoritative recipient set; the response deadline and terms are frozen into every letter.
-            var sellerIds = await resolver.ListAllEligibleSellerIdsAsync(campaign.SellerPartyId, request.Currency, request.ScopeSpec, token);
-            if (sellerIds.Count == 0) throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
-            var revision = campaign.ConfirmedRevision!.Value;
-            var requests = new List<CampaignParticipationRequest>(sellerIds.Count);
-            foreach (var sellerId in sellerIds.Distinct())
-            {
-                requests.Add(CampaignParticipationRequest.Create(ids.NewId(), campaign.CampaignId, revision, sellerId,
-                    [PromotionParticipationRoles.Selling], request.ResponseDeadline, fingerprint,
-                    campaign.Name, campaign.EffectiveFrom, campaign.EffectiveTo, now));
-            }
-            db.CampaignParticipationRequests.AddRange(requests);
-            await db.SaveChangesAsync(token);
-            await tx.CommitAsync(token);
-            return new ConfirmPromotionCampaignReceipt(revision, request.ResponseDeadline, requests.Count, false);
+            // The legacy endpoint is replay-only; all new confirmations require the owning contract.
+            throw new ContractOperationException(PromotionErrorCodes.ParticipationTermsUnavailable);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.SerializationFailure)
         {
-            // A concurrent identical confirm may have committed the recipient snapshot first. Re-read and
-            // report the durable result as a replay rather than duplicating letters.
-            db.ChangeTracker.Clear();
-            await tx.RollbackAsync(token);
-            await tx.DisposeAsync();
-            var committed = await RequireCampaignAsync(scope, tracked: false, token);
-            if (committed.IsConfirmationReplay(request.ExpectedRevision, request.ResponseDeadline, fingerprint)
-                && committed.ConfirmedRevision is { } committedRevision)
-            {
-                var existing = await CountRecipientsAsync(committed.CampaignId, committedRevision, token);
-                return new ConfirmPromotionCampaignReceipt(committedRevision, committed.ParticipationDeadline!.Value, existing, true);
-            }
-            throw;
-        }
-        catch (Exception ex) when (ex is DbUpdateConcurrencyException
-            || ex is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure } }
-            || ex is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
-        {
-            db.ChangeTracker.Clear();
-            await tx.RollbackAsync(token);
-            await tx.DisposeAsync();
-            var committed = await RequireCampaignAsync(scope, tracked: false, token);
-            if (committed.IsConfirmationReplay(request.ExpectedRevision, request.ResponseDeadline, fingerprint)
-                && committed.ConfirmedRevision is { } committedRevision)
-            {
-                var existing = await CountRecipientsAsync(committed.CampaignId, committedRevision, token);
-                return new ConfirmPromotionCampaignReceipt(committedRevision, request.ResponseDeadline, existing, true);
-            }
             throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
         }
         finally
