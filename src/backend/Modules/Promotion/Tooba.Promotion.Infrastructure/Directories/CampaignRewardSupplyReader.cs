@@ -32,8 +32,11 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
         var conflictedQuantities = new HashSet<Guid>();
         var conflictedBundles = new HashSet<BundleRevisionKey>();
         var paidLines = prepared.PaidPurchases;
-        var paidComplete = paidLines is not null && paidLines.Values.Sum(p => (long)p.Count)
-            == (long)prepared.Cart.Lines.Count + prepared.Cart.BundleLines.Count;
+        var ownerLineIds = prepared.Cart.Lines.Select(l => l.LineId)
+            .Concat(prepared.Cart.BundleLines.Select(l => l.LineId)).ToHashSet();
+        var resolvedLineIds = paidLines?.Values.SelectMany(p => p).Select(l => l.LineId).ToArray();
+        var paidComplete = resolvedLineIds is not null && resolvedLineIds.Length == ownerLineIds.Count
+            && resolvedLineIds.ToHashSet().SetEquals(ownerLineIds);
         budget.ChargeWork(effective.Length);
         foreach (var partition in paidLines ?? new Dictionary<string, IReadOnlyList<EligibilityPurchase>>())
         {
@@ -117,12 +120,12 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
         var keys = demand.Where(d => d.Components is not null).SelectMany(d => d.Components!)
             .Select(c => c.OfferId).Distinct().ToArray();
         var missing = keys.Where(id => !knownOffers.ContainsKey(id) && !conflictedOffers.Contains(id)).ToArray();
-        var identities = await ReadBatchAsync(missing, offers.FindOffersBatchAsync, token);
-        var caps = await ReadBatchAsync(missing, capabilities.GetOfferGiftEligibilityBatchAsync, token);
+        var proofs = await ReadBatchAsync(missing, ReadOfferProofAsync, token);
         foreach (var id in missing)
-            if (identities.TryGetValue(id, out var identity) && identity.OfferId == id && identity.CatalogVariantId != Guid.Empty
-                && identity.SellerPartyId != Guid.Empty && identity.Channel == prepared.Cart.Channel && identity.Status == OfferStatus.Active
-                && caps.TryGetValue(id, out var cap) && cap.OfferId == id && cap.Exists)
+            if (proofs.TryGetValue(id, out var proof) && proof.Identity is { } identity && identity.OfferId == id
+                && identity.CatalogVariantId != Guid.Empty && identity.SellerPartyId != Guid.Empty
+                && identity.Channel == prepared.Cart.Channel && identity.Status == OfferStatus.Active
+                && proof.Capability is { } cap && cap.OfferId == id && cap.Exists)
                 MergeOffer(new(id, identity.CatalogVariantId, identity.SellerPartyId, cap.SaleCapable,
                     cap.GiftCapable && cap.EligibleForGift, null));
         var needStock = keys.Where(id => knownOffers.TryGetValue(id, out var fact) && fact.AvailableQuantity is null).ToArray();
@@ -202,6 +205,17 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
             return (gift.RowKind != "bundle" || Exact(units)) && Exact(checked(units * gift.Quantity));
         }
         catch (OverflowException) { return false; }
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, OfferIdentityCapabilityFact>> ReadOfferProofAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken token)
+    {
+        var combined = await capabilities.GetOfferFactsBatchAsync(ids, token);
+        if (combined is not null) return combined;
+        var identity = await offers.FindOffersBatchAsync(ids, token);
+        var capability = await capabilities.GetOfferGiftEligibilityBatchAsync(ids, token);
+        return ids.Where(id => identity.ContainsKey(id) && capability.ContainsKey(id))
+            .ToDictionary(id => id, id => new OfferIdentityCapabilityFact(identity[id], capability[id]));
     }
 
     internal static async Task<Dictionary<Guid, T>> ReadBatchAsync<T>(IReadOnlyCollection<Guid> keys,

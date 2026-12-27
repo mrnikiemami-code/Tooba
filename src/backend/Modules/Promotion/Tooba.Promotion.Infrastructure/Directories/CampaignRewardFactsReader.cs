@@ -2,6 +2,7 @@ using Tooba.BuildingBlocks;
 using Tooba.Catalog.Contracts.Checkout;
 using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Domain.Policies;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
@@ -46,7 +47,13 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             token.ThrowIfCancellationRequested();
             var terms = snapshots[candidate.RevisionId].Terms;
             var gates = new HashSet<string>(StringComparer.Ordinal);
-            var executionGates = new HashSet<string>(StringComparer.Ordinal);
+            var executionGates = new HashSet<string>(CampaignContractRules.ActivationBlockers(terms.Document), StringComparer.Ordinal);
+            // Coupon text is intentionally absent from the immutable payload, but its gate must survive.
+            if (terms.HasCoupon)
+            {
+                executionGates.Add("GATE-COUPON-CODE-POLICY");
+                executionGates.Add("GATE-COUPON-ORDERING-EXCLUSIVITY");
+            }
             int? scale = scales.TryGetValue(terms.Document.Currency, out var configured)
                 && configured == terms.CurrencyScale ? configured : null;
             if (!scale.HasValue) gates.Add("CURRENCY_SCALE_UNPROVED");

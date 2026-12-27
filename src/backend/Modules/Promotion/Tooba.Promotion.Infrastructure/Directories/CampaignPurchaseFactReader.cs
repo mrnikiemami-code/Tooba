@@ -81,8 +81,13 @@ internal sealed class CampaignPurchaseFactReader(
         foreach (var chunk in lines.Chunk(2000))
         {
             var ids = chunk.Select(x => x.OfferId).Distinct().ToArray();
-            var identities = cardIdentities ?? await offers.FindOffersBatchAsync(ids, token);
-            var sale = await capabilities.GetOfferGiftEligibilityBatchAsync(ids, token);
+            var combined = cardIdentities is null ? await capabilities.GetOfferFactsBatchAsync(ids, token) : null;
+            // Null only denotes an older implementation (including existing unit doubles).
+            // Production owner returns an empty/nonempty map, never a second identity/capability read.
+            var identities = cardIdentities ?? (combined is null ? await offers.FindOffersBatchAsync(ids, token)
+                : combined.ToDictionary(p => p.Key, p => p.Value.Identity));
+            var sale = combined is null ? await capabilities.GetOfferGiftEligibilityBatchAsync(ids, token)
+                : combined.ToDictionary(p => p.Key, p => p.Value.Capability);
             var valid = chunk.Where(line => identities.TryGetValue(line.OfferId, out var identity)
                 && sale.TryGetValue(line.OfferId, out var capability)
                 && HasSaleIdentity(line, identity, capability, channel, cardIdentities is not null)).ToArray();

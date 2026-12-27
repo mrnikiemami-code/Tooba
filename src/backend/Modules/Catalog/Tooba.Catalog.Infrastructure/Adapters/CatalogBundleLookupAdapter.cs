@@ -156,9 +156,7 @@ public sealed class CatalogBundleLookupAdapter(
         var ids = matched.Select(t => definitions[t.Key]).Where(d => d.IsPublishable
             && d.Components.All(c => c.SellerPartyId == d.SellerPartyId))
             .SelectMany(d => d.Components).Select(c => c.OfferId).Distinct().ToArray();
-        var offerFacts = await ReadOwnerFactsAsync(ids, offers.FindOffersBatchAsync, cancellationToken);
-        var capabilityFacts = capabilities is null ? new Dictionary<Guid, OfferGiftEligibilityFact>()
-            : await ReadOwnerFactsAsync(ids, capabilities.GetOfferGiftEligibilityBatchAsync, cancellationToken);
+        var (offerFacts, capabilityFacts) = await ReadComponentProofFactsAsync(ids, cancellationToken);
         var stockFacts = await ReadOwnerFactsAsync(ids, inventory.GetAvailabilityBatchAsync, cancellationToken);
 
         foreach (var target in matched)
@@ -183,6 +181,36 @@ public sealed class CatalogBundleLookupAdapter(
             result.Add(target.Key, new(d, readiness, components));
         }
         return result;
+    }
+
+    private async Task<(Dictionary<Guid, OfferReference> Identities, Dictionary<Guid, OfferGiftEligibilityFact> Capabilities)>
+        ReadComponentProofFactsAsync(Guid[] ids, CancellationToken token)
+    {
+        var identities = new Dictionary<Guid, OfferReference>();
+        var facts = new Dictionary<Guid, OfferGiftEligibilityFact>();
+        foreach (var chunk in ids.Chunk(200))
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                var combined = capabilities is null ? null : await capabilities.GetOfferFactsBatchAsync(chunk, token);
+                if (combined is not null)
+                {
+                    foreach (var id in chunk)
+                        if (combined.TryGetValue(id, out var proof))
+                        { identities.Add(id, proof.Identity); facts.Add(id, proof.Capability); }
+                    continue;
+                }
+                // Compatibility for older owners only. Authoritative empty or failed proof does not fall back.
+                foreach (var pair in await ReadOwnerFactsAsync(chunk, offers.FindOffersBatchAsync, token))
+                    identities.Add(pair.Key, pair.Value);
+                if (capabilities is not null)
+                    foreach (var pair in await ReadOwnerFactsAsync(chunk, capabilities.GetOfferGiftEligibilityBatchAsync, token))
+                        facts.Add(pair.Key, pair.Value);
+            }
+            catch (Exception) when (!token.IsCancellationRequested) { /* Unknown owner proof. */ }
+        }
+        return (identities, facts);
     }
 
     private static async Task<Dictionary<Guid, T>> ReadOwnerFactsAsync<T>(
