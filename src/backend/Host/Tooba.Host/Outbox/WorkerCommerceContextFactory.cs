@@ -12,6 +12,24 @@ internal sealed class WorkerCommerceContextFactory : IWorkerCommerceContextFacto
 {
     private readonly ControlPlaneRegistry _registry;
 
+    internal void ValidateTarget(OutboxPollTarget target)
+    {
+        if (target.Edition != _registry.Edition || target.DeploymentId != _registry.DeploymentId)
+            throw new InvalidOperationException("Outbox target deployment mismatch.");
+
+        if (target.Edition == ToobaEdition.Marketplace)
+        {
+            if (target.TenantId is not null || target.ConnectionReference != _registry.MarketplaceConnectionReference)
+                throw new InvalidOperationException("Invalid marketplace outbox target.");
+            return;
+        }
+
+        if (target.Edition != ToobaEdition.SingleStore || string.IsNullOrWhiteSpace(target.TenantId)
+            || !_registry.Tenants.TryGetValue(target.TenantId, out var tenant)
+            || tenant.Status != TenantStatus.Active || tenant.ConnectionReference != target.ConnectionReference)
+            throw new InvalidOperationException("Invalid store outbox target.");
+    }
+
     /// <summary>
     /// کارخانه را به registry پیکربندی وصل می‌کند.
     /// </summary>

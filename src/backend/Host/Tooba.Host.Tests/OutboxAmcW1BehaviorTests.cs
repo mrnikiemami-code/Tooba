@@ -129,8 +129,8 @@ public sealed class OutboxAmcW1BehaviorTests
             store,
             targets:
             [
-                new OutboxPollTarget(ToobaEdition.Marketplace, null, new ConnectionReference("bad-target"), "dep-1"),
-                new OutboxPollTarget(ToobaEdition.Marketplace, null, new ConnectionReference("marketplace"), "dep-1"),
+                new OutboxPollTarget(ToobaEdition.Marketplace, null, new ConnectionReference("bad-target"), "test-marketplace-outbox"),
+                new OutboxPollTarget(ToobaEdition.Marketplace, null, new ConnectionReference("marketplace"), "test-marketplace-outbox"),
             ],
             modules: OneModule(),
             publisher: publisher,
@@ -143,7 +143,7 @@ public sealed class OutboxAmcW1BehaviorTests
     [Fact]
     public void Missing_or_inactive_tenant_fails_closed_from_worker_factory()
     {
-        var options = OutboxTestPlatform.TwoTenants("Host=a;", "Host=b;");
+        var options = OutboxTestPlatform.TwoTenants("Host=a;Database=a;", "Host=b;Database=b;");
         var registry = PlatformOptionsValidator.BuildRegistry(options);
         var factory = new WorkerCommerceContextFactory(registry);
         var message = SampleMessage(attemptCount: 1);
@@ -154,13 +154,47 @@ public sealed class OutboxAmcW1BehaviorTests
         Assert.Throws<InvalidOperationException>(() => factory.FromOutbox(message, "trace"));
     }
 
+    [Theory]
+    [InlineData("SingleStore", "test-marketplace-outbox", null)]
+    [InlineData("Marketplace", "other", null)]
+    [InlineData("Marketplace", "test-marketplace-outbox", "store-alpha")]
+    public async Task Wrong_owner_is_retried_without_dispatch(string edition, string deployment, string? tenant)
+    {
+        var row = SampleMessage(1);
+        row.Edition = edition;
+        row.DeploymentId = deployment;
+        row.TenantId = tenant;
+        var store = new RecordingStore { Claimed = [row] };
+        await CreateDispatcher(store, OneTarget(), OneModule()).DispatchOnceAsync(CancellationToken.None);
+        Assert.Equal(1, store.MarkRetryCalls);
+        Assert.Equal(0, store.MarkProcessedCalls);
+    }
+
+    [Fact]
+    public async Task Active_store_cannot_claim_another_stores_row()
+    {
+        var platform = OutboxTestPlatform.TwoTenants("Host=db;Database=a", "Host=db;Database=b");
+        var row = SampleMessage(1);
+        row.Edition = "SingleStore";
+        row.DeploymentId = platform.DeploymentId;
+        row.TenantId = "store-bravo";
+        var target = new OutboxPollTarget(ToobaEdition.SingleStore, "store-alpha",
+            new ConnectionReference("tenant-alpha"), platform.DeploymentId);
+        var store = new RecordingStore { Claimed = [row] };
+        await CreateDispatcher(store, [target], OneModule(), platform: platform)
+            .DispatchOnceAsync(CancellationToken.None);
+        Assert.Equal(1, store.MarkRetryCalls);
+        Assert.Equal(0, store.MarkProcessedCalls);
+    }
+
     private static OutboxDispatcher CreateDispatcher(
         RecordingStore store,
         IReadOnlyList<OutboxPollTarget> targets,
         IEnumerable<IOutboxModuleRegistration> modules,
         IIntegrationEventPublisher? publisher = null,
         OutboxHostOptions? options = null,
-        IDatabaseConnectionResolver? connections = null)
+        IDatabaseConnectionResolver? connections = null,
+        ToobaPlatformOptions? platform = null)
     {
         options ??= new OutboxHostOptions
         {
@@ -172,7 +206,7 @@ public sealed class OutboxAmcW1BehaviorTests
             LockSeconds = 30,
         };
 
-        var platform = OutboxTestPlatform.Marketplace("Host=fake;");
+        platform ??= OutboxTestPlatform.Marketplace("Host=fake;");
         var registry = PlatformOptionsValidator.BuildRegistry(platform);
         var services = new ServiceCollection();
         services.AddLogging();
@@ -196,7 +230,7 @@ public sealed class OutboxAmcW1BehaviorTests
 
     private static IReadOnlyList<OutboxPollTarget> OneTarget() =>
     [
-        new OutboxPollTarget(ToobaEdition.Marketplace, null, new ConnectionReference("marketplace"), "dep-1"),
+        new OutboxPollTarget(ToobaEdition.Marketplace, null, new ConnectionReference("marketplace"), "test-marketplace-outbox"),
     ];
 
     private static IEnumerable<IOutboxModuleRegistration> OneModule() =>
@@ -211,7 +245,7 @@ public sealed class OutboxAmcW1BehaviorTests
             CorrelationId = Guid.NewGuid().ToString("N"),
             Version = 1,
             TenantId = null,
-            DeploymentId = "dep-1",
+            DeploymentId = "test-marketplace-outbox",
             Edition = "Marketplace",
             AttemptCount = attemptCount,
             OccurredAt = SystemClock.Instance.GetCurrentInstant(),
@@ -251,7 +285,8 @@ public sealed class OutboxAmcW1BehaviorTests
     {
         public string SerializePayload(IIntegrationEvent integrationEvent) => "{}";
 
-        public IIntegrationEvent Deserialize(OutboxMessage message) => new StubEvent();
+        public IIntegrationEvent Deserialize(OutboxMessage message) =>
+            new StubEvent { Metadata = JsonIntegrationEventSerializer.MetadataFromColumns(message) };
     }
 
     private sealed class StubEvent : IIntegrationEvent
@@ -263,7 +298,7 @@ public sealed class OutboxAmcW1BehaviorTests
             null,
             1,
             null,
-            "dep-1",
+            "test-marketplace-outbox",
             ToobaEdition.Marketplace);
     }
 

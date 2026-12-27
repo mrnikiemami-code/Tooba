@@ -15,6 +15,10 @@ Bind the database target once per request or worker scope. An operation must nev
 
 All shared state, including locks, in-flight loads, invalidation, cursors and idempotency keys, must use the deployment and Edition plus stable TenantId for SingleStore. Marketplace uses its deployment and the relevant seller/platform authorization scope. An alias change preserves store identity. A transferred domain must resolve to its new owner before any lookup. Background work validates recorded ownership against the polled target and uses a fresh scope. Apply schema and backfill per database, once per logical target regardless of domain count.
 
+### Physical database identity across connection aliases
+
+Run [check-owner.sql](../../scripts/database/check-owner.sql) through psql with -X and ON_ERROR_STOP before migration or enabling a route. Supply the destination through the deployment secret, never in a logged command. Pass edition (Marketplace or SingleStore), deployment (the stable configured DeploymentId), tenant (empty string for Marketplace, exact TenantId otherwise) and enroll=false. A missing marker, insufficient permissions or mismatch blocks rollout. Compare against the deployment inventory, never against values inferred from the destination. Use a separate provisioning role with a protected schema. Only explicitly verified new or adopted databases may run once with enroll=true. Concurrent enrollments serialize, and conflicting ownership cannot overwrite the first row. Runtime roles must not own or modify the marker. Grant only schema USAGE and table SELECT to the verification role. Verify every route after any connection, proxy, restore or DNS change. Keep a single approved destination per owner in the registry; a copied marker alone cannot distinguish clones. This is a preflight script, not an automatic startup hook.
+
 Implementation references: [tenant resolution](30-tenant-edition-database-foundation.md), [Outbox](33-outbox-domain-events-background-foundation.md), [cache](35-cache-abstraction-foundation.md).
 
 Historical design status:

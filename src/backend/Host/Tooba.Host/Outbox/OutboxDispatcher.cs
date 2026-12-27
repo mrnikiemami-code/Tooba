@@ -88,6 +88,7 @@ internal sealed class OutboxDispatcher
     private async Task<int> DispatchTargetAsync(OutboxPollTarget target, CancellationToken cancellationToken)
     {
         var processed = 0;
+        _workerContext.ValidateTarget(target);
         var connectionString = _connections.Resolve(target.ConnectionReference);
         foreach (var module in _modules)
         {
@@ -130,6 +131,10 @@ internal sealed class OutboxDispatcher
 
                 try
                 {
+                    if (message.TenantId != target.TenantId || message.DeploymentId != target.DeploymentId
+                        || message.Edition != target.Edition.ToString())
+                        throw new InvalidOperationException("Outbox row does not belong to the polled database.");
+
                     // Ensure deserialized metadata carries durable correlation for delayed publish.
                     var integration = _serializer.Deserialize(message);
                     var metaProp = integration.GetType().GetProperty(nameof(IIntegrationEvent.Metadata));
@@ -138,6 +143,11 @@ internal sealed class OutboxDispatcher
                     {
                         metaProp.SetValue(integration, meta with { CorrelationId = correlationId });
                     }
+
+                    if (integration.Metadata.TenantId != target.TenantId
+                        || integration.Metadata.DeploymentId != target.DeploymentId
+                        || integration.Metadata.Edition != target.Edition)
+                        throw new InvalidOperationException("Outbox payload does not belong to the polled database.");
 
                     await using var scope = _scopes.CreateAsyncScope();
                     var assigner = scope.ServiceProvider.GetRequiredService<ICommerceContextAssigner>();

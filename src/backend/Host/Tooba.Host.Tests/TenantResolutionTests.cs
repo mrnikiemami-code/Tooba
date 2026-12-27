@@ -42,6 +42,19 @@ public sealed class HostNormalizerTests
 /// </summary>
 public sealed class PlatformOptionsValidatorTests
 {
+    [Theory]
+    [InlineData("tenant-alpha", "Host=db;Database=b", false)]
+    [InlineData("tenant-bravo", "Database=a;Host=DB.;Port=5432;Username=other", false)]
+    [InlineData("tenant-bravo", "Host=db;Database=b", true)]
+    [InlineData("tenant-bravo", "Host=db;Port=5433;Database=a", true)]
+    public void Store_database_ownership_is_unique(string reference, string second, bool allowed)
+    {
+        var options = OutboxTestPlatform.TwoTenants("Host=db;Database=a", second);
+        options.SingleStore.Tenants[1].ConnectionReference = reference;
+        var result = new PlatformOptionsValidator().Validate(null, options);
+        Assert.Equal(allowed, result.Succeeded);
+    }
+
     [Fact]
     public void Duplicate_host_mapping_is_rejected()
     {

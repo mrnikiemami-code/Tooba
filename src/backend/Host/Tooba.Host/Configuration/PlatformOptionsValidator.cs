@@ -359,6 +359,9 @@ internal sealed class PlatformOptionsValidator : IValidateOptions<ToobaPlatformO
             }
         }
 
+        if (edition == ToobaEdition.SingleStore)
+            Tooba.Host.Persistence.DatabaseConnectionResolver.EnsureDistinctTargets(options, tenants.Values);
+
         return new ControlPlaneRegistry
         {
             Edition = edition,
