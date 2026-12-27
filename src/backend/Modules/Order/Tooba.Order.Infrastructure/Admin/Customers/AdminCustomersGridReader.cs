@@ -22,34 +22,11 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
 {
     public async Task<IReadOnlyList<AdminCustomerListItem>> ListAsync(CancellationToken cancellationToken)
     {
-        var rows = await orders.Checkouts.AsNoTracking()
-            .Select(x => new
-            {
-                x.PlacedByUserId,
-                x.RecipientName,
-                x.RecipientFirstName,
-                x.RecipientLastName,
-                x.ContactMobile,
-                x.SubmittedAt,
-            })
-            .ToListAsync(cancellationToken);
-        return rows.GroupBy(x => x.PlacedByUserId)
-            .Select(group =>
-            {
-                var latest = group.OrderByDescending(x => x.SubmittedAt).First();
-                return new AdminCustomerListItem(
-                    group.Key,
-                    StorefrontRecipientNames.DisplayOrFallback(
-                        latest.RecipientFirstName,
-                        latest.RecipientLastName,
-                        latest.RecipientName),
-                    string.IsNullOrWhiteSpace(latest.ContactMobile) ? null : latest.ContactMobile,
-                    group.Count(),
-                    latest.SubmittedAt,
-                    "Active");
-            })
+        var rows = await BuildBaseAggregates(orders.Checkouts.AsNoTracking())
             .OrderByDescending(x => x.LastOrderAt)
-            .ToList();
+            .ThenBy(x => x.UserId)
+            .ToListAsync(cancellationToken);
+        return rows.Select(ToListItem).ToList();
     }
 
     public Task<GridPageResponse<AdminCustomerListItem>> QueryAsync(GridQueryRequest request, CancellationToken cancellationToken) =>
@@ -72,7 +49,7 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
 
-        var items = await MaterializePageAsync(pageAggs, cancellationToken, scope);
+        var items = pageAggs.Select(ToListItem).ToList();
         return new GridPageResponse<AdminCustomerListItem>(items, request.Page, request.PageSize, total);
     }
 
@@ -173,8 +150,7 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
             .Where(x => ids.Contains(x.UserId))
             .OrderBy(x => x.UserId)
             .ToListAsync(cancellationToken);
-        var materialized = await MaterializePageAsync(rows, cancellationToken, scope);
-        return materialized.Select(ToCandidate).ToArray();
+        return rows.Select(ToListItem).Select(ToCandidate).ToArray();
     }
 
     private IQueryable<CheckoutGroup> ScopedCheckouts(AdminCustomerSelectionScope? scope) =>
@@ -191,21 +167,16 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var matchingUserIds = EfGridQuery.ApplySearchAny(
-                    checkouts,
-                    request.Search,
-                    c => c.RecipientName,
-                    c => c.RecipientFirstName,
-                    c => c.RecipientLastName,
-                    c => c.ContactMobile)
-                .Select(c => c.PlacedByUserId)
-                .Distinct();
-            filtered = filtered.Where(a => matchingUserIds.Contains(a.UserId));
+            filtered = EfGridQuery.ApplySearchAny(
+                filtered,
+                request.Search,
+                a => a.Name,
+                a => a.ContactMobile);
         }
 
         foreach (var filter in request.Filters)
         {
-            filtered = ApplyFilter(filtered, filter, checkouts);
+            filtered = ApplyFilter(filtered, filter);
         }
 
         if (request.AdvancedFilter?.Conditions is { Count: > 0 } advanced)
@@ -220,7 +191,7 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
                     condition.Value,
                     condition.ValueTo,
                     condition.Values);
-                var conditionIds = ApplyFilter(baseAggregates, filter, checkouts).Select(x => x.UserId);
+                var conditionIds = ApplyFilter(baseAggregates, filter).Select(x => x.UserId);
                 if (advancedIds is null)
                 {
                     advancedIds = conditionIds;
@@ -249,30 +220,27 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
                 UserId = g.Key,
                 OrderCount = g.Count(),
                 LastOrderAt = g.Max(x => x.SubmittedAt),
+                Name = g.OrderByDescending(x => x.SubmittedAt).ThenBy(x => x.CheckoutId)
+                    .Select(x => ((x.RecipientFirstName ?? string.Empty).Trim() != string.Empty
+                        && (x.RecipientLastName ?? string.Empty).Trim() != string.Empty)
+                        ? (x.RecipientFirstName ?? string.Empty).Trim() + " " + (x.RecipientLastName ?? string.Empty).Trim()
+                        : (x.RecipientName ?? string.Empty).Trim())
+                    .First(),
+                ContactMobile = g.OrderByDescending(x => x.SubmittedAt).ThenBy(x => x.CheckoutId)
+                    .Select(x => (x.ContactMobile ?? string.Empty).Trim())
+                    .First(),
             });
 
-    private static IQueryable<CustomerAgg> ApplyFilter(
-        IQueryable<CustomerAgg> source,
-        GridFilterRequest filter, IQueryable<CheckoutGroup> checkouts)
-    {
-        switch (filter.Field)
+    private static IQueryable<CustomerAgg> ApplyFilter(IQueryable<CustomerAgg> source, GridFilterRequest filter) =>
+        filter.Field switch
         {
-            case "name":
-            case "contact":
-            {
-                var ids = ResolveUserIdsByCheckoutText(filter, checkouts);
-                return source.Where(a => ids.Contains(a.UserId));
-            }
-            case "orders":
-                return EfGridQuery.ApplyIntFilter(source, x => x.OrderCount, filter);
-            case "activity":
-                return EfGridQuery.ApplyDateFilter(source, x => x.LastOrderAt, filter);
-            case "status":
-                return IsActiveOnlyFilter(filter) ? source : source.Where(_ => false);
-            default:
-                return source;
-        }
-    }
+            "name" => EfGridQuery.ApplyTextFilter(source, x => x.Name, filter),
+            "contact" => EfGridQuery.ApplyTextFilter(source, x => x.ContactMobile, filter),
+            "orders" => EfGridQuery.ApplyIntFilter(source, x => x.OrderCount, filter),
+            "activity" => EfGridQuery.ApplyDateFilter(source, x => x.LastOrderAt, filter),
+            "status" => IsActiveOnlyFilter(filter) ? source : source.Where(_ => false),
+            _ => source,
+        };
 
     private static bool IsActiveOnlyFilter(GridFilterRequest filter)
     {
@@ -305,29 +273,6 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
         };
     }
 
-    private static IQueryable<Guid> ResolveUserIdsByCheckoutText(GridFilterRequest filter, IQueryable<CheckoutGroup> query)
-    {
-        if (filter.Field != "name")
-        {
-            return EfGridQuery.ApplyTextFilter(query, x => x.ContactMobile, filter)
-                .Select(x => x.PlacedByUserId).Distinct();
-        }
-
-        var op = (filter.Operator ?? string.Empty).Trim();
-        var byName = EfGridQuery.ApplyTextFilter(query, x => x.RecipientName, filter)
-            .Select(x => x.PlacedByUserId);
-        var byFirst = EfGridQuery.ApplyTextFilter(query, x => x.RecipientFirstName, filter)
-            .Select(x => x.PlacedByUserId);
-        var byLast = EfGridQuery.ApplyTextFilter(query, x => x.RecipientLastName, filter)
-            .Select(x => x.PlacedByUserId);
-        if (op is "blank" or "notEqual" or "notContains")
-        {
-            return byName.Intersect(byFirst).Intersect(byLast);
-        }
-
-        return byName.Concat(byFirst).Concat(byLast).Distinct();
-    }
-
     private static IQueryable<CustomerAgg> Order(IQueryable<CustomerAgg> source, GridSortRequest sort)
     {
         var asc = sort.Direction == "asc";
@@ -337,59 +282,26 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
                 ? source.OrderBy(x => x.OrderCount).ThenBy(x => x.UserId)
                 : source.OrderByDescending(x => x.OrderCount).ThenBy(x => x.UserId),
             "status" => source.OrderBy(x => x.UserId),
-            "name" or "contact" => asc
-                ? source.OrderBy(x => x.UserId)
-                : source.OrderByDescending(x => x.UserId),
+            "name" => asc
+                ? source.OrderBy(x => x.Name.ToLower()).ThenBy(x => x.UserId)
+                : source.OrderByDescending(x => x.Name.ToLower()).ThenBy(x => x.UserId),
+            "contact" => asc
+                ? source.OrderBy(x => x.ContactMobile).ThenBy(x => x.UserId)
+                : source.OrderByDescending(x => x.ContactMobile).ThenBy(x => x.UserId),
             _ => asc
                 ? source.OrderBy(x => x.LastOrderAt).ThenBy(x => x.UserId)
                 : source.OrderByDescending(x => x.LastOrderAt).ThenBy(x => x.UserId),
         };
     }
 
-    private async Task<IReadOnlyList<AdminCustomerListItem>> MaterializePageAsync(
-        List<CustomerAgg> pageAggs,
-        CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null)
-    {
-        if (pageAggs.Count == 0)
-        {
-            return [];
-        }
-
-        var userIds = pageAggs.Select(x => x.UserId).ToList();
-        var latestRows = await ScopedCheckouts(scope)
-            .Where(x => userIds.Contains(x.PlacedByUserId))
-            .GroupBy(x => x.PlacedByUserId)
-            .Select(g => g.OrderByDescending(x => x.SubmittedAt).ThenBy(x => x.CheckoutId)
-                .Select(x => new
-                {
-                    x.PlacedByUserId,
-                    x.RecipientName,
-                    x.RecipientFirstName,
-                    x.RecipientLastName,
-                    x.ContactMobile,
-                }).First())
-            .ToListAsync(cancellationToken);
-        var latestByUser = latestRows.ToDictionary(x => x.PlacedByUserId);
-
-        return pageAggs.Select(agg =>
-        {
-            latestByUser.TryGetValue(agg.UserId, out var latest);
-            return new AdminCustomerListItem(
-                agg.UserId,
-                latest is null
-                    ? StorefrontRecipientNames.DisplayOrFallback(null, null, null)
-                    : StorefrontRecipientNames.DisplayOrFallback(
-                        latest.RecipientFirstName,
-                        latest.RecipientLastName,
-                        latest.RecipientName),
-                latest is null || string.IsNullOrWhiteSpace(latest.ContactMobile)
-                    ? null
-                    : latest.ContactMobile,
-                agg.OrderCount,
-                agg.LastOrderAt,
-                "Active");
-        }).ToList();
-    }
+    private static AdminCustomerListItem ToListItem(CustomerAgg agg) =>
+        new(
+            agg.UserId,
+            StorefrontRecipientNames.DisplayOrFallback(null, null, agg.Name),
+            string.IsNullOrWhiteSpace(agg.ContactMobile) ? null : agg.ContactMobile,
+            agg.OrderCount,
+            agg.LastOrderAt,
+            "Active");
 
     private sealed class CustomerAgg
     {
@@ -399,5 +311,9 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
         public int OrderCount { get; init; }
 
         public DateTimeOffset LastOrderAt { get; init; }
+
+        public string Name { get; init; } = string.Empty;
+
+        public string ContactMobile { get; init; } = string.Empty;
     }
 }

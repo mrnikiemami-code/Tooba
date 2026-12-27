@@ -53,6 +53,16 @@ internal sealed partial class CampaignParticipationStore(PromotionDbContext db, 
                 return new ConfirmPromotionCampaignReceipt(campaign.ConfirmedRevision.Value, campaign.ParticipationDeadline!.Value, existing, true);
             }
 
+            // A legacy confirmation has no persisted benefits to freeze; historical confirmed
+            // revisions remain readable and replayable above, but new confirmations are rejected.
+            var revisionIds = db.Set<CampaignContractRevision>().AsNoTracking()
+                .Where(x => x.CampaignId == campaign.CampaignId)
+                .Select(x => x.RevisionId);
+            var hasBenefits = await db.Set<CampaignBenefit>().AsNoTracking()
+                .AnyAsync(x => revisionIds.Contains(x.RevisionId), token);
+            if (!hasBenefits)
+                throw new ContractOperationException(PromotionErrorCodes.ParticipationTermsUnavailable);
+
             campaign.Confirm(request.ExpectedRevision, request.ResponseDeadline, fingerprint, now);
 
             // Resolve the exact distinct eligible seller population from the authored scope. This is the
