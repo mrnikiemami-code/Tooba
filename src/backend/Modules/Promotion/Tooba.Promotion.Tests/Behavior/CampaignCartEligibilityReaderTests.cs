@@ -3,6 +3,7 @@ using Tooba.Cart.Contracts.Checkout;
 using Tooba.Cart.Contracts.Errors;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Promotion.Infrastructure.Directories;
+using Tooba.Promotion.Application.Promotions.Queries;
 using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
@@ -65,12 +66,21 @@ public sealed class CampaignCartEligibilityReaderTests
     }
 
     [Fact]
+    public void Reward_query_diagnostic_string_does_not_expose_cart_or_guest_secret()
+    {
+        var query = new EvaluateCampaignRewardBatchQuery(Guid.NewGuid(), "guest-secret-test");
+        Assert.Equal(nameof(EvaluateCampaignRewardBatchQuery), query.ToString());
+    }
+
+    [Fact]
     public void Version_owner_currency_or_quantity_change_invalidates_preview()
     {
         var line = Line("IRR");
         var cart = Cart(line);
         Assert.True(CampaignCartEligibilityReader.SameSnapshot(cart, cart with { Lines = new[] { line } }));
         Assert.False(CampaignCartEligibilityReader.SameSnapshot(cart, null));
+        Assert.False(CampaignCartEligibilityReader.SameSnapshot(cart, cart with { Lines = null! }));
+        Assert.False(CampaignCartEligibilityReader.SameSnapshot(cart, cart with { BundleLines = null! }));
         Assert.False(CampaignCartEligibilityReader.SameSnapshot(cart, cart with { Version = 2 }));
         Assert.False(CampaignCartEligibilityReader.SameSnapshot(cart, cart with { CustomerUserId = Guid.NewGuid() }));
         Assert.False(CampaignCartEligibilityReader.SameSnapshot(cart, cart with { Lines = new[] { line with { Currency = "USD" } } }));

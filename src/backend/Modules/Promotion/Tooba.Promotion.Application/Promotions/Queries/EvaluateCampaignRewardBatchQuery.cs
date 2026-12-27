@@ -10,7 +10,11 @@ namespace Tooba.Promotion.Application.Promotions.Queries;
 
 /// <summary>Internal S13 entry point. No endpoint, checkout integration, quote or award.</summary>
 public sealed record EvaluateCampaignRewardBatchQuery(Guid CartId, string? GuestSecret = null,
-    CampaignSelectedPaymentMethod? SelectedPayment = null) : IRequest<Result<CampaignRewardBatchPreparation>>;
+    CampaignSelectedPaymentMethod? SelectedPayment = null) : IRequest<Result<CampaignRewardBatchPreparation>>
+{
+    // The record's generated ToString would include the cart access secret.
+    public override string ToString() => nameof(EvaluateCampaignRewardBatchQuery);
+}
 
 /// <summary>Uses only the authenticated server identity and trusted Cart/S12 inputs.</summary>
 public sealed class EvaluateCampaignRewardBatchQueryHandler(ICampaignRewardBatchReader reader,

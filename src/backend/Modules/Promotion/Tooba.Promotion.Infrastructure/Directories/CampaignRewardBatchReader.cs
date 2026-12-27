@@ -57,17 +57,25 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         {
             foreach (var batch in prepared.Batches)
                 foreach (var decision in batch.Decisions)
+                {
+                    token.ThrowIfCancellationRequested();
                     if (decision.Eligible == true) budget.ChargeWork(1L + decision.Purchases.Count);
+                }
+            eligibility.RequirePreparedScope(prepared, token);
             snapshots = await rewards.ReadAsync(prepared, budget, token);
+            eligibility.RequirePreparedScope(prepared, token);
             choiceTargetSeen = request is not null && snapshots.Values.Any(s =>
                 CampaignRewardGiftPolicy.MatchesChoiceTarget(s.Terms, request));
             facts = await factsReader.ReadAsync(prepared, snapshots, budget, token);
+            eligibility.RequirePreparedScope(prepared, token);
             var setPriceProofs = setPriceProofReader is null
                 ? new Dictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof>>()
                 : await setPriceProofReader.ReadAsync(prepared, snapshots, facts.Candidates, budget, token);
+            eligibility.RequirePreparedScope(prepared, token);
             var bundleProofs = economicBundleProofReader is null
                 ? new Dictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardEconomicBundleProof>>()
                 : await economicBundleProofReader.ReadAsync(prepared, snapshots, facts, budget, token);
+            eligibility.RequirePreparedScope(prepared, token);
             // All owner reads are batched above. ChargeWorkBudget already covers benefit ×
             // matched-line relations; every candidate uses its independent approved baseline.
             foreach (var batch in prepared.Batches)
@@ -137,7 +145,9 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                             economicBundles[decision.RevisionId], gifts[decision.RevisionId], choices[decision.RevisionId],
                             shipping[decision.RevisionId], credits[decision.RevisionId], loyalty[decision.RevisionId])));
                 }
+            eligibility.RequirePreparedScope(prepared, token);
             staleOwners = await factsReader.VerifyAsync(prepared, facts, token);
+            eligibility.RequirePreparedScope(prepared, token);
         }
         catch (CampaignRewardResourceLimitException)
         {
@@ -156,10 +166,13 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             limits.Clear();
             costs.Clear();
         }
+        eligibility.RequirePreparedScope(prepared, token);
         var verified = await eligibility.FinalizeCartAsync(prepared, token,
             snapshots.ToDictionary(x => x.Key, x => x.Value.PayloadHash));
+        eligibility.RequirePreparedScope(prepared, token);
         var candidates = verified.Decisions.Select(d =>
         {
+            token.ThrowIfCancellationRequested();
             if (d.Eligible != true) return new CampaignRewardCandidatePreparation(d,
                 d.Eligible == false ? "NOT_ELIGIBLE" : d.Reason, null, null);
             if (limited) return new CampaignRewardCandidatePreparation(d, CampaignRewardResourceLimitException.Code, null, null);
@@ -219,6 +232,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 giftProposals, choiceProposals, shippingProposals, creditProposals, loyaltyProposals,
                 limitProposal, costProposals);
         }).ToArray();
+        eligibility.RequirePreparedScope(prepared, token);
         return new(verified, candidates, ResolveChoiceRequestStatus(request, candidates, limited, choiceTargetSeen));
     }
 
