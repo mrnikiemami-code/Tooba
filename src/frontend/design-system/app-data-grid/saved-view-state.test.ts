@@ -4,6 +4,8 @@ import { fromAgFilterModel, toAgFilterModel } from "./ag-filter-mapper.ts";
 import { toHostGridQuery } from "./grid-query-mapper.ts";
 import {
   migrateSavedView,
+  captureColumnLayoutFromApi,
+  buildAgColumnApplyState,
   prepareSavedViewForPersistence,
   sanitizeSavedView,
   SAVED_VIEW_SCHEMA_VERSION,
@@ -112,4 +114,28 @@ test("toAgFilterModel round-trips text filters", () => {
   };
   const roundTrip = fromAgFilterModel(toAgFilterModel(original));
   assert.equal(roundTrip.title?.kind, "text");
+});
+
+test("responsive layout persists flex weights, not computed widths; manual resize remains fixed", () => {
+  const capture = (titleWidth: number, titleFlex: number | null) =>
+    captureColumnLayoutFromApi({
+      getColumnState: () => [
+        { colId: "title", width: titleWidth, flex: titleFlex, hide: false },
+        { colId: "status", width: 140, flex: null, hide: false },
+        { colId: "actions", width: 108, flex: null, hide: false },
+      ],
+    } as unknown as import("ag-grid-community").GridApi, []);
+  const layout = capture(300, 3);
+  assert.deepEqual(layout, capture(420, 3));
+  assert.deepEqual(layout.flexes, { title: 3 });
+  assert.deepEqual(layout.widths, { status: 140 });
+  const view = sanitizeSavedView(prepareSavedViewForPersistence({
+    id: "responsive", name: "responsive", filters: {}, sorts: [], layout, pageSize: 20,
+  }, advancedIds), ctx);
+  const restored = buildAgColumnApplyState(view);
+  assert.equal(restored.find(col => col.colId === "title")?.flex, 3);
+  assert.equal(restored.find(col => col.colId === "status")?.flex, null);
+  const manual = buildAgColumnApplyState({ ...view, layout: capture(280, null) });
+  assert.equal(manual.find(col => col.colId === "title")?.width, 280);
+  assert.equal(manual.find(col => col.colId === "title")?.flex, null);
 });

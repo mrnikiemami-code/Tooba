@@ -13,7 +13,7 @@ export type AppGridPinnedActionsColumnOptions<T> = {
   actionSlots?: 1 | 2 | 3;
 };
 
-function widthForActionSlots(slots: 1 | 2 | 3): { width: number; minWidth: number; maxWidth: number } {
+export function widthForActionSlots(slots: 1 | 2 | 3): { width: number; minWidth: number; maxWidth: number } {
   const perSlot = 40;
   const pad = 28;
   const width = pad + slots * perSlot;

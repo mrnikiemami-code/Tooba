@@ -18,6 +18,7 @@ function layoutKey(layout: GridColumnLayout): string {
     order: layout.order,
     visibility: layout.visibility,
     widths: layout.widths,
+    flexes: layout.flexes ?? {},
   });
 }
 

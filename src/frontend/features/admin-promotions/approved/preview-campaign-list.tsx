@@ -19,7 +19,7 @@ import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { Copy, Eye, Pause, Pencil, Play, Trash2 } from "lucide-react";
 import { AppDataGrid, Badge, Button, createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "../../../design-system";
-import { AppGridRowActionsCell } from "../../../design-system/app-data-grid";
+import { AppGridRowActionsCell, widthForActionSlots } from "../../../design-system/app-data-grid";
 import type { SavedViewStore } from "../../../design-system/data-grid";
 import type { GridColumnDef, GridServerQuery } from "../../../design-system/data-grid/types";
 import {
@@ -97,15 +97,15 @@ export function PreviewCampaignList({
 
   const columns = useMemo<GridColumnDef<PreviewCampaignListRow>[]>(() => {
     const definitions: GridColumnDef<PreviewCampaignListRow>[] = [
-    { id: "name", header: promotionPreviewOwnerText(locale, "campaign"), accessor: (row) => row.listDisplayName ?? (previewRegistryCampaignName(row.names, registry.locale, registry.languages) || row.contractName || ""), width: 210, minWidth: 150, filterKind: "text" },
-    { id: "owner", header: messages.ownerLabel, accessor: (row) => ownerLabel(row, locale, messages, catalog, operational, sellerNames), width: 160, minWidth: 120, filterKind: "text" },
+    { id: "name", header: promotionPreviewOwnerText(locale, "campaign"), accessor: (row) => row.listDisplayName ?? (previewRegistryCampaignName(row.names, registry.locale, registry.languages) || row.contractName || ""), width: operational ? 300 : 210, minWidth: operational ? 260 : 150, ...(operational ? { flex: 3 } : {}), filterKind: "text" },
+    { id: "owner", header: messages.ownerLabel, accessor: (row) => ownerLabel(row, locale, messages, catalog, operational, sellerNames), width: operational ? 200 : 160, minWidth: operational ? 190 : 120, ...(operational ? { flex: 2 } : {}), filterKind: "text" },
     {
       id: "status",
       header: messages.status,
       accessor: (row) => row.status,
       cell: (row) => <Badge tone={previewStatusTone(row.status)}>{previewStatusLabel(row.status, locale)}</Badge>,
-      width: 120,
-      minWidth: 100,
+      width: operational ? 140 : 120,
+      minWidth: operational ? 140 : 100,
       filterKind: "status",
       enumOptions: PREVIEW_CAMPAIGN_STATUSES.filter(value => !operational || ["draft", "scheduled", "active", "expired"].includes(value))
         .map((value) => ({ value, label: previewStatusLabel(value, locale) })),
@@ -123,7 +123,7 @@ export function PreviewCampaignList({
       minWidth: 100,
       filterKind: "text",
     },
-    { id: "budget", header: messages.budget, accessor: (row) => row.limits.budgetMinor ?? "", cell: (row) => (row.limits.budgetMinor === null ? messages.noBudget : formatPreviewMoney(row.limits.budgetMinor, locale)), width: 140, minWidth: 110, filterKind: "number" },
+    { id: "budget", header: messages.budget, accessor: (row) => row.limits.budgetMinor ?? "", cell: (row) => (row.limits.budgetMinor === null ? messages.noBudget : formatPreviewMoney(row.limits.budgetMinor, locale)), width: operational ? 235 : 140, minWidth: operational ? 210 : 110, ...(operational ? { flex: 2.5 } : {}), filterKind: "number" },
     {
       id: "actions",
       header: promotionPreviewOwnerText(locale, "actions"),
@@ -145,8 +145,7 @@ export function PreviewCampaignList({
           ]}
         />
       ),
-      width: 190,
-      minWidth: 170,
+      ...(operational ? widthForActionSlots(2) : { width: 190, minWidth: 170 }),
       sticky: "end",
       sortable: false,
       filterable: false,
@@ -162,10 +161,10 @@ export function PreviewCampaignList({
       if (column.id === "validity") return [
         { id: "validFrom", header: messages.startLabel, accessor: row => row.validFrom,
           cell: row => row.validFrom ? formatPreviewDate(row.validFrom, locale) : "—",
-          width: 150, minWidth: 120, filterKind: "date", sortable: true, filterable: true },
+          width: 155, minWidth: 145, filterKind: "date", sortable: true, filterable: true },
         { id: "validTo", header: messages.endLabel, accessor: row => row.validTo,
           cell: row => row.validTo ? formatPreviewDate(row.validTo, locale) : "—",
-          width: 150, minWidth: 120, filterKind: "date", sortable: true, filterable: true },
+          width: 155, minWidth: 145, filterKind: "date", sortable: true, filterable: true },
       ];
       const supported = ["name", "status", "budget"].includes(column.id);
       return [{ ...column, sortable: supported, filterable: supported }];

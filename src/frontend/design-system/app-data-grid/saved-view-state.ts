@@ -66,14 +66,18 @@ export function captureColumnLayoutFromApi<T>(
   const state = api.getColumnState().filter((col) => col.colId && col.colId !== "actions");
   const order = state.map((col) => col.colId!).filter(Boolean);
   const visibility = Object.fromEntries(state.map((col) => [col.colId!, !col.hide]));
+  const flexes = Object.fromEntries(
+    state.filter((col) => col.flex != null && col.flex > 0).map((col) => [col.colId, col.flex!]),
+  );
   const widths = Object.fromEntries(
-    state.filter((col) => col.colId && col.width != null).map((col) => [col.colId!, col.width!]),
+    state.filter((col) => col.width != null && !(col.colId in flexes)).map((col) => [col.colId, col.width!]),
   );
 
   return {
     order: order.length > 0 ? order : fallbackColumnIds,
     visibility,
     widths,
+    ...(Object.keys(flexes).length ? { flexes } : {}),
   };
 }
 
@@ -87,6 +91,7 @@ export function buildAgColumnApplyState(view: SavedGridView, knownColumnIds?: Re
     colId,
     hide: view.layout.visibility[colId] === false,
     width: view.layout.widths[colId],
+    flex: view.layout.flexes?.[colId] ?? (view.layout.widths[colId] != null ? null : undefined),
     sort: sortByColumn[colId] ?? null,
   }));
 }
@@ -159,7 +164,10 @@ function sanitizeLayout(layout: GridColumnLayout, knownColumnIds: ReadonlySet<st
     Object.entries(layout.visibility).filter(([colId]) => knownColumnIds.has(colId)),
   );
   const widths = Object.fromEntries(Object.entries(layout.widths).filter(([colId]) => knownColumnIds.has(colId)));
-  return { order, visibility, widths };
+  const flexes = Object.fromEntries(Object.entries(layout.flexes ?? {}).filter(
+    ([colId, value]) => knownColumnIds.has(colId) && Number.isFinite(value) && value > 0,
+  ));
+  return { order, visibility, widths, ...(Object.keys(flexes).length ? { flexes } : {}) };
 }
 
 export function migrateSavedView(view: SavedGridView, advancedFieldOrder: readonly string[] = []): SavedGridView {

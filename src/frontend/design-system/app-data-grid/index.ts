@@ -11,7 +11,7 @@ export { DEFAULT_APP_GRID_CAPABILITIES, resolveAppGridCapabilities } from "./app
 export type { AppGridCapabilities } from "./app-grid-capabilities";
 export { applyAppGridFilterHeader, appGridExternalFilterFields } from "./app-grid-filter-header";
 export type { AppGridFilterKind, AppGridFilterSpec } from "./app-grid-filter-header";
-export { buildPinnedActionsColumnDef } from "./app-grid-pinned-actions";
+export { buildPinnedActionsColumnDef, widthForActionSlots } from "./app-grid-pinned-actions";
 export { AppGridRowActionsCell } from "./app-grid-row-actions";
 export type { AppGridRowAction } from "./app-grid-row-actions";
 export {
