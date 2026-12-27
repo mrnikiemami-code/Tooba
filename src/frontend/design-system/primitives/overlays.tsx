@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { CircleAlert, TriangleAlert, Info } from "lucide-react";
 import { cn } from "../cn";
 import { Button } from "./core";
 
@@ -119,6 +120,7 @@ export function Popover({ trigger, children }: { trigger: ReactNode; children: R
  */
 export function Dialog({
   title,
+  titleIcon,
   open,
   onClose,
   children,
@@ -127,6 +129,7 @@ export function Dialog({
   contained = false,
 }: {
   title: string;
+  titleIcon?: ReactNode;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -183,7 +186,7 @@ export function Dialog({
         widthClass,
       )}
     >
-      <h2 className="mb-3 shrink-0 text-lg font-semibold">{title}</h2>
+      <h2 className={cn("mb-3 shrink-0 text-lg font-semibold", titleIcon && "flex items-center gap-2")}>{titleIcon}{titleIcon ? <span>{title}</span> : title}</h2>
       <div className={cn("min-w-0 w-full whitespace-normal break-words", contained && "flex min-h-0 flex-1 flex-col")}>{children}</div>
       {showCloseButton ? (
         <div className="mt-4 flex justify-end">
@@ -207,6 +210,7 @@ export function MessageBox({
   title,
   text,
   closeLabel = "باشه",
+  tone = "info",
   testId,
   children,
   actions,
@@ -216,6 +220,7 @@ export function MessageBox({
   title: string;
   text: string;
   closeLabel?: string;
+  tone?: "info" | "warning" | "danger";
   testId?: string;
   children?: ReactNode;
   actions?: ReactNode;
@@ -224,9 +229,11 @@ export function MessageBox({
   // Nothing is rendered while closed: an always-present empty <dialog> would be a second modal surface
   // in the DOM and would break "one visible feedback surface" ownership on the page.
   if (!open) return null;
+  const Icon = tone === "danger" ? CircleAlert : tone === "warning" ? TriangleAlert : Info;
+  const iconColor = tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : "text-primary";
   return (
-    <Dialog open onClose={onClose} title={title} showCloseButton={false}>
-      <div className="space-y-3 text-sm text-gray-700" data-testid={testId}>
+    <Dialog open onClose={onClose} title={title} titleIcon={<Icon aria-hidden className={cn("size-6 shrink-0", iconColor)} />} showCloseButton={false}>
+      <div className="space-y-3 text-sm text-foreground" data-testid={testId}>
         <p className="break-words">{text}</p>
         {children}
         <div className="flex justify-end gap-2">

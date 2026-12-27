@@ -92,7 +92,7 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
   const count=(previewBulk?.snapshot?.selectedCount ?? value.length).toLocaleString(culture);
   const bulkAction = previewBulk ? {
     label: benefitCopy.targetSelectAll, resultCountLabel: (n:number) => `${n.toLocaleString(culture)} ${m.refRowNoun}`,
-    description: () => benefitCopy.targetBulkPreviewOnly, confirmationTitle: benefitCopy.targetSelectAll,
+    description: () => "", confirmationTitle: benefitCopy.targetSelectAll,
     confirmationDescription: (n:number) => `${n.toLocaleString(culture)} ${m.refRowNoun} · ${benefitCopy.targetBulkPreviewOnly}`,
     confirmLabel:m.refConfirm, cancelLabel:m.refCancel, processingLabel:benefitCopy.targetSelectAll,
     completedLabel:(n:number)=>`${n.toLocaleString(culture)}${m.refSelectedSuffix}`,
@@ -107,7 +107,6 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
     {previewBulk?.snapshot?<p className="text-xs text-muted">{benefitCopy.targetBulkPreviewOnly}</p>:null}
     {kind==="market"?<p className="text-xs text-muted">{m.refMarketScope}</p>:null}
     {open?<AppGridSelectionDialog open={open} onClose={closeDialog} title={label}
-      description={server ? undefined : m.refDescription}
       columns={server ? server.columns : columns} queryAdapter={server ? server.queryAdapter : queryAdapter}
       initialSelected={server ? [] : value} locale={resourceLocale} direction={direction} culture={culture}
       gridId={"promotion-condition-reference."+kind} testId={"promotion-reference-"+kind}

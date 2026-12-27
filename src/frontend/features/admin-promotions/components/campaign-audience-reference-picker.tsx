@@ -82,7 +82,7 @@ export function CampaignAudienceReferencePicker({ scope, request, kind, existing
     <Button type="button" tone="ghost" onClick={onClose}>{m.refCancel}</Button>
   </div>;
   return <AppGridSelectionDialog open={!disabled} onClose={onClose} onConfirm={rows => confirm(rows.map(row => row.id))}
-    title={label} description={m.refDescription} columns={columns} queryAdapter={queryAdapter}
+    title={label} columns={columns} queryAdapter={queryAdapter}
     direction={locale.direction} culture={locale.culture}
     gridId={"promotion.customer-audience." + kind} testId="s08-audience-grid"
     allLabel={m.refAll} selectedLabel={m.refSelected} confirmLabel={m.refConfirm} cancelLabel={m.refCancel}

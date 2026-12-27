@@ -46,7 +46,7 @@ import { PreviewOfferDiscountsTab } from "./preview-offer-discounts-tab.tsx";
 import { PreviewReadOnly } from "./preview-readonly.tsx";
 import { PreviewItemsTab } from "./preview-items-tab.tsx";
 import {
-  previewActiveRule, previewActiveRuleId, previewRuleList, previewSetActiveRule, previewUpdateActiveRule,
+  previewActiveRule, previewActiveRuleId, previewRuleList, previewSetActiveRule, previewUpdateActiveRule, previewHasRuleWithoutBenefits,
 } from "./preview-model-rules.ts";
 import { previewEmptyItemScope } from "./preview-model-item-scope.ts";
 import { previewCampaignWithClonedRules } from "./preview-model-rules.ts";
@@ -108,7 +108,7 @@ export function PromotionDesignPreviewScreen({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-  const [modal, setModal] = useState<{ title: string; text: string; details?: string[] } | null>(null);
+  const [modal, setModal] = useState<{ title: string; text: string; details?: string[]; tone?: "warning" | "danger" } | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [ownerChoiceOpen, setOwnerChoiceOpen] = useState(false);
   const [newOwnerId, setNewOwnerId] = useState<string | null>(null);
@@ -156,7 +156,7 @@ export function PromotionDesignPreviewScreen({
       ? previewOperationalIssueText(locale, issues)
       : "";
     const legacy = historicalMultiple ? pm.legacyMultiRuleReadOnly : "";
-    if (operational) { if (legacy || issueText) setModal({ title: m.readOnlyBadge, text: [legacy, issueText].filter(Boolean).join(" • ") }); }
+    if (operational) { if (legacy || issueText) setModal({ tone: "warning", title: m.readOnlyBadge, text: [legacy, issueText].filter(Boolean).join(" • ") }); }
     else setNotice([legacy, issueText].filter(Boolean).join(" • "));
   }, [ownerContext, operational, pm.legacyMultiRuleReadOnly, locale, m.readOnlyBadge]);
   const open = useCallback((row: PreviewCampaign, nextMode: "edit" | "view") => {
@@ -347,6 +347,7 @@ export function PromotionDesignPreviewScreen({
     if (!draft) return [m.basicValidationName];
     const errors: string[] = [];
     const add = (tab: PromotionPreviewTab, message: string) => errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS[tab]]}: ${message}`);
+    if (previewHasRuleWithoutBenefits(draft)) add("rewards", pm.issueNoBenefits);
     if (creditEditorInvalid) add("rewards", pm.moneyInvalidInput);
     if (!registry.languages.filter(row=>row.active).some(row=>previewRegistryNameValue(draft.names,row).trim())) add("basic", m.basicValidationName);
     const from = Date.parse(draft.validFrom);
@@ -574,13 +575,13 @@ export function PromotionDesignPreviewScreen({
         </p>
       ) : null}
 
-      <MessageBox open={Boolean(modal)} title={modal?.title ?? ""} text={modal?.text ?? ""} closeLabel={promotionPreviewOwnerText(locale, "operationClose")} onClose={() => setModal(null)} testId="promotion-operation-message">
+      <MessageBox tone={modal?.tone ?? "danger"} open={Boolean(modal)} title={modal?.title ?? ""} text={modal?.text ?? ""} closeLabel={promotionPreviewOwnerText(locale, "operationClose")} onClose={() => setModal(null)} testId="promotion-operation-message">
         {modal?.details?.length ? <ul className="list-disc space-y-1 ps-5">{modal.details.map(detail => <li key={detail}>{detail}</li>)}</ul> : null}
       </MessageBox>
-      <MessageBox open={ownerChoiceOpen} title={promotionPreviewOwnerText(locale, "operationalNewCampaignName")} text={promotionPreviewOwnerText(locale, "chooseOwnerBeforeCreate")} onClose={() => setOwnerChoiceOpen(false)} actions={<><Button tone="secondary" onClick={() => setOwnerChoiceOpen(false)}>{promotionPreviewOwnerText(locale, "cancel")}</Button><Button onClick={() => { setOwnerChoiceOpen(false); createNew(newOwnerId); }}>{promotionPreviewOwnerText(locale, "createAction")}</Button></>}>
+      <MessageBox tone="info" open={ownerChoiceOpen} title={promotionPreviewOwnerText(locale, "operationalNewCampaignName")} text={promotionPreviewOwnerText(locale, "chooseOwnerBeforeCreate")} onClose={() => setOwnerChoiceOpen(false)} actions={<><Button tone="secondary" onClick={() => setOwnerChoiceOpen(false)}>{promotionPreviewOwnerText(locale, "cancel")}</Button><Button onClick={() => { setOwnerChoiceOpen(false); createNew(newOwnerId); }}>{promotionPreviewOwnerText(locale, "createAction")}</Button></>}>
         <CampaignOwnerScopeField ownerId={newOwnerId} locale={locale} messages={m} previewMessages={pm} onOwnerChange={setNewOwnerId} />
       </MessageBox>
-      <MessageBox open={discardOpen} title={promotionPreviewOwnerText(locale, "discardTitle")} text={operational ? promotionPreviewOwnerText(locale, "operationalDiscardConfirm") : m.discardConfirm} onClose={() => setDiscardOpen(false)} actions={<><Button tone="secondary" onClick={() => setDiscardOpen(false)}>{promotionPreviewOwnerText(locale, "cancel")}</Button><Button onClick={leave}>{promotionPreviewOwnerText(locale, "discardAction")}</Button></>} />
+      <MessageBox tone="warning" open={discardOpen} title={promotionPreviewOwnerText(locale, "discardTitle")} text={operational ? promotionPreviewOwnerText(locale, "operationalDiscardConfirm") : m.discardConfirm} onClose={() => setDiscardOpen(false)} actions={<><Button tone="secondary" onClick={() => setDiscardOpen(false)}>{promotionPreviewOwnerText(locale, "cancel")}</Button><Button onClick={leave}>{promotionPreviewOwnerText(locale, "discardAction")}</Button></>} />
       {!workspace && screen === "campaigns" ? (
         <><fieldset disabled={busy} className="min-w-0">{ownerScopeControl}</fieldset>
               <PreviewCampaignList

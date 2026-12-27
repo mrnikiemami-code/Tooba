@@ -140,7 +140,7 @@ function CustomerPicker({
   const allMatchingAction = useMemo(() => ({
     label: copy.selectAllResultsMatchingFilters,
     resultCountLabel: (count: number) => customerTargetText(copy.valueCustomersMatchTheFilters, count.toLocaleString(culture)),
-    description: () => copy.thisSelectsMatchingResultsAcross,
+    description: () => "",
     confirmationTitle: copy.confirmSelectionOfAllMatching,
     confirmationDescription: (count: number) => customerTargetText(copy.allValueResultsMatchingThe, count.toLocaleString(culture)),
     confirmLabel: copy.selectAllMatchingResults,
@@ -191,7 +191,6 @@ function CustomerPicker({
           setOpen(false);
         }}
         title={label}
-        description={copy.useQuickAndAdvancedSearch}
         columns={columns}
         queryAdapter={queryAdapter}
         initialSelected={rows}

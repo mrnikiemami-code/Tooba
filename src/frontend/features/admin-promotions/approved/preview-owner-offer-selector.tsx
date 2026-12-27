@@ -159,7 +159,6 @@ export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, 
           open={open}
           onClose={() => setOpen(false)}
           title={promotionPreviewOwnerText(locale, "selectSalesOffers")}
-          description={promotionPreviewOwnerText(locale, "searchOffersSelectAcrossPagesAndReview")}
           columns={columns}
           queryAdapter={queryAdapter}
           initialSelected={selectedRows}

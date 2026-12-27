@@ -32,6 +32,7 @@ export function ServerAllMatchingPanels({
   testId, labels, currentQuery, resultTotal, session, preview, showAction, confirmationOpen,
   completed, busy, readPending, locked, onPreview, onCancelPreview, onConfirm, onClear,
 }: Props) {
+  const description = labels.description(resultTotal, hasAppGridSelectionFilters(createAppGridSelectionFilterSnapshot(currentQuery)));
   return (
     <>
       {(showAction || completed) && session ? (
@@ -41,7 +42,7 @@ export function ServerAllMatchingPanels({
               <p className="font-medium" data-testid={`${testId}-server-all-matching-completed`}>{labels.completedLabel(session.selectedCount)}</p>
             ) : (
               <><p className="font-medium">{labels.resultCountLabel(resultTotal)}</p>
-              <p className="text-xs text-muted">{labels.description(resultTotal, hasAppGridSelectionFilters(createAppGridSelectionFilterSnapshot(currentQuery)))}</p></>
+              {description ? <p className="text-xs text-muted">{description}</p> : null}</>
             )}
           </div>
           {completed ? (
