@@ -208,7 +208,7 @@ public sealed class CatalogBundleLookupAdapter(
                     foreach (var pair in await ReadOwnerFactsAsync(chunk, capabilities.GetOfferGiftEligibilityBatchAsync, token))
                         facts.Add(pair.Key, pair.Value);
             }
-            catch (Exception) when (!token.IsCancellationRequested) { /* Unknown owner proof. */ }
+            catch (Exception) when (!token.IsCancellationRequested) { continue; /* Unknown owner proof. */ }
         }
         return (identities, facts);
     }

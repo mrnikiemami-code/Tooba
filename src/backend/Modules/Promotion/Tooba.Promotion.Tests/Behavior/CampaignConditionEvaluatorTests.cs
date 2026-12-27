@@ -80,7 +80,7 @@ public sealed class CampaignConditionEvaluatorTests
     [Fact]
     public void Bundle_target_matches_exact_paid_revision_without_component_identity()
     {
-        var root = Root();
+        var root = Root("any");
         var key = new ScopedBundleKey(Guid.NewGuid(), 3);
         var node = PromotionConditionNode.CreateBundleRevisions(Guid.NewGuid(), version, root, 0,
             new PromotionBundleRevisionOperands([key]), Now);
@@ -239,7 +239,7 @@ public sealed class CampaignConditionEvaluatorTests
     [InlineData("qualifying_product_quantities")]
     public void Stored_condition_matrix_proves_match_nonmatch_and_missing_fact(string fact)
     {
-        var root = Root();
+        var root = Root(fact == "bundle_revision" ? "any" : "all");
         var id = Guid.NewGuid();
         var facts = Facts() with { Purchases = [a] };
         var positive = facts;

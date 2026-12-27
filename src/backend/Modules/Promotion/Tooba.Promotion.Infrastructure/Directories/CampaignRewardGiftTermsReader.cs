@@ -239,6 +239,6 @@ internal sealed class CampaignRewardGiftTermsReader(PromotionDbContext db, ICurr
     private void RequireContext(PreparedCartEligibility prepared)
     {
         if (!ReferenceEquals(prepared.Context, EligibilityCommerceScope.Require(commerce)))
-            throw new InvalidOperationException("Commerce changed during gift terms read.");
+            throw new InvalidOperationException("promotion.reward.gift_context_changed");
     }
 }

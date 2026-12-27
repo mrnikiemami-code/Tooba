@@ -14,7 +14,9 @@ public sealed record PromotionShippingSelection(PromotionShippingSelectionKey Ke
 /// <summary>درز داخلی فقط‌خواندنی؛ پیش‌شرط فراخوانی، احراز دسترسی به نسخه سبد در Cart است.</summary>
 public interface IPromotionShippingSelectionReader
 {
+    /// <summary>Reads the persisted selection revision and groups for the authorized cart versions.</summary>
     Task<IReadOnlyList<PromotionShippingSelection>> ReadAsync(
         IReadOnlyList<PromotionShippingSelectionKey> keys, CancellationToken token);
+    /// <summary>Reads only the persisted selection revision for one authorized cart version.</summary>
     Task<long?> ReadRevisionAsync(PromotionShippingSelectionKey key, CancellationToken token);
 }

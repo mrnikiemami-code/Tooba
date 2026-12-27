@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.Offer.Contracts.Dtos;
+using Tooba.Pricing.Contracts.Dtos;
 using Tooba.Pricing.Contracts.Ports;
 using Tooba.Pricing.Domain.Aggregates;
 using Tooba.Pricing.Domain.Enums;

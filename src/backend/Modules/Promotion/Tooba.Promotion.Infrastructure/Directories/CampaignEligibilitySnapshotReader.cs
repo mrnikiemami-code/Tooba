@@ -89,7 +89,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
 
         var candidates = await active.Select(r => new { r.RevisionId, r.TermsFingerprint, r.SellerPartyId }).ToArrayAsync(token);
         if (!ReferenceEquals(context, commerce.Current))
-            throw new InvalidOperationException("Commerce context changed during candidate discovery.");
+            throw new InvalidOperationException("promotion.eligibility.commerce_changed_discovery");
         var batch = nonempty.SelectMany(c => candidates.Where(x => x.SellerPartyId is null
                 || c.Facts.Purchases.Any(p => p.SellerId == x.SellerPartyId))
             .Select(x => new EligibilityInput(x.RevisionId, x.TermsFingerprint, channel, c.Facts,
@@ -319,7 +319,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
         }
 
         if (!ReferenceEquals(context, commerce.Current))
-            throw new InvalidOperationException("Commerce context changed during eligibility evaluation.");
+            throw new InvalidOperationException("promotion.eligibility.commerce_changed_evaluation");
         return new(context, market, currency, sellers, consent, output);
     }
 
@@ -351,7 +351,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
         var context = EligibilityCommerceScope.Require(commerce);
         var market = batches[0].Market;
         if (batches.Any(b => !ReferenceEquals(b.Context, context) || b.Market != market))
-            throw new InvalidOperationException("Commerce context changed during eligibility evaluation.");
+            throw new InvalidOperationException("promotion.eligibility.commerce_changed_evaluation");
         var ids = batches.SelectMany(b => b.Decisions).Select(d => d.RevisionId).Distinct().ToArray();
         if (ids.Length == 0) return batches;
         var currencies = batches.Select(b => b.Currency).Distinct().ToArray();
@@ -385,7 +385,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
                     invalidRewards.Add(pair.Key);
         }
         if (!ReferenceEquals(context, commerce.Current))
-            throw new InvalidOperationException("Commerce context changed during eligibility verification.");
+            throw new InvalidOperationException("promotion.eligibility.commerce_changed_verification");
 
         return batches.Select(batch =>
         {

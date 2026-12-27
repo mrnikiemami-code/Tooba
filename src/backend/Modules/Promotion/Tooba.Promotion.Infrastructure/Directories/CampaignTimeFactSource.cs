@@ -13,7 +13,7 @@ internal sealed class CampaignTimeFactSource(ICurrentCommerceContext commerce, I
     {
         token.ThrowIfCancellationRequested();
         var current = EligibilityCommerceScope.Require(commerce);
-        var store = storeCommerce.Current ?? throw new InvalidOperationException("Store commerce is unresolved.");
+        var store = storeCommerce.Current ?? throw new InvalidOperationException("promotion.time.commerce_unresolved");
         var result = new Dictionary<EligibilityFactKey, EligibilityFactValue>();
         var zone = ResolveZone(store.TimeZoneId);
         if (zone is not null)
@@ -27,7 +27,7 @@ internal sealed class CampaignTimeFactSource(ICurrentCommerceContext commerce, I
             }
         }
         if (!ReferenceEquals(current, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
-            throw new InvalidOperationException("Commerce context changed during time evaluation.");
+            throw new InvalidOperationException("promotion.time.commerce_changed");
         return Task.FromResult<IReadOnlyDictionary<EligibilityFactKey, EligibilityFactValue>>(result);
     }
 

@@ -25,15 +25,15 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
         IReadOnlyList<SystemCurrencyView> current = [];
         QuantityRoundingMode? rounding = null;
         try { current = await currencies.ListActiveAsync(token); }
-        catch (ContractOperationException) { /* Unavailable registry cannot supply a default. */ }
-        catch (TimeoutException) { /* Fail closed. */ }
+        catch (ContractOperationException) { current = []; }
+        catch (TimeoutException) { current = []; }
         try
         {
             var mode = await catalog.GetGlobalRoundingModeAsync(token);
             if (Enum.IsDefined(mode)) rounding = mode;
         }
-        catch (ContractOperationException) { /* Unavailable owner cannot supply a default. */ }
-        catch (TimeoutException) { /* Fail closed. */ }
+        catch (ContractOperationException) { rounding = null; }
+        catch (TimeoutException) { rounding = null; }
         var scales = current.GroupBy(c => c.Code, StringComparer.Ordinal)
             .Where(g => g.Count() == 1 && g.Single().DecimalPlaces is >= 0 and <= 4)
             .ToDictionary(g => g.Key, g => g.Single().DecimalPlaces, StringComparer.Ordinal);

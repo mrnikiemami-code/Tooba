@@ -22,7 +22,7 @@ internal sealed partial class CampaignContractStore
         if (revisionId == Guid.Empty || expectedCampaignRevision < 1 || db.ChangeTracker.HasChanges()
             || db.Database.CurrentTransaction is not null) Invalid();
         await guard.EnsureCanMutateAsync(token);
-        var ownerCommerce = commerce ?? throw new InvalidOperationException("Commerce is unresolved.");
+        var ownerCommerce = commerce ?? throw new InvalidOperationException("promotion.recovery.commerce_unresolved");
         var context = EligibilityCommerceScope.Require(ownerCommerce);
         CampaignEligibilityRecoveryResult Result(string status, string? reason = null) =>
             new(scope.Campaign.CampaignId, revisionId, status) { Reason = reason };
@@ -98,7 +98,7 @@ internal sealed partial class CampaignContractStore
 
                 var rewardRecovered = await RecoverRewardAsync(revision, material, document, token);
                 if (!ReferenceEquals(context, ownerCommerce.Current))
-                    throw new InvalidOperationException("Commerce changed during eligibility recovery.");
+                    throw new InvalidOperationException("promotion.recovery.commerce_changed");
                 await tx.CommitAsync(token);
                 // Preserve the existing S12 recovery status; missing historical economics is not a reward grant.
                 return Result(status, rewardRecovered ? null : "REWARD_RECONFIRM_REQUIRED");

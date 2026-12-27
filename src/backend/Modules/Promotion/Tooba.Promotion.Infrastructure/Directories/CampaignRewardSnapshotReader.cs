@@ -30,7 +30,7 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
         var context = EligibilityCommerceScope.Require(commerce);
         if (!ReferenceEquals(context, prepared.Context) || prepared.Batches.Any(b => !ReferenceEquals(context, b.Context)
             || b.Market != prepared.Cart.Market))
-            throw new InvalidOperationException("Commerce changed before reward snapshot loading.");
+            throw new InvalidOperationException("promotion.reward.snapshot_context_unresolved");
         var channel = prepared.Cart.Channel.ToString();
         var enabled = cache is not null && keys is not null && settings is { Enabled: true };
         var requests = prepared.Batches.SelectMany(b => b.Decisions.Where(IsRewardCandidate)
@@ -60,7 +60,7 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
                 if (output.TryGetValue(request.Decision.RevisionId, out var read)) budget.ChargePayload(read.PayloadBytes);
         }
         if (!ReferenceEquals(context, commerce.Current))
-            throw new InvalidOperationException("Commerce changed during reward snapshot loading.");
+            throw new InvalidOperationException("promotion.reward.snapshot_context_changed");
         return output;
     }
 

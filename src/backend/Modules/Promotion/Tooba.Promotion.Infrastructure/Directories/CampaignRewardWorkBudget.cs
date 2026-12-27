@@ -18,7 +18,7 @@ internal sealed record CampaignRewardEvaluationSettings(long MaxWorkItems, long 
         var value = config[key];
         if (value is null) return fallback;
         if (!long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var result) || result < minimum)
-            throw new InvalidOperationException("Invalid reward resource setting: " + key);
+            throw new InvalidOperationException("promotion.reward.resource_setting_invalid:" + key);
         return result;
     }
 }

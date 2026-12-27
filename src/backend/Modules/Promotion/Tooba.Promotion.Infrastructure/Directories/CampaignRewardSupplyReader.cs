@@ -102,8 +102,8 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
                     if (rows.TryGetValue(key, out var row) && row.BundleId == key.BundleId && row.BundleRevision == key.BundleRevision)
                         definitions.TryAdd(key, row);
             }
-            catch (ContractOperationException) { }
-            catch (TimeoutException) { }
+            catch (ContractOperationException) { continue; }
+            catch (TimeoutException) { continue; }
         }
         var demand = new List<GiftDemand>(effective.Length);
         foreach (var entry in effective)
@@ -231,8 +231,8 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
                 foreach (var id in chunk)
                     if (map.TryGetValue(id, out var value) && value is not null) output.Add(id, value);
             }
-            catch (ContractOperationException) { /* Unknown owner fact, never default. */ }
-            catch (TimeoutException) { }
+            catch (ContractOperationException) { continue; /* Unknown owner fact, never default. */ }
+            catch (TimeoutException) { continue; }
         }
         return output;
     }
