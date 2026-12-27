@@ -1,8 +1,11 @@
 using System.Text.Json;
+using System.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -17,6 +20,7 @@ using Tooba.CustomerAudience.Domain.Aggregates;
 using Tooba.CustomerAudience.Infrastructure.Directories;
 using Tooba.CustomerAudience.Infrastructure.Persistence;
 using Tooba.Localization.Infrastructure.Persistence;
+using Tooba.Offer.Contracts.Ports;
 using Tooba.Persistence;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
@@ -254,6 +258,273 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
             if (errors.Count != 0) throw new AggregateException("Fixture cleanup incomplete; journal retained.", errors);
             File.Delete(journal);
             output.WriteLine("Independent eligibility fixture cleanup verified.");
+        }
+    }
+
+
+    // S12 specifically exercises the frozen snapshot reader through the real cart/card adapter
+    // and the real batched CustomerAudience owner. Unlike S08 this is not the old tree reader.
+    // All generated rows are uncommitted and rolled back together; an actual owner-approved
+    // Offer is only read. This is a controlled runtime fixture, not confirmation-command proof.
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task S12_Dynamic_audience_at_500k_uses_real_Postgres_and_card_reader(bool marketplace)
+    {
+        Skip.If(Environment.GetEnvironmentVariable("TOOBA_S12_POSTGRES_OPT_IN") != "CONFIRMED_DEV",
+            "Requires owner-approved rollback-only S12 DEV fixture.");
+        Assert.Equal("1", Environment.GetEnvironmentVariable("TOOBA_SKIP_DEVELOPMENT_BOOTSTRAP"));
+        Assert.NotEqual("1", Environment.GetEnvironmentVariable("TOOBA_DUAL_EDITION_SWITCH"));
+        var dbName = marketplace ? "tooba_marketplace" : "tooba_alpha";
+        var connection = await VerifyTargetAsync(dbName);
+        var market = Env("TOOBA_S08_HTTP_MARKET");
+        var offerSetting = marketplace ? "TOOBA_S12_MARKETPLACE_OFFER_IDS" : "TOOBA_S12_ALPHA_OFFER_IDS";
+        var offers = Env(offerSetting).Split(',', StringSplitOptions.TrimEntries).Select(Guid.Parse).ToArray();
+        Assert.InRange(offers.Length, 1, 40);
+        Assert.DoesNotContain(Guid.Empty, offers);
+        Assert.Equal(offers.Length, offers.Distinct().Count());
+
+        await using var factory = new EligibilityFactory(marketplace, connection);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var provider = scope.ServiceProvider;
+        provider.GetRequiredService<ICommerceContextAssigner>().Assign(marketplace
+            ? new CommerceContext(new EditionContext(ToobaEdition.Marketplace, "s12-eligibility"), null,
+                new ConnectionReference("marketplace"), "s12-eligibility")
+            : OutboxTestContextFactory.SingleStore("store-alpha", "tenant-alpha", "s12-eligibility"));
+        provider.GetRequiredService<IStoreCommerceContextAssigner>().Assign(
+            new StoreCommerceContext(market, "IRR", "Marketplace") { AllowedMarkets = [market] });
+
+        var identities = await provider.GetRequiredService<IOfferLookupGateway>().FindOffersBatchAsync(offers, default);
+        Assert.Equal(offers.Length, identities.Count);
+        var seller = identities[offers[0]].SellerPartyId;
+        Assert.NotEqual(Guid.Empty, seller);
+        Assert.All(offers, id => Assert.Equal(seller, identities[id].SellerPartyId));
+        var groupId = Guid.NewGuid();
+        var campaignId = Guid.NewGuid();
+        var revisionId = Guid.NewGuid();
+        var buyer = Guid.NewGuid();
+        var nonmember = Guid.NewGuid();
+        var actor = Guid.NewGuid();
+        var seed = groupId.ToString("N");
+        var now = DateTimeOffset.UtcNow;
+        var from = now.AddDays(-1);
+        var tenantKey = marketplace ? "" : "store-alpha";
+        var sellerKey = marketplace ? seller : Guid.Empty;
+        var audienceScope = new AudienceScope(marketplace ? null : tenantKey, market, marketplace ? seller : null);
+
+        Guid language;
+        await using (var locale = Db<LocalizationDbContext>(connection, LocalizationDbContext.Schema, x => new(x)))
+            language = await locale.Languages.Where(x => x.IsActive && x.IsDefault).Select(x => x.LanguageId).SingleAsync();
+
+        var promotion = provider.GetRequiredService<PromotionDbContext>();
+        var audience = provider.GetRequiredService<CustomerAudienceDbContext>();
+        // Same verified physical DEV connection and transaction for these two fixture owners.
+        // No product registration or cross-schema query is changed; all runtime reads use their own DbContexts.
+        audience.Database.SetDbConnection(promotion.Database.GetDbConnection(), contextOwnsConnection: false);
+        await using (var tx = await promotion.Database.BeginTransactionAsync())
+        {
+            await audience.Database.UseTransactionAsync(tx.GetDbTransaction());
+            try
+            {
+                var master = AudienceMaster.Create(groupId, audienceScope, AudienceReferenceKind.CustomerGroup,
+                    "S12-" + seed, [new(language, "S12 test group")], now);
+                audience.Masters.Add(master);
+                await audience.SaveChangesAsync();
+
+                // Real PostgreSQL rows, not an advertised count or an in-memory stub. The UUIDs and
+                // group are isolated to this transaction; no customer identity table is modified.
+                const int population = 500_000;
+                var states = await audience.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO customer_audience.audience_customer_states
+                        (tenant_key, market, seller_key, customer_user_id, revision)
+                    SELECT {tenantKey}, {market}, {sellerKey}, members.id, 1
+                    FROM (SELECT {buyer}::uuid AS id
+                        UNION ALL SELECT md5({seed} || ':' || n::text)::uuid
+                        FROM generate_series(1, {population - 1}) AS n) AS members
+                    """);
+                Assert.Equal(population, states);
+                var periods = await audience.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO customer_audience.audience_assignment_periods
+                        (id, tenant_key, market, seller_key, customer_user_id, reference_id, kind, "from", assigned_by)
+                    SELECT md5({seed} || ':period:' || members.id::text)::uuid,
+                        {tenantKey}, {market}, {sellerKey}, members.id, {groupId}, 2, {from}, {actor}
+                    FROM (SELECT {buyer}::uuid AS id
+                        UNION ALL SELECT md5({seed} || ':' || n::text)::uuid
+                        FROM generate_series(1, {population - 1}) AS n) AS members
+                    """);
+                Assert.Equal(population, periods);
+                Assert.Equal(population, await audience.Set<AudienceAssignmentPeriod>()
+                    .CountAsync(p => p.ReferenceId == groupId && p.To == null));
+
+                // A test-only frozen seller-owned revision; the real platform publish gate is untouched.
+                var name = "S12-" + seed;
+                var campaign = CommercialCampaign.CreateDraft(campaignId, seller, name, from, null, from, market);
+                var rule = campaign.CreateRuleDraft(Guid.NewGuid(), name, from);
+                var version = PromotionVersion.CreateDraft(Guid.NewGuid(), rule.PromotionId, 1, from);
+                var root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), version.PromotionVersionId, null, 0, "all", from);
+                var fingerprint = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(campaignId.ToByteArray())).ToLowerInvariant();
+                var revision = CampaignContractRevision.CreateDraft(revisionId, campaignId, 1, name, seller, market,
+                    "IRR", from, null, null, fingerprint, from);
+                revision.TransitionTo("confirmed", from);
+                revision.TransitionTo("published", from);
+                revision.TransitionTo("active", from);
+                var includeRoot = Guid.NewGuid();
+                var target = CampaignCustomerTargetTree.Create(campaignId, new CampaignCustomerTreeDefinition("selected", [
+                    new(includeRoot, null, "include", 0, "group", "all"),
+                    new(Guid.NewGuid(), null, "exclude", 0, "group", "any"),
+                    new(groupId, includeRoot, "include", 0, "customer_group", "in")]));
+                promotion.AddRange(campaign, rule, version, root, revision, target);
+                await promotion.SaveChangesAsync();
+                var frozenAudience = JsonSerializer.Serialize(new
+                {
+                    Format = 1, Definition = target.DefinitionJson, Sets = Array.Empty<object>()
+                });
+                var frozenRule = JsonSerializer.Serialize(new
+                {
+                    Format = 1, SellerPartyId = seller, Market = market, Currency = "IRR", SalesChannel = "Marketplace",
+                    EffectiveFrom = from, Nodes = new[] { root }, Sets = Array.Empty<object>(), Quantities = Array.Empty<object>()
+                });
+                // Snapshot rows are internal to Promotion, so the Host test seeds the fixture with
+                // parameterized inserts rather than adding an internal visibility or public API.
+                Assert.Equal(1, await promotion.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO promotion.eligibility_headers
+                        (revision_id, terms_fingerprint, audience, rule_count, requires_purchase_key)
+                    VALUES ({revisionId}, {fingerprint}, CAST({frozenAudience} AS jsonb), 1, false)
+                    """));
+                Assert.Equal(1, await promotion.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO promotion.eligibility_rules
+                        (revision_id, promotion_id, promotion_version_id, version_number, payload)
+                    VALUES ({revisionId}, {rule.PromotionId}, {version.PromotionVersionId}, 1, CAST({frozenRule} AS jsonb))
+                    """));
+
+                var read = provider.GetRequiredService<ICampaignCartEligibilityReader>();
+                using var observed = new S12SqlCapture(promotion, audience);
+                async Task<(int Promotion, int Audience)> Check(Guid customer, bool? expected, Guid[] requested)
+                {
+                    observed.Reset();
+                    var started = Stopwatch.StartNew();
+                    var result = await read.ReadCardsAsync(requested, customer, default);
+                    Assert.Equal(requested, result.Cards.Select(c => c.OfferId));
+                    foreach (var card in result.Cards)
+                    {
+                        Assert.Null(card.Reason);
+                        var decision = Assert.Single(card.Decisions.Where(d => d.RevisionId == revisionId));
+                        Assert.Equal(expected, decision.Eligible);
+                        Assert.Equal(version.PromotionVersionId, decision.VersionId);
+                        Assert.Empty(decision.Purchases); // cards are not economic purchase lines
+                    }
+                    output.WriteLine($"S12 {dbName}: {requested.Length} cards, result={expected?.ToString() ?? "UNKNOWN"}, {started.ElapsedMilliseconds} ms; Promotion={observed.PromotionCount}, Audience={observed.AudienceCount} SQL commands.");
+                    return (observed.PromotionCount, observed.AudienceCount);
+                }
+
+                await Check(buyer, true, [offers[0]]); // cold
+                var single = await Check(buyer, true, [offers[0]]); // warm
+                Assert.True(single.Promotion > 0 && single.Audience > 0);
+                var batch = await Check(buyer, true, offers);
+                Assert.Equal(single.Audience, batch.Audience);
+                Assert.True(batch.Promotion <= single.Promotion);
+                if (offers.Length != 40)
+                    output.WriteLine("S12 40-card bound NOT_RUN: fewer than 40 authorized Offer references.");
+                // Explain the exact EF statements actually executed, with their bound parameters,
+                // inside the same fixture transaction. No fabricated example SQL or global ANALYZE.
+                await observed.ExplainAsync((NpgsqlConnection)promotion.Database.GetDbConnection(),
+                    (NpgsqlTransaction)tx.GetDbTransaction(), output);
+                await Check(nonmember, false, [offers[0]]);
+                var membership = await audience.Set<AudienceAssignmentPeriod>()
+                    .SingleAsync(p => p.ReferenceId == groupId && p.CustomerUserId == buyer && p.To == null);
+                membership.End(actor, now);
+                await audience.SaveChangesAsync();
+                await Check(buyer, false, [offers[0]]);
+                master.Retire(1, now);
+                await audience.SaveChangesAsync();
+                await Check(buyer, null, [offers[0]]);
+            }
+            finally
+            {
+                // Never commit generated customers, active snapshot or membership.
+                // Roll back on the owning connection even when an assertion failed.
+                try { await tx.RollbackAsync(); }
+                finally { await audience.Database.UseTransactionAsync(null); }
+            }
+        }
+        // Independent connections verify rollback, not EF tracked state.
+        await using var verifyAudience = Db<CustomerAudienceDbContext>(connection, CustomerAudienceDbContext.Schema, x => new(x));
+        await using var verifyPromotion = Db<PromotionDbContext>(connection, PromotionDbContext.Schema, x => new(x));
+        Assert.False(await verifyAudience.Masters.AnyAsync(x => x.Id == groupId));
+        Assert.False(await verifyAudience.Set<AudienceAssignmentPeriod>().AnyAsync(x => x.ReferenceId == groupId));
+        Assert.False(await verifyPromotion.Set<CommercialCampaign>().AnyAsync(x => x.CampaignId == campaignId));
+        Assert.False(await verifyPromotion.Set<CampaignContractRevision>().AnyAsync(x => x.RevisionId == revisionId));
+        output.WriteLine($"S12 {dbName}: 500000 real dynamic assignments; verified fixture rollback.");
+    }
+
+
+    // Observe only the two scoped EF contexts in the S12 fixture. No application logging,
+    // configuration changes, or interception of unrelated Host/owner commands.
+    private sealed class S12SqlCapture : IObserver<DiagnosticListener>,
+        IObserver<KeyValuePair<string, object?>>, IDisposable
+    {
+        private readonly DbContext promotion;
+        private readonly DbContext audience;
+        private readonly IDisposable all;
+        private readonly List<IDisposable> listeners = [];
+        private readonly Dictionary<string, NpgsqlParameter[]> statements = new();
+        public int PromotionCount { get; private set; }
+        public int AudienceCount { get; private set; }
+
+        public S12SqlCapture(DbContext promotion, DbContext audience)
+        {
+            this.promotion = promotion;
+            this.audience = audience;
+            all = DiagnosticListener.AllListeners.Subscribe(this);
+        }
+
+        public void Reset()
+        {
+            PromotionCount = 0;
+            AudienceCount = 0;
+            statements.Clear();
+        }
+
+        public void OnNext(DiagnosticListener listener)
+        {
+            if (listener.Name == "Microsoft.EntityFrameworkCore")
+                listeners.Add(listener.Subscribe(this, name => name == RelationalEventId.CommandExecuted.Name));
+        }
+
+        public void OnNext(KeyValuePair<string, object?> value)
+        {
+            if (value.Value is not CommandExecutedEventData executed) return;
+            if (ReferenceEquals(executed.Context, promotion)) PromotionCount++;
+            else if (ReferenceEquals(executed.Context, audience)) AudienceCount++;
+            else return;
+
+            if (executed.Command is not NpgsqlCommand command
+                || !command.CommandText.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)
+                || !(command.CommandText.Contains("eligibility_members", StringComparison.Ordinal)
+                    || command.CommandText.Contains("audience_assignment_periods", StringComparison.Ordinal))) return;
+            statements.TryAdd(command.CommandText, command.Parameters.Cast<NpgsqlParameter>()
+                .Select(p => new NpgsqlParameter(p.ParameterName, p.NpgsqlDbType) { Value = p.Value }).ToArray());
+        }
+
+        public async Task ExplainAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, ITestOutputHelper output)
+        {
+            Assert.Contains(statements.Keys, sql => sql.Contains("audience_assignment_periods", StringComparison.Ordinal));
+            Assert.Contains(statements.Keys, sql => sql.Contains("eligibility_members", StringComparison.Ordinal));
+            foreach (var (sql, parameters) in statements)
+            {
+                await using var explain = new NpgsqlCommand("EXPLAIN (ANALYZE, BUFFERS) " + sql, connection, transaction);
+                explain.Parameters.AddRange(parameters);
+                await using var rows = await explain.ExecuteReaderAsync();
+                while (await rows.ReadAsync()) output.WriteLine(rows.GetString(0));
+            }
+        }
+
+        public void OnCompleted() { }
+        public void OnError(Exception error) { }
+        public void Dispose()
+        {
+            all.Dispose();
+            foreach (var listener in listeners) listener.Dispose();
         }
     }
 
