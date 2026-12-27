@@ -123,90 +123,8 @@ public sealed partial class CampaignContractStoreTests
     }
 
     [Fact]
-    public async Task Lifecycle_transitions_freeze_revision_and_new_save_supersedes_it()
-    {
-        var options = Db();
-        await using var db = new PromotionDbContext(options);
-        var campaignId = Guid.NewGuid();
-        var version = await SeedRecoveryRuleAsync(db, campaignId);
-        var store = Store(db, new Facts());
-        var scope = new PromotionCampaignScope(campaignId, Seller);
-
-        var draft = await store.SaveDraftAsync(scope, 1, "Lifecycle", Now.AddMinutes(-1), null, "IR",
-            Document(PercentageBenefit(Guid.NewGuid(), 1000)), default);
-        var revisionId = draft.RevisionId!.Value;
-        var confirmed = await store.TransitionAsync(scope, 2, revisionId, "confirmed", "ok", null, default);
-        Assert.Equal("confirmed", confirmed.Snapshot.Lifecycle);
-        Assert.NotNull(confirmed.Snapshot.ConfirmedAt);
-        Assert.Equal(3, confirmed.Snapshot.CampaignRevision);
-        var frozen = await db.Set<EligibilityHeader>().AsNoTracking().SingleAsync(x => x.RevisionId == revisionId);
-        Assert.Equal(1, frozen.RuleCount);
-        Assert.Equal((await db.Set<CampaignContractRevision>().AsNoTracking()
-            .SingleAsync(x => x.RevisionId == revisionId)).TermsFingerprint, frozen.TermsFingerprint);
-        var published = await store.TransitionAsync(scope, 3, revisionId, "published", null, null, default);
-        Assert.Equal("published", published.Snapshot.Lifecycle);
-        Assert.NotNull(published.Snapshot.PublishedAt);
-        var active = await store.TransitionAsync(scope, 4, revisionId, "active", null, null, default);
-        Assert.Equal("active", active.Snapshot.Lifecycle);
-        Assert.NotNull(active.Snapshot.ActivatedAt);
-        Assert.Equal(5, active.Snapshot.CampaignRevision);
-
-        var line = new EligibilityPurchase(Guid.NewGuid(), Offer, Seller, Guid.NewGuid(), Guid.NewGuid(),
-            1, 100, 100, null);
-        var facts = new EligibilityFacts("IR", "IRR", null, true, [line],
-            new Dictionary<Guid, IReadOnlySet<Guid>>(), new Dictionary<Guid, PromotionProductQuantityOperands>(),
-            new Dictionary<Guid, EligibilityHistory>(), new Dictionary<Guid, IReadOnlySet<string>>(), null);
-        async Task<IReadOnlyList<EligibilityDecision>> ReadFreshAsync()
-        {
-            await using var independent = new PromotionDbContext(options);
-            var reader = new CampaignEligibilitySnapshotReader(independent, new RecoveryCommerce(), new FixedClock(),
-                new LifecycleNoAudience());
-            return await reader.DiscoverAndReadAsync(facts, "Marketplace", null, default);
-        }
-        var eligibility = Assert.Single(await ReadFreshAsync());
-        Assert.True(eligibility.Eligible);
-        Assert.Equal(version, eligibility.VersionId);
-        Assert.Equal(line.LineId, Assert.Single(eligibility.Lines));
-
-        // Reopen the actual persisted document, retaining its benefit, plan and allocation IDs.
-        // The successor must allocate physical IDs internally, not rely on clients inventing new IDs.
-        var reopened = await store.GetAsync(scope, default);
-        var priorDocument = reopened.Document!;
-        var edited = priorDocument with
-        {
-            Benefits = [priorDocument.Benefits.Single() with { PercentageBps = 2000 }],
-        };
-        var next = await store.SaveDraftAsync(scope, 5, "Lifecycle v2", Now.AddMinutes(-1), null, "IR",
-            edited, default);
-        Assert.NotEqual(revisionId, next.RevisionId);
-        Assert.Equal(2, next.RevisionNumber);
-        Assert.Equal("draft", next.Lifecycle);
-        Assert.Equal(2000, next.Document!.Benefits.Single().PercentageBps);
-        Assert.NotEqual(priorDocument.Benefits.Single().BenefitId, next.Document.Benefits.Single().BenefitId);
-        Assert.NotEqual(priorDocument.FundingPlans.Single().PlanId, next.Document.FundingPlans.Single().PlanId);
-        Assert.NotEqual(priorDocument.FundingPlans.Single().Allocations.Single().AllocationId,
-            next.Document.FundingPlans.Single().Allocations.Single().AllocationId);
-        Assert.Equal(1000, (await db.Set<CampaignBenefit>().AsNoTracking()
-            .SingleAsync(x => x.RevisionId == revisionId)).PercentageBps);
-
-        var previous = await db.Set<CampaignContractRevision>().AsNoTracking()
-            .SingleAsync(x => x.RevisionId == revisionId);
-        Assert.Equal("superseded", previous.Lifecycle);
-        Assert.NotNull(previous.SupersededAt);
-        var transition = await db.Set<CampaignContractTransition>().AsNoTracking()
-            .SingleAsync(x => x.RevisionId == revisionId && x.ToStatus == "superseded");
-        Assert.Equal("active", transition.FromStatus);
-        Assert.Equal("superseded_by_revision_2", transition.Reason);
-        Assert.Equal(previous.TermsFingerprint, transition.TermsFingerprint);
-        Assert.Empty(await ReadFreshAsync());
-    }
-
-    private sealed class LifecycleNoAudience : IAudienceMembershipBatch
-    {
-        public Task<IReadOnlyDictionary<AudienceProbe, bool?>> ProbeBatchAsync(
-            IReadOnlyCollection<AudienceProbe> probes, Guid customerUserId, CancellationToken token) =>
-            throw new InvalidOperationException("Untargeted lifecycle fixture does not require audience probes.");
-    }
+    public Task Lifecycle_transitions_freeze_revision_and_new_save_supersedes_it() =>
+        CheckLifecycleAsync(Db(), Guid.NewGuid(), Seller, Offer, new RecoveryCommerce());
 
     [Fact]
     public async Task Eligible_partner_funding_saves_but_publish_stays_gated_and_ineligible_partner_is_rejected()
@@ -838,9 +756,9 @@ public sealed partial class CampaignContractStoreTests
         Assert.Equal(0, resolver.Calls);
     }
 
-    private static async Task Seed(PromotionDbContext db, Guid campaignId)
+    private static async Task Seed(PromotionDbContext db, Guid campaignId, Guid? seller = null)
     {
-        db.Add(CommercialCampaign.CreateDraft(campaignId, Seller, "S11 Campaign", Now.AddMinutes(-1), null, Now, "IR"));
+        db.Add(CommercialCampaign.CreateDraft(campaignId, seller ?? Seller, "S11 Campaign", Now.AddMinutes(-1), null, Now, "IR"));
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
     }
@@ -849,10 +767,11 @@ public sealed partial class CampaignContractStoreTests
     internal static ICampaignContractStore WorkspaceContractStore(PromotionDbContext db) => Store(db, new Facts());
     internal static CampaignContractDocument WorkspaceDocument() => Document(PercentageBenefit(Guid.NewGuid(), 1000));
 
-    private static CampaignContractStore Store(PromotionDbContext db, Facts facts, ScopeResolver? resolver = null) =>
+    private static CampaignContractStore Store(PromotionDbContext db, Facts facts, ScopeResolver? resolver = null,
+        ICurrentCommerceContext? commerce = null) =>
         new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts.PartnersRegistry, facts.GiftLookup,
             facts.OfferGateway, facts.BundleLookup, facts.PriceGateway, resolver ?? new ScopeResolver(),
-            new LanguageRegistry(), giftQuantityPolicies: facts, currencyReferences: facts);
+            new LanguageRegistry(), giftQuantityPolicies: facts, currencyReferences: facts, commerce: commerce);
 
     private static CampaignContractDocument Document(BenefitInput benefit, FundingPlanInput? plan = null) =>
         new("IRR", null, [benefit], [plan ?? PlatformPlan()], new LimitsInput("limited", 1_000_000, 100, 2,

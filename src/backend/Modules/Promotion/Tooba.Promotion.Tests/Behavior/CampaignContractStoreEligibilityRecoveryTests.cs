@@ -114,9 +114,10 @@ public sealed partial class CampaignContractStoreTests
         return (new(new PromotionCampaignScope(campaignId, Seller), actor), new(actor, campaignId, Seller, "IR"));
     }
 
-    private static async Task<Guid> SeedRecoveryRuleAsync(PromotionDbContext db, Guid campaignId)
+    private static async Task<Guid> SeedRecoveryRuleAsync(PromotionDbContext db, Guid campaignId,
+        Guid? seller = null, Guid? offer = null)
     {
-        await Seed(db, campaignId);
+        await Seed(db, campaignId, seller);
         var campaign = await db.Set<CommercialCampaign>().AsNoTracking().SingleAsync(c => c.CampaignId == campaignId);
         var rule = campaign.CreateRuleDraft(Guid.NewGuid(), "Exact rule", Now);
         var version = PromotionVersion.CreateDraft(Guid.NewGuid(), rule.PromotionId, 1, Now);
@@ -125,7 +126,7 @@ public sealed partial class CampaignContractStoreTests
             "offer_id", "in", false, Now);
         node.ApplyMembershipDelta(1, 0);
         var set = PromotionConditionSelectionSet.Create(Guid.NewGuid(), node, Now);
-        db.AddRange(rule, version, root, node, set, PromotionConditionMember.Create(set, Offer));
+        db.AddRange(rule, version, root, node, set, PromotionConditionMember.Create(set, offer ?? Offer));
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         return version.PromotionVersionId;
