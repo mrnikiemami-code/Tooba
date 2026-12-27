@@ -113,7 +113,7 @@ public sealed class CampaignRewardTierPolicyTests
         Assert.Equal(150L, percentage.ActualMinor);
         Assert.Equal(100L, actual.Components.Single(c => c.Kind == "fixed").ActualMinor);
         Assert.Equal(1L, Assert.Single(actual.GiftIntents).CountCap!.Value); // intent, not supply
-        Assert.Equal(1m, Assert.Single(actual.GiftIntents).ProposedQuantity!.Value);
+        Assert.Equal(0m, Assert.Single(actual.GiftIntents).ProposedQuantity!.Value); // complete row exceeds count cap
         Assert.Equal(0L, Calculate(Terms("final", [tier], cap: 0), 1000, 5).ProposedMoneyMinor);
         Assert.Equal(100L, Calculate(Terms("final", [Tier(10, 1, 10, 10000, 400)]), 100, 5).ProposedMoneyMinor);
     }
@@ -257,7 +257,7 @@ public sealed class CampaignRewardTierPolicyTests
             .ProposedQuantity!.Value);
         Assert.DoesNotContain("GATE-GIFT-SUPPLY-VALUATION-CONTRACT", zero.ExecutionGates);
         var whole = Scoped(Terms("final", [tier with { Caps = [cap] }]), paid);
-        Assert.Equal(1m, Assert.Single(Assert.Single(whole.Calculation!.Tier.ReachedTiers).GiftIntents)
+        Assert.Equal(0m, Assert.Single(Assert.Single(whole.Calculation!.Tier.ReachedTiers).GiftIntents)
             .ProposedQuantity!.Value);
     }
 

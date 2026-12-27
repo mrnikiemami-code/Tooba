@@ -65,13 +65,13 @@ public static class CampaignRewardTierPolicy
 
     private static CampaignRewardTierGiftIntent PrepareGift(GiftRowInput gift, long? countCap)
     {
-        // Count can clamp whole authored gift units. Never interpret a count cap
-        // as an amount of a fractional owner UOM or split one bundle's components.
+        // A tier promises a complete authored row once. A cap can suppress that row,
+        // never truncate its quantity or split a bundle's components.
         if (countCap == 0) return new(gift.RowId, gift.Quantity, gift.RowKind, countCap, 0);
         if (countCap is null) return new(gift.RowId, gift.Quantity, gift.RowKind, null, gift.Quantity);
         if (decimal.Truncate(gift.Quantity) != gift.Quantity)
             return new(gift.RowId, gift.Quantity, gift.RowKind, countCap, null, "TIER_GIFT_COUNT_UNIT_UNPROVED");
-        return new(gift.RowId, gift.Quantity, gift.RowKind, countCap, Math.Min(gift.Quantity, countCap.Value));
+        return new(gift.RowId, gift.Quantity, gift.RowKind, countCap, gift.Quantity <= countCap.Value ? gift.Quantity : 0m);
     }
 
     private static bool TryCompile(BenefitInput benefit, out Bound[] bounds, out long? moneyCap)

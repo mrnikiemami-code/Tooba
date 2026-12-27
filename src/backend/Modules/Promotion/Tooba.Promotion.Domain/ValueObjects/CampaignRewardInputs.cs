@@ -31,11 +31,13 @@ public sealed record CampaignRewardEffectiveGift(CampaignRewardGiftCommitment Or
 
 /// <summary>Exact owner component facts for one gift unit or complete pack, not a paid line.</summary>
 public sealed record CampaignRewardSupplyComponent(CampaignRewardOfferFact Offer, decimal UnitsPerGift,
-    CampaignRewardQuantityFact Quantity);
+    CampaignRewardQuantityFact Quantity, string? FulfillmentResponsibility = null,
+    Guid? FulfillmentShippingTypeId = null, long? PhysicalWeightGrams = null);
 
 /// <summary>Read-only gift supply; no allocation, reservation, or repeat calculation.</summary>
 public sealed record CampaignRewardGiftSupply(Guid EffectiveCommitmentId, string? CompositionFingerprint,
-    IReadOnlyList<CampaignRewardSupplyComponent> Components, string? Blocker);
+    IReadOnlyList<CampaignRewardSupplyComponent> Components, string? Blocker,
+    Guid? BundleId = null, long? BundleRevision = null);
 
 /// <summary>Request-local metadata. Currency/rounding unavailable stays null; never cached.</summary>
 public sealed record CampaignRewardCandidateFacts(int? CurrencyScale, QuantityRoundingMode? RoundingMode,
