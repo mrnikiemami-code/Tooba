@@ -9,7 +9,7 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 
 ## وضعیت زنده رفع ایرادهای ممیزی AO — شاخه معمار
 
-مبنای ممیزی: checkpoint AO. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
+شاخه اصلاح و تحویل: `architect/s11-f04-f09-parallel` (نه شاخه کلاد). مبنای ممیزی: checkpoint AO. مجموع وضعیت: ۴ مورد P0 اصلاح‌شده در سورس، ۹ مورد P1 و ۱ مورد P2 باز. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
 
 | شناسه | شدت | وضعیت جاری |
 |---|---|---|
@@ -30,11 +30,11 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 
 ### تاریخچه اصلاح‌های سورس
 
-- R11 — پس از math و cart/selection/partner fences، active revision، selling consent، frozen header/rule/reward hash و gift supplier/approval stamp در تراکنش کوتاه RepeatableRead روی همان PromotionDbContext خوانده می‌شوند؛ header/rule/reward در یک join batch، بدون cross-owner atomicity یا retry. تراکنش موجود/غیررابطه‌ای برای reward مثبت fail-closed است. S12 مستقل unchanged؛ اجرا/DB concurrency NOT_RUN.
+- R11 — [`404d457066833e53b978a4cc91f0acfd09f0a576`](https://github.com/mrnikiemami-code/Tooba/commit/404d457066833e53b978a4cc91f0acfd09f0a576) — پس از math و cart/selection/partner fences، active revision، selling consent، frozen header/rule/reward hash و gift supplier/approval stamp در تراکنش کوتاه RepeatableRead روی همان PromotionDbContext خوانده می‌شوند؛ header/rule/reward در یک join batch، بدون cross-owner atomicity یا retry. تراکنش موجود/غیررابطه‌ای برای reward مثبت fail-closed است. S12 مستقل unchanged؛ اجرا/DB concurrency NOT_RUN.
 
-- R07 — بودجه واحد قبل از آماده‌سازی cart ایجاد و پس از احراز هویت شارژ می‌شود؛ discovery و rule/member/consent projection دارای sentinel limit+1 و رد کامل قبل از fanout هستند؛ payload descriptor پیش از cache/DB materialization شارژ می‌شود؛ محدودیت در RequestStatus حتی با صفر candidate قابل مشاهده است؛ S12 مستقل بدون budget باقی است. fixture بودجه ثبت شد، اجرا NOT_RUN.
+- R07 — [`fe82c9f9c6e181b8416221548669781470741fa2`](https://github.com/mrnikiemami-code/Tooba/commit/fe82c9f9c6e181b8416221548669781470741fa2) — بودجه واحد قبل از آماده‌سازی cart ایجاد و پس از احراز هویت شارژ می‌شود؛ discovery و rule/member/consent projection دارای sentinel limit+1 و رد کامل قبل از fanout هستند؛ payload descriptor پیش از cache/DB materialization شارژ می‌شود؛ محدودیت در RequestStatus حتی با صفر candidate قابل مشاهده است؛ S12 مستقل بدون budget باقی است. fixture بودجه ثبت شد، اجرا NOT_RUN.
 
-- R01 / R02 — سیاست monetary rounding مالک در paid group حفظ شد؛ تطبیق قیمت وعده‌شده با accounting و award مستقل، بدون haircut؛ ظرفیت واقعی در همان گروه اقتصادی برای combination/SetPrice/economic bundle به‌صورت canonical مصرف می‌شود؛ line allocation تنها از قسمت مصرف‌شده و سقف گروه، بدون تغییر owner/qualifier. fixtureهای fractional split/merge و promised-price اصلاح/افزوده شدند؛ اجرا NOT_RUN.
+- R01 / R02 — [`4aecf76dd79bd91306c67b53cf0b3f6962f01edf`](https://github.com/mrnikiemami-code/Tooba/commit/4aecf76dd79bd91306c67b53cf0b3f6962f01edf) — سیاست monetary rounding مالک در paid group حفظ شد؛ تطبیق قیمت وعده‌شده با accounting و award مستقل، بدون haircut؛ ظرفیت واقعی در همان گروه اقتصادی برای combination/SetPrice/economic bundle به‌صورت canonical مصرف می‌شود؛ line allocation تنها از قسمت مصرف‌شده و سقف گروه، بدون تغییر owner/qualifier. fixtureهای fractional split/merge و promised-price اصلاح/افزوده شدند؛ اجرا NOT_RUN.
 
 ## نقطه بازیابی معمار ارشد — checkpoint AO (ممیزی مستقل سورس S13؛ 2026-12-28)
 
