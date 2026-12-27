@@ -9,7 +9,7 @@ using Tooba.Promotion.Domain.Policies;
 namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed record RewardSupplyRead(IReadOnlyDictionary<Guid, IReadOnlyList<CampaignRewardGiftSupply>> Rows,
-    IReadOnlyDictionary<Guid, decimal>? PaidDemand, bool ResourceLimit = false);
+    IReadOnlyDictionary<Guid, decimal>? PaidDemand);
 
 // Collect the whole cart's paid demand exactly once. Stock read is only for actual gift demand;
 // paid demand on those same identities is supplied separately for the later pure feasibility policy.
@@ -20,7 +20,7 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
         string? Fingerprint, IReadOnlyList<BundleComponent>? Components);
 
     internal async Task<RewardSupplyRead> ReadAsync(PreparedCartEligibility prepared, RewardGiftRead gifts,
-        QuantityRoundingMode? rounding, CancellationToken token)
+        QuantityRoundingMode? rounding, CampaignRewardWorkBudget budget, CancellationToken token)
     {
         var effective = gifts.Gifts.SelectMany(p => p.Value.Select(g => (Revision: p.Key, Gift: g.Effective))).ToArray();
         if (effective.Length == 0) return new(new Dictionary<Guid, IReadOnlyList<CampaignRewardGiftSupply>>(), null);
@@ -34,13 +34,13 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
         var paidLines = prepared.PaidPurchases;
         var paidComplete = paidLines is not null && paidLines.Values.Sum(p => (long)p.Count)
             == (long)prepared.Cart.Lines.Count + prepared.Cart.BundleLines.Count;
-        long work = effective.Length;
+        budget.ChargeWork(effective.Length);
         foreach (var partition in paidLines ?? new Dictionary<string, IReadOnlyList<EligibilityPurchase>>())
         {
             foreach (var line in partition.Value)
             {
                 token.ThrowIfCancellationRequested();
-                if (++work > CampaignRewardFactsReader.MaxWorkItems) return Limit();
+                budget.ChargeWork(1);
                 if (!line.HasValidIdentity || line.RewardFacts is not { } facts || facts.LineId != line.LineId)
                 { paidComplete = false; continue; }
                 try
@@ -59,8 +59,7 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
                         if (facts.Components is not { Count: > 0 } || line.BundleCompositionFingerprint is not { Length: 64 }
                             || facts.Components.Select(c => c.OfferId).Distinct().Count() != facts.Components.Count)
                         { paidComplete = false; continue; }
-                        work += facts.Components.Count;
-                        if (work > CampaignRewardFactsReader.MaxWorkItems) return Limit();
+                        budget.ChargeWork(facts.Components.Count);
                         var components = new List<BundleComponent>();
                         foreach (var c in facts.Components)
                         {
@@ -113,8 +112,7 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
                 && definitions.TryGetValue(new(id, version), out var definition) && ValidBundle(gift, definition))
                 demand.Add(new(entry.Revision, gift, definition.CompositionFingerprint, definition.Components));
             else demand.Add(new(entry.Revision, gift, null, null));
-            work += demand[^1].Components?.Count ?? 0;
-            if (work > CampaignRewardFactsReader.MaxWorkItems) return Limit();
+            budget.ChargeWork(demand[^1].Components?.Count ?? 0);
         }
         var keys = demand.Where(d => d.Components is not null).SelectMany(d => d.Components!)
             .Select(c => c.OfferId).Distinct().ToArray();
@@ -146,7 +144,7 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
                 foreach (var c in d.Components)
                 {
                     if (!knownOffers.TryGetValue(c.OfferId, out var offer) || offer.SellerId != d.Gift.SupplierPartyId
-                        || !offer.GiftEligible || offer.AvailableQuantity is null
+                        || !offer.GiftEligible || offer.AvailableQuantity is null or < 0
                         || !knownQuantities.TryGetValue(offer.VariantId, out var q) || !ValidQuantity(q, c.Quantity, d.Gift, rounding))
                         continue;
                     list.Add(new(offer, c.Quantity, q));
@@ -182,13 +180,12 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
         }
     }
 
-    private static RewardSupplyRead Limit() => new(new Dictionary<Guid, IReadOnlyList<CampaignRewardGiftSupply>>(), null, true);
-
     private static bool ValidBundle(CampaignRewardGiftCommitment gift, BundleDefinitionReference definition) =>
         definition.SellerPartyId == gift.SupplierPartyId && definition.Currency == gift.Currency
         && definition.BundleId == gift.BundleId && definition.BundleRevision == gift.BundleRevision
         && definition.CompositionMode == BundleCompositionMode.FixedAllOf && definition.IsPublishable && definition.GateCode is null
-        && definition.CompositionFingerprint is { Length: 64 } && gift.Quantity == decimal.Truncate(gift.Quantity)
+        && definition.CompositionFingerprint is { Length: 64 } && definition.CompositionFingerprint.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f')
+        && gift.Quantity == decimal.Truncate(gift.Quantity)
         && definition.Components is { Count: > 0 } && definition.Components.All(c => c.OfferId != Guid.Empty
             && c.SellerPartyId == gift.SupplierPartyId && c.Quantity > 0)
         && definition.Components.Select(c => c.OfferId).Distinct().Count() == definition.Components.Count;

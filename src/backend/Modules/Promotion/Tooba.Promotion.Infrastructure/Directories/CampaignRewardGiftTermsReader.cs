@@ -29,7 +29,7 @@ internal sealed record RewardGiftRead(
 internal sealed class CampaignRewardGiftTermsReader(PromotionDbContext db, ICurrentCommerceContext commerce)
 {
     internal async Task<RewardGiftRead> ReadAsync(PreparedCartEligibility prepared,
-        IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots, CancellationToken token)
+        IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots, CampaignRewardWorkBudget budget, CancellationToken token)
     {
         RequireContext(prepared);
         var marketplace = prepared.Context.Edition.Edition == ToobaEdition.Marketplace;
@@ -37,6 +37,7 @@ internal sealed class CampaignRewardGiftTermsReader(PromotionDbContext db, ICurr
             .ToDictionary(x => x.Terms.RevisionId,
                 x => (IReadOnlySet<Guid>)x.Terms.Gifts.Select(g => g.SupplierPartyId).ToHashSet());
         var bindings = await ReadBindingsAsync(scope, token);
+        budget.ChargeWork(2L * (bindings.Suppliers.Count + (long)bindings.Agreements.Count));
         var agreements = new Dictionary<Guid, RewardAgreementEconomics>();
         var shares = new List<CampaignGiftReplacementShare>();
         foreach (var chunk in bindings.Agreements.Where(a => a.ProposalApproved
@@ -52,8 +53,10 @@ internal sealed class CampaignRewardGiftTermsReader(PromotionDbContext db, ICurr
                     a.SalesChannel, a.PriceId, a.UnitPriceMinor, a.TotalMinor, a.CustomerChargeMinor, a.ApprovedAt))
                 .ToArrayAsync(token);
             foreach (var row in rows) agreements.Add(row.AgreementId, row);
-            shares.AddRange(await db.Set<CampaignGiftReplacementShare>().AsNoTracking()
-                .Where(s => chunk.Contains(s.AgreementId)).ToArrayAsync(token));
+            var allocationRows = await db.Set<CampaignGiftReplacementShare>().AsNoTracking()
+                .Where(s => chunk.Contains(s.AgreementId)).ToArrayAsync(token);
+            budget.ChargeWork(rows.Length + (long)allocationRows.Length);
+            shares.AddRange(allocationRows);
         }
         var sharesByAgreement = shares.ToLookup(s => s.AgreementId);
         var bySupplier = bindings.Suppliers.ToLookup(s => (s.RevisionId, s.SellerId));

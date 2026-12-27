@@ -13,21 +13,13 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
     CampaignRewardGiftTermsReader giftTerms, CampaignRewardSupplyReader supplyReader,
     CampaignRewardPartnerReader partners)
 {
-    internal const long MaxWorkItems = 100_000;
-    internal const string ResourceLimit = "EVALUATION_RESOURCE_LIMIT";
-
     internal async Task<RewardFactRead> ReadAsync(
-        PreparedCartEligibility prepared, IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots, CancellationToken token)
+        PreparedCartEligibility prepared, IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots, CampaignRewardWorkBudget budget, CancellationToken token)
     {
         if (snapshots.Count == 0) return new(new Dictionary<Guid, CampaignRewardCandidateFacts>());
         var candidates = prepared.Batches.SelectMany(b => b.Decisions.Where(d => d.Eligible == true
             && snapshots.ContainsKey(d.RevisionId))).ToArray();
-        if (!WithinWorkBudget(candidates, snapshots))
-        {
-            // Do not arbitrarily grant or truncate a subset based on array order.
-            return new(candidates.ToDictionary(d => d.RevisionId, _ => new CampaignRewardCandidateFacts(null, null, [],
-                [ResourceLimit])));
-        }
+        ChargeWorkBudget(candidates, snapshots, budget);
 
         IReadOnlyList<SystemCurrencyView> current = [];
         QuantityRoundingMode? rounding = null;
@@ -45,12 +37,9 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             .Where(g => g.Count() == 1 && g.Single().DecimalPlaces is >= 0 and <= 4)
             .ToDictionary(g => g.Key, g => g.Single().DecimalPlaces, StringComparer.Ordinal);
 
-        var giftRead = await giftTerms.ReadAsync(prepared, snapshots, token);
-        var supply = await supplyReader.ReadAsync(prepared, giftRead, rounding, token);
-        if (supply.ResourceLimit)
-            return new(candidates.ToDictionary(d => d.RevisionId, _ => new CampaignRewardCandidateFacts(null, null, [],
-                [ResourceLimit])));
-        var partnerRead = await partners.ReadAsync(snapshots, token);
+        var giftRead = await giftTerms.ReadAsync(prepared, snapshots, budget, token);
+        var supply = await supplyReader.ReadAsync(prepared, giftRead, rounding, budget, token);
+        var partnerRead = await partners.ReadAsync(snapshots, budget, token);
         var result = new Dictionary<Guid, CampaignRewardCandidateFacts>(candidates.Length);
         foreach (var candidate in candidates)
         {
@@ -121,10 +110,9 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
         return changed;
     }
 
-    internal static bool WithinWorkBudget(IReadOnlyCollection<EligibilityDecision> candidates,
-        IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots)
+    internal static void ChargeWorkBudget(IReadOnlyCollection<EligibilityDecision> candidates,
+        IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots, CampaignRewardWorkBudget budget)
     {
-        long work = 0;
         foreach (var candidate in candidates)
         {
             var terms = snapshots[candidate.RevisionId].Terms;
@@ -136,12 +124,10 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
                 foreach (var tier in benefit.Tiers)
                     relations += 1L + tier.Components.Count + tier.Gifts.Count + tier.Caps.Count;
             }
-            var lines = candidate.Purchases.Count;
-            if (relations > MaxWorkItems || lines > MaxWorkItems) return false;
-            work += relations * Math.Max(1, lines);
-            foreach (var line in candidate.Purchases) work += line.RewardFacts?.Components?.Count ?? 0;
-            if (work > MaxWorkItems) return false;
+            budget.ChargeProduct(relations, Math.Max(1, candidate.Purchases.Count));
+            foreach (var plan in terms.Document.FundingPlans) budget.ChargeWork(1L + plan.Allocations.Count);
+            foreach (var gift in terms.Gifts) budget.ChargeWork(1L + gift.Shares.Count);
+            budget.ChargeWork(terms.Document.Limits?.FunderLimits.Count ?? 0);
         }
-        return true;
     }
 }

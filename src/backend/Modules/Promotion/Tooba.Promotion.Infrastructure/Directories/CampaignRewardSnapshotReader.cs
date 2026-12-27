@@ -13,7 +13,7 @@ internal sealed record RewardCachePayload(string CacheIdentity, Guid RevisionId,
     internal CampaignRewardSnapshot ToRow() => new() { RevisionId = RevisionId, CampaignId = CampaignId,
         TermsFingerprint = TermsFingerprint, Format = Format, Algorithm = Algorithm, PayloadHash = PayloadHash, Payload = Payload };
 }
-internal sealed record RewardSnapshotRead(CampaignRewardSnapshotTerms Terms, string PayloadHash);
+internal sealed record RewardSnapshotRead(CampaignRewardSnapshotTerms Terms, string PayloadHash, int PayloadBytes);
 
 internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurrentCommerceContext commerce,
     ICacheBatch? cache = null, ICacheKeyBuilder? keys = null, CacheBatchSettings? settings = null,
@@ -25,7 +25,7 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
 
     // Only positive, server-prepared S12 candidates can enter the version-bound reader.
     internal async Task<IReadOnlyDictionary<Guid, RewardSnapshotRead>> ReadAsync(PreparedCartEligibility prepared,
-        CancellationToken token)
+        CampaignRewardWorkBudget budget, CancellationToken token)
     {
         var context = EligibilityCommerceScope.Require(commerce);
         if (!ReferenceEquals(context, prepared.Context) || prepared.Batches.Any(b => !ReferenceEquals(context, b.Context)
@@ -44,14 +44,20 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
             // Each revision must correspond to one exact candidate in one currency of this cart.
             .Where(g => g.Count() == 1).Select(g => g.Single()).ToArray();
         var output = new Dictionary<Guid, RewardSnapshotRead>();
-        foreach (var chunk in requests.Chunk(200))
+        for (var start = 0; start < requests.Length;)
         {
+            token.ThrowIfCancellationRequested();
+            // Bound temporary peak too, using the per-payload codec ceiling, not a fixed 200 x 4MB.
+            var take = (int)Math.Clamp(budget.RemainingSnapshotBytes / CampaignRewardSnapshotCodec.MaxPayloadBytes, 1L, 200L);
+            var chunk = requests.Skip(start).Take(take).ToArray();
+            start += chunk.Length;
             if (!enabled)
             {
                 foreach (var item in await ReadDbAsync(chunk, token)) output.Add(item.Key, item.Value.Read);
-                continue;
             }
-            await ReadCachedAsync(chunk, output, token);
+            else await ReadCachedAsync(chunk, output, token);
+            foreach (var request in chunk)
+                if (output.TryGetValue(request.Decision.RevisionId, out var read)) budget.ChargePayload(read.PayloadBytes);
         }
         if (!ReferenceEquals(context, commerce.Current))
             throw new InvalidOperationException("Commerce changed during reward snapshot loading.");
@@ -154,7 +160,8 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
         var byId = requests.ToDictionary(r => r.Decision.RevisionId);
         var ids = byId.Keys.ToArray();
         var rows = await db.Set<CampaignRewardSnapshot>().AsNoTracking()
-            .Where(r => ids.Contains(r.RevisionId)).ToArrayAsync(token);
+            .Where(r => ids.Contains(r.RevisionId) && r.Payload.Length <= CampaignRewardSnapshotCodec.MaxPayloadBytes)
+            .ToArrayAsync(token);
         var result = new Dictionary<Guid, Loaded>();
         foreach (var row in rows)
         {
@@ -166,7 +173,7 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
                 && Encoding.UTF8.GetByteCount(row.Payload) < settings.MaxEntryBytes)
                 payload = new(key.Value, row.RevisionId, row.CampaignId, row.TermsFingerprint,
                     row.Format, row.Algorithm, row.PayloadHash, row.Payload);
-            result.Add(row.RevisionId, new(new(terms, row.PayloadHash), payload));
+            result.Add(row.RevisionId, new(new(terms, row.PayloadHash, Encoding.UTF8.GetByteCount(row.Payload)), payload));
         }
         return result;
     }
@@ -174,7 +181,7 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
     private static RewardSnapshotRead? Decode(Request request, RewardCachePayload? payload) =>
         payload is not null && request.Key is CacheKey key && key.Value == payload.CacheIdentity
         && CampaignRewardSnapshotCodec.Decode(payload.ToRow()) is { } terms && Matches(request, terms)
-            ? new(terms, payload.PayloadHash) : null;
+            ? new(terms, payload.PayloadHash, Encoding.UTF8.GetByteCount(payload.Payload)) : null;
 
     private static bool Matches(Request request, CampaignRewardSnapshotTerms terms) =>
         terms.RevisionId == request.Decision.RevisionId && terms.CampaignId == request.Decision.CampaignId

@@ -1,0 +1,55 @@
+using System.Globalization;
+using Microsoft.Extensions.Configuration;
+
+namespace Tooba.Promotion.Infrastructure.Directories;
+
+// Technical protection only; never a commercial cap or a partial grant. Defaults are configurable.
+internal sealed record CampaignRewardEvaluationSettings(long MaxWorkItems, long MaxSnapshotBytes)
+{
+    internal const long DefaultWorkItems = 100_000;
+    internal const long DefaultSnapshotBytes = 32L * 1024 * 1024;
+
+    internal static CampaignRewardEvaluationSettings FromConfiguration(IConfiguration config) =>
+        new(Read(config, "Promotion:Reward:MaxWorkItems", DefaultWorkItems, 1),
+            Read(config, "Promotion:Reward:MaxSnapshotBytes", DefaultSnapshotBytes, 1));
+
+    private static long Read(IConfiguration config, string key, long fallback, long minimum)
+    {
+        var value = config[key];
+        if (value is null) return fallback;
+        if (!long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var result) || result < minimum)
+            throw new InvalidOperationException("Invalid reward resource setting: " + key);
+        return result;
+    }
+}
+
+internal sealed class CampaignRewardResourceLimitException : Exception
+{
+    internal const string Code = "EVALUATION_RESOURCE_LIMIT";
+}
+
+// One instance per invocation, not a cache or scoped counter reused across requests.
+internal sealed class CampaignRewardWorkBudget(CampaignRewardEvaluationSettings settings)
+{
+    private long remainingWork = settings.MaxWorkItems;
+    internal long RemainingSnapshotBytes { get; private set; } = settings.MaxSnapshotBytes;
+
+    internal void ChargeWork(long amount)
+    {
+        if (amount < 0 || amount > remainingWork) throw new CampaignRewardResourceLimitException();
+        remainingWork -= amount;
+    }
+
+    internal void ChargeProduct(long left, long right)
+    {
+        if (left < 0 || right < 0 || left != 0 && right > remainingWork / left)
+            throw new CampaignRewardResourceLimitException();
+        ChargeWork(left * right);
+    }
+
+    internal void ChargePayload(long bytes)
+    {
+        if (bytes < 0 || bytes > RemainingSnapshotBytes) throw new CampaignRewardResourceLimitException();
+        RemainingSnapshotBytes -= bytes;
+    }
+}

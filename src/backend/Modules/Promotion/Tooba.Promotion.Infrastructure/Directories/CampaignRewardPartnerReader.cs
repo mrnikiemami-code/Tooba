@@ -9,14 +9,16 @@ internal sealed record RewardPartnerRead(IReadOnlyDictionary<Guid, IReadOnlySet<
 internal sealed class CampaignRewardPartnerReader(ICommercialPartnerRegistry registry)
 {
     internal async Task<RewardPartnerRead> ReadAsync(IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots,
-        CancellationToken token)
+        CampaignRewardWorkBudget budget, CancellationToken token)
     {
         var required = snapshots.Values.ToDictionary(s => s.Terms.RevisionId,
             s => (IReadOnlySet<Guid>)s.Terms.Document.FundingPlans.SelectMany(p => p.Allocations)
                 .Where(a => a.PartyType == "partner" && a.PartyId.HasValue).Select(a => a.PartyId!.Value)
                 .Concat(s.Terms.Document.Limits?.FunderLimits.Where(f => f.FunderKind == "partner" && f.PartyId.HasValue)
                     .Select(f => f.PartyId!.Value) ?? []).ToHashSet());
-        return new(required, await ResolveAsync(required.Values.SelectMany(ids => ids).Distinct().ToArray(), token));
+        var keys = required.Values.SelectMany(ids => ids).Distinct().ToArray();
+        budget.ChargeWork(2L * keys.Length); // lookup and final fence
+        return new(required, await ResolveAsync(keys, token));
     }
 
     internal async Task<IReadOnlySet<Guid>> VerifyAsync(RewardPartnerRead before, CancellationToken token)
