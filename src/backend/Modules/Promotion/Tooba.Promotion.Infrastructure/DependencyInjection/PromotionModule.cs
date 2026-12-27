@@ -77,6 +77,7 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<ICheckoutPromotionPort, CheckoutPromotionAdapter>();
         services.AddScoped<IMerchandisingCampaignDirectory, MerchandisingCampaignDirectory>();
         services.AddScoped<IMerchandisingCampaignQuery, MerchandisingCampaignQuery>();
+        services.AddScoped<IMerchandisingStoreScope, MerchandisingStoreScope>();
         services.AddScoped<IMerchandisingCampaignAdminComposer, MerchandisingCampaignAdminComposer>();
         services.AddScoped<CampaignCartPriceAuthority>();
         services.AddScoped<ICampaignCartPriceAuthority>(sp => sp.GetRequiredService<CampaignCartPriceAuthority>());

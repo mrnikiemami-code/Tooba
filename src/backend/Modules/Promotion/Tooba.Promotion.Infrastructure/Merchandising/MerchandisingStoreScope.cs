@@ -4,10 +4,13 @@ using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Merchandising;
 
-// The same authority for the admin authoring path and the cart/eligibility pricing path.
+// The same authority for admin, cart/eligibility and storefront consumers.
 // Marketplace has no TenantId and must not inherit the SingleStore development seed.
-internal static class MerchandisingStoreScope
+internal sealed class MerchandisingStoreScope(ICurrentCommerceContext commerce, ICurrentStoreCommerceContext storeCommerce)
+    : IMerchandisingStoreScope
 {
+    public Guid? ResolveStoreId() => Resolve(commerce.Current, storeCommerce.Current);
+
     internal static Guid? Resolve(CommerceContext? commerce, StoreCommerceContext? store)
     {
         if (commerce is null || string.IsNullOrWhiteSpace(commerce.Edition.DeploymentId)

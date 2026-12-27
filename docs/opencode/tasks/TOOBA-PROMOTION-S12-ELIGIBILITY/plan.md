@@ -1,5 +1,14 @@
 # S12 | اجرای کامل تشخیص صلاحیت کمپین
 
+## نقطه ادامه ممیزی اصلاحی S12 — گام ۱ (مرجع مشترک ویترین)
+
+**مبنای کد:** `f4b675e8275db4005d7f11389934b89d0475f987`. **وضعیت: SOURCE_CORRECTED / NOT_RUN؛ S12 باز است.** ادامه از HEAD ریموت معمار، نه SHAهای تاریخی.
+
+- نقص تأییدشده: Catalog در `StoreLandingMerchandisingAdapter.ResolveStoreId` مستقل از Promotion فقط TenantId را می‌خواند و در Marketplace حتی با StoreId معتبر null برمی‌گرداند؛ Workspace لیست را خالی می‌کرد.
+- اصلاح: `IMerchandisingStoreScope` قرارداد فقط‌خواندنی Promotion؛ پیاده‌سازی scoped در همان `MerchandisingStoreScope` و DI در PromotionModule. Catalog adapter از قرارداد موجود مجاز Promotion.Contracts مصرف می‌کند. Admin و Cart همچنان همان تابع canonical Resolve را دارند؛ نه وابستگی به Infrastructure خارجی، نه DB اضافی، نه fallback جدید. همه سه مصرف‌کننده قواعد یکسان دارند.
+- پذیرش متمرکز: Marketplace بدون Tenant و با StoreId کنترل‌پلین، مرجع یکسان برای Admin/Cart/Landing؛ بدون شناسه معتبر null/error و بدون انتشار داده خارجی؛ SingleStore رفتار موجود حفظ شود. تست موجود Marketplace در CampaignPurchaseFactReaderTests مسیر contract را هم می‌سنجد؛ اجرای build، تست و AQ/Graphify در runner مجاز هنوز NOT_RUN است. هیچ تغییر گارد، migration، UI یا تنظیم مالک.
+- **گام ۲ بعدی:** همین مرجع مرکزی در SingleStore از StoreCommerceContext.MerchandisingStoreId رکورد همان Tenant فعال استفاده کند (حتی TenantId غیرGUID)، با کنترل تطابق اتصال و حفظ mapping قدیمی فقط در نبود تنظیم؛ GUID تهی رد شود. سپس بهینه‌سازی تاریخچه در scope جدا، کسری LOC بدون تغییر baseline، و یک validation نهایی مطابق محور ۷. داده واقعی StoreId/Timezone/FX و وابستگی‌های S15 همچنان بازند.
+
 ## نقطه تحویل سورس پس از ادغام — اجراکننده بعدی از اینجا شروع کند
 
 **وضعیت: SOURCE_READY_FOR_TARGETED_VALIDATION؛ S12 هنوز OPEN است.** والد مستقیم این اصلاح merge قطعی `13047c49fdf78477676e7207bc83a8abcf600105` است. SHA واقعی این تحویل را از HEAD شاخه معمار بخوان؛ نسخه داخل همین commit به خودش ارجاع SHA نمی‌دهد. پیش از اجرا با `git fetch origin` و `git ls-remote origin refs/heads/architect/s11-f04-f09-parallel` برابری را کنترل و اگر شاخه اجرا جلو رفته است فقط commitهای جدید را با merge-base و حفظ هر دو والد بررسی کن. هیچ reset یا force-push.

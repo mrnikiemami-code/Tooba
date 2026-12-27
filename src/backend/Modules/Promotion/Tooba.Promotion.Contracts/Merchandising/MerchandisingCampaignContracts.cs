@@ -118,6 +118,13 @@ public sealed record MerchandisingPriceScope(
         MerchandisingCampaignRuntimeLimits.DefaultCurrency);
 }
 
+/// <summary>مرجع خواندنی شناسه فروشگاه مرچندایزینگ برای زمینه تجاری جاری؛ بدون ورودی از caller.</summary>
+public interface IMerchandisingStoreScope
+{
+    /// <summary>شناسه معتبر فروشگاه یا null در نبود زمینه یا مرجع معتبر.</summary>
+    Guid? ResolveStoreId();
+}
+
 /// <summary>
 /// کوئری خوانش زمان‌اجرای کمپین مرچندایزینگ برای Catalog Landing و سایر مصرف‌کنندگان Contracts.
 /// </summary>

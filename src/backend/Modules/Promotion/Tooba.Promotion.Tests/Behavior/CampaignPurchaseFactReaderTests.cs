@@ -3,6 +3,7 @@ using Tooba.Catalog.Contracts.Ports;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Infrastructure.Directories;
+using Tooba.Promotion.Contracts.Merchandising;
 using Tooba.Promotion.Infrastructure.Merchandising;
 using Tooba.StoreContext.Contracts.Current;
 using Xunit;
@@ -97,7 +98,15 @@ public sealed class CampaignPurchaseFactReaderTests
         Assert.Null(MerchandisingStoreScope.Resolve(commerce, store));
         Assert.Null(MerchandisingStoreScope.Resolve(commerce, store with { MerchandisingStoreId = Guid.Empty }));
         Assert.Equal(id, MerchandisingStoreScope.Resolve(commerce, store with { MerchandisingStoreId = id }));
+        IMerchandisingStoreScope storefront = new MerchandisingStoreScope(
+            new FixedCommerce(commerce), new FixedStoreCommerce(store with { MerchandisingStoreId = id }));
+        Assert.Equal(id, storefront.ResolveStoreId());
+        storefront = new MerchandisingStoreScope(new FixedCommerce(commerce), new FixedStoreCommerce(store));
+        Assert.Null(storefront.ResolveStoreId());
     }
+
+    private sealed record FixedCommerce(CommerceContext? Current) : ICurrentCommerceContext;
+    private sealed record FixedStoreCommerce(StoreCommerceContext? Current) : ICurrentStoreCommerceContext;
 
     [Fact]
     public void Campaign_price_requires_exact_verified_campaign_and_scopes()
