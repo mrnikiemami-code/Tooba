@@ -8,7 +8,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 // All diagnostic math is performed before FinalizeCartAsync; stale candidates are discarded.
 internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader eligibility,
     CampaignRewardSnapshotReader rewards, CampaignRewardFactsReader factsReader,
-    CampaignRewardEvaluationSettings settings) : ICampaignRewardBatchReader
+    CampaignRewardEvaluationSettings settings, CampaignRewardSetPriceProofReader? setPriceProofReader = null) : ICampaignRewardBatchReader
 {
     public async Task<CampaignRewardBatchPreparation> ReadAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment, CancellationToken token)
@@ -20,6 +20,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         IReadOnlySet<Guid> staleOwners = new HashSet<Guid>();
         var goods = new Dictionary<Guid, IReadOnlyList<CampaignRewardGoodsProposal>>();
         var tiers = new Dictionary<Guid, IReadOnlyList<CampaignRewardTierProposal>>();
+        var setPrices = new Dictionary<Guid, IReadOnlyList<CampaignRewardSetPriceProposal>>();
         var limited = false;
         try
         {
@@ -28,8 +29,11 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                     if (decision.Eligible == true) budget.ChargeWork(1L + decision.Purchases.Count);
             snapshots = await rewards.ReadAsync(prepared, budget, token);
             facts = await factsReader.ReadAsync(prepared, snapshots, budget, token);
-            // ChargeWorkBudget in the fact reader already accounts for each benefit × matched line
-            // relationship. No additional owner queries, and each candidate uses its own baseline.
+            var setPriceProofs = setPriceProofReader is null
+                ? new Dictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof>>()
+                : await setPriceProofReader.ReadAsync(prepared, snapshots, facts.Candidates, budget, token);
+            // All owner reads are batched above. ChargeWorkBudget already covers benefit ×
+            // matched-line relations; every candidate uses its independent approved baseline.
             foreach (var batch in prepared.Batches)
                 foreach (var decision in batch.Decisions)
                 {
@@ -46,6 +50,10 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                         terms.Document.Benefits, ownerFacts.PaidMoneyBasis, decision.Lines, terms.SellerPartyId));
                     tiers.Add(decision.RevisionId, CampaignRewardTierScopedPolicy.CalculateIndependent(
                         terms.Document.Benefits, ownerFacts.PaidMoneyBasis, decision.Lines, terms.SellerPartyId));
+                    setPrices.Add(decision.RevisionId, CampaignRewardSetPriceScopedPolicy.CalculateIndependent(
+                        terms.Document.Benefits, ownerFacts.PaidMoneyBasis, decision.Lines, terms.SellerPartyId,
+                        prepared.Cart.Market, batch.Currency, setPriceProofs.GetValueOrDefault(decision.RevisionId)
+                            ?? new Dictionary<Guid, CampaignRewardSetPriceMatrixProof>()));
                 }
             staleOwners = await factsReader.VerifyAsync(prepared, facts, token);
         }
@@ -56,6 +64,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             snapshots = new Dictionary<Guid, RewardSnapshotRead>();
             goods.Clear();
             tiers.Clear();
+            setPrices.Clear();
         }
         var verified = await eligibility.FinalizeCartAsync(prepared, token,
             snapshots.ToDictionary(x => x.Key, x => x.Value.PayloadHash));
@@ -79,23 +88,26 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             if (!tiers.TryGetValue(d.RevisionId, out var tierProposals))
                 return new CampaignRewardCandidatePreparation(d, "TIER_PROPOSALS_UNPROVED",
                     read.Terms, read.PayloadHash, ownerFacts);
+            if (!setPrices.TryGetValue(d.RevisionId, out var setPriceProposals))
+                return new CampaignRewardCandidatePreparation(d, "SETPRICE_PROPOSALS_UNPROVED",
+                    read.Terms, read.PayloadHash, ownerFacts);
             // Bind every calculated proposal to the exact verified S12 paid IDs and currency/scale.
-            // Never expose a previously computed tier if the shared final fence no longer agrees.
-            if (!ProposalsMatch(d, read.Terms.CurrencyScale, proposals, tierProposals))
+            if (!ProposalsMatch(d, read.Terms.CurrencyScale, proposals, tierProposals, setPriceProposals))
                 return new CampaignRewardCandidatePreparation(d, "STALE_REWARD_OWNER_FACTS", null, null);
 
             var status = ownerFacts.UnresolvedGates.Count > 0 ? "OWNER_FACTS_BLOCKED"
-                : ProposalStatus(proposals, tierProposals);
-            // Every family/owner gate remains visible. Neither cash nor tiers authorize a whole
+                : ProposalStatus(proposals, tierProposals, setPriceProposals);
+            // Every family/owner gate remains visible. No calculation authorizes a whole
             // campaign; even Calculated is a diagnostic that requires S14 admission.
             return new CampaignRewardCandidatePreparation(d, status,
-                read.Terms, read.PayloadHash, ownerFacts, proposals, tierProposals);
+                read.Terms, read.PayloadHash, ownerFacts, proposals, tierProposals, setPriceProposals);
         }).ToArray();
         return new(verified, candidates);
     }
 
     internal static bool ProposalsMatch(CampaignCartEligibilityDecision decision, int currencyScale,
-        IReadOnlyList<CampaignRewardGoodsProposal> goods, IReadOnlyList<CampaignRewardTierProposal> tiers)
+        IReadOnlyList<CampaignRewardGoodsProposal> goods, IReadOnlyList<CampaignRewardTierProposal> tiers,
+        IReadOnlyList<CampaignRewardSetPriceProposal>? setPrices = null)
     {
         var verifiedIds = decision.LineIds.ToHashSet();
         bool Matches(string currency, int scale, IEnumerable<Guid> lineIds)
@@ -108,15 +120,24 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             && goods.All(p => p.Calculation is not { } c
                 || Matches(c.Currency, c.CurrencyScale, c.Lines.Select(l => l.LineId)))
             && tiers.All(p => p.Calculation is not { } c
+                || Matches(c.Currency, c.CurrencyScale, c.Lines.Select(l => l.LineId)))
+            && (setPrices ?? []).All(p => p.Calculation is not { } c
                 || Matches(c.Currency, c.CurrencyScale, c.Lines.Select(l => l.LineId)));
     }
 
     private static string ProposalStatus(IReadOnlyList<CampaignRewardGoodsProposal> goods,
-        IReadOnlyList<CampaignRewardTierProposal> tiers)
+        IReadOnlyList<CampaignRewardTierProposal> tiers, IReadOnlyList<CampaignRewardSetPriceProposal> setPrices)
     {
-        if (goods.Count == 0 && tiers.Count == 0) return "PREPARED_NOT_CALCULATED";
+        if (goods.Count == 0 && tiers.Count == 0 && setPrices.Count == 0) return "PREPARED_NOT_CALCULATED";
         bool blocked = goods.Any(p => p.Status is CampaignRewardGoodsStatus.Blocked or CampaignRewardGoodsStatus.Invalid)
-            || tiers.Any(p => p.Status is CampaignRewardGoodsStatus.Blocked or CampaignRewardGoodsStatus.Invalid);
+            || tiers.Any(p => p.Status is CampaignRewardGoodsStatus.Blocked or CampaignRewardGoodsStatus.Invalid)
+            || setPrices.Any(p => p.Status is CampaignRewardGoodsStatus.Blocked or CampaignRewardGoodsStatus.Invalid);
+        if (setPrices.Count > 0)
+        {
+            if (goods.Count == 0 && tiers.Count == 0)
+                return blocked ? "SETPRICE_PROPOSALS_BLOCKED" : "SETPRICE_PROPOSALS_NOT_ADMITTED";
+            return blocked ? "REWARD_PROPOSALS_BLOCKED" : "REWARD_PROPOSALS_NOT_ADMITTED";
+        }
         if (tiers.Count == 0) return blocked ? "CASH_PROPOSALS_BLOCKED" : "CASH_PROPOSALS_NOT_ADMITTED";
         if (goods.Count == 0) return blocked ? "TIER_PROPOSALS_BLOCKED" : "TIER_PROPOSALS_NOT_ADMITTED";
         return blocked ? "REWARD_PROPOSALS_BLOCKED" : "REWARD_PROPOSALS_NOT_ADMITTED";

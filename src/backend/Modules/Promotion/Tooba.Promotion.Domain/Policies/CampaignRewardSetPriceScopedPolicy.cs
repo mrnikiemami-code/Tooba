@@ -39,11 +39,11 @@ public static class CampaignRewardSetPriceScopedPolicy
         var id = b.BenefitId;
         if (!TryCaps(b, out var moneyCap, out var quantityCap))
             return Failure(id, CampaignRewardGoodsStatus.Invalid, "SETPRICE_TERMS_INVALID");
+        if (scope is null || scope.Currency.Code != currency)
+            return Failure(id, CampaignRewardGoodsStatus.Blocked, "SETPRICE_PAID_SCOPE_UNPROVED");
         if (proof is null || proof.Market != market || proof.Currency != currency
             || !CampaignScopedPriceMatrix.VerifyFrozenBinding(b, proof.Complete, proof.Offers, proof.Bundles, market, currency, seller))
             return Failure(id, CampaignRewardGoodsStatus.Blocked, "SETPRICE_BINDING_RECONFIRM_REQUIRED");
-        if (scope is null || scope.Currency.Code != currency)
-            return Failure(id, CampaignRewardGoodsStatus.Blocked, "SETPRICE_PAID_SCOPE_UNPROVED");
 
         var targets = b.SetPriceTargets.ToDictionary(CampaignScopedPriceMatrix.TargetKey);
         var offerOwners = proof.Offers.ToDictionary(o => o.OfferId);

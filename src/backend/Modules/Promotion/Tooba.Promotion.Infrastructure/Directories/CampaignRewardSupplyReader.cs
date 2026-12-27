@@ -207,8 +207,12 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
         catch (OverflowException) { return false; }
     }
 
-    private async Task<IReadOnlyDictionary<Guid, OfferIdentityCapabilityFact>> ReadOfferProofAsync(
-        IReadOnlyCollection<Guid> ids, CancellationToken token)
+    private Task<IReadOnlyDictionary<Guid, OfferIdentityCapabilityFact>> ReadOfferProofAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken token) =>
+        ReadOfferProofAsync(offers, capabilities, ids, token);
+
+    internal static async Task<IReadOnlyDictionary<Guid, OfferIdentityCapabilityFact>> ReadOfferProofAsync(
+        IOfferLookupGateway offers, IOfferGiftEligibilityLookup capabilities, IReadOnlyCollection<Guid> ids, CancellationToken token)
     {
         var combined = await capabilities.GetOfferFactsBatchAsync(ids, token);
         if (combined is not null) return combined;

@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using Tooba.BuildingBlocks;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Xunit;
@@ -311,5 +313,38 @@ public sealed class CampaignRewardSetPriceUnitMathTests
         var wrong = Scoped(benefit, proof, Paid(BundlePurchase(50, 1, 1, 4, 500, new string('b', 64))));
         Assert.Equal("SETPRICE_BUNDLE_PAID_PROOF_UNPROVED", wrong.Reason);
         Assert.Null(wrong.Calculation);
+    }
+
+    [Fact]
+    public void Owner_proof_projection_uses_all_and_only_frozen_keys_and_final_fence_rejects_stale_lines()
+    {
+        var key = new ScopedBundleKey(Id(5001), 1);
+        var bundle = new ScopedPriceBundleIdentity(key, Seller, new string('a', 64));
+        var (benefit, expected) = ScopedMatrix([new(Id(10), Id(1001), 80, "IRR"),
+            new(Id(11), null, 400, "IRR", "bundle", key.BundleId, key.BundleRevision)],
+            [new(Id(1001), Seller)], [bundle]);
+        var offers = new Dictionary<Guid, ScopedPriceOfferIdentity>
+        {
+            [Id(1001)] = new(Id(1001), Seller),
+            [Id(9999)] = new(Id(9999), Seller) // non-frozen live/catalog identity must not enter proof
+        };
+        var bundles = new Dictionary<ScopedBundleKey, ScopedPriceBundleIdentity> { [key] = bundle };
+        var proof = CampaignRewardSetPriceProofReader.BuildProof(benefit, "IR", "IRR", offers, bundles);
+        Assert.True(proof.Complete);
+        Assert.Equal(expected.Offers.ToArray(), proof.Offers.ToArray());
+        Assert.Equal(expected.Bundles.ToArray(), proof.Bundles.ToArray());
+        var incomplete = CampaignRewardSetPriceProofReader.BuildProof(benefit, "IR", "IRR", offers,
+            new Dictionary<ScopedBundleKey, ScopedPriceBundleIdentity>());
+        Assert.False(incomplete.Complete);
+        var proposed = Scoped(benefit, proof, Paid(Purchase(50, 1, 1, 100),
+            BundlePurchase(51, 1, 1, 1, 500, bundle.CompositionFingerprint)));
+        var decision = new CampaignCartEligibilityDecision("IRR", Id(800), Id(801), 1, Id(802), Id(803),
+            1, "fingerprint", true, "ELIGIBLE", [Id(50), Id(51)], [], [], []);
+        Assert.True(CampaignRewardBatchReader.ProposalsMatch(decision, 0, [], [], [proposed]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision with { LineIds = [Id(50), Id(52)] },
+            0, [], [], [proposed]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision with { Currency = "USD" },
+            0, [], [], [proposed]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision, 2, [], [], [proposed]));
     }
 }
