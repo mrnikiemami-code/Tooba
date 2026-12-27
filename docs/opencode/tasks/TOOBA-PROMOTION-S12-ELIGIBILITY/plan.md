@@ -1,6 +1,34 @@
 # S12 | اجرای کامل تشخیص صلاحیت کمپین
 
-شاخه opencode/iso-agents-002، مبنای ممیزی 27e907b5ef5a11aa05f0a8efca4b1456d83d5579. مسیرها نسبت به src/backend/Modules هستند. این دستور یک تحویل پیوسته است. روی آخرین HEAD با حفظ تغییرات دیگران مستقیماً کد بزن. طرح دوم، گزارش ممیزی، فایل شواهد، UI، مرورگر، عکس، استقرار، تغییر پورت و اجرای مجدد تست‌های نامرتبط لازم نیست. هشت گارد موجود و حدود دسترسی ماژول‌ها برقرارند.
+## نقطه ادامه پیاده‌سازی — ۲۰۲۶/۱۲/۲۷
+
+کار جاری روی شاخه `architect/s11-f04-f09-parallel` است. از HEAD همین شاخه ادامه بده. آخرین کد این نوبت `c79c97b6aa54d27eee903eec9c007ae69790a365` است. تغییرات شاخه اجرایی تا `bf28c3dde7e7ed509ba7b946cf00a253dc021de4` در `89f0c7ce143414451c3ccc0bef519b0a02bf7794` ادغام شده‌اند. قبل از ادامه اختلاف دو شاخه را دوباره بررسی کن. این بخش وضعیت واقعی کار است و بخش‌های بعدی معیار مقصد هستند. S12 باز است.
+
+### مسیر کد موجود
+
+- در Promotion، `CampaignContractStore.TransitionAsync → FreezeEligibilityAsync` در تراکنش تأیید، سرآیند، قانون و اعضا را می‌نویسد. نگاشت در `Infrastructure/Persistence/EligibilityMapping.cs` و migration شماره `20261227090000_CampaignEligibilitySnapshots` است. نسخه JSON فعلی ۱ است. داده قبل از migration خودکار بازسازی نمی‌شود.
+- `Infrastructure/Directories/EligibilityRuleDecoder.cs` در کامیت aedc11ea گره‌ها را با factoryهای دامنه بازسازی می‌کند. `CampaignEligibilitySnapshotReader.ReadBatchAsync` و `FrozenAudience` از b00ea39a در مسیر خواندن حضور دارند. reader در PromotionModule به صورت scoped ثبت شده؛ هنوز endpoint یا مصرف‌کننده عمومی ندارد. Evaluation روی دادهٔ یک سبد و فهرست RevisionId متمایز اجرا می‌شود. DTO داخلی EligibilityInput فقط برای داده معتبر سمت سرور است و نباید مدل درخواست HTTP شود.
+- c79c97b6 عضویت مستقیم را از snapshot و گروه/سطح را از `CustomerAudience.Contracts/Ports/IAudienceMembershipBatch.cs` و `AudienceMembershipDirectory.ProbeBatchAsync` می‌گیرد. برای یک کاربر و حداکثر ۲۰۰ کلید متمایز در هر chunk، scope guard و کلید کامل مالک/نوع/مرجع برقرار است. مقدار نامعلوم را زیر NOT به مجوز تبدیل نکن.
+- خواننده فعلی فقط کاندیداهای ورودی فعال را در نظر می‌گیرد. غیرفعال در خروجی نیست. fingerprint نامعتبر، سرآیند مفقود یا RuleCount صفر به RECONFIRM_REQUIRED می‌رسد. دامنه فروشنده و رضایت پلتفرمی کنترل می‌شوند. پیش از بازگشت نتیجه وضعیت و رضایت دوباره خوانده می‌شوند. این کد هنوز مسیر نهایی اعطای تخفیف نیست.
+
+### ادامه مستقیم بدون بازنویسی کار انجام‌شده
+
+۱. در محیط دارای SDK از ریشه ریپو دو فرمان متمرکز زیر را اجرا و خطاهای واقعی را پیش از توسعه بعدی برطرف کن. تست reader با InMemory و داده صریح است. برای اتصال واقعی، سناریوی SeedApprovedOfferScope در CampaignContractStoreTests را از تأیید تا خواندن با context تازه روی PostgreSQL ایزوله تکمیل کن. migration و snapshot EF، مسیر INSERT SELECT، ترجمه query و rollback را نیز بررسی کن. هیچ migration واقعی یا استقرار خودکار انجام نشود.
+
+```sh
+dotnet test src/backend/Modules/Promotion/Tooba.Promotion.Tests/Tooba.Promotion.Tests.csproj --filter "FullyQualifiedName~CampaignConditionEvaluatorTests|FullyQualifiedName~CampaignContractStoreTests.Lifecycle_transitions_freeze_revision_and_new_save_supersedes_it"
+dotnet test src/backend/Modules/CustomerAudience/Tooba.CustomerAudience.Tests/Tooba.CustomerAudience.Tests.csproj --filter "FullyQualifiedName~AudienceMembershipDirectoryTests"
+```
+
+۲. در Application/Promotions، پورت و handler برای EvaluateCampaignEligibilityBatch را وصل کن. ابتدا مشخصات فعال را با کلیدهای مثبت الزامی و مسیر عمومی OR/NOT از DB بگیر؛ caller نباید revision، زمان، مالک، مبلغ یا هویت مشتری را تعیین کند. در writer هنوز شاخص تشخیص مسیر عمومی/محدود ذخیره نمی‌شود. ایندکس معکوس members به‌تنهایی برای حذف کاندیدا کافی نیست. بازیابی نسخه‌های قدیمی فقط با تطبیق کامل شرایط و اثرانگشت انجام شود.
+
+۳. ورودی‌های فعلی EligibilityFacts شامل Purchases، History، Shipping، PaymentMethod، LocalTime و زمینه قیمت هنوز از reader بالادستی دریافت می‌شوند. آن‌ها را با قراردادهای دسته‌ای مالک بخش‌های بعدی تکمیل کن. خطوط معتبر قبل از aggregate و scope پلتفرم/فروشنده را تفکیک کن. ارزیابی ۴۰ کارت باید مستقل باشد. خروجی نهایی باید CampaignId، زمان، مقادیر هر خط و نسخه منابع را نیز داشته باشد. رفتار بدون شرط و RuleCount صفر را با داده واقعی S11 بررسی کن؛ تا قبل از اثبات، مجوز عمومی نساز.
+
+۴. بدنه ثابت rule فعلاً در هر خواندن از EF دریافت می‌شود. کش قابل تعویض، single-flight و مسیر Redis بخش پایین هنوز پیاده نشده‌اند. از decoder فعلی مجدداً استفاده کن. تصمیم نهایی، دسترسی، عضویت و رضایت را کش نکن. هیچ اتصال به Checkout و هیچ فعال‌سازی اقتصادی در S12 انجام نشود.
+
+وضعیت اعتبارسنجی این نقطه: فقط بازخوانی فایل‌ها و وضعیت GitHub انجام شد. dotnet در محیط نویسنده موجود نبود. Build، تست‌ها، اعتبارسنجی migration، اجرای PostgreSQL و گاردهای AQ هنوز تأیید نشده‌اند.
+
+شاخه مقصد ادغام opencode/iso-agents-002، مبنای ممیزی 27e907b5ef5a11aa05f0a8efca4b1456d83d5579. مسیرها نسبت به src/backend/Modules هستند. این دستور یک تحویل پیوسته است. روی آخرین HEAD با حفظ تغییرات دیگران مستقیماً کد بزن. طرح دوم، گزارش ممیزی، فایل شواهد، UI، مرورگر، عکس، استقرار، تغییر پورت و اجرای مجدد تست‌های نامرتبط لازم نیست. هشت گارد موجود و حدود دسترسی ماژول‌ها برقرارند.
 
 ## مرز الزامی دو خروجی انتشار و دیتابیس هر عملیات
 
