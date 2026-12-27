@@ -6,6 +6,8 @@ using Tooba.BuildingBlocks.Presentation.Errors;
 using Tooba.BuildingBlocks.Results;
 using Tooba.Order.Application.Admin.Completeness.Commands.AddAdminOrderNote;
 using Tooba.Order.Application.Admin.Completeness.Models;
+using Tooba.Order.Application.Admin.Operations.Commands.PrepareOperationalGroup;
+using Tooba.Order.Application.Admin.Operations.Models;
 using Tooba.Order.Application.Customer.Models;
 using Tooba.Order.Application.Customer.Queries.GetCustomerOrderDetail;
 using Tooba.Order.Application.Validation;
@@ -129,6 +131,22 @@ public sealed class OrderValidationPipelineTests
     }
 
     [Fact]
+    public void Prepare_operational_group_requires_the_canonical_admin_envelope()
+    {
+        var validator = new PrepareOperationalGroupCommandValidator();
+        var missing = validator.Validate(new PrepareOperationalGroupCommand(Guid.Empty, Guid.Empty, null!));
+        Assert.Contains(missing.Errors, e => e.ErrorCode == OrderValidationCodes.CheckoutIdRequired);
+        Assert.Contains(missing.Errors, e => e.ErrorCode == OrderValidationCodes.ActorUserIdRequired);
+        Assert.Contains(missing.Errors, e => e.ErrorCode == OrderValidationCodes.OperationRequestRequired);
+        var request = new AdminOrderOperationRequest("prepare_operational_group", null, null, null, null,
+            null, null, null, null, null);
+        var command = new PrepareOperationalGroupCommand(Guid.NewGuid(), Guid.NewGuid(), request);
+        Assert.True(validator.Validate(command).IsValid);
+        Assert.Contains(validator.Validate(command with { Request = request with { Code = "" } }).Errors,
+            e => e.ErrorCode == OrderValidationCodes.OperationCodeRequired);
+    }
+
+    [Fact]
     public void Transport_facing_requests_with_input_have_validators_or_are_documented()
     {
         var app = Path.Combine(RepoRoot(), "src", "backend", "Modules", "Order", "Tooba.Order.Application");
@@ -142,6 +160,7 @@ public sealed class OrderValidationPipelineTests
             "GetAdminOrderOperationalHistoryQueryValidator",
             "GetAdminOrderDetailQueryValidator",
             "CancelOrderCommandValidator",
+            "PrepareOperationalGroupCommandValidator",
             "QueryAdminOrdersGridQueryValidator",
             "RecoverOrderInventoryReservationCommandValidator",
             "EnsureOrderSupplyCommandValidator",
