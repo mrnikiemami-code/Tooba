@@ -33,6 +33,7 @@ import { resolvePreviewSelectionScope } from "../index.ts";
 import { loadPromotionReferencePage } from "../index.ts";
 import type { PromotionReferenceRequest } from "../api/condition-reference-api.ts";
 import { loadSellerReferencePage } from "../api/seller-promotion-reference-api.ts";
+import { offerReferenceColumns } from "./preview-offer-reference-columns.ts";
 import type { OwnerRef } from "./preview-owner-conditions.ts";
 import { itemScopeSpecFor, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import { operationalLane, usePromotionPartnerRuntime, type PromotionPartnerLane } from "./partner-runtime-context.tsx";
@@ -140,14 +141,9 @@ function DirectSelectionDialog({
       kind,
       currency,
     }, ids => resolveSelectionRows(kind, ids, request, lane, sellerId));
-    const columns: GridColumnDef<OwnerRef>[] = [
-      { id: "label", header: refM.refColumn, accessor: row => row.label, width: 460, minWidth: 180,
+    const columns: GridColumnDef<OwnerRef>[] = kind === "offer" ? offerReferenceColumns(registry.locale.culture, pm.spCurrent, pm.dash) : [
+      { id: "label", header: refM.refColumn, accessor: row => row.source === "unavailable" ? pm.dash : row.label, width: 460, minWidth: 180,
         sortable: false, filterable: true, filterKind: "text", hideable: false, resizable: false, reorderable: false },
-      ...(kind === "offer" ? [{
-        id: "price", header: pm.spCurrent, width: 170, minWidth: 120, sortable: false, filterable: false,
-        hideable: false, resizable: false, reorderable: false,
-        accessor: (row: OwnerRef) => row.price && row.price.amount !== null ? fmt.format(row.price.amount) : pm.dash,
-      }] : []),
     ];
     const labels: AppGridServerSelectionLabels = {
       selectAllMatchingLabel: pm.targetSelectAll,
@@ -162,7 +158,7 @@ function DirectSelectionDialog({
     };
     setBinding({ request, scopeState, adapter: created.adapter, queryAdapter: created.queryAdapter, columns, labels });
     return () => { alive = false; void alive; };
-  }, [scopeState, kind, currency, setRef?.selectionSetId, setRef?.setRevision, locale, pm, refM, fmt, request, lane, sellerId]);
+  }, [scopeState, kind, currency, setRef?.selectionSetId, setRef?.setRevision, locale, registry.locale.culture, pm, refM, fmt, request, lane, sellerId]);
 
   const title = kind === "offer" ? pm.itemsSelectOffers : kind === "product" ? pm.itemsSelectProducts : pm.itemsSelectVariants;
   if (scopeState.status === "ready" && !scopeState.scope) {

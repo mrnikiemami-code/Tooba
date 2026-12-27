@@ -34,7 +34,7 @@ export type OwnerRef = {
   source: "reference" | "sample" | "unavailable";
   /** Offer-owned price snapshot carried by the reference read; never inferred by preview code. */
   price?: { amount: number | null; currency: string; sellerId: string };
-  offer?: { productTitle?: string; variantLabel?: string; sellerLabel?: string };
+  offer?: { productTitle?: string; variantLabel?: string; sellerLabel?: string; sellerSku?: string };
 };
 export type Scope = "store" | "seller";
 export type SelectorField = "product" | "variant" | "brand" | "category" | "seller" | "market" | "currency" | "attribute" | "salePrice";

@@ -7,6 +7,7 @@ import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview
 import { promotionReferenceMessagesFor } from "../../../lib/i18n/messages.ts";
 import { useLocale, useRegistryLocale } from "../../../lib/i18n/locale-context";
 import { queryOwnerReferences, resolveOwnerReferencePage, REFERENCE_PAGE_SIZE } from "./preview-owner-reference-api.ts";
+import { offerReferenceColumns } from "./preview-offer-reference-columns.ts";
 import type { OwnerRef, ReferenceKind } from "./preview-owner-conditions.ts";
 import { operationalLane, usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 
@@ -44,10 +45,10 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
   const benefitCopy=promotionPreviewMessagesFor(culture);
   const languageId=registry.locale.languageId;
   const [open,setOpen]=useState(false);
-  const columns=useMemo<GridColumnDef<OwnerRef>[]>(()=>[{
+  const columns=useMemo<GridColumnDef<OwnerRef>[]>(()=>kind === "offer" ? offerReferenceColumns(culture, benefitCopy.spCurrent, benefitCopy.dash) : [{
     id:"label",header:m.refColumn,accessor:row=>row.label,width:440,minWidth:160,
     sortable:false,filterable:true,filterKind:"text",hideable:false,resizable:false,reorderable:false,
-  }],[m]);
+  }],[kind, culture, benefitCopy.spCurrent, benefitCopy.dash, m]);
   const pickerOptions=useMemo(()=>({pageSize:REFERENCE_PAGE_SIZE,single,searchDebounceMs:300}),[single]);
   const termOf=useCallback((query:GridServerQuery):string=>{
     const direct=(query.search??"").trim();

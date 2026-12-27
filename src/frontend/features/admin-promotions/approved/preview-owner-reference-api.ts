@@ -51,6 +51,7 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
             productTitle: row.productTitle || undefined,
             variantLabel: row.variantLabel ?? undefined,
             sellerLabel: row.sellerDisplayName ?? undefined,
+            sellerSku: row.sellerSku ?? undefined,
           },
         })),
       total: result.page.total, source: "reference",
