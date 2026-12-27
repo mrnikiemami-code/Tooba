@@ -40,7 +40,7 @@ export function customerProfileErrorMessage(error: unknown): string {
 }
 
 /** پروفایل Actor جاری را به‌روز می‌کند. */
-export async function saveCustomerProfile(input: CustomerProfileWriteInput): Promise<CustomerProfilePage> {
+export async function saveCustomerProfile(input: CustomerProfileWriteInput, culture?: string): Promise<CustomerProfilePage> {
   await ensureCsrfCookie();
   const response = await fetch("/api/customer/profile", {
     method: "PUT",
@@ -55,7 +55,7 @@ export async function saveCustomerProfile(input: CustomerProfileWriteInput): Pro
       : "ذخیرهٔ پروفایل انجام نشد.";
     throw new CustomerProfileApiError(response.status, title);
   }
-  const mapped = mapCustomerProfile(payload);
+  const mapped = mapCustomerProfile(payload, culture);
   if (!mapped) throw new CustomerProfileApiError(response.status, "پاسخ پروفایل نامعتبر است.");
   return mapped;
 }

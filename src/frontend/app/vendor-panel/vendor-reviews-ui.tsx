@@ -19,6 +19,7 @@ import {
   type SellerReviewRow,
   type SellerReviewsPage,
 } from "./seller-api";
+import { useRegistryLocale } from "../../lib/i18n/locale-context.tsx";
 
 const ITEMS_PER_PAGE = 4;
 
@@ -69,6 +70,7 @@ function filterToApiStatus(filter: StatusFilter): string | undefined {
  * بدون تایید/رد/حذف فروشنده و بدون شمارش جعلی؛ پاسخ فروشنده پشتیبانی نمی‌شود.
  */
 export function VendorReviewsUi({ sellerPartyId }: { sellerPartyId: string }) {
+  const culture = useRegistryLocale().locale.culture;
   const [searchTerm, setSearchTerm] = useState("");
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -84,12 +86,13 @@ export function VendorReviewsUi({ sellerPartyId }: { sellerPartyId: string }) {
       status: filterToApiStatus(filter),
       page: 1,
       pageSize: 100,
+      culture,
     });
     setDenied(Boolean(result.denied));
     setMessage(result.message);
     setPage(result.page);
     setLoading(false);
-  }, [sellerPartyId, filter]);
+  }, [sellerPartyId, filter, culture]);
 
   useEffect(() => {
     void refresh();

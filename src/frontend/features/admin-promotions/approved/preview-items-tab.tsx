@@ -162,11 +162,11 @@ function DirectSelectionDialog({
 
   const title = kind === "offer" ? pm.itemsSelectOffers : kind === "product" ? pm.itemsSelectProducts : pm.itemsSelectVariants;
   if (scopeState.status === "ready" && !scopeState.scope) {
-    return <MessageBox open title={title} text={pm.scopeUnavailable} testId={`item-scope-picker-${kind}-unavailable`} onClose={onClose}
+    return <MessageBox tone="warning" open title={title} text={pm.scopeUnavailable} testId={`item-scope-picker-${kind}-unavailable`} onClose={onClose}
       actions={<Button type="button" tone="secondary" onClick={onClose}>{refM.refCancel}</Button>} />;
   }
   if (!binding || binding.request !== request || binding.scopeState !== scopeState) {
-    return <MessageBox open title={title} text={pm.itemsLoading} testId={`item-scope-picker-${kind}-loading`} onClose={onClose}
+    return <MessageBox tone="info" open title={title} text={pm.itemsLoading} testId={`item-scope-picker-${kind}-loading`} onClose={onClose}
       actions={<Button type="button" tone="secondary" onClick={onClose}>{refM.refCancel}</Button>} />;
   }
   return (

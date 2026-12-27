@@ -261,7 +261,7 @@ export function PreviewCashbackFields({ reward, onChange, currencyLabel, currenc
           {m.cbLegacyRepair}
         </Button>
       </div>
-      <MessageBox open={legacyConfirm} title={m.cbLegacyRepairTitle} text={m.cbLegacyRepairText} testId="cashback-legacy-repair-confirmation"
+      <MessageBox tone="warning" open={legacyConfirm} title={m.cbLegacyRepairTitle} text={m.cbLegacyRepairText} testId="cashback-legacy-repair-confirmation"
         onClose={() => setLegacyConfirm(false)}
         actions={<>
           <Button type="button" tone="secondary" data-testid="cashback-legacy-repair-cancel" onClick={() => setLegacyConfirm(false)}>{m.cbLegacyRepairCancel}</Button>
@@ -339,7 +339,7 @@ export function PreviewLoyaltyFields({ reward, onChange, currencyLabel, currency
       <p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-warning">{m.lpLegacyNote}</p>
       <p className="text-sm">{reward.mode === "fixed" ? m.lpSummaryFixed.replace("{points}", fmt.format(reward.fixedPoints)) : fmt.format(reward.multiplier) + " ×"}</p>
       <Button type="button" tone="secondary" data-testid="loyalty-legacy-repair-open" onClick={() => setLegacyConfirm(true)}>{m.lpLegacyRepair}</Button>
-      <MessageBox open={legacyConfirm} title={m.lpLegacyRepairTitle} text={m.lpLegacyRepairText} testId="loyalty-legacy-repair-confirmation" onClose={() => setLegacyConfirm(false)}
+      <MessageBox tone="warning" open={legacyConfirm} title={m.lpLegacyRepairTitle} text={m.lpLegacyRepairText} testId="loyalty-legacy-repair-confirmation" onClose={() => setLegacyConfirm(false)}
         actions={<><Button type="button" tone="secondary" onClick={() => setLegacyConfirm(false)}>{m.cbLegacyRepairCancel}</Button><Button type="button" tone="primary" onClick={repair}>{m.cbLegacyRepairConfirm}</Button></>} />
     </div>;
   }

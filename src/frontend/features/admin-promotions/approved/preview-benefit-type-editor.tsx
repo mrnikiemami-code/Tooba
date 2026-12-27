@@ -87,7 +87,7 @@ export function PreviewBenefitTypeEditor({
   const repeat = previewRewardRepeatable(reward)
     ? <PreviewRepeatControl reward={reward} onChange={update} />
     : null;
-  const scopeNote = scopeManaged
+  const scopeNote = scopeManaged && m.benefitsScopeManagedHint
     ? <p role="note" className="text-[11px] text-muted" data-testid="benefit-scope-managed">{m.benefitsScopeManagedHint}</p>
     : legacyReadonly
       ? <p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-2 text-[11px] text-warning" data-testid="benefit-legacy-target">{m.benefitsLegacyTargetNote}</p>

@@ -153,7 +153,7 @@ export function PreviewTierBenefitEditor({ reward, currency = "", currencyLabel 
             })}
           </div>
         </div>
-        <MessageBox open={legacyRepairConfirm} title={m.tierLegacyRepair} text={m.tierLegacyNotice} testId="tier-legacy-repair-confirmation"
+        <MessageBox tone="warning" open={legacyRepairConfirm} title={m.tierLegacyRepair} text={m.tierLegacyNotice} testId="tier-legacy-repair-confirmation"
           onClose={() => setLegacyRepairConfirm(false)}
           actions={<>
             <Button type="button" tone="secondary" onClick={() => setLegacyRepairConfirm(false)}>{m.tierBasisSwitchCancel}</Button>
@@ -477,13 +477,13 @@ export function PreviewTierBenefitEditor({ reward, currency = "", currencyLabel 
         </table>
       </div>
 
-      <MessageBox open={basisConfirm !== null} title={m.tierBasisSwitchTitle} text={m.tierBasisSwitchText} testId="tier-basis-confirmation"
+      <MessageBox tone="warning" open={basisConfirm !== null} title={m.tierBasisSwitchTitle} text={m.tierBasisSwitchText} testId="tier-basis-confirmation"
         onClose={() => setBasisConfirm(null)}
         actions={<>
           <Button type="button" tone="secondary" data-testid="tier-basis-cancel" onClick={() => setBasisConfirm(null)}>{m.tierBasisSwitchCancel}</Button>
           <Button type="button" tone="primary" data-testid="tier-basis-confirm" onClick={() => { if (basisConfirm) confirmBasisSwitch(basisConfirm); }}>{m.tierBasisSwitchConfirm}</Button>
         </>} />
-      <MessageBox open={deleteConfirm !== null} title={m.tierRemove} text={m.tierIssues} testId="tier-delete-confirmation"
+      <MessageBox tone="warning" open={deleteConfirm !== null} title={m.tierRemove} text={m.tierIssues} testId="tier-delete-confirmation"
         onClose={() => setDeleteConfirm(null)}
         actions={<>
           <Button type="button" tone="secondary" data-testid="tier-delete-cancel" onClick={() => setDeleteConfirm(null)}>{m.tierBasisSwitchCancel}</Button>

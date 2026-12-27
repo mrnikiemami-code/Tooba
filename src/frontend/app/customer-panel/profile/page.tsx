@@ -12,6 +12,7 @@ import {
   profileFormToWrite,
   saveCustomerProfile,
 } from "../customer-profile-api";
+import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 
 const profileSchema = z.object({
   name: z
@@ -28,6 +29,7 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
  * فرم پروفایل Shopeiva با binding زنده؛ فیلدهای Identity فقط‌خواندنی و بدون persistence جعلی.
  */
 export default function CustomerProfile() {
+  const culture = useRegistryLocale().locale.culture;
   const [profile, setProfile] = useState<CustomerProfilePage | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +48,7 @@ export default function CustomerProfile() {
   });
 
   useEffect(() => {
-    void loadCustomerProfile().then((loaded) => {
+    void loadCustomerProfile(culture).then((loaded) => {
       setProfile(loaded);
       if (loaded) {
         reset({
@@ -56,7 +58,7 @@ export default function CustomerProfile() {
         });
       }
     });
-  }, [reset]);
+  }, [reset, culture]);
 
   async function onSubmit(values: ProfileFormValues) {
     if (!profile?.editable) return;
@@ -64,7 +66,7 @@ export default function CustomerProfile() {
     setError(null);
     setSuccess(null);
     try {
-      const updated = await saveCustomerProfile(profileFormToWrite(values));
+      const updated = await saveCustomerProfile(profileFormToWrite(values), culture);
       setProfile(updated);
       reset({
         name: updated.displayName,

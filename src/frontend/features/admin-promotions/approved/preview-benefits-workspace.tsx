@@ -531,16 +531,16 @@ export function PreviewBenefitsWorkspace({
         </div>
       ) : null}
 
-      <MessageBox open={blocked !== null} title={m.benefitSaveBlockedTitle} text={blocked ?? ""} testId="benefit-save-blocked" onClose={() => setBlocked(null)} />
+      <MessageBox tone="danger" open={blocked !== null} title={m.benefitSaveBlockedTitle} text={blocked ?? ""} testId="benefit-save-blocked" onClose={() => setBlocked(null)} />
 
-      <MessageBox open={stale !== null} title={m.spStaleTitle} text={stale ? staleText(stale.result) : ""} testId="benefit-selection-stale"
+      <MessageBox tone="warning" open={stale !== null} title={m.spStaleTitle} text={stale ? staleText(stale.result) : ""} testId="benefit-selection-stale"
         onClose={() => setStale(null)}
         actions={<>
           <Button type="button" tone="secondary" onClick={() => setStale(null)}>{m.cancelBenefit}</Button>
           <Button type="button" disabled={saving} onClick={() => void resolveStale()} data-testid="benefit-selection-remove-invalid">{m.spRemoveInvalid}</Button>
         </>} />
 
-      <MessageBox open={pendingDelete !== null} title={m.deleteBenefitTitle} text={m.deleteBenefitHint} testId="benefit-delete-confirmation"
+      <MessageBox tone="warning" open={pendingDelete !== null} title={m.deleteBenefitTitle} text={m.deleteBenefitHint} testId="benefit-delete-confirmation"
         onClose={() => setPendingDelete(null)}
         actions={<>
           <Button type="button" tone="secondary" onClick={() => setPendingDelete(null)}>{m.cancelBenefit}</Button>

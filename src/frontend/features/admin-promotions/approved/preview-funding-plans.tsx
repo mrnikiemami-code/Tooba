@@ -274,6 +274,7 @@ export function PlanEditor({
       )}
 
       <MessageBox
+        tone="warning"
         open={pendingMode !== null}
         title={messages.fundingModeChangeConfirmAction}
         text={messages.fundingModeChangeConfirm}
@@ -457,6 +458,7 @@ export function BenefitFundingTable({
       })() : null}
 
       <MessageBox
+        tone="warning"
         open={resetId !== null}
         title={messages.fundingResetAction}
         text={messages.fundingResetConfirm}

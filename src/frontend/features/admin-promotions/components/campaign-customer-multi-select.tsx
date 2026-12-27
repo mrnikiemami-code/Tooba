@@ -3,6 +3,7 @@
 import { useMemo, useRef } from "react";
 import { AppMultiSelect, type AppGridServerSelectionCommit } from "../../../design-system";
 import type { GridColumnDef } from "../../../design-system/data-grid/types.ts";
+import { customerDisplayName } from "../../../lib/i18n/messages.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context";
 import { promotionCustomerMessagesFor, customerTargetText } from "../../../lib/i18n/promotion-customer-messages.ts";
 import {
@@ -50,12 +51,12 @@ function ScopedCampaignCustomerMultiSelect({ scope, committed, request, onChange
     calendar: calendar === "jalali" ? "persian" : "gregory", dateStyle: "medium",
   }), [culture, calendar]);
   const columns = useMemo<GridColumnDef<CampaignCustomerRow>[]>(() => [
-    { id: "name", header: copy.customer, accessor: row => row.displayName ?? "", width: 220, minWidth: 150, filterKind: "text", sortable: true, sticky: "start" },
+    { id: "name", header: copy.customer, accessor: row => row.displayName ?? "", cell: row => customerDisplayName(row.displayName, culture), width: 220, minWidth: 150, filterKind: "text", sortable: true, sticky: "start" },
     { id: "contact", header: copy.contact, accessor: row => row.contactMobile ?? "", width: 160, minWidth: 120, filterKind: "text" },
     { id: "orders", header: copy.orders, accessor: row => row.orderCount, cell: row => format.format(row.orderCount), width: 120, minWidth: 95, filterKind: "number", sortable: true },
     { id: "activity", header: copy.lastActivity, accessor: row => row.lastOrderAt ?? "", cell: row => row.lastOrderAt ? date.format(new Date(row.lastOrderAt)) : "—", width: 140, minWidth: 110, filterKind: "date", sortable: true },
     { id: "status", header: copy.status, accessor: row => row.status, cell: row => row.status === "Active" ? copy.active : row.status, width: 110, minWidth: 90, filterKind: "status", enumOptions: [{ value: "Active", label: copy.active }] },
-  ], [copy, format, date]);
+  ], [copy, format, date, culture]);
   const labels = useMemo(() => ({
     selectAllMatchingLabel: copy.selectAllResultsMatchingFilters,
     resultCountLabel: (count: number) => customerTargetText(copy.valueCustomersMatchTheFilters, format.format(count)),

@@ -139,7 +139,7 @@ export function mapStorefrontLandingPage(raw: unknown, fallbackLocale = "fa"): S
     categories: mapStorefrontCategoryList(record.categories ?? record.Categories),
     brands: mapStorefrontBrandList(record.brands ?? record.Brands),
     articles: mapStorefrontArticleList(record.articles ?? record.Articles),
-    reviews: mapStorefrontFeaturedReviewList(record.reviews ?? record.Reviews),
+    reviews: mapStorefrontFeaturedReviewList(record.reviews ?? record.Reviews, fallbackLocale),
   };
 }
 

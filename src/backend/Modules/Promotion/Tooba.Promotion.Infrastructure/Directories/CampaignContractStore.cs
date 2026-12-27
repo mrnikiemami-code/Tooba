@@ -449,6 +449,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             List<CampaignGiftCommitmentShare>? giftCommitmentShares = null;
             if (nextStatus == CampaignContractLifecycles.Confirmed)
             {
+                if (document.Benefits is not { Count: > 0 } || document.Benefits.Any(b => b is null))
+                    throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
                 if (RequiresSellerParticipation(campaign)
                     && (revision.ParticipationDeadline is not { } deadline
                         || deadline <= now || deadline >= revision.EffectiveFrom))

@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import { CheckCircle, MessageCircle, Send, User } from "lucide-react";
 import { loadStorefrontQuestions, submitStorefrontQuestion, type StorefrontQaItem } from "./storefront-api.ts";
 import type { StorefrontProductDetailPage } from "./storefront-model.ts";
+import { useRegistryLocale } from "../../lib/i18n/locale-context.tsx";
 
 /**
  * تب پرسش‌وپاسخ Shopeiva با دادهٔ Published زنده؛ بدون sampleQA و بدون like جعلی.
  */
 export function StorefrontPdpQa({ detail }: { detail: StorefrontProductDetailPage }) {
+  const culture = useRegistryLocale().locale.culture;
   const [items, setItems] = useState<StorefrontQaItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -20,7 +22,7 @@ export function StorefrontPdpQa({ detail }: { detail: StorefrontProductDetailPag
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    void loadStorefrontQuestions(detail.slug)
+    void loadStorefrontQuestions(detail.slug, 1, 20, culture)
       .then((page) => {
         if (cancelled) return;
         setItems(page?.items ?? []);
@@ -32,7 +34,7 @@ export function StorefrontPdpQa({ detail }: { detail: StorefrontProductDetailPag
     return () => {
       cancelled = true;
     };
-  }, [detail.slug]);
+  }, [detail.slug, culture]);
 
   return (
     <div className="space-y-6" data-testid="pdp-qa">

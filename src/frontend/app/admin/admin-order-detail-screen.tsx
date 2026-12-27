@@ -40,6 +40,8 @@ import {
 import { AdminOrderItemsShippingPanel } from "./admin-order-items-shipping-panel";
 import { AdminOrderOperationsMenu } from "./admin-order-operations-menu";
 import { loadAdminOrderOperations } from "./admin-order-operations";
+import { useRegistryLocale } from "../../lib/i18n/locale-context.tsx";
+import { customerDisplayName } from "../../lib/i18n/messages.ts";
 import { paymentStatusBadge, resolveOrderStatusCard, resolvePaymentStatusCard } from "./admin-order-status-cards";
 import {
   addAdminOrderNote,
@@ -443,6 +445,7 @@ function historyFilterBucket(kind: string): "order" | "shipment" | "return" | "p
 
 /** جزئیات سفارش Admin با UX مالی بازارگاه مطابق مرجع T042. */
 export function AdminOrderDetailScreen({ checkoutId }: { checkoutId: string }) {
+  const culture = useRegistryLocale().locale.culture;
   const [result, setResult] = useState<AdminResult<AdminOrderDetail>>({ state: "ok", data: null, status: 0 });
   const [tab, setTab] = useState<"summary" | "sellers" | "payments">("summary");
   const [notes, setNotes] = useState<AdminOrderNote[]>([]);
@@ -479,13 +482,13 @@ export function AdminOrderDetailScreen({ checkoutId }: { checkoutId: string }) {
   );
 
   const refresh = useCallback(() => {
-    void loadAdminOrderDetail(checkoutId).then(setResult);
+    void loadAdminOrderDetail(checkoutId, culture).then(setResult);
     void loadAdminOrderSupply(checkoutId).then((res) => {
       setSupply(res.state === "ok" ? res.data : null);
     });
     refreshNotes();
     refreshHistory(1, false);
-  }, [checkoutId, refreshNotes, refreshHistory]);
+  }, [checkoutId, culture, refreshNotes, refreshHistory]);
   useEffect(refresh, [checkoutId, refreshNotes, refreshHistory, refresh]);
 
   const openInvoice = async () => {
@@ -597,7 +600,7 @@ export function AdminOrderDetailScreen({ checkoutId }: { checkoutId: string }) {
             <section className="flex min-h-[220px] flex-col rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
               <h2 className="text-sm font-black text-gray-900">اطلاعات مشتری و ارسال</h2>
               <div className="mt-2 border-t border-gray-100 pt-2">
-                <p className="text-sm font-bold text-gray-900">{detail.recipientName || "مشتری توبا"}</p>
+                <p className="text-sm font-bold text-gray-900">{customerDisplayName(detail.recipientName, culture)}</p>
                 <p className="mt-0.5 text-xs text-gray-500" dir="ltr">{detail.contactMobile || "—"}</p>
                 <p className="mt-2 text-sm leading-6 text-gray-700">
                   {detail.provinceName}، {detail.cityName}

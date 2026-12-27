@@ -89,7 +89,7 @@ export type PromotionEconomicMessages = { [K in keyof typeof fa]: string };
 const en: PromotionEconomicMessages = {
   benefitsTitle: "Benefits and economic bundle",
   benefitsSubtitle: "Design preview only; no production calculation, persistence, or economic activation.",
-  fixtureBadge: "Preview fixture data",
+  fixtureBadge: "Preview sample data",
   validationTitle: "Benefit completeness",
   validationComplete: "Every benefit in this rule is complete.",
   validationIssues: "{count} incomplete or undecided item(s)",

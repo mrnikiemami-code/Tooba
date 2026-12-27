@@ -8,6 +8,7 @@ import {
   type StorefrontReviewApiError,
 } from "./storefront-api.ts";
 import type { StorefrontProductDetailPage, StorefrontReviewsPage } from "./storefront-model.ts";
+import { useRegistryLocale } from "../../lib/i18n/locale-context.tsx";
 
 function Stars({ rating, size = "size-4" }: { rating: number; size?: string }) {
   return <span className="inline-flex gap-0.5" aria-label={`${rating} از ۵`}>
@@ -17,6 +18,7 @@ function Stars({ rating, size = "size-4" }: { rating: number; size?: string }) {
 
 /** بخش Shopeiva نظرهای PDP را به دادهٔ عمومی Host و فرمان احراز‌شدهٔ مشتری متصل می‌کند. */
 export function StorefrontPdpReviews({ detail }: { detail: StorefrontProductDetailPage }) {
+  const culture = useRegistryLocale().locale.culture;
   const [page, setPage] = useState<StorefrontReviewsPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -28,8 +30,8 @@ export function StorefrontPdpReviews({ detail }: { detail: StorefrontProductDeta
 
   useEffect(() => {
     setLoading(true);
-    void loadStorefrontReviews(detail.slug).then(setPage).finally(() => setLoading(false));
-  }, [detail.slug]);
+    void loadStorefrontReviews(detail.slug, 1, 10, culture).then(setPage).finally(() => setLoading(false));
+  }, [detail.slug, culture]);
 
   const count = page?.reviewCount ?? detail.reviewCount;
   const average = page?.averageRating ?? detail.averageRating;

@@ -58,7 +58,7 @@ export function ServerAllMatchingPanels({
       ) : null}
 
       {preview ? (
-        <MessageBox open={confirmationOpen} title={labels.confirmationTitle}
+        <MessageBox tone="warning" open={confirmationOpen} title={labels.confirmationTitle}
           text={labels.confirmationDescription(preview.count, hasAppGridSelectionFilters(preview.filter))}
           testId={`${testId}-server-all-matching-confirmation`}
           onClose={() => { if (!busy) onCancelPreview(); }}

@@ -128,6 +128,7 @@ function PreviewSimParticipationCard({ campaign, edition, participation, materia
           </div>
         ) : null}
         <MessageBox
+          tone="info"
           open={simulateCandidate !== null}
           title={s.simResponseTitle}
           text={s.simResponseNote}
