@@ -38,7 +38,7 @@ internal sealed class CampaignHistoryFactSource(ICurrentCommerceContext commerce
     {
         token.ThrowIfCancellationRequested();
         var current = EligibilityCommerceScope.Require(commerce);
-        var store = storeCommerce.Current ?? throw new InvalidOperationException("Store commerce is unresolved.");
+        var store = storeCommerce.Current ?? throw new InvalidOperationException("promotion.history.commerce_unresolved");
         var zone = ResolveZone(store.TimeZoneId);
         var filtered = new List<(EligibilityFactRequest Request, Scope Scope, Measure Measure)>();
         foreach (var request in requests)

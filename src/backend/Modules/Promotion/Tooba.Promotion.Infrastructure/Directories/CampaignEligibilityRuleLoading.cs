@@ -184,8 +184,8 @@ internal sealed partial class CampaignEligibilitySnapshotReader
                     payload = new(PayloadFormat, EvaluatorVersion, key.Value, request.CampaignId, row.RevisionId, row.PromotionId,
                         row.PromotionVersionId, row.VersionNumber, request.Fingerprint, Checksum(doc), doc);
                 }
-                catch (JsonException) { }
-                catch (NotSupportedException) { }
+                catch (JsonException) { payload = null; }
+                catch (NotSupportedException) { payload = null; }
             }
             result.Add(Identity(request), new(decoded, payload));
         }

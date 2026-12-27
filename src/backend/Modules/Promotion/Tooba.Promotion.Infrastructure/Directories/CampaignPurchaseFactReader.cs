@@ -34,13 +34,13 @@ internal sealed class CampaignPurchaseFactReader(
         CancellationToken token, DateTimeOffset evaluatedAt)
     {
         var context = EligibilityCommerceScope.Require(commerce);
-        var store = storeCommerce.Current ?? throw new InvalidOperationException("Store commerce is unresolved.");
+        var store = storeCommerce.Current ?? throw new InvalidOperationException("promotion.purchase.commerce_unresolved");
         if (offerIds.Count is < 1 or > 40 || offerIds.Contains(Guid.Empty)
             || offerIds.Distinct().Count() != offerIds.Count)
             throw new ArgumentException("Invalid card batch.", nameof(offerIds));
         // This is the display currency of a storefront context, never a cart-line currency.
-        var market = store.Market ?? throw new InvalidOperationException("Store market is unresolved.");
-        var currency = store.DefaultCurrency ?? throw new InvalidOperationException("Display currency is unresolved.");
+        var market = store.Market ?? throw new InvalidOperationException("promotion.purchase.market_unresolved");
+        var currency = store.DefaultCurrency ?? throw new InvalidOperationException("promotion.purchase.currency_unresolved");
         var identities = await offers.FindOffersBatchAsync(offerIds, token);
         var candidates = offerIds.Where(id => identities.TryGetValue(id, out var identity)
                 && identity.OfferId == id && identity.SellerPartyId != Guid.Empty && identity.CatalogVariantId != Guid.Empty)
@@ -48,7 +48,7 @@ internal sealed class CampaignPurchaseFactReader(
                 identities[id].CatalogVariantId, 0, currency)).ToArray();
         var resolved = await ReadCoreAsync(candidates, market, currency, token, evaluatedAt, identities);
         if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
-            throw new InvalidOperationException("Commerce context changed during card reads.");
+            throw new InvalidOperationException("promotion.purchase.commerce_changed_card_reads");
         return resolved;
     }
 
@@ -58,14 +58,14 @@ internal sealed class CampaignPurchaseFactReader(
     {
         token.ThrowIfCancellationRequested();
         var context = EligibilityCommerceScope.Require(commerce);
-        var store = storeCommerce.Current ?? throw new InvalidOperationException("Store commerce is unresolved.");
+        var store = storeCommerce.Current ?? throw new InvalidOperationException("promotion.purchase.commerce_unresolved");
         if (string.IsNullOrWhiteSpace(market)
             || !(store.AllowedMarkets is { } allowed ? allowed.Contains(market) : store.Market == market)
             || currency is not { Length: 3 } || currency.Any(c => c is < 'A' or > 'Z')
             || !Enum.TryParse<SalesChannel>(store.SalesChannel, true, out var channel)
             || !Enum.IsDefined(channel)
             || !string.Equals(channel.ToString(), store.SalesChannel?.Trim(), StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Invalid purchase commerce scope.");
+            throw new InvalidOperationException("promotion.purchase.commerce_scope_invalid");
         lines = lines.ToArray();
         if (lines.Any(x => x.LineId == Guid.Empty || x.OfferId == Guid.Empty || x.SellerId == Guid.Empty
                 || x.VariantId == Guid.Empty || (cardIdentities is null ? x.Quantity <= 0 : x.Quantity != 0) || x.Currency != currency
@@ -86,7 +86,7 @@ internal sealed class CampaignPurchaseFactReader(
                 && sale.TryGetValue(line.OfferId, out var capability)
                 && HasSaleIdentity(line, identity, capability, channel, cardIdentities is not null)).ToArray();
             if (cardIdentities is null && valid.Length != chunk.Length)
-                throw new InvalidOperationException("Purchase offer identity or sale capability is invalid.");
+                throw new InvalidOperationException("promotion.purchase.offer_identity_invalid");
             if (valid.Length == 0) continue;
 
             var variants = valid.Select(x => identities[x.OfferId].CatalogVariantId).Distinct().ToArray();
@@ -109,12 +109,12 @@ internal sealed class CampaignPurchaseFactReader(
                     || product.VariantId != identity.CatalogVariantId || product.ProductId == Guid.Empty)
                 {
                     if (cardIdentities is not null) continue;
-                    throw new InvalidOperationException("Purchase catalog identity is invalid.");
+                    throw new InvalidOperationException("promotion.purchase.catalog_identity_invalid");
                 }
                 if (cardIdentities is null && (!policies!.TryGetValue(identity.CatalogVariantId, out var policy)
                     || policy.ProductId != product.ProductId || policy.UnitOfMeasureId == Guid.Empty
                     || normalizer.Normalize(line.Quantity, policy) != line.Quantity))
-                    throw new InvalidOperationException("Purchase effective quantity is invalid.");
+                    throw new InvalidOperationException("promotion.purchase.effective_quantity_invalid");
                 var quote = line.MerchandisingCampaignId is Guid campaignId
                     ? campaignPrices.GetValueOrDefault(new MerchandisingPriceKey(campaignId, line.OfferId))
                     : prices.GetValueOrDefault(line.OfferId);
@@ -124,7 +124,7 @@ internal sealed class CampaignPurchaseFactReader(
             }
         }
         if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
-            throw new InvalidOperationException("Commerce context changed while reading purchase facts.");
+            throw new InvalidOperationException("promotion.purchase.commerce_changed_purchase_facts");
         return new(market, currency, channel, now, result.ToArray());
     }
 

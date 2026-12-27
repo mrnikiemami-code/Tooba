@@ -95,7 +95,7 @@ public sealed class CampaignCartPriceAuthority : ICampaignCartPriceAuthority
             offerFacts.TryGetValue(key.OfferId, out var offer) && offer.OfferId == key.OfferId
             && offer.Status == OfferStatus.Active && offer.Channel == channel).ToArray(), at, token);
         if (eligible.Count == 0) return result;
-        var batchPrices = _batchPrices ?? throw new InvalidOperationException("Merchandising price batch authority is missing.");
+        var batchPrices = _batchPrices ?? throw new InvalidOperationException("merchandising.price_batch.authority_missing");
         var quotes = await batchPrices.ResolveMerchandisingPricesAsync(eligible, market, channel, currency, at, token);
         foreach (var pair in eligible)
             if (quotes.TryGetValue(pair, out var quote) && quote.OfferId == pair.OfferId)

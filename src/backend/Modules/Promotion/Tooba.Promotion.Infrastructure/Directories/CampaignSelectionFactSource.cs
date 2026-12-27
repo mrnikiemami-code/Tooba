@@ -19,7 +19,7 @@ internal sealed class CampaignSelectionFactSource(ICurrentCommerceContext commer
         IReadOnlyList<EligibilityFactRequest> requests, CancellationToken token)
     {
         var current = EligibilityCommerceScope.Require(commerce);
-        var store = storeCommerce.Current ?? throw new InvalidOperationException("Store commerce is unresolved.");
+        var store = storeCommerce.Current ?? throw new InvalidOperationException("promotion.selection.commerce_unresolved");
         var valid = requests.Where(r => CampaignTimeFactSource.MatchesScope(r, current, store)
             && r.HasCart && r.CartId is Guid id && id != Guid.Empty && r.CartVersion >= 0
             && r.CartSelection is not null && r.Purchases.Count > 0
@@ -75,7 +75,7 @@ internal sealed class CampaignSelectionFactSource(ICurrentCommerceContext commer
             }
         }
         if (!ReferenceEquals(current, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
-            throw new InvalidOperationException("Commerce context changed during selection evaluation.");
+            throw new InvalidOperationException("promotion.selection.commerce_changed");
         return result;
     }
 
