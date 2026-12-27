@@ -1,4 +1,6 @@
 using Tooba.BuildingBlocks;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Xunit;
@@ -223,5 +225,48 @@ public sealed class CampaignRewardShippingCreditPolicyTests
             Cashback(Credit() with { CreditExpiryDays = 0 }, Selected()).Status);
         Assert.Equal(CampaignRewardDeferredStatus.Invalid,
             Cashback(Credit() with { CreditVersion = 1 }, Selected()).Status);
+    }
+
+    [Fact]
+    public void Preview_fence_accepts_only_exact_pending_or_blocked_diagnostics_without_money()
+    {
+        var shipping = Shipping("free");
+        var credit = Credit() with { BenefitId = Id(801) };
+        var terms = Terms(shipping);
+        terms = terms with { Document = terms.Document with { Benefits = [shipping, credit] } };
+        var stamp = Stamp(1);
+        var ships = CampaignRewardShippingPolicy.CalculateIndependent(terms, stamp, 0, At, null, null);
+        var credits = CampaignRewardCreditPolicy.PrepareIndependent(terms, stamp, 0, PaidBasis());
+        var s = Assert.Single(ships);
+        var c = Assert.Single(credits);
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked, s.Status);
+        Assert.Equal(CampaignRewardDeferredStatus.PendingNetBasis, c.Status);
+        Assert.Null(s.Calculation);
+        Assert.Null(c.Calculation);
+        var decision = new CampaignCartEligibilityDecision("IRR", terms.CampaignId, terms.RevisionId, 1,
+            terms.PromotionId, terms.PromotionVersionId, 1, terms.TermsFingerprint, true, "ELIGIBLE",
+            [Id(1)], [], [], []);
+        bool Match(CampaignCartEligibilityDecision final, IReadOnlyList<CampaignRewardShippingProposal> sp,
+            IReadOnlyList<CampaignRewardCreditProposal> cp, int version = 2) =>
+            CampaignRewardDeferredPreviewFence.Matches(Id(999), version, final, terms, sp, cp);
+
+        Assert.True(Match(decision, ships, credits));
+        Assert.False(Match(decision, ships, credits, 3));
+        Assert.False(Match(decision with { Eligible = false }, ships, credits));
+        Assert.False(Match(decision with { LineIds = [Id(2)] }, ships, credits));
+        Assert.False(Match(decision with { RevisionId = Id(999) }, ships, credits));
+        Assert.False(Match(decision with { TermsFingerprint = PlanFingerprint }, ships, credits));
+        Assert.False(Match(decision with { Currency = "USD" }, ships, credits));
+        Assert.False(Match(decision, [], credits));
+        Assert.False(Match(decision, [s, s], credits));
+        Assert.False(Match(decision, ships, [c with { Scope = stamp with { CurrencyScale = 2 } }]));
+        Assert.False(Match(decision, ships, [c with { BenefitId = Id(999) }]));
+        Assert.False(Match(decision, [s with { Calculation = new(100, 100, null, null, []) }], credits));
+        Assert.False(Match(decision, ships, [c with { Status = CampaignRewardDeferredStatus.Calculated }]));
+        Assert.False(Match(decision, ships, [c with { ExecutionGates = [] }]));
+        var calculated = CampaignRewardCreditPolicy.Calculate(terms, credit, stamp, 0, PaidBasis(),
+            Selected() with { BenefitId = credit.BenefitId });
+        Assert.Equal(CampaignRewardDeferredStatus.Calculated, calculated.Status);
+        Assert.False(Match(decision, ships, [calculated]));
     }
 }

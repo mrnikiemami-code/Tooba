@@ -46,6 +46,8 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         var economicBundles = new Dictionary<Guid, IReadOnlyList<CampaignRewardEconomicBundleProposal>>();
         var gifts = new Dictionary<Guid, IReadOnlyList<CampaignRewardGiftProposal>>();
         var choices = new Dictionary<Guid, IReadOnlyList<CampaignRewardGiftChoiceProposal>>();
+        var shipping = new Dictionary<Guid, IReadOnlyList<CampaignRewardShippingProposal>>();
+        var credits = new Dictionary<Guid, IReadOnlyList<CampaignRewardCreditProposal>>();
         bool choiceTargetSeen = false;
         var limited = false;
         try
@@ -102,6 +104,17 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                         : [];
                     choices.Add(decision.RevisionId, request is null ? choice
                         : Array.AsReadOnly(choice.Where(p => p.BenefitId == request.BenefitId).ToArray()));
+                    var stamp = new CampaignRewardScopeStamp(prepared.Cart.CartId, prepared.Cart.Version,
+                        terms.CampaignId, terms.RevisionId, terms.TermsFingerprint, batch.Currency, terms.CurrencyScale,
+                        Array.AsReadOnly(decision.Lines.Order().ToArray()));
+                    // Order's existing selection reader has identities only, not a final
+                    // attributed group charge. Do not call a quote generator or invent a fee.
+                    shipping.Add(decision.RevisionId, CampaignRewardShippingPolicy.CalculateIndependent(
+                        terms, stamp, ownerFacts.CurrencyScale, prepared.At, null, null));
+                    // S13 preview has no accepted selected plan: no gross-basis/preview
+                    // credit calculation, even if direct goods proposals are present.
+                    credits.Add(decision.RevisionId, CampaignRewardCreditPolicy.PrepareIndependent(
+                        terms, stamp, ownerFacts.CurrencyScale, ownerFacts.PaidMoneyBasis));
                 }
             staleOwners = await factsReader.VerifyAsync(prepared, facts, token);
         }
@@ -116,6 +129,8 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             economicBundles.Clear();
             gifts.Clear();
             choices.Clear();
+            shipping.Clear();
+            credits.Clear();
         }
         var verified = await eligibility.FinalizeCartAsync(prepared, token,
             snapshots.ToDictionary(x => x.Key, x => x.Value.PayloadHash));
@@ -151,17 +166,25 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             if (!choices.TryGetValue(d.RevisionId, out var choiceProposals))
                 return new CampaignRewardCandidatePreparation(d, "GIFT_CHOICE_PROPOSALS_UNPROVED",
                     read.Terms, read.PayloadHash, ownerFacts);
+            if (!shipping.TryGetValue(d.RevisionId, out var shippingProposals)
+                || !credits.TryGetValue(d.RevisionId, out var creditProposals))
+                return new CampaignRewardCandidatePreparation(d, "DEFERRED_PROPOSALS_UNPROVED",
+                    read.Terms, read.PayloadHash, ownerFacts);
             // Bind every calculated proposal to the exact verified S12 paid IDs and currency/scale.
             if (!ProposalsMatch(d, read.Terms.CurrencyScale, proposals, tierProposals, setPriceProposals, bundleProposals, giftProposals, choiceProposals)
-                || !ChoiceSelectionMatchesRequest(choiceProposals, request))
+                || !ChoiceSelectionMatchesRequest(choiceProposals, request)
+                || !CampaignRewardDeferredPreviewFence.Matches(verified.CartId, verified.CartVersion, d,
+                    read.Terms, shippingProposals, creditProposals))
                 return new CampaignRewardCandidatePreparation(d, "STALE_REWARD_OWNER_FACTS", null, null);
 
             var status = ownerFacts.UnresolvedGates.Count > 0 ? "OWNER_FACTS_BLOCKED"
-                : ProposalStatus(proposals, tierProposals, setPriceProposals, bundleProposals, giftProposals, choiceProposals);
+                : ProposalStatus(proposals, tierProposals, setPriceProposals, bundleProposals, giftProposals,
+                    choiceProposals, shippingProposals, creditProposals);
             // Every family/owner gate remains visible. No calculation authorizes a whole
             // campaign; even Calculated is a diagnostic that requires S14 admission.
             return new CampaignRewardCandidatePreparation(d, status,
-                read.Terms, read.PayloadHash, ownerFacts, proposals, tierProposals, setPriceProposals, bundleProposals, giftProposals, choiceProposals);
+                read.Terms, read.PayloadHash, ownerFacts, proposals, tierProposals, setPriceProposals, bundleProposals,
+                giftProposals, choiceProposals, shippingProposals, creditProposals);
         }).ToArray();
         return new(verified, candidates, ResolveChoiceRequestStatus(request, candidates, limited, choiceTargetSeen));
     }
@@ -253,9 +276,11 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
     private static string ProposalStatus(IReadOnlyList<CampaignRewardGoodsProposal> goods,
         IReadOnlyList<CampaignRewardTierProposal> tiers, IReadOnlyList<CampaignRewardSetPriceProposal> setPrices,
         IReadOnlyList<CampaignRewardEconomicBundleProposal> bundles, IReadOnlyList<CampaignRewardGiftProposal> gifts,
-        IReadOnlyList<CampaignRewardGiftChoiceProposal> choices)
+        IReadOnlyList<CampaignRewardGiftChoiceProposal> choices,
+        IReadOnlyList<CampaignRewardShippingProposal> shipping, IReadOnlyList<CampaignRewardCreditProposal> credits)
     {
-        if (goods.Count == 0 && tiers.Count == 0 && setPrices.Count == 0 && bundles.Count == 0 && gifts.Count == 0 && choices.Count == 0) return "PREPARED_NOT_CALCULATED";
+        if (goods.Count == 0 && tiers.Count == 0 && setPrices.Count == 0 && bundles.Count == 0 && gifts.Count == 0 && choices.Count == 0
+            && shipping.Count == 0 && credits.Count == 0) return "PREPARED_NOT_CALCULATED";
         bool blocked = goods.Any(p => p.Status is CampaignRewardGoodsStatus.Blocked or CampaignRewardGoodsStatus.Invalid)
             || tiers.Any(p => p.Status is CampaignRewardGoodsStatus.Blocked or CampaignRewardGoodsStatus.Invalid)
             || setPrices.Any(p => p.Status is CampaignRewardGoodsStatus.Blocked or CampaignRewardGoodsStatus.Invalid)
@@ -263,6 +288,20 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             || gifts.Any(p => p.Status is CampaignRewardGoodsStatus.Blocked or CampaignRewardGoodsStatus.Invalid)
             || choices.Any(p => p.Status is CampaignRewardGiftChoiceStatus.InvalidChoice
                 or CampaignRewardGiftChoiceStatus.GiftUnavailable or CampaignRewardGiftChoiceStatus.Blocked);
+        if (shipping.Count > 0 || credits.Count > 0)
+        {
+            blocked |= shipping.Any(p => p.Status is CampaignRewardDeferredStatus.Blocked or CampaignRewardDeferredStatus.Invalid)
+                || credits.Any(p => p.Status is CampaignRewardDeferredStatus.Blocked or CampaignRewardDeferredStatus.Invalid);
+            bool deferredOnly = goods.Count == 0 && tiers.Count == 0 && setPrices.Count == 0
+                && bundles.Count == 0 && gifts.Count == 0 && choices.Count == 0;
+            if (blocked)
+                return deferredOnly && shipping.Count == 0 ? "CREDIT_PROPOSALS_BLOCKED"
+                    : deferredOnly && credits.Count == 0 ? "SHIPPING_PROPOSALS_BLOCKED" : "REWARD_PROPOSALS_BLOCKED";
+            if (choices.Any(p => p.Status == CampaignRewardGiftChoiceStatus.ChoiceRequired)) return "REWARD_CHOICE_REQUIRED";
+            if (credits.Any(p => p.Status == CampaignRewardDeferredStatus.PendingNetBasis))
+                return deferredOnly && shipping.Count == 0 ? "CREDIT_PENDING_NET_BASIS" : "REWARD_PENDING_NET_BASIS";
+            return "REWARD_PROPOSALS_NOT_ADMITTED";
+        }
         if (choices.Count > 0)
         {
             bool choiceOnly = goods.Count == 0 && tiers.Count == 0 && setPrices.Count == 0 && bundles.Count == 0 && gifts.Count == 0;
