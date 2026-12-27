@@ -6,6 +6,12 @@ S12 integration/delta audit: `3f1e077f4c390c862eefc28cdca4b8486346a81f` (35 inte
 Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدون فعال‌سازی اقتصادی؛ پذیرش runtime صادر نشده؛ این سند برای اجرای پس از اتمام و تحویل S12 است.**
 مجری: Claude. این فایل TASK و plan یکپارچه است؛ طرح موازی، گزارش میانی و Evidence جدید نساز. روی HEAD فعلی پس از دریافت تکمیل S12 کار کن. ابتدا اختلاف HEAD با baseline را در مسیرهای مشخص‌شده بررسی کن، کد جدید S12 و اصلاحات معمار را حفظ کن. اگر تغییر هم‌زمان وجود دارد، merge غیرمخرب؛ نه force push، reset یا branch جدید. هیچ دسترسی به لوکال مالک برای این ممیزی انجام نشده است.
 
+## نقطه بازیابی معمار — checkpoint AN (S13-14 / final coding-scope disposition)
+
+- والد `ff6b742a1bda427ad86cb43f0b3482c44810d589`؛ شاخه `architect/s11-f04-f09-parallel`. **S13-14 DONE_SOURCE; S13 coding scope 01..14 DONE_SOURCE with explicit BLOCKED_DEPENDENCY / GAP / SUPERSEDED / S12_ONLY dispositions.** Section 12.1 table covers all P01–P35 individually (35 unique rows, missing=0); 12.2 all 16 frozen S11 gates (16 unique rows, missing=0; unchanged contract, all blocked for execution); 12.3 each of 14 axes and T01–T09 (9 groups) mapped to existing focused test classes, dependencies and authorized validation instructions. Counts checked textually against canonical IDs and numbering on source, not test results. AM code/test fix surfaces canonical candidate execution gates and union of exact verified proposal gates; no runtime admission.
+- **STOP_FOR_ARCHITECT_S13_SOURCE_REVIEW** — not S13 accepted, not S14 authorization. S12 remains SOURCE_READY_FOR_TARGETED_VALIDATION / OPEN / NOT_RUN per its own plan; missing authorized execution evidence and actual owner config mean integrated acceptance BLOCKED_DEPENDENCY. Build, migrations, tests, architecture guards and Graphify NOT_RUN in remote-only architect work; no owner local/DEV, proof fabrication, main/implementation branch merge, S14 start or release. Review exact final remote SHA and only run authorized targeted acceptance in §12.3 and S12 plan. Preserve all canonical gates and legacy guards. No separate evidence/plan.
+- Recovery for next model: HEAD of architect branch is source of truth; start here, §12.1–12.3 and S12 validation handoff before any next-stage decision. Do not reimplement completed source or mark 35 patterns as production-ready.
+
 ## نقطه بازیابی معمار — checkpoint AM (S13-14 / candidate execution-gate projection)
 
 - والد `400f5bfa73f5030fa61030b836e52d7369d89dd8`؛ شاخه `architect/s11-f04-f09-parallel`. **S13-14 PARTIAL_SOURCE / validation NOT_RUN / runtime NOT_ADMITTED.** Audited the 16 owner gate IDs in the unchanged `s11-contract.json` against S11 activation policy and independent S13 family/cost/limit outputs. New request-local `CampaignRewardExecutionGatePolicy` makes mandatory composition, budget/funding/residual/refund, tax ordering and refund allocation boundaries visible at candidate level; Marketplace platform participation lifecycle is scoped, coupon flag keeps both canonical coupon gates without code, partner funder cap keeps registry/settlement gate, exact bundle targets and legacy marginal marker are explicit. Existing choice/quantity/repeat proof gates are supplemental S13 diagnostics, not new owner gates. Union of all verified family, limit and funder proposal gates occurs only after existing final fences. Owner-fact unknowns remain separate; numerical math/valid zero and legacy status semantics unchanged. No S11 publish/activation or owner gate baseline change; no selection, admission, claim, checkout or new I/O.
@@ -464,6 +470,112 @@ Do not change `s11-contract.json` or remove current gates or claim production re
 | GATE-PARTNER-MASTER-REGISTRY | real Party registry now exists and must be consumed; independent agreement and settlement authorization still gate, no publish. |
 
 P01/P02/P03/P04/P05/P06/P09/P10/P11/P12/P13/P14/P24/P25: implement supported typed math and proof of deterministic allocations with authentic inputs, respect all gates. P07 explicitly above. P08 automatic same-item superseded; explicit Offer gift only. P15 cheapest/nth-free and P16 second product are historical patterns not expressible by current frozen nine families without automatic targeting or new semantics; mark coverage gap, no new family/algorithm conditional on old labels. P17–P21, P26, P28–P31 S12 eligibility-only consumed, not reimplemented; payment method policy still blocked irrespective True fact. P22 provisional funding only; P23/S14 coupon, P27/S14 quota; P32/P33 deferred math pending owner; P34 referral not authorized/owner not established; P35 compatible outcome proposals now, composition S14. Keep P01–P35 numbering. This S13 closure is **coding scope**, not P-pattern production acceptance.
+
+### 12.1. ماتریس نهایی پوشش P01–P35 — ممیزی معمار روی سورس
+
+مبنای ممیزی: ff6b742a1bda427ad86cb43f0b3482c44810d589 (checkpoint AM)، شماره و نام تاریخی از docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md و دامنه مجاز از §12 همین سند. فایل‌های Policy در Tooba.Promotion.Domain/Policies، Reader/Fence در Tooba.Promotion.Infrastructure/Directories و Tests در Tooba.Promotion.Tests/Behavior هستند. همه نتیجه‌ها فقط source disposition هستند. DONE_SOURCE یعنی محاسبه محدود مصوب و اتصال تشخیصی کدنویسی شده؛ S12_ONLY یعنی مصرف eligibility، نه مزیت؛ BLOCKED_DEPENDENCY یعنی قرارداد/سیاست لازم موجود یا پذیرفته نشده؛ GAP یعنی الگوریتم تاریخی مصوب/قابل بیان نیست؛ SUPERSEDED یعنی تصمیم متأخر مالک حالت سابق را حذف کرده. هیچ ردیفی PASS اجرایی نیست.
+
+| ID / الگوی تاریخی | وضعیت سورس و مسیر مشخص | مرز واقعی / آزمون هدفمند |
+|---|---|---|
+| P01 درصدی | DONE_SOURCE — CampaignRewardGoodsPolicy، paid basis دقیق | یک نرخ روی دامنه معتبر، نه تکرار درصد؛ T02/T03 |
+| P02 مبلغ ثابت | DONE_SOURCE — GoodsPolicy: once/per_unit/repeating_combination | سقف، واحد معتبر، تقسیم قطعی؛ T03 |
+| P03 قیمت ویژه | DONE_SOURCE — CampaignRewardSetPriceScopedPolicy، SetPriceProofReader، exact frozen matrix | GATE-SETPRICE-UNCONVENTIONAL-THRESHOLD؛ native quantity/Bundle proof؛ T05 |
+| P04 حجمی | DONE_SOURCE برای predicate مقدار S12 + مزیت مصوب P01/P02، scope یکسان | نه خانواده حجمی مستقل، نه استنتاج مقدار از تعداد ردیف؛ COND-13/19 و T03 |
+| P05 پلکانی تعدادی | DONE_SOURCE — CampaignRewardTierPolicy/TierScopedPolicy، final/cumulative مصوب | quantum/UOM/step و نحوه allocation ناهمگن مشروط؛ T04؛ P07 مجزا |
+| P06 پلکانی مبلغی | DONE_SOURCE — همان TierPolicy با spend و exact minor | مرز شامل، سقف component/tier/benefit؛ T04 |
+| P07 پلکانی تجمعی تاریخی (general marginal) | GAP — final/cumulative مصوب P05/P06 به‌معنی historical marginal نیست | GATE-MARGINAL-TIER؛ تصمیم مالک و تخصیص ناهمگن؛ تست رد legacy؛ T04 |
+| P08 هدیه مشابه خودکار | SUPERSEDED — طبق اصلاح مالک فقط Offer صریح تحت P09 | هیچ استنتاج همان کالای خرید/تبدیل legacy؛ T06 |
+| P09 هدیه متفاوت | DONE_SOURCE — CampaignRewardGiftPolicy، GiftTermsReader، SupplyReader | commitment فریز، role/supplier، overlay مصوب؛ fulfillment/stock gated؛ T06 |
+| P10 پک هدیه | DONE_SOURCE — gift bundle row و component supply proof، نه paid parent | GATE-BUNDLE-CATALOG-CONTRACT + GIFT-SUPPLY؛ S15/S16 snapshot و atomic reserve؛ T06 |
+| P11 انتخاب هدیه | DONE_SOURCE — CampaignRewardGiftChoicePolicy، fresh targeted ReadWithGiftChoiceAsync | یک گزینه معتبر، بدون substitution/انتخاب خودکار؛ S15 transport و S16 reserve؛ T06 |
+| P12 تکرارشونده | DONE_SOURCE — fixed repeating combination و GiftPolicy receipt repeat/step/cap | صرفاً consumed quantity و cap، نه درصد مضاعف یا gift recursion؛ T03/T06 |
+| P13 خرید ترکیبی | DONE_SOURCE برای ترکیب صریح ProductId و مقدار مستقل — GoodsCombination + S12 product requirements | نه generic conflict/choice-N/عیار خودکار؛ P35/S14؛ T03/T05 |
+| P14 قیمت ویژه بسته | DONE_SOURCE — CampaignRewardEconomicBundlePolicy/ProofReader: exact fixed_all_of | شرط component کامل، بدون شمارش paid bundle parent؛ choose-N جدا؛ S15/S16؛ T05 |
+| P15 ارزان‌ترین/Nth رایگان | GAP — خانواده صریح فریز شده چنین انتخاب خودکار ندارد | سیاست هدف/ترتیب و tie-break مالک؛ بدون family یا heuristic جدید |
+| P16 محصول دوم | GAP — ordinal reward unit معتبر در قرارداد فریز نشده | explicit Offer یا combination جایگزین خودکار نیست؛ تصمیم مالک |
+| P17 خرید اول | S12_ONLY — CampaignHistoryFactSource + evaluator first_purchase/COND-08 | empty verified history ≠ absent/Unknown؛ T01/T09 |
+| P18 خرید چندم | S12_ONLY — history_order_count/COND-09، owner Payment/Order proof | window و scope واقعی، نه grant count؛ S12 validation |
+| P19 وفاداری (tier/segment eligibility) | S12_ONLY محدود به frozen audience/customer/group membership موجود | segment مجاز S12، Loyalty-tier owner/fact مستقل اثبات نشده؛ P33 جدا |
+| P20 مشتری غیرفعال | S12_ONLY محدود به count در window معتبر (COND-09) | inactive/last eligible purchase اختصاصی و تفکیک never-purchased با حدس ایجاد نشود؛ پوشش کامل تاریخی اثبات نشده |
+| P21 سابقه خرید | S12_ONLY — history_purchase_amount/COND-10؛ Payment allocations/Returns/FX owner | نرخ تاریخ معتبر و scope، نبود داده Unknown؛ T09 |
+| P22 مشارکتی | DONE_SOURCE محدود به CampaignRewardFundingPolicy/CostPolicy، exact shares و cap metadata | BLOCKED_DEPENDENCY real partner agreement/admission/residual/settlement/budget S14/S16؛ T08 |
+| P23 کد تخفیف | BLOCKED_DEPENDENCY — flag presence فقط، هر دو canonical coupon gate در ExecutionGates | S14 policy رمز/ordering/exclusivity/quota؛ هیچ validate/apply coupon یا متن secret |
+| P24 ارسال رایگان | DONE_SOURCE محاسبه pure CampaignRewardShippingPolicy روی charge/group proof | BLOCKED_DEPENDENCY batch هیچ authoritative final charge ندارد، preview null/blocked؛ S15 order quote/S16 return؛ T07 |
+| P25 تخفیف ارسال | DONE_SOURCE pure rate/fixed در scope مجاز، همان policy | BLOCKED_DEPENDENCY mixed-seller/fixed multi-group/final charge؛ بدون مبلغ حدسی؛ T07 |
+| P26 زمانی | S12_ONLY — ActiveScope window + weekday/clock_range (COND-17/18) | timezone واقعی همان tenant/market، نه machine clock؛ S12 validation |
+| P27 فروش لحظه‌ای | BLOCKED_DEPENDENCY — window S12 + authored order/customer/budget metadata S13 | quota reservation/atomic exhaustion/release S14/S16؛ هیچ counter |
+| P28 جغرافیایی | S12_ONLY محدود به verified Market context/COND-06 | destination/region/address مستقل از market در S13 اثبات نشده؛ S15 owner scope، بدون IP/locale فرضی |
+| P29 کانال فروش | S12_ONLY — Cart channel + StoreCommerce + frozen rule channel | channel واقعی همان request و price owner؛ S12 validation |
+| P30 روش پرداخت | S12_ONLY — verified method ID/selection stamp (COND-16) | BLOCKED_DEPENDENCY stable pre-checkout selection/Payment requote و اقتصادی S15؛ True مجوز نیست |
+| P31 اختصاصی | S12_ONLY — frozen audience + authoritative customer/group membership | buyer/tenant/consent exact؛ S12 validation؛ T01/T09 |
+| P32 cashback | DONE_SOURCE pure CampaignRewardCreditPolicy روی selected net، batch pending/null | BLOCKED_DEPENDENCY S14 selected plan + Wallet/Returns/Settlement release/redemption/reversal؛ T07 |
+| P33 امتیاز وفاداری | DONE_SOURCE pure CampaignRewardLoyaltyPolicy (integer fixed/increment, separate cap) | BLOCKED_DEPENDENCY net plan + real Loyalty owner/valuation; points unvalued، نه money/zero؛ T07 |
+| P34 معرفی مشتری | GAP/BLOCKED_DEPENDENCY — referral attribution owner/policy ناموجود، هیچ family جدید | نیاز تصمیم مالک و قرارداد واقعی، نه جعل eligibility |
+| P35 ترکیبی | DONE_SOURCE فقط independent family proposals + cost vectors/caps + gate projection | BLOCKED_DEPENDENCY S14 winner/conflict/order cap recalculation/coupon/usage/funding admission؛ هیچ sum-all/selection؛ T08 |
+
+P19/P20/P28 به‌خصوص «مصرف بخش موجود S12» هستند، نه تأیید تمام semantics تاریخی. جمع‌بندی پوشش در S17 با داده واقعی و تصمیم مالک به تفکیک تک‌تک ۳۵ شناسه انجام شود؛ شمارش مکانیکی source-ready به‌جای release acceptance ممنوع.
+
+### 12.2. Crosswalk دقیق 16 گیت ثابت S11 به S13
+
+مقایسه متنی شناسه‌های ownerGates در TOOBA-PROMOTION-S11-OPERATIONAL-CLOSURE/s11-contract.json (16 ID) با CampaignContractRules.ActivationBlockers/PublishBlockers و CampaignRewardExecutionGatePolicy.FromTerms: **16/16 شناسه موجود، missing=0**. این کنترل source-only است، نه تست runtime. FromTerms برای تمام candidateهای قابل خواندن و WithVerifiedProposals فقط پس از فنس نهایی، union قطعی مرتب بدون تکرار را در Facts.ExecutionGates می‌گذارند. UnresolvedGates برای عدم اثبات facts است؛ هیچ گیتی با موفقیت یک محاسبه حذف/باز نمی‌شود. Gateهای محلی موجود GATE-GIFT-CHOICE-SCOPE، GATE-GIFT-REPEAT-SCOPE-PROOF، GATE-SETPRICE-QUANTITY-SCOPE-PROOF و GATE-TIER-QUANTITY-SCOPE-PROOF فقط diagnostic proof هستند، نه ردیف جدید S11.
+
+| شناسه canonical (با پیشوند GATE-) | نمایش/پوشش سورس | مانع باقی‌مانده (همه BLOCKED_EXECUTION) |
+|---|---|---|
+| CHOOSE-N | ActivationBlockers؛ EconomicBundlePolicy فقط fixed_all_of | semantics/distinct choices/order مالک |
+| MARGINAL-TIER | legacy marker در gate projection؛ TierScopedPolicy اگر RequiresQuantityAllocationPolicy | P07 gap / heterogeneous allocation؛ final/cumulative مصوب به‌خودی‌خود معادل P07 نیست |
+| COUPON-CODE-POLICY | HasCoupon بدون متن + Source ActivationBlockers | S14 code/security/claim policy |
+| COUPON-ORDERING-EXCLUSIVITY | HasCoupon و canonical code gate | S14 ordering/exclusive winner؛ هیچ coupon eval |
+| COMPOSITION-CONFLICT | همه candidateهای خوانده‌شده و family/limit proposals | S14 selected plan/priority/overlap/tie؛ هیچ best-deal حدسی |
+| SETPRICE-UNCONVENTIONAL-THRESHOLD | ActivationBlockers + SetPrice/EconomicBundlePolicy | آستانه و approval مالک |
+| GIFT-SUPPLY-VALUATION-CONTRACT | immutable commitment + activation + gift/choice policy | fulfillment/reserve/return/finance S15/S16 |
+| CREDIT-REDEMPTION-RELEASE | activation + CreditPolicy pending-net | selected plan و Wallet/Returns/Settlement |
+| LOYALTY-PROGRAM-FUNDING | activation + LoyaltyPolicy pending-net/unvalued | واقعی Loyalty program/valuation/lifecycle |
+| SHIPPING-QUOTE-SCOPE | activation + shipping policy/owner facts | final attributed fee and fixed multi-group policy |
+| BUNDLE-CATALOG-CONTRACT | activation + bundle/explicit unit bundle target+gift bundle | واقعی Catalog/Pricing/Inventory read موجود؛ Cart/Order snapshot/reserve/consume/release S15/S16 باز |
+| BUDGET-FUNDING-RESIDUAL-REFUND | همه candidateها، Limit/OrderCap/FundingPolicy | no usage/balance/residual/refund/settlement admission |
+| TAX-ORDERING | همه candidateها، tax-exclusive paid basis فقط | Tax/checkout ordering and gifts/shipping treatment |
+| REFUND-ALLOCATION | همه candidateها، exact immutable provenance فقط | per-unit accepted allocation/Returns and reversal S16 |
+| PARTICIPATION-LIFECYCLE-EDGES | Marketplace platform scope; S12/S13 exact timely selling role/revision + gift overlay fence | scope expansion/late/revocation/post-activation policy؛ no broadened grant |
+| PARTNER-MASTER-REGISTRY | partner allocations یا funder caps؛ PartnerReader واقعی و final registry recheck | registry existence/eligibility ≠ independent agreement or partner settlement |
+
+s11-contract.json، publication/activation logic S11، guards و baselines تغییر نکردند؛ گزارش canonical gates به‌معنی عبور از هیچ‌کدام نیست.
+
+### 12.3. وضعیت تمام محورهای S13 و تحویل آزمون به اجراکننده
+
+| محور | disposition / پیاده‌سازی | مانع اجرا یا بررسی بعدی |
+|---|---|---|
+| 01 | DONE_SOURCE — frozen typed SnapshotTerms/Codec/Mapping، CampaignContractStore.Reward.cs و migration 20261227110000_CampaignRewardSnapshots | T01، S12 acceptance NOT_RUN؛ legacy zero/multiple rules نیاز successor/reconfirm |
+| 02 | DONE_SOURCE — RewardSnapshot/Facts/Supply/GiftTerms/Partner readers، batch and DI، owner proof & budget | T01/T06/T09، missing owner facts/config Unknown؛ no public port |
+| 03 | DONE_SOURCE — RewardMath/Allocator/PaidBasisCompiler و rounding setting مصوب مالک | T02 exact money/physical units؛ build/tests NOT_RUN |
+| 04 | DONE_SOURCE — GoodsPolicy/GoodsCombination، three modes/caps | T03؛ selected composition S14 |
+| 05 | DONE_SOURCE — TierPolicy/TierScopedPolicy/provenance | T04؛ P07 general marginal و heterogeneous unit gate |
+| 06 | DONE_SOURCE — SetPriceUnitMath/ScopedPolicy/ProofReader | T05؛ threshold/owner scope gate |
+| 07 | DONE_SOURCE — EconomicBundlePolicy/ProofReader fixed_all_of | T05؛ choose-N گیت، Cart/Order/atomic execution S15/S16 |
+| 08 | DONE_SOURCE — GiftPolicy/GiftTermsReader/SupplyReader، frozen/replacement proof | T06؛ fulfillment/stock/return gate |
+| 09 | DONE_SOURCE — GiftChoicePolicy/targeted batch read | T06؛ choice transport و inventory admission S15/S16 |
+| 10 | DONE_SOURCE pure + typed pending — ShippingPolicy/CreditPolicy | BLOCKED_DEPENDENCY final attributed shipping & selected net, Wallet lifecycle؛ T07 |
+| 11 | DONE_SOURCE pure + typed pending — LoyaltyPolicy | BLOCKED_DEPENDENCY selected net + Loyalty program/funding؛ T07 |
+| 12 | DONE_SOURCE — Limit/OrderCap/Funding/CostPolicy، CostPreviewFence | BLOCKED_DEPENDENCY final selected priority/usage/funder admission/refund/settlement؛ T08 |
+| 13 | DONE_SOURCE — scoped auth/paid proof/consent/fence/cache/codec hardening | T01/T09؛ حقیقی A/B DB/redis/cancellation/concurrency NOT_RUN |
+| 14 | DONE_SOURCE — execution gate projection + full pattern/gate disposition | T08/T09، user/architect acceptance NOT_RUN؛ STOP_FOR_ARCHITECT_S13_SOURCE_REVIEW |
+
+**T01–T09: existing/extended source fixtures, execution NOT_RUN across all rows.** Names below are exact source fixture classes; run only focused affected tests with authorized runner, do not fabricate results.
+
+| Test | مسیر fixture / موارد اثبات |
+|---|---|
+| T01 | CampaignContractStoreTests (CampaignContractStoreEligibilityRecoveryTests.cs partial), CampaignCartEligibilityReaderTests, CampaignParticipationStoreTests؛ frozen revision/hash/rollback/recovery, false/unknown/stale, malformed JSON, exact cart/key isolation. PostgreSQL fresh scope/rollback & real A/B DB still required. |
+| T02 | CampaignRewardMathTests؛ exact currency scale/rational/capped allocation/paid grouping/store rounding. |
+| T03 | CampaignRewardGoodsPolicyTests؛ once/per unit/repeating combination, consumed base/caps/mixed scope. |
+| T04 | CampaignRewardTierPolicyTests؛ 800k/850k, inclusive quantities/spend/caps/legacy/fence؛ no general marginal claim. |
+| T05 | CampaignRewardSetPriceUnitMathTests، CampaignRewardEconomicBundlePolicyTests، CampaignBundlePurchaseFactReaderTests، CampaignPurchaseFactReaderTests؛ exact owner binding/currency/cap/whole pack, positive and negative proofs. |
+| T06 | CampaignRewardGiftPolicyTests، CampaignRewardGiftChoicePolicyTests، CampaignGiftReplacementTests، CampaignParticipationRequestTests، CampaignGiftValuationTests؛ shared stock, effective frozen overlay, gift-only vs sale-only, selected row, stale/foreign. |
+| T07 | CampaignRewardShippingCreditPolicyTests، CampaignRewardLoyaltyPolicyTests، CampaignSelectionFactSourceTests؛ fee/net basis, zero vs unknown, exact group, points not money, pending/no payable. Actual final shipping/Payment ownership remains dependent. |
+| T08 | CampaignRewardCostPolicyTests (incl. canonical gate tests)، CampaignRewardFundingPolicyTests، CampaignRewardOrderCapPolicyTests؛ exact per-dimension savings/share/limits, unknown/zero, explicit no admission, 16 IDs and proposals. |
+| T09 | PromotionBatchEvaluationTests schema0 regression، CampaignContractRulesTests، CampaignContractStoreTests، CampaignConditionEvaluatorTests، CampaignHistoryFactSourceTests، CampaignSelectionFactSourceTests، CampaignCartEligibilityReaderTests and PromotionArchitectureGuardTests؛ old schema/lifecycle, S12 facts, no scope/authority leakage. Required integration owner run on exact branch. |
+
+**دستور اجرای بعدی (نه S14):** از HEAD ریموت معمار و این checkpoint؛ اول الزامات پذیرش باز S12 از TOOBA-PROMOTION-S12-ELIGIBILITY/plan.md (SOURCE_READY_FOR_TARGETED_VALIDATION ولی هنوز OPEN/NOT_RUN)، شامل StoreId معتبر هر deployment/tenant، timezone/FX مالک و ایزولاسیون. دو migration S12 موجود + migration S13 موجود فقط از runner رسمی و ایزوله همان دو هدف DEV، model parity/rollback؛ هیچ migration جدید یا تغییر history. یک Fast Build مرتبط Backend/Host/tests، سپس dotnet test --no-build --filter روی fixtureهای فوق، فقط fixtureهای مرتبط با خطای واقعی را تکرار کن. تست endpoint/Browse/FE تازه لازم نیست (S12 FE validation طبق همان سند مستقل باز است). گاردهای قابل‌اعمال AQ-02/04/06/07/08 + regression mandatory backend guards و یک Graphify آفلاین طبق AGENTS؛ AQ-01/03/05 FE در delta S13 N/A، گیت‌های لازم S12 همچنان طبق plan خودش. نتیجه واقعی PASS/FAIL/SKIP/BLOCKED/NOT_RUN با exact SHA در همین سند/چت، نه گزارش موازی. برای real A/B DB/caches and concurrent version/consent/exclusion/replacement/read failure tests، fixture مجاز و بدون bypass product؛ هیچ production/shared DB، release یا award. 
+- اکنون **نه S12_CODE_COMPLETE_READY_FOR_S13 صادر شده، نه معماری نهایی S13 پذیرفته شده**؛ pure/diagnostic coding scope انجام شده ولی integrated validation BLOCKED_DEPENDENCY: S12 acceptance and authorized owner runner است.
+- نتیجه توقف برنامه‌نویسی محدوده حاضر: **STOP_FOR_ARCHITECT_S13_SOURCE_REVIEW**. فقط ممیزی معمار روی diff و اجرای موردهای فوق می‌تواند مرحله بعد را مجاز کند. هیچ S14، merge main یا branch اجرایی، gate release، Wallet/Inventory/Order award/claim فعال نشده است.
 
 ## 13. ترتیب اجرای قطعی و تحویل سبک
 
