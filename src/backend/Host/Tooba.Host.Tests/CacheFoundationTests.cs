@@ -3,13 +3,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Tooba.BuildingBlocks;
+using Tooba.Cache.Redis;
 using Tooba.Host.Caching;
 using Xunit;
 
 namespace Tooba.Host.Tests;
 
 /// <summary>
-/// پوشش ایزولاسیون Tenant/Edition و ابعاد Market/Locale/Currency و single-flight بدون Redis.
+/// پوشش ایزولاسیون Tenant/Edition و single-flight با Memory/None و بررسی اختیاری Redis مجاز.
 /// </summary>
 public sealed class CacheFoundationTests
 {
@@ -464,6 +465,103 @@ public sealed class CacheFoundationTests
         Assert.Empty(await disabled.GetManyAsync<CatalogProjection>([key], default));
     }
 
+    [SkippableFact]
+    public async Task S12_live_Redis_cold_warm_and_generation_fence_isolate_tenants()
+    {
+        var connection = Environment.GetEnvironmentVariable("TOOBA_S12_REDIS_TEST_CONNECTION");
+        Skip.If(Environment.GetEnvironmentVariable("TOOBA_S12_REDIS_OPT_IN") != "CONFIRMED_DEV"
+            || string.IsNullOrWhiteSpace(connection), "An explicitly authorized Redis test connection is required.");
+
+        // A separate DI container and random namespace never change the owner's
+        // active provider, existing keys, tags or connection configuration.
+        using var provider = CreateProvider("Redis", new RedisCacheOptions
+        {
+            ConnectionString = connection,
+            OperationTimeoutMs = 1000
+        });
+        var cache = provider.GetRequiredService<ICache>();
+        var batch = provider.GetRequiredService<ICacheBatch>();
+        var invalidator = provider.GetRequiredService<ICacheInvalidator>();
+        Assert.IsType<RedisToobaCache>(cache);
+        Assert.Same(cache, batch);
+        Assert.Same(cache, invalidator);
+
+        var scope = "s12-probe-" + Guid.NewGuid().ToString("N");
+        CacheKey Key(string tenant) => Keys.Build(new CacheKeyParts
+        {
+            Namespace = scope, ResourceType = "rule", ResourceId = "same",
+            Edition = ToobaEdition.SingleStore, DeploymentId = scope, TenantId = tenant, TenantScoped = true
+        });
+        var a = Key("tenant-a");
+        var b = Key("tenant-b");
+        var tagA = scope + "-a";
+        var policyA = CachePolicy.Expiring(TimeSpan.FromMinutes(1), tags: [tagA]);
+        var policyB = CachePolicy.Expiring(TimeSpan.FromMinutes(1), tags: [scope + "-b"]);
+        try
+        {
+            Assert.Empty(await batch.GetManyAsync<CatalogProjection>([a, b], default));
+            var old = await batch.CaptureWriteFencesAsync([new(a, policyA), new(b, policyB)], default);
+            await batch.SetManyAsync<CatalogProjection>(
+                [new(a, new("same", "A"), policyA, old[a]), new(b, new("same", "B"), policyB, old[b])], default);
+            var warm = await batch.GetManyAsync<CatalogProjection>([a, b, a], default);
+            Assert.Equal("A", warm[a]!.Title);
+            Assert.Equal("B", warm[b]!.Title);
+
+            // A real Redis generation change fences a write captured before invalidation.
+            await invalidator.InvalidateByTagAsync(tagA, default);
+            await batch.SetManyAsync<CatalogProjection>([new(a, new("same", "stale"), policyA, old[a])], default);
+            var after = await batch.GetManyAsync<CatalogProjection>([a, b], default);
+            Assert.False(after.ContainsKey(a));
+            Assert.Equal("B", after[b]!.Title);
+            var fresh = await batch.CaptureWriteFencesAsync([new(a, policyA)], default);
+            await batch.SetManyAsync<CatalogProjection>([new(a, new("same", "new"), policyA, fresh[a])], default);
+            Assert.Equal("new", (await batch.GetManyAsync<CatalogProjection>([a], default))[a]!.Title);
+        }
+        finally
+        {
+            await cache.RemoveAsync(a, default);
+            await cache.RemoveAsync(b, default);
+        }
+    }
+
+    [SkippableFact]
+    public async Task S12_Redis_unavailable_endpoint_falls_back_to_source_once_per_call()
+    {
+        var connection = Environment.GetEnvironmentVariable("TOOBA_S12_REDIS_OUTAGE_CONNECTION");
+        Skip.If(Environment.GetEnvironmentVariable("TOOBA_S12_REDIS_OPT_IN") != "CONFIRMED_DEV"
+            || string.IsNullOrWhiteSpace(connection), "An explicitly authorized unavailable Redis test endpoint is required.");
+        using var provider = CreateProvider("Redis", new RedisCacheOptions
+        {
+            ConnectionString = connection,
+            OperationTimeoutMs = 100
+        });
+        var cache = provider.GetRequiredService<ICache>();
+        var scope = "s12-outage-" + Guid.NewGuid().ToString("N");
+        var key = Keys.Build(new CacheKeyParts
+        {
+            Namespace = scope, ResourceType = "rule", ResourceId = "source",
+            Edition = ToobaEdition.SingleStore, DeploymentId = scope, TenantId = "tenant-a", TenantScoped = true
+        });
+        var policy = CachePolicy.Expiring(TimeSpan.FromMinutes(1));
+        var calls = 0;
+        Task<CatalogProjection?> Source(CancellationToken _)
+        {
+            Interlocked.Increment(ref calls);
+            return Task.FromResult<CatalogProjection?>(new("source", "authoritative"));
+        }
+        try
+        {
+            Assert.Equal("authoritative", (await cache.GetOrCreateAsync(key, Source, policy, default))?.Title);
+            Assert.Equal(1, calls);
+            Assert.Equal("authoritative", (await cache.GetOrCreateAsync(key, Source, policy, default))?.Title);
+            Assert.Equal(2, calls);
+        }
+        finally
+        {
+            await cache.RemoveAsync(key, default);
+        }
+    }
+
     [Fact]
     public void Fourth_provider_needs_no_validator_switch_and_missing_batch_bypasses()
     {
@@ -513,7 +611,7 @@ public sealed class CacheFoundationTests
         return new CacheFixture(CreateProvider(provider));
     }
 
-    private static ServiceProvider CreateProvider(string provider = "Memory")
+    private static ServiceProvider CreateProvider(string provider = "Memory", RedisCacheOptions? redis = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -526,6 +624,11 @@ public sealed class CacheFoundationTests
                 options.StampedeProtection = true;
             });
         services.AddSingleton<IValidateOptions<CacheHostOptions>, CacheOptionsValidator>();
+        if (redis is not null)
+            services.AddToobaCacheProvider("Redis", _ => redis.Validate() is { } error
+                ? ValidateOptionsResult.Fail(error) : ValidateOptionsResult.Success,
+                (sp, options) => new RedisToobaCache(redis, sp.GetRequiredService<ICacheObserver>(),
+                    options.StampedeProtection, options.MaxEntryBytes));
         services.AddToobaCache();
         return services.BuildServiceProvider();
     }
