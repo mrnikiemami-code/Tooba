@@ -717,7 +717,7 @@ export function AppDataGrid<T extends { id: string }>({
   }
 
   async function exportCurrent(format: "csv" | "xlsx") {
-    if (!getExportRow || exportHeaders.length === 0) return;
+    if (loading || error || !getExportRow || exportHeaders.length === 0) return;
     const data = (selected.length > 0 ? selected : rows).map(getExportRow);
     const stamp = new Date().toISOString().slice(0, 10);
     if (format === "csv") {
@@ -813,6 +813,7 @@ export function AppDataGrid<T extends { id: string }>({
               type="button"
               data-app-grid-toolbar-btn
               className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-sm font-medium shadow-sm hover:bg-secondary"
+              disabled={loading || Boolean(error)}
               onClick={() => void exportCurrent("csv")}
               data-testid="app-grid-export-csv"
             >
@@ -825,6 +826,7 @@ export function AppDataGrid<T extends { id: string }>({
                 type="button"
                 data-app-grid-toolbar-btn
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-sm font-medium shadow-sm hover:bg-secondary"
+                disabled={loading || Boolean(error)}
                 onClick={() => void exportCurrent("xlsx")}
                 data-testid="app-grid-export-xlsx"
               >
@@ -1028,7 +1030,7 @@ export function AppDataGrid<T extends { id: string }>({
           rowHeight={rowHeight}
           headerHeight={GRID_HEADER_HEIGHT}
           popupParent={popupParent ?? undefined}
-          rowData={loading && deselectRowIds === undefined ? [] : rows}
+          rowData={loading && deselectRowIds === undefined && dataScopeKey === undefined ? [] : rows}
           columnDefs={columnDefs}
           defaultColDef={defaultColDef}
           components={gridComponents}

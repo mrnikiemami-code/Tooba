@@ -20,6 +20,7 @@ import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { Copy, Eye, Pause, Pencil, Play, Trash2 } from "lucide-react";
 import { AppDataGrid, Badge, Button, createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "../../../design-system";
 import { AppGridRowActionsCell } from "../../../design-system/app-data-grid";
+import type { SavedViewStore } from "../../../design-system/data-grid";
 import type { GridColumnDef, GridServerQuery } from "../../../design-system/data-grid/types";
 import {
   PREVIEW_CAMPAIGN_STATUSES,
@@ -67,7 +68,7 @@ export function PreviewCampaignList({
   operational = false,
   readListPage,
   listVersion,
-  canCreate = true, scopeKey, busy = false,
+  canCreate = true, scopeKey, busy = false, savedViewStore,
 }: {
   campaigns: readonly PreviewCampaignListRow[];
   locale: PreviewLocale;
@@ -82,7 +83,7 @@ export function PreviewCampaignList({
   operational?: boolean;
   readListPage?: (page: number) => Promise<{ rows: PreviewCampaignListRow[]; total: number }>;
   listVersion?: number;
-  canCreate?: boolean; scopeKey?: string; busy?: boolean;
+  canCreate?: boolean; scopeKey?: string; busy?: boolean; savedViewStore?: SavedViewStore;
 }) {
   const catalog = useApprovedCatalog();
   const lang = previewLocaleLanguageId(locale);
@@ -164,7 +165,7 @@ export function PreviewCampaignList({
     : undefined, [readListPage]);
   const clientAdapter = useMemo(() => createClientGridQueryAdapter(campaigns, columns), [campaigns, columns]);
   const queryAdapter = serverAdapter ?? clientAdapter;
-  const props = useLegacyAdminGridDirectProps({ gridId: "grid.preview.promotion.campaigns", columns, queryAdapter, locale: legacyResourceLocaleForCulture(locale), direction: registry.locale.direction });
+  const props = useLegacyAdminGridDirectProps({ gridId: operational ? "grid.admin.campaigns.workspace" : "grid.preview.promotion.campaigns", columns, queryAdapter, savedViewStore, locale: legacyResourceLocaleForCulture(locale), direction: registry.locale.direction });
 
   return (
     <section className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-border bg-surface-elevated p-2 shadow-sm md:p-4" data-testid="promotion-preview-campaigns">
@@ -178,10 +179,12 @@ export function PreviewCampaignList({
       {!operational ? <p className="text-xs text-muted">{promotionPreviewOwnerText(locale, "boundedSampleDataPressEnterToApply")}</p> : null}
       <AppDataGrid<PreviewCampaignListRow> {...props} dataScopeKey={scopeKey} onRowsChanged={setPageRows} pageSelectionOnly rowCountNoun={{ fa: "کمپین", en: "campaigns" }}
         {...(readListPage ? {
+          exportHeaders: columns.filter(column => column.exportable !== false).map(column => column.header),
+          getExportRow: (row: PreviewCampaignListRow) => [previewRegistryCampaignName(row.names, registry.locale, registry.languages) || row.contractName || "", ownerLabel(row, locale, messages, catalog, operational, sellerNames), previewStatusLabel(row.status, locale), row.validFrom && row.validTo ? formatPreviewDateRange(row.validFrom, row.validTo, locale) : "—", row.limits.budgetMinor === null ? messages.noBudget : formatPreviewMoney(row.limits.budgetMinor, locale)],
           defaultQuery: CAMPAIGN_DEFAULT_QUERY,
           pickerOptions: CAMPAIGN_PICKER_OPTIONS,
           refreshToken: listVersion,
-          capabilities: { search: false, advancedFilter: false, savedViews: false, csvExport: false, excelExport: false, rowSelection: false },
+          capabilities: { search: false, advancedFilter: false, savedViews: Boolean(savedViewStore), csvExport: true, excelExport: true, rowSelection: false },
         } : {})} />
     </section>
   );

@@ -9,6 +9,7 @@
  */
 
 import { useMemo, useState } from "react";
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { Button, Field, Input } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import {
@@ -62,6 +63,7 @@ export function PreviewLimits({
   onConvertLegacy: (limits: PreviewLimitsV2) => void;
 }) {
   const registry = useRegistryLocale();
+  const { operational } = useApprovedCatalog();
   const m = promotionLimitsFormMessagesFor(registry.locale.culture);
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const fmt = useMemo(() => new Intl.NumberFormat(registry.locale.culture), [registry.locale.culture]);
@@ -82,7 +84,7 @@ export function PreviewLimits({
       <section className="space-y-3" data-testid="promotion-preview-limits">
         <div>
           <h2 className="text-lg font-black text-foreground">{m.formTitle}</h2>
-          <p className="mt-1 max-w-3xl text-xs text-muted">{m.formSubtitle}</p>
+          {!operational ? <p className="mt-1 max-w-3xl text-xs text-muted">{m.formSubtitle}</p> : null}
         </div>
         <div className="rounded-lg border border-border p-3" data-testid="promotion-preview-limits-legacy">
           <p className="text-sm font-medium text-foreground">{m.legacyNotice}</p>
@@ -119,7 +121,7 @@ export function PreviewLimits({
     <section className="space-y-5" data-testid="promotion-preview-limits">
       <div>
         <h2 className="text-lg font-black text-foreground">{m.formTitle}</h2>
-        <p className="mt-1 max-w-3xl text-xs text-muted">{m.formSubtitle}</p>
+        {!operational ? <p className="mt-1 max-w-3xl text-xs text-muted">{m.formSubtitle}</p> : null}
       </div>
 
       {/* 1. بودجهٔ کمپین */}
@@ -138,12 +140,12 @@ export function PreviewLimits({
           ) : <p className="self-center text-xs text-muted">{m.budgetCapHint}</p>}
         </div>
         <p className="text-[11px] text-muted">{m.budgetScopeNote}</p>
-        <p className="text-[11px] text-muted tabular-nums" data-testid="promotion-preview-limits-budget-remaining">
+        {!operational ? <p className="text-[11px] text-muted tabular-nums" data-testid="promotion-preview-limits-budget-remaining">
           {m.budgetRemaining}: {(() => {
             const capacity = previewBudgetCapacity(resolved);
             return budgetLimited && limits.budget.capMinor === null ? m.budgetBlank : capacity === null ? m.budgetNotModeled : fmt.format(capacity) + (currencyLabel ? ` ${currencyLabel}` : "");
           })()}
-        </p>
+        </p> : null}
       </section>
 
       {/* 2. محدودیت‌های عمومی */}
@@ -202,7 +204,7 @@ export function PreviewLimits({
 
       {Object.keys(invalidCaps).length > 0 ? <p className="text-[11px] text-danger" data-testid="promotion-preview-limits-errors">{m.invalidLimits}</p> : null}
 
-      <p className="text-[11px] text-muted">{m.previewOnly}</p>
+      {!operational ? <p className="text-[11px] text-muted">{m.previewOnly}</p> : null}
     </section>
   );
 }

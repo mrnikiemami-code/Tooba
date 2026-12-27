@@ -17,6 +17,7 @@ import { previewMessages } from "../approved/preview-i18n.ts";
 import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
 import { adminCommercialCampaignOwner, readAdminCampaignEdition } from "../api/commercial-campaign-api.ts";
 import { Button } from "../../../design-system";
+import type { SavedViewStore } from "../../../design-system/data-grid";
 import { PromotionPartnerRuntimeContext, type PartnerRuntime } from "../approved/partner-runtime-context.tsx";
 import { customerSelectionActorKey, customerSelectionOwnerKey } from "../approved/preview-customer-selection-reference.ts";
 
@@ -24,13 +25,14 @@ type ListScope = "platform" | "seller-owned";
 const EMPTY_CATALOG = createApprovedCatalogSnapshot({ operational: true });
 
 /** Operational admin screen: the approved campaign workspace bound to authoritative Host APIs. */
-export function OperationalPromotionWorkspace() {
+export function OperationalPromotionWorkspace({ createSavedViewStore }: { createSavedViewStore?: () => SavedViewStore } = {}) {
   const { locale } = useRegistryLocale();
   const [actor, setActor] = useState<string | null | undefined>(undefined);
   const [scope, setScope] = useState<ListScope>("platform");
   const [opened, setOpened] = useState<{ runtime: OperationalRuntime; id: string; ownerSellerId: string | null } | null>(null);
   const [loaded, setLoaded] = useState<CatalogLoad<OperationalRuntime> | null>(null);
   const [, setVersion] = useState(0);
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -64,6 +66,7 @@ export function OperationalPromotionWorkspace() {
   }, [request, editionAttempt]);
   const activeEdition = editionResult?.request === request && editionResult.attempt === editionAttempt ? editionResult : null;
   const edition = activeEdition?.edition;
+  const savedViewStore = useMemo(() => edition ? createSavedViewStore?.() : undefined, [actor, edition, createSavedViewStore]);
   const activeScope: ListScope = edition === "marketplace" && scope === "seller-owned" ? "seller-owned" : "platform";
   const changeScope = useCallback((next: ListScope) => {
     setScope(next);
@@ -106,7 +109,7 @@ export function OperationalPromotionWorkspace() {
       .then(catalog => { if (catalog) publish(catalog, false); })
       .catch(() => publish(null, true));
     return () => { current = false; };
-  }, [catalogRuntime, campaignId]);
+  }, [catalogRuntime, campaignId, catalogAttempt]);
 
   const handleCampaignOpened = useCallback((id: string, ownerSellerId?: string | null) => {
     if (!runtime) return;
@@ -135,6 +138,7 @@ export function OperationalPromotionWorkspace() {
       <PromotionDesignPreviewScreen
         key={`${edition ?? ""}:${actor ?? ""}`} listScopeKey={activeScope}
         catalogReady={Boolean(active?.catalog && !active.failed)} catalogFailed={Boolean(active?.failed)}
+        onRetryCatalog={() => setCatalogAttempt(value => value + 1)} savedViewStore={savedViewStore}
         ownerContext={edition === "single-store" ? { kind: "single-store" } : { kind: "marketplace-admin" }}
         ownerScopeControl={edition === "marketplace" ? <CampaignOwnershipScopeField scope={activeScope} locale={locale.culture}
           messages={previewMessages(locale.culture)} previewMessages={promotionPreviewMessagesFor(locale.culture)} onScopeChange={changeScope} /> : undefined}

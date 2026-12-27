@@ -5,6 +5,7 @@ import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-o
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "react-toastify";
 import { Badge, Button, Card, Field, Input, MessageBox } from "../../../design-system";
+import type { SavedViewStore } from "../../../design-system/data-grid";
 import {
   PREVIEW_PATTERNS,
   previewCampaignFromTemplate,
@@ -78,12 +79,12 @@ import {
 export function PromotionDesignPreviewScreen({
   ownerContext = {kind:"marketplace-admin"},
   controller,
-  onCampaignOpened, onCampaignClosed, ownerScopeControl, listScopeKey, catalogReady = true, catalogFailed = false,
+  onCampaignOpened, onCampaignClosed, ownerScopeControl, listScopeKey, catalogReady = true, catalogFailed = false, onRetryCatalog, savedViewStore,
 }: {
   ownerContext?:PreviewOwnerContext;
   controller?: PromotionWorkspaceController;
   onCampaignOpened?: (campaignId: string, ownerSellerId?: string | null) => void; ownerScopeControl?: ReactNode;
-  onCampaignClosed?: () => void; listScopeKey?: string; catalogReady?: boolean; catalogFailed?: boolean;
+  onCampaignClosed?: () => void; listScopeKey?: string; catalogReady?: boolean; catalogFailed?: boolean; onRetryCatalog?: () => void; savedViewStore?: SavedViewStore;
 } = {}) {
   const catalog = useApprovedCatalog();
   const { PREVIEW_CAMPAIGNS, previewTemplateSeed } = catalog;
@@ -595,7 +596,7 @@ export function PromotionDesignPreviewScreen({
                 onDelete={removeCampaign}
                 operational={operational}
                 readListPage={controller?.readListPage}
-                listVersion={controller?.listVersion} canCreate={controller?.canCreate} scopeKey={listScopeKey} busy={busy}
+                listVersion={controller?.listVersion} canCreate={controller?.canCreate} scopeKey={listScopeKey} busy={busy} savedViewStore={savedViewStore}
               />
           {controller?.listStatus === "error" ? <div role="alert" className="flex items-center gap-2 text-sm" data-testid="promotion-operational-list-error"><span>{promotionPreviewOwnerText(locale, "operationalListError")}</span><Button type="button" tone="secondary" onClick={() => controller.reloadList()}>{promotionPreviewOwnerText(locale, "operationalRetry")}</Button></div> : null}
           {!operational ? (
@@ -649,6 +650,7 @@ export function PromotionDesignPreviewScreen({
           {mode === "view" ? <PreviewReadOnly campaign={draft} locale={locale} messages={m} /> : null}
 
           {mode === "edit" ? (
+            {catalogFailed && onRetryCatalog ? <Button type="button" tone="secondary" onClick={onRetryCatalog}>{promotionPreviewOwnerText(locale, "operationalRetry")}</Button> : null}
             <fieldset disabled={busy || Boolean(controller?.saving || controller?.confirming) || !catalogReady} className="min-w-0 space-y-3">
               <div role="tablist" className="flex max-w-full flex-wrap gap-1" aria-label={m.screenNavLabel}>
                 {PROMOTION_PREVIEW_TABS.map((id) => (
