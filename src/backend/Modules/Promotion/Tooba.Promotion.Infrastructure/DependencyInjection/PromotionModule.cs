@@ -61,6 +61,7 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<IPromotionScalarReferenceAdmission, PromotionScalarReferenceAdmission>();
         services.AddScoped<IPromotionReferenceSetAdmission, PromotionReferenceSetAdmission>();
         services.AddScoped<IPromotionCandidateSource, ScopedPromotionCandidateSource>();
+        services.AddSingleton<CampaignEligibilityLoadCoordinator>(_ => new CampaignEligibilityLoadCoordinator());
         services.AddScoped<CampaignEligibilitySnapshotReader>();
         services.AddScoped<IEligibilityContextFactSource, CampaignHistoryFactSource>();
         services.AddScoped<IEligibilityContextFactSource, CampaignSelectionFactSource>();

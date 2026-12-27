@@ -144,14 +144,28 @@ public sealed class HostCachingAmcGuardTests
     }
 
     [Fact]
-    public void Provider_policy_remains_memory_or_none_and_redis_is_rejected()
+    public void Provider_policy_is_registered_selected_only_and_adapter_stays_outside_host_cache()
     {
-        var text = Read("CacheHostOptions.cs");
-
-        Assert.Contains("Memory", text, StringComparison.Ordinal);
-        Assert.Contains("None", text, StringComparison.Ordinal);
-        Assert.Contains("Redis", text, StringComparison.Ordinal);
-        Assert.Contains("StackExchange", text, StringComparison.Ordinal);
+        var options = Read("CacheHostOptions.cs");
+        var registration = Read("CacheRegistration.cs");
+        var program = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "backend", "Host", "Tooba.Host", "Program.cs"));
+        Assert.Contains("IEnumerable<CacheProviderDescriptor>", options, StringComparison.Ordinal);
+        Assert.Contains("matches.Length != 1", options, StringComparison.Ordinal);
+        Assert.Contains("ValidateSelected(options)", options, StringComparison.Ordinal);
+        Assert.DoesNotContain("IOptions<CacheHostOptions>", options, StringComparison.Ordinal);
+        Assert.DoesNotContain("Redis", options, StringComparison.Ordinal);
+        Assert.Contains("AddToobaCacheProvider(\"Memory\"", registration, StringComparison.Ordinal);
+        Assert.Contains("AddToobaCacheProvider(\"None\"", registration, StringComparison.Ordinal);
+        Assert.Contains("Duplicate cache provider registration", registration, StringComparison.Ordinal);
+        Assert.Contains("AddToobaCacheProvider(\"Redis\"", program, StringComparison.Ordinal);
+        Assert.Contains("Tooba.Cache.Redis", program, StringComparison.Ordinal);
+        Assert.DoesNotContain("StackExchange.Redis", program, StringComparison.Ordinal);
+        var projects = Directory.GetFiles(Path.Combine(FindRepoRoot(), "src", "backend"), "*.csproj", SearchOption.AllDirectories);
+        var adapter = Path.Combine(FindRepoRoot(), "src", "backend", "Host", "Tooba.Cache.Redis", "Tooba.Cache.Redis.csproj");
+        Assert.Contains(adapter, projects);
+        Assert.Contains("StackExchange.Redis", File.ReadAllText(adapter), StringComparison.Ordinal);
+        foreach (var project in projects.Where(p => !string.Equals(p, adapter, StringComparison.Ordinal)))
+            Assert.DoesNotContain("StackExchange.Redis", File.ReadAllText(project), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

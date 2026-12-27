@@ -22,9 +22,11 @@ internal sealed record EligibilityDecision(Guid ContextId, Guid CampaignId, Guid
     string Reason, IReadOnlyList<Guid> Lines, IReadOnlyList<EligibilityPurchase> Purchases,
     IReadOnlyList<EligibilityQuantityMeasure> Quantities, IReadOnlyList<CampaignEligibilitySourceVersion> SourceVersions);
 
-internal sealed class CampaignEligibilitySnapshotReader(
+internal sealed partial class CampaignEligibilitySnapshotReader(
     PromotionDbContext db, ICurrentCommerceContext commerce, IClock clock, IAudienceMembershipBatch membership,
-    IEnumerable<IEligibilityContextFactSource>? sources = null)
+    IEnumerable<IEligibilityContextFactSource>? sources = null, ICacheBatch? cache = null,
+    ICacheKeyBuilder? cacheKeys = null, CacheBatchSettings? cacheSettings = null,
+    CampaignEligibilityLoadCoordinator? coordinator = null)
 {
     // Each context has its own lines, even when several cards share an Offer seller.
     // Discovery and frozen-data loading remain batched across all contexts of one currency.
@@ -126,10 +128,12 @@ internal sealed class CampaignEligibilitySnapshotReader(
         var activeIds = revisions.Keys.ToArray();
         var headers = await db.Set<EligibilityHeader>().AsNoTracking()
             .Where(x => activeIds.Contains(x.RevisionId)).ToDictionaryAsync(x => x.RevisionId, token);
+        // Always query authoritative descriptors; neither candidate selection nor authorization is cached.
         var rules = await db.Set<EligibilityRule>().AsNoTracking().Where(x => activeIds.Contains(x.RevisionId))
-            .OrderBy(x => x.PromotionId).ToArrayAsync(token);
+            .OrderBy(x => x.PromotionId).Select(x => new EligibilityRuleIdentity(x.RevisionId, x.PromotionId,
+                x.PromotionVersionId, x.VersionNumber)).ToArrayAsync(token);
         var grouped = rules.ToLookup(x => x.RevisionId);
-        var decoded = rules.ToDictionary(x => (x.RevisionId, x.PromotionId), EligibilityRuleDecoder.Decode);
+        var decoded = await ReadFrozenRulesAsync(rules, revisions, headers, context, market, currency, batch[0].Channel, token);
         var keys = new HashSet<Guid>();
         foreach (var basket in baskets)
         {
@@ -184,7 +188,7 @@ internal sealed class CampaignEligibilitySnapshotReader(
         }
         var consent = await Consents();
         var output = new List<EligibilityDecision>();
-        var pending = new List<(CampaignContractRevision Revision, EligibilityRule Rule, EligibilityRuleWork Work)>();
+        var pending = new List<(CampaignContractRevision Revision, EligibilityRuleIdentity Rule, EligibilityRuleWork Work)>();
         var audienceByRevision = new Dictionary<Guid, bool?>();
         var contextKeys = new Dictionary<Guid, HashSet<Guid>>();
         foreach (var input in batch.OrderBy(x => x.ContextId).ThenBy(x => x.RevisionId))
@@ -239,7 +243,7 @@ internal sealed class CampaignEligibilitySnapshotReader(
                     output.Add(Result(audience == true ? false : audience, audience == true ? "SELLER" : "AUDIENCE"));
                     continue;
                 }
-                var frozen = decoded[(id, rule.PromotionId)];
+                var frozen = decoded.GetValueOrDefault((id, rule.PromotionId));
                 if (frozen is null || frozen.SellerPartyId != revision.SellerPartyId
                     || (frozen.Market != null && frozen.Market != market)
                     || (frozen.Currency != null && frozen.Currency != currency)

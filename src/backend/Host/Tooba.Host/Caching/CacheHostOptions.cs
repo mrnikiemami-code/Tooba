@@ -2,63 +2,36 @@ using Microsoft.Extensions.Options;
 
 namespace Tooba.Host.Caching;
 
-/// <summary>
-/// تنظیمات کش فرآیند از <c>Tooba:Cache</c>. ایزولاسیون Tenant با پیکربندی خاموش نمی‌شود.
-/// </summary>
+/// <summary>تنظیمات کش فرآیند؛ مرز Tenant قابل خاموش کردن نیست.</summary>
 internal sealed class CacheHostOptions
 {
-    /// <summary>
-    /// اگر false باشد ورود ذخیره نمی‌شود؛ miss همیشه به منبع حقیقت می‌رود. مرز Tenant در کلیدساز باقی می‌ماند.
-    /// </summary>
+    /// <summary>غیرفعال‌سازی پیش از انتخاب ارائه‌دهنده.</summary>
     public bool Enabled { get; set; } = true;
-
-    /// <summary>
-    /// ارائه‌دهندهٔ فعلی. فقط <c>Memory</c> یا <c>None</c>. Redis در این فاز مجاز نیست.
-    /// </summary>
+    /// <summary>نام provider ثبت‌شده.</summary>
     public string Provider { get; set; } = "Memory";
-
-    /// <summary>
-    /// سقف تعداد ورود در حافظهٔ فرآیند؛ هر ورود Size=1 دارد. بین نمونه‌های Host به اشتراک گذاشته نمی‌شود.
-    /// </summary>
+    /// <summary>سقف تعداد ورودی Memory.</summary>
     public long EntryCountLimit { get; set; } = 10_000;
-
-    /// <summary>
-    /// single-flight داخل فرآیند برای GetOrCreate. قفل توزیع‌شده برای Redis بعدی است.
-    /// </summary>
+    /// <summary>هماهنگی تک‌فرآیندی بارگذاری.</summary>
     public bool StampedeProtection { get; set; } = true;
+    /// <summary>سقف بایت ورودی دسته‌ای.</summary>
+    public int MaxEntryBytes { get; set; } = 256 * 1024;
+    /// <summary>TTL مطلق داده ثابت batch، پیش از jitter.</summary>
+    public int BatchAbsoluteExpirationMinutes { get; set; } = 30;
 }
 
-/// <summary>
-/// Redis را رد می‌کند و سقف حافظه را کران‌دار نگه می‌دارد.
-/// </summary>
-internal sealed class CacheOptionsValidator : IValidateOptions<CacheHostOptions>
+/// <summary>اعتبارسنجی بدون ساخت backend یا اتصال شبکه؛ فقط descriptor انتخاب‌شده.</summary>
+internal sealed class CacheOptionsValidator(IEnumerable<CacheProviderDescriptor> providers) : IValidateOptions<CacheHostOptions>
 {
     /// <inheritdoc />
     public ValidateOptionsResult Validate(string? name, CacheHostOptions options)
     {
-        if (options.EntryCountLimit <= 0)
-        {
-            return ValidateOptionsResult.Fail("Tooba:Cache:EntryCountLimit must be positive.");
-        }
-
-        var provider = options.Provider?.Trim() ?? "";
-        if (provider.Equals("Redis", StringComparison.OrdinalIgnoreCase)
-            || provider.Contains("StackExchange", StringComparison.OrdinalIgnoreCase))
-        {
-            return ValidateOptionsResult.Fail("Redis cache is not enabled in this foundation; use Memory or None.");
-        }
-
-        if (!provider.Equals("Memory", StringComparison.OrdinalIgnoreCase)
-            && !provider.Equals("None", StringComparison.OrdinalIgnoreCase))
-        {
-            return ValidateOptionsResult.Fail("Tooba:Cache:Provider must be Memory or None.");
-        }
-
-        if (!options.Enabled && provider.Equals("Memory", StringComparison.OrdinalIgnoreCase))
-        {
-            return ValidateOptionsResult.Success;
-        }
-
-        return ValidateOptionsResult.Success;
+        if (options.EntryCountLimit <= 0 || options.MaxEntryBytes is <= 0 or > 16 * 1024 * 1024
+            || options.BatchAbsoluteExpirationMinutes is < 1 or > 1440)
+            return ValidateOptionsResult.Fail("Invalid Tooba:Cache capacity or expiration.");
+        var selected = options.Enabled ? options.Provider?.Trim() ?? "" : "None";
+        var matches = providers.Where(p => p.Name.Equals(selected, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (matches.Length != 1)
+            return ValidateOptionsResult.Fail("Tooba:Cache:Provider must name exactly one registered cache provider.");
+        return matches[0].ValidateSelected(options);
     }
 }

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Tooba.BuildingBlocks;
@@ -11,7 +12,7 @@ namespace Tooba.Host.Caching;
 /// Single-flight با هماهنگی قفل‌دار per-key است تا acquire و retire به split-brain منجر نشود.
 /// ناسازگاری نوع: ورود حذف می‌شود، تله‌متری type_mismatch ثبت می‌شود، و miss برمی‌گردد (نه hit-null خاموش).
 /// </summary>
-internal sealed class MemoryToobaCache : ICache, ICacheInvalidator, IDisposable
+internal sealed class MemoryToobaCache : ICacheProvider, ICacheBatch, IDisposable
 {
     internal const string ProviderName = "Memory";
     internal const string NamespaceTagPrefix = "ns:";
@@ -21,8 +22,14 @@ internal sealed class MemoryToobaCache : ICache, ICacheInvalidator, IDisposable
     private readonly CacheInstrumentation _telemetry;
     private readonly ILogger<MemoryToobaCache> _logger;
     private readonly CacheInflightCoordinator _inflight = new();
-    private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte>> _tagToKeys = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, string[]> _keyToTags = new(StringComparer.Ordinal);
+    private readonly object _mutation = new();
+    private readonly Dictionary<string, HashSet<string>> _tagToKeys = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CacheBox> _indexed = new(StringComparer.Ordinal);
+    // A process-wide fence is conservative: any invalidation prevents older factories from repopulating.
+    // No unbounded per-key generation dictionary is required in Memory.
+    private long _generation;
+    private int _disposed;
+    private sealed record MemoryFence(MemoryToobaCache Owner, CacheKey Key, long Generation) : CacheWriteFence;
 
     /// <summary>
     /// درز تست برای اثبات race بازنشستگی؛ در تولید null می‌ماند.
@@ -138,10 +145,71 @@ internal sealed class MemoryToobaCache : ICache, ICacheInvalidator, IDisposable
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyDictionary<CacheKey, T?>> GetManyAsync<T>(IReadOnlyCollection<CacheKey> keys, CancellationToken token) where T : class
+    {
+        var result = new Dictionary<CacheKey, T?>();
+        token.ThrowIfCancellationRequested();
+        foreach (var key in keys.Distinct())
+        {
+            token.ThrowIfCancellationRequested();
+            if (TryRead(key, out T? value, out var hit) && hit)
+            {
+                result.Add(key, value);
+                _telemetry.Hit(ProviderName, key);
+            }
+            else _telemetry.Miss(ProviderName, key);
+        }
+        return Task.FromResult<IReadOnlyDictionary<CacheKey, T?>>(result);
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<CacheKey, CacheWriteFence>> CaptureWriteFencesAsync(
+        IReadOnlyCollection<CacheWriteIntent> writes, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var result = new Dictionary<CacheKey, CacheWriteFence>();
+        lock (_mutation)
+            foreach (var write in writes)
+            {
+                token.ThrowIfCancellationRequested();
+                write.Policy.EnsureBounded();
+                result.TryAdd(write.Key, new MemoryFence(this, write.Key, _generation));
+            }
+        return Task.FromResult<IReadOnlyDictionary<CacheKey, CacheWriteFence>>(result);
+    }
+
+    /// <inheritdoc />
+    public Task SetManyAsync<T>(IReadOnlyCollection<CacheBatchWrite<T>> writes, CancellationToken token) where T : class
+    {
+        token.ThrowIfCancellationRequested();
+        foreach (var write in writes)
+        {
+            token.ThrowIfCancellationRequested();
+            write.Policy.EnsureBounded();
+            if (write.Fence is not MemoryFence fence || !ReferenceEquals(fence.Owner, this) || fence.Key != write.Key) continue;
+            if (write.Value is not null)
+            {
+                try
+                {
+                    if (JsonSerializer.SerializeToUtf8Bytes(write.Value).Length > _options.MaxEntryBytes) continue;
+                }
+                catch (JsonException) { continue; }
+                catch (NotSupportedException) { continue; }
+            }
+            Store(write.Key, write.Value, write.Policy, fence.Generation);
+        }
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
     public Task RemoveAsync(CacheKey key, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        _memory.Remove(key.Value);
+        lock (_mutation)
+        {
+            _generation++;
+            RemoveIndexed(key.Value);
+        }
         _telemetry.Remove(ProviderName, key);
         _logger.LogInformation("Cache key removed. Namespace={Namespace} Edition={Edition}", key.Namespace, key.EditionLabel);
         return Task.CompletedTask;
@@ -188,8 +256,11 @@ internal sealed class MemoryToobaCache : ICache, ICacheInvalidator, IDisposable
         var clock = Stopwatch.StartNew();
         try
         {
+            long generation;
+            lock (_mutation) generation = _generation;
             var created = await factory(cancellationToken).ConfigureAwait(false);
-            Store(key, created, policy);
+            cancellationToken.ThrowIfCancellationRequested();
+            Store(key, created, policy, generation);
             return created;
         }
         catch
@@ -204,156 +275,106 @@ internal sealed class MemoryToobaCache : ICache, ICacheInvalidator, IDisposable
         }
     }
 
-    private void Store<T>(CacheKey key, T? value, CachePolicy policy)
-        where T : class
+    private void Store<T>(CacheKey key, T? value, CachePolicy policy, long? generation = null) where T : class
     {
-        if (value is null && !policy.CacheNull)
-        {
-            return;
-        }
-
-        var tags = new List<string> { NamespaceTagPrefix + key.Namespace };
-        foreach (var tag in policy.Tags)
-        {
-            if (!string.IsNullOrWhiteSpace(tag))
-            {
-                tags.Add(tag.Trim());
-            }
-        }
-
-        var distinctTags = tags.Distinct(StringComparer.Ordinal).ToArray();
-        var box = new CacheBox(key, value is null ? NullSentinel.Instance : value);
-        var entry = new MemoryCacheEntryOptions
-        {
-            Size = 1,
-        };
-
-        if (value is null)
-        {
-            entry.AbsoluteExpirationRelativeToNow = policy.NullAbsoluteExpiration;
-        }
+        if (value is null && !policy.CacheNull) return;
+        var tags = policy.Tags.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim())
+            .Append(NamespaceTagPrefix + key.Namespace).Distinct(StringComparer.Ordinal).ToArray();
+        var box = new CacheBox(key, value is null ? NullSentinel.Instance : value, typeof(T), tags);
+        var entry = new MemoryCacheEntryOptions { Size = 1 };
+        if (value is null) entry.AbsoluteExpirationRelativeToNow = policy.NullAbsoluteExpiration;
         else
         {
-            if (policy.AbsoluteExpiration is { } absolute)
-            {
-                entry.AbsoluteExpirationRelativeToNow = absolute;
-            }
-
-            if (policy.SlidingExpiration is { } sliding)
-            {
-                entry.SlidingExpiration = sliding;
-            }
+            entry.AbsoluteExpirationRelativeToNow = policy.AbsoluteExpiration;
+            entry.SlidingExpiration = policy.SlidingExpiration;
         }
-
-        entry.RegisterPostEvictionCallback(OnEvicted, box.Key);
-        _keyToTags[key.Value] = distinctTags;
-        foreach (var tag in distinctTags)
+        entry.RegisterPostEvictionCallback(OnEvicted, box);
+        lock (_mutation)
         {
-            var keys = _tagToKeys.GetOrAdd(tag, static _ => new ConcurrentDictionary<string, byte>(StringComparer.Ordinal));
-            keys[key.Value] = 0;
+            if (generation.HasValue && generation != _generation) return;
+            if (_indexed.TryGetValue(key.Value, out var prior)) DropTagIndex(key.Value, prior);
+            _memory.Set(key.Value, box, entry);
+            // Capacity may reject Set. Do not retain metadata of a rejected value.
+            if (!_memory.TryGetValue(key.Value, out var stored) || !ReferenceEquals(stored, box)) return;
+            _indexed[key.Value] = box;
+            foreach (var tag in tags)
+            {
+                if (!_tagToKeys.TryGetValue(tag, out var keys)) _tagToKeys[tag] = keys = new(StringComparer.Ordinal);
+                keys.Add(key.Value);
+            }
         }
-
-        _memory.Set(key.Value, box, entry);
         _telemetry.Set(ProviderName, key);
         _logger.LogDebug("Cache set. Namespace={Namespace} Edition={Edition}", key.Namespace, key.EditionLabel);
     }
 
-    /// <summary>
-    /// خواندن typed. اگر payload غیر null با نوع ناسازگار باشد، ورود حذف و miss برمی‌گردد (نه hit با null).
-    /// نشان منفی از type mismatch جدا می‌ماند.
-    /// </summary>
-    private bool TryRead<T>(CacheKey key, out T? value, out bool hit)
-        where T : class
+    private bool TryRead<T>(CacheKey key, out T? value, out bool hit) where T : class
     {
-        value = null;
-        hit = false;
-        if (!_memory.TryGetValue(key.Value, out var boxed) || boxed is not CacheBox box)
+        value = null; hit = false;
+        lock (_mutation)
         {
-            return false;
+            if (!_memory.TryGetValue(key.Value, out var boxed) || boxed is not CacheBox box) return false;
+            if (box.DeclaredType == typeof(T))
+            {
+                if (ReferenceEquals(box.Payload, NullSentinel.Instance)) { hit = true; return true; }
+                if (box.Payload is T typed) { value = typed; hit = true; return true; }
+            }
+            RemoveIndexed(key.Value);
         }
-
-        if (ReferenceEquals(box.Payload, NullSentinel.Instance))
-        {
-            hit = true;
-            return true;
-        }
-
-        if (box.Payload is T typed)
-        {
-            value = typed;
-            hit = true;
-            return true;
-        }
-
-        _memory.Remove(key.Value);
-        DropTagIndex(key.Value);
         _telemetry.TypeMismatch(ProviderName, key);
-        _logger.LogWarning(
-            "Cache type mismatch entry removed. Namespace={Namespace} Edition={Edition}",
-            key.Namespace,
-            key.EditionLabel);
+        _logger.LogWarning("Cache type mismatch entry removed. Namespace={Namespace} Edition={Edition}", key.Namespace, key.EditionLabel);
         return false;
     }
 
     private void OnEvicted(object key, object? _, EvictionReason reason, object? state)
     {
-        var cacheKey = key as string ?? "";
-        DropTagIndex(cacheKey);
-        if (state is CacheKey typed)
-        {
-            _telemetry.Eviction(ProviderName, typed);
-        }
-
+        if (key is not string cacheKey || state is not CacheBox box) return;
+        lock (_mutation) DropTagIndex(cacheKey, box);
+        _telemetry.Eviction(ProviderName, box.Key);
         if (reason is EvictionReason.Capacity or EvictionReason.Expired or EvictionReason.TokenExpired)
-        {
-            _logger.LogDebug("Cache eviction. Namespace={Namespace} Reason={Reason}", typedNs(state), reason);
-        }
+            _logger.LogDebug("Cache eviction. Namespace={Namespace} Reason={Reason}", box.Key.Namespace, reason);
     }
-
-    private static string typedNs(object? state) => state is CacheKey key ? key.Namespace : "unknown";
 
     private void RemoveTagged(string tag)
     {
-        if (!_tagToKeys.TryRemove(tag, out var keys))
+        lock (_mutation)
         {
-            return;
-        }
-
-        foreach (var cacheKey in keys.Keys)
-        {
-            _memory.Remove(cacheKey);
+            _generation++;
+            if (!_tagToKeys.TryGetValue(tag, out var keys)) return;
+            foreach (var cacheKey in keys.ToArray()) RemoveIndexed(cacheKey);
         }
     }
 
-    /// <summary>
-    /// حافظهٔ فرآیند را در خاموشی Host آزاد می‌کند.
-    /// </summary>
-    public void Dispose() => _memory.Dispose();
-
-    private void DropTagIndex(string cacheKey)
+    private void RemoveIndexed(string cacheKey)
     {
-        if (!_keyToTags.TryRemove(cacheKey, out var tags))
-        {
-            return;
-        }
+        if (_indexed.TryGetValue(cacheKey, out var box)) DropTagIndex(cacheKey, box);
+        _memory.Remove(cacheKey);
+    }
 
-        foreach (var tag in tags)
+    /// <summary>آزادسازی idempotent حتی اگر aliasهای DI دوباره Dispose شوند.</summary>
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        lock (_mutation)
         {
+            _memory.Dispose();
+            _indexed.Clear();
+            _tagToKeys.Clear();
+        }
+    }
+
+    private void DropTagIndex(string cacheKey, CacheBox box)
+    {
+        if (!_indexed.TryGetValue(cacheKey, out var current) || !ReferenceEquals(current, box)) return;
+        _indexed.Remove(cacheKey);
+        foreach (var tag in box.Tags)
             if (_tagToKeys.TryGetValue(tag, out var keys))
             {
-                keys.TryRemove(cacheKey, out _);
-                if (keys.IsEmpty)
-                {
-                    _tagToKeys.TryRemove(tag, out _);
-                }
+                keys.Remove(cacheKey);
+                if (keys.Count == 0) _tagToKeys.Remove(tag);
             }
-        }
     }
 
-    /// <summary>
-    /// جعبهٔ ورود حافظه تا payload از فرادادهٔ کلید جدا بماند و موجودیت EF در قرارداد عمومی نباشد.
-    /// </summary>
-    private sealed record CacheBox(CacheKey Key, object Payload);
+    private sealed record CacheBox(CacheKey Key, object Payload, Type DeclaredType, string[] Tags);
 
     /// <summary>
     /// نشان ورود منفی صریح؛ با miss واقعی یکی نیست و بدون سیاست منفی ساخته نمی‌شود.
@@ -474,7 +495,7 @@ internal sealed class InflightSlot
 /// وقتی کش غیرفعال است همیشه miss می‌دهد. کارخانه اجرا می‌شود و چیزی ذخیره نمی‌شود تا منبع حقیقت تنها مرجع بماند.
 /// قرارداد اعتبارسنجی با Memory یکسان است؛ پس از تأیید، invalidation/storage no-op است.
 /// </summary>
-internal sealed class DisabledToobaCache : ICache, ICacheInvalidator
+internal sealed class DisabledToobaCache : ICacheProvider, ICacheBatch
 {
     private readonly CacheInstrumentation _telemetry;
     private readonly ILogger<DisabledToobaCache> _logger;
@@ -532,6 +553,27 @@ internal sealed class DisabledToobaCache : ICache, ICacheInvalidator
         {
             _telemetry.FactoryDuration("None", key, clock.Elapsed.TotalMilliseconds);
         }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<CacheKey, T?>> GetManyAsync<T>(IReadOnlyCollection<CacheKey> keys, CancellationToken token) where T : class
+    {
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyDictionary<CacheKey, T?>>(new Dictionary<CacheKey, T?>());
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<CacheKey, CacheWriteFence>> CaptureWriteFencesAsync(IReadOnlyCollection<CacheWriteIntent> writes, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyDictionary<CacheKey, CacheWriteFence>>(new Dictionary<CacheKey, CacheWriteFence>());
+    }
+
+    /// <inheritdoc />
+    public Task SetManyAsync<T>(IReadOnlyCollection<CacheBatchWrite<T>> writes, CancellationToken token) where T : class
+    {
+        token.ThrowIfCancellationRequested();
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />

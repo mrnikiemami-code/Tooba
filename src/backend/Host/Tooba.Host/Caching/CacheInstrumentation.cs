@@ -7,7 +7,7 @@ namespace Tooba.Host.Caching;
 /// <summary>
 /// متریک کش با برچسب کران‌دار. هویت فروشگاه و کلید کامل و هویت اپراتور بعد متریک نیستند.
 /// </summary>
-internal sealed class CacheInstrumentation
+internal sealed class CacheInstrumentation : ICacheObserver
 {
     private readonly Counter<long> _hits;
     private readonly Counter<long> _misses;

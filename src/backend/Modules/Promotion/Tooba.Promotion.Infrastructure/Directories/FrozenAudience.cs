@@ -41,7 +41,8 @@ internal static class FrozenAudience
         {
             var data = JsonSerializer.Deserialize<Audience>(header.Audience);
             if (data is not { Format: 1, Sets: not null } || data.Sets.Any(s => s is null
-                || s.CampaignId != campaign || s.SelectionSetId == Guid.Empty || s.MemberCount < 0)) return null;
+                || s.CampaignId != campaign || s.SelectionSetId == Guid.Empty || s.MemberCount is < 0 or > CampaignCustomerSelectionSet.MaximumMembers)
+                || data.Sets.Select(s => s.SelectionSetId).Distinct().Count() != data.Sets.Length) return null;
             if (data.Definition is null) return data.Sets.Length == 0 ? true : null;
             var tree = CampaignCustomerTargetingPolicy.ReadValidated(data.Definition);
             var sets = data.Sets.ToDictionary(x => (x.CriterionId, x.Side));
@@ -60,7 +61,7 @@ internal static class FrozenAudience
                     if (!sets.TryGetValue((leaf.Id, leaf.Side), out var selection)) return null;
                     if (selection.MemberCount == 0)
                     {
-                        if (leaf.Side == "include") return null;
+                        if (leaf.Side == "include" || members[(header.RevisionId, "customer", selection.SelectionSetId)].Any()) return null;
                         proven[leaf.Id] = leaf.Operator == "not_in";
                     }
                     else proven[leaf.Id] = members[(header.RevisionId, "customer", selection.SelectionSetId)].Contains(user);

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Collections.Immutable;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Domain.ValueObjects;
@@ -16,28 +17,40 @@ internal sealed record FrozenRule(PromotionConditionNode[] Nodes, FrozenSelectio
 
 internal static class EligibilityRuleDecoder
 {
-    private sealed record Quantity(Guid NodeId, Guid ProductId, int RequiredQuantity);
-    private sealed record Document(int Format, Guid? SellerPartyId, string? Market, string? Currency,
+    internal sealed record Quantity(Guid NodeId, Guid ProductId, int RequiredQuantity);
+    internal sealed record Document(int Format, Guid? SellerPartyId, string? Market, string? Currency,
         string? SalesChannel, DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo,
-        RawNode[] Nodes, FrozenSelection[] Sets, Quantity[] Quantities);
+        ImmutableArray<RawNode> Nodes, ImmutableArray<FrozenSelection> Sets, ImmutableArray<Quantity> Quantities);
 
-    private sealed record RawNode(Guid NodeId, Guid PromotionVersionId, Guid? ParentNodeId,
+    internal sealed record RawNode(Guid NodeId, Guid PromotionVersionId, Guid? ParentNodeId,
         short Depth, int SortOrder, string NodeKind, string? GroupOperator, string? PredicateFamily,
         string? PredicateFact, string? ComparisonOperator, bool IncludeDescendants, int MemberCount,
         DateTimeOffset CreatedAt, Guid? ScopeSellerId, decimal? ValueAmount, decimal? ValueAmountUpper,
         string? ValueCurrency, string? ValueUnit, string? HistoryWindow, int? ValueWindowDays,
         DateOnly? ValueDateFrom, DateOnly? ValueDateTo, TimeOnly? ValueTimeFrom, TimeOnly? ValueTimeTo,
-        string[]? ReferenceCodes, string? ReferenceKind, Guid[]? PaymentMethodIds);
+        ImmutableArray<string>? ReferenceCodes, string? ReferenceKind, ImmutableArray<Guid>? PaymentMethodIds);
 
-    internal static FrozenRule? Decode(EligibilityRule stored)
+    // The immutable DTO contains only the frozen rule, not membership rows or domain entities.
+    internal static Document? Parse(string payload)
+    {
+        try { return JsonSerializer.Deserialize<Document>(payload); }
+        catch (JsonException) { return null; }
+        catch (NotSupportedException) { return null; }
+    }
+
+    internal static FrozenRule? Decode(EligibilityRule stored) => Decode(stored.PromotionVersionId, Parse(stored.Payload));
+
+    internal static FrozenRule? Decode(Guid versionId, Document? doc)
     {
         try
         {
-            var doc = JsonSerializer.Deserialize<Document>(stored.Payload);
-            if (doc is not { Format: 1, Nodes.Length: > 0, Sets: not null, Quantities: not null }
+            if (doc is not { Format: 1 } || doc.Nodes.IsDefaultOrEmpty || doc.Sets.IsDefault || doc.Quantities.IsDefault
+                || doc.Nodes.Length > PromotionVersion.MaxConditionNodes
+                || doc.Sets.Length > doc.Nodes.Length
                 || doc.EffectiveFrom == default || doc.Nodes.Any(x => x is null)
                 || doc.Sets.Any(x => x is null || x.SelectionSetId == Guid.Empty
-                    || x.PromotionVersionId != stored.PromotionVersionId || x.MemberCount < 1)
+                    || x.PromotionVersionId != versionId || x.MemberCount < 1)
+                || doc.Quantities.Length > doc.Nodes.Length * PromotionProductQuantityOperands.MaximumProducts
                 || doc.Quantities.Any(x => x is null)
                 || doc.Sets.Select(x => x.SelectionSetId).Distinct().Count() != doc.Sets.Length)
                 return null;
@@ -49,7 +62,7 @@ internal static class EligibilityRuleDecoder
             var built = new Dictionary<Guid, PromotionConditionNode>();
             foreach (var raw in doc.Nodes.OrderBy(x => x.Depth).ThenBy(x => x.SortOrder))
             {
-                if (raw.PromotionVersionId != stored.PromotionVersionId || built.ContainsKey(raw.NodeId))
+                if (raw.PromotionVersionId != versionId || built.ContainsKey(raw.NodeId))
                     return null;
                 PromotionConditionNode? parent = null;
                 if (raw.ParentNodeId is Guid id && !built.TryGetValue(id, out parent)) return null;
@@ -68,7 +81,7 @@ internal static class EligibilityRuleDecoder
             if (sets.Count != built.Values.Count(n => n.IsMembershipPredicate)
                 || minimums.Count != built.Values.Count(n => n.PredicateFamily == PromotionConditionNode.ProductQuantityFamily))
                 return null;
-            return new FrozenRule(built.Values.ToArray(), doc.Sets, minimums, doc.SellerPartyId, doc.Market,
+            return new FrozenRule(built.Values.ToArray(), doc.Sets.ToArray(), minimums, doc.SellerPartyId, doc.Market,
                 doc.Currency, doc.SalesChannel, doc.EffectiveFrom, doc.EffectiveTo);
         }
         catch (JsonException) { return null; }
@@ -97,13 +110,13 @@ internal static class EligibilityRuleDecoder
             PromotionConditionNode.ProductQuantityFamily when quantities.TryGetValue(id, out var rows) =>
                 PromotionConditionNode.CreateProductQuantities(id, version, parent, sort, rows, at),
             PromotionConditionNode.BundleRevisionFamily => PromotionConditionNode.CreateBundleRevisions(
-                id, version, parent, sort, PromotionBundleRevisionOperands.FromCodes(x.ReferenceCodes), at),
+                id, version, parent, sort, PromotionBundleRevisionOperands.FromCodes(x.ReferenceCodes?.ToArray()), at),
             PromotionConditionNode.SalePriceFamily when x.ValueAmount is decimal price && x.ValueCurrency is { } currency =>
                 PromotionConditionNode.CreateSalePrice(id, version, parent, sort,
                     new PromotionSalePriceOperands(op, price, x.ValueAmountUpper, currency), currency, at),
             "context_set" or "payment_set" or "logistics_set" or "weekday_set" =>
                 PromotionConditionNode.CreateReferenceSet(id, version, parent, sort,
-                    new PromotionReferenceSetOperands(fact, op, x.ReferenceCodes, x.PaymentMethodIds, x.ScopeSellerId), at),
+                    new PromotionReferenceSetOperands(fact, op, x.ReferenceCodes?.ToArray(), x.PaymentMethodIds?.ToArray(), x.ScopeSellerId), at),
             "time" or "history" or "money" => PromotionConditionNode.CreateScalar(id, version, parent, sort,
                 new PromotionScalarOperands(fact, op, x.ScopeSellerId, x.ValueAmount, x.ValueAmountUpper,
                     x.ValueCurrency, x.ValueUnit, x.HistoryWindow, x.ValueWindowDays, x.ValueDateFrom, x.ValueDateTo,

@@ -24,6 +24,7 @@ using Tooba.Host.Observability;
 using Tooba.Host.Outbox;
 using Tooba.Host.Errors;
 using Tooba.Host.Caching;
+using Tooba.Cache.Redis;
 using Tooba.Host.Persistence;
 using Tooba.Host.Security.Seller;
 using Tooba.Host.Security;
@@ -159,6 +160,12 @@ builder.Services.AddOptions<CacheHostOptions>()
     .Bind(builder.Configuration.GetSection("Tooba:Cache"))
     .ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<CacheHostOptions>, CacheOptionsValidator>();
+builder.Services.AddToobaCacheProvider("Redis",
+    _ => (builder.Configuration.GetSection("Tooba:Cache:Redis").Get<RedisCacheOptions>() ?? new()).Validate() is { } error
+        ? ValidateOptionsResult.Fail(error) : ValidateOptionsResult.Success,
+    (sp, options) => new RedisToobaCache(
+        builder.Configuration.GetSection("Tooba:Cache:Redis").Get<RedisCacheOptions>() ?? new(),
+        sp.GetRequiredService<ICacheObserver>(), options.StampedeProtection, options.MaxEntryBytes));
 builder.Services.AddToobaCache();
 builder.Services.AddOptions<AuthSecurityHostOptions>()
     .Bind(builder.Configuration.GetSection(AuthSecurityHostOptions.SectionName))

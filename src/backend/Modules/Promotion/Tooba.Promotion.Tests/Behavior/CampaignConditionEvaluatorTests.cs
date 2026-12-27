@@ -278,8 +278,10 @@ public sealed class CampaignConditionEvaluatorTests
             new EditionContext(ToobaEdition.Marketplace, "test-market"), null, new ConnectionReference("market"), "test");
     }
 
-    [Fact]
-    public async Task Reader_reloads_frozen_members_and_refuses_stale_terms()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Reader_reloads_frozen_members_and_refuses_stale_terms(bool enabled)
     {
         var options = new DbContextOptionsBuilder<PromotionDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options;
@@ -317,7 +319,11 @@ public sealed class CampaignConditionEvaluatorTests
 
         await using var read = new PromotionDbContext(options);
         var context = new RequestContext();
-        var reader = new CampaignEligibilitySnapshotReader(read, context, new Clock(), new NoTypedLeaves());
+        var batchCache = new RuleCacheFixture();
+        var ruleCoordinator = new CampaignEligibilityLoadCoordinator();
+        var reader = new CampaignEligibilitySnapshotReader(read, context, new Clock(), new NoTypedLeaves(),
+            cache: batchCache, cacheKeys: new CanonicalCacheKeyBuilder(),
+            cacheSettings: new(enabled, true, 256 * 1024, TimeSpan.FromMinutes(30)), coordinator: ruleCoordinator);
         var input = new EligibilityInput(revisionId, fingerprint, "Marketplace", Facts(), null);
         var decision = Assert.Single(await reader.ReadBatchAsync([input], default));
         Assert.True(decision.Eligible);
@@ -330,6 +336,8 @@ public sealed class CampaignConditionEvaluatorTests
         Assert.Equal(decision.RevisionId, discovered.RevisionId);
         Assert.Equal(decision.Eligible, discovered.Eligible);
         Assert.Equal(a.LineId, Assert.Single(discovered.Lines));
+        Assert.Equal(enabled ? 1 : 0, batchCache.Writes);
+        Assert.Equal(enabled ? 1 : 0, batchCache.Hits);
         var card = a with { LineId = a.OfferId!.Value, Quantity = 0, MerchandiseAmount = null };
         var otherCardId = Guid.NewGuid();
         var otherCard = card with { LineId = otherCardId, OfferId = otherCardId };
@@ -357,6 +365,22 @@ public sealed class CampaignConditionEvaluatorTests
         await read.SaveChangesAsync();
         var fallback = Assert.Single(await reader.DiscoverAndReadAsync(otherOffer, "Marketplace", null, default));
         Assert.False(fallback.Eligible);
+        if (enabled)
+        {
+            // A valid cache key with foreign payload identity is a DB miss, not a decision.
+            var pair = Assert.Single(batchCache.Values);
+            batchCache.Values[pair.Key] = pair.Value with { TermsFingerprint = new string('f', 64) };
+            Assert.True(Assert.Single(await reader.ReadBatchAsync([input], default)).Eligible);
+            Assert.Equal(2, batchCache.Writes);
+            // The frozen body may be warm; memberships must still come from the DB in this request.
+            var member = await read.Set<EligibilityMember>().SingleAsync();
+            read.Remove(member);
+            await read.SaveChangesAsync();
+            Assert.False(Assert.Single(await reader.ReadBatchAsync([input], default)).Eligible);
+            Assert.Equal(2, batchCache.Writes);
+        }
+        else Assert.Equal(0, batchCache.Reads);
+        Assert.Equal(0, ruleCoordinator.Count);
         context.Current = null;
         await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ReadBatchAsync([input], default));
     }
@@ -396,4 +420,79 @@ public sealed class CampaignConditionEvaluatorTests
         leaf.ApplyMembershipDelta(1, 0);
         Assert.False(CampaignCandidateRouting.RequiresPurchaseKey([version], [negation, leaf]));
     }
+ 
+    [Fact]
+    public async Task Inflight_slots_are_reference_owned_and_waiter_cancellation_is_independent()
+    {
+        var coordinator = new CampaignEligibilityLoadCoordinator();
+        var key = new CacheKey("same", "promotion-eligibility", "marketplace");
+        var first = coordinator.Claim(key);
+        var waiter = coordinator.Claim(key);
+        Assert.True(first.Owner);
+        Assert.False(waiter.Owner);
+        Assert.Same(first.Slot, waiter.Slot);
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiter.Slot.Task.WaitAsync(canceled.Token));
+        Assert.False(first.Slot.Task.IsCompleted);
+        coordinator.Release(key, first.Slot);
+        first.Slot.TrySetCanceled();
+        var retry = coordinator.Claim(key);
+        Assert.True(retry.Owner);
+        coordinator.Release(key, first.Slot);
+        Assert.Equal(1, coordinator.Count);
+        coordinator.Release(key, retry.Slot);
+        retry.Slot.TrySetResult(null);
+        Assert.Equal(0, coordinator.Count);
+    }
+
+    [Fact]
+    public void Rule_cache_key_separates_database_market_channel_and_revision()
+    {
+        var ctx = new RequestContext().Current!;
+        var revision = CampaignContractRevision.CreateDraft(Guid.NewGuid(), Guid.NewGuid(), 1, "Rule",
+            a.SellerId, "IR", "IRR", Now, null, null, new string('a', 64), Now);
+        var id = new EligibilityRuleIdentity(revision.RevisionId, Guid.NewGuid(), Guid.NewGuid(), 1);
+        var builder = new CanonicalCacheKeyBuilder();
+        CacheKey? Key(CommerceContext scope, string market = "IR", string channel = "Marketplace") =>
+            CampaignEligibilitySnapshotReader.TryKey(id, revision, scope, market, "IRR", channel, builder);
+        var first = Key(ctx);
+        Assert.NotNull(first);
+        Assert.NotEqual(first, Key(new(new EditionContext(ToobaEdition.Marketplace, "test-market"),
+            null, new ConnectionReference("other-db"), "test")));
+        Assert.NotEqual(first, Key(ctx, "TR"));
+        Assert.NotEqual(first, Key(ctx, channel: "SingleStore"));
+        Assert.Null(CampaignEligibilitySnapshotReader.TryKey(id with { RevisionId = Guid.NewGuid() }, revision,
+            ctx, "IR", "IRR", "Marketplace", builder));
+    }
+
+    // Contract-only fixture; this is not an operational Redis proof.
+    private sealed class RuleCacheFixture : ICacheBatch
+    {
+        private sealed record Fence : CacheWriteFence;
+        public Dictionary<CacheKey, EligibilityRulePayload> Values { get; } = new();
+        public int Reads, Hits, Writes;
+
+        public Task<IReadOnlyDictionary<CacheKey, T?>> GetManyAsync<T>(IReadOnlyCollection<CacheKey> keys, CancellationToken token) where T : class
+        {
+            token.ThrowIfCancellationRequested();
+            Reads++;
+            var result = new Dictionary<CacheKey, T?>();
+            foreach (var key in keys)
+                if (Values.TryGetValue(key, out var payload) && payload is T typed) { result.Add(key, typed); Hits++; }
+            return Task.FromResult<IReadOnlyDictionary<CacheKey, T?>>(result);
+        }
+
+        public Task<IReadOnlyDictionary<CacheKey, CacheWriteFence>> CaptureWriteFencesAsync(
+            IReadOnlyCollection<CacheWriteIntent> writes, CancellationToken token) =>
+            Task.FromResult<IReadOnlyDictionary<CacheKey, CacheWriteFence>>(writes.ToDictionary(w => w.Key, _ => (CacheWriteFence)new Fence()));
+
+        public Task SetManyAsync<T>(IReadOnlyCollection<CacheBatchWrite<T>> writes, CancellationToken token) where T : class
+        {
+            foreach (var write in writes)
+                if (write.Value is EligibilityRulePayload payload) { Values[write.Key] = payload; Writes++; }
+            return Task.CompletedTask;
+        }
+    }
+
 }

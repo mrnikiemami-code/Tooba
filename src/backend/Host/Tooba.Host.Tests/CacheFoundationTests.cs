@@ -426,15 +426,76 @@ public sealed class CacheFoundationTests
     }
 
     [Fact]
-    public void Redis_packages_are_absent()
+    public void Redis_package_is_owned_only_by_the_exact_adapter_project()
     {
         var root = FindRepoRoot();
+        var expected = Path.Combine(root, "src", "backend", "Host", "Tooba.Cache.Redis", "Tooba.Cache.Redis.csproj");
+        var found = new List<string>();
         foreach (var csproj in Directory.GetFiles(root, "*.csproj", SearchOption.AllDirectories))
         {
-            var text = File.ReadAllText(csproj);
-            Assert.DoesNotContain("StackExchange.Redis", text, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("Microsoft.Extensions.Caching.StackExchangeRedis", text, StringComparison.OrdinalIgnoreCase);
+            var packageRefs = System.Xml.Linq.XDocument.Load(csproj).Descendants()
+                .Where(x => x.Name.LocalName == "PackageReference").Select(x => (string?)x.Attribute("Include")).ToArray();
+            if (packageRefs.Contains("StackExchange.Redis", StringComparer.OrdinalIgnoreCase)) found.Add(csproj);
+            Assert.DoesNotContain(packageRefs, x => string.Equals(x, "Microsoft.Extensions.Caching.StackExchangeRedis", StringComparison.OrdinalIgnoreCase));
         }
+        Assert.Equal(expected, Assert.Single(found));
+    }
+
+    [Fact]
+    public async Task Batch_fence_prevents_late_write_and_none_is_a_noop()
+    {
+        using var memory = CreateFixture();
+        var batch = memory.Provider.GetRequiredService<ICacheBatch>();
+        Assert.Same(memory.Cache, batch);
+        Assert.Same(memory.Cache, memory.Invalidator);
+        var key = TenantKey("tenant-a", "fenced");
+        var policy = CachePolicy.Expiring(TimeSpan.FromMinutes(1), tags: ["group"]);
+        var old = await batch.CaptureWriteFencesAsync([new(key, policy)], default);
+        await memory.Invalidator.InvalidateByTagAsync("group", default);
+        await batch.SetManyAsync<CatalogProjection>([new(key, new("old", "old"), policy, old[key])], default);
+        Assert.Empty(await batch.GetManyAsync<CatalogProjection>([key], default));
+        var fresh = await batch.CaptureWriteFencesAsync([new(key, policy)], default);
+        await batch.SetManyAsync<CatalogProjection>([new(key, new("new", "new"), policy, fresh[key])], default);
+        Assert.Equal("new", (await batch.GetManyAsync<CatalogProjection>([key, key], default))[key]!.Title);
+        using var none = CreateFixture("None");
+        Assert.False(none.Provider.GetRequiredService<CacheBatchSettings>().Enabled);
+        var disabled = none.Provider.GetRequiredService<ICacheBatch>();
+        Assert.Empty(await disabled.CaptureWriteFencesAsync([new(key, policy)], default));
+        Assert.Empty(await disabled.GetManyAsync<CatalogProjection>([key], default));
+    }
+
+    [Fact]
+    public void Fourth_provider_needs_no_validator_switch_and_missing_batch_bypasses()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddOptions<CacheHostOptions>().Configure(o => o.Provider = "fixture");
+        services.AddSingleton<IValidateOptions<CacheHostOptions>, CacheOptionsValidator>();
+        var factories = 0;
+        services.AddToobaCacheProvider("Fixture", _ => ValidateOptionsResult.Success,
+            (sp, _) => { factories++; return new FixtureProvider(ActivatorUtilities.CreateInstance<DisabledToobaCache>(sp)); });
+        services.AddToobaCache();
+        Assert.Throws<InvalidOperationException>(() => services.AddToobaCacheProvider("fixture",
+            _ => ValidateOptionsResult.Success, (_, _) => throw new InvalidOperationException()));
+        using var provider = services.BuildServiceProvider();
+        Assert.IsType<FixtureProvider>(provider.GetRequiredService<ICache>());
+        Assert.Same(provider.GetRequiredService<ICache>(), provider.GetRequiredService<ICacheInvalidator>());
+        Assert.False(provider.GetRequiredService<CacheBatchSettings>().Enabled);
+        Assert.IsType<DisabledToobaCache>(provider.GetRequiredService<ICacheBatch>());
+        Assert.Equal(1, factories);
+        using var unknown = CreateProvider("unregistered");
+        Assert.Throws<OptionsValidationException>(() => unknown.GetRequiredService<ICache>());
+    }
+
+    private sealed class FixtureProvider(DisabledToobaCache inner) : ICacheProvider
+    {
+        public Task<T?> GetAsync<T>(CacheKey key, CancellationToken token) where T : class => inner.GetAsync<T>(key, token);
+        public Task SetAsync<T>(CacheKey key, T? value, CachePolicy policy, CancellationToken token) where T : class => inner.SetAsync(key, value, policy, token);
+        public Task<T?> GetOrCreateAsync<T>(CacheKey key, Func<CancellationToken, Task<T?>> factory, CachePolicy policy, CancellationToken token) where T : class =>
+            inner.GetOrCreateAsync(key, factory, policy, token);
+        public Task RemoveAsync(CacheKey key, CancellationToken token) => inner.RemoveAsync(key, token);
+        public Task InvalidateByTagAsync(string tag, CancellationToken token) => inner.InvalidateByTagAsync(tag, token);
+        public Task InvalidateByNamespaceAsync(string ns, CancellationToken token) => inner.InvalidateByNamespaceAsync(ns, token);
     }
 
     [Fact]

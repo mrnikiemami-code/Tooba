@@ -352,3 +352,53 @@ public sealed class CanonicalCacheKeyBuilder : ICacheKeyBuilder
         return builder.ToString();
     }
 }
+
+ 
+/// <summary>مالک کش عمومی؛ ثبت DI یک provider را همزمان برای خواندن و ابطال انتخاب می‌کند.</summary>
+public interface ICacheProvider : ICache, ICacheInvalidator { }
+
+/// <summary>درخواست گرفتن fence پیش از خواندن منبع حقیقت.</summary>
+public sealed record CacheWriteIntent(CacheKey Key, CachePolicy Policy);
+
+/// <summary>نشانهٔ opaque نسل‌های معتبر؛ فقط provider سازنده اجازه استفاده از آن را دارد.</summary>
+public abstract record CacheWriteFence;
+
+/// <summary>نوشتن دسته‌ای با fence گرفته‌شده پیش از خواندن منبع معتبر.</summary>
+public sealed record CacheBatchWrite<T>(CacheKey Key, T? Value, CachePolicy Policy, CacheWriteFence Fence) where T : class;
+
+/// <summary>خواندن و نوشتن دسته‌ای؛ کلید غایب miss و کلید دارای null ورود منفی صریح است.</summary>
+public interface ICacheBatch
+{
+    /// <summary>خواندن دسته‌ای کلیدهای متمایز بدون فراخوانی منبع حقیقت.</summary>
+    Task<IReadOnlyDictionary<CacheKey, T?>> GetManyAsync<T>(IReadOnlyCollection<CacheKey> keys, CancellationToken token) where T : class;
+    /// <summary>نسل‌های لازم برای نوشتن را پیش از factory می‌گیرد؛ فقدان fence یعنی bypass.</summary>
+    Task<IReadOnlyDictionary<CacheKey, CacheWriteFence>> CaptureWriteFencesAsync(IReadOnlyCollection<CacheWriteIntent> writes, CancellationToken token);
+    /// <summary>فقط ورودی‌های دارای fence معتبر را ذخیره می‌کند.</summary>
+    Task SetManyAsync<T>(IReadOnlyCollection<CacheBatchWrite<T>> writes, CancellationToken token) where T : class;
+}
+
+/// <summary>تنظیمات فقط خواندنی مسیر batch؛ در None یا provider فاقد batch غیرفعال است.</summary>
+public sealed record CacheBatchSettings(bool Enabled, bool StampedeProtection, int MaxEntryBytes, TimeSpan AbsoluteExpiration);
+
+/// <summary>متریک عمومی با ابعاد کران‌دار؛ آداپتر هیچ وابستگی به Host ندارد.</summary>
+public interface ICacheObserver
+{
+    /// <summary>خواندن موفق.</summary>
+    void Hit(string provider, CacheKey key);
+    /// <summary>خواندن ناموفق.</summary>
+    void Miss(string provider, CacheKey key);
+    /// <summary>ذخیره موفق.</summary>
+    void Set(string provider, CacheKey key);
+    /// <summary>حذف موفق.</summary>
+    void Remove(string provider, CacheKey key);
+    /// <summary>ابطال گروهی با برچسب عمومی.</summary>
+    void Invalidation(string provider, string ns, string edition);
+    /// <summary>نوع یا قالب ناسازگار.</summary>
+    void TypeMismatch(string provider, CacheKey key);
+    /// <summary>انتظار single-flight.</summary>
+    void StampedeWait(string provider, CacheKey key);
+    /// <summary>خطای کارخانه منبع حقیقت.</summary>
+    void FactoryFailure(string provider, CacheKey key);
+    /// <summary>زمان کارخانه منبع حقیقت.</summary>
+    void FactoryDuration(string provider, CacheKey key, double milliseconds);
+}
