@@ -4,7 +4,8 @@ namespace Tooba.Promotion.Application.Promotions.Ports;
 
 /// <summary>Server-only prepared economics and verified S12 decisions, not an award or checkout quote.</summary>
 public sealed record CampaignRewardCandidatePreparation(CampaignCartEligibilityDecision Eligibility,
-    string Status, CampaignRewardSnapshotTerms? Terms, string? PayloadHash);
+    string Status, CampaignRewardSnapshotTerms? Terms, string? PayloadHash,
+    CampaignRewardCandidateFacts? Facts = null);
 
 /// <summary>Non-economic reward inputs from one cart version and exact owner facts.</summary>
 public sealed record CampaignRewardBatchPreparation(CampaignCartEligibilityPreview Eligibility,

@@ -5,6 +5,7 @@ using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Adapters;
 using Tooba.StoreContext.Contracts.Current;
 
@@ -118,9 +119,18 @@ internal sealed class CampaignPurchaseFactReader(
                 var quote = line.MerchandisingCampaignId is Guid campaignId
                     ? campaignPrices.GetValueOrDefault(new MerchandisingPriceKey(campaignId, line.OfferId))
                     : prices.GetValueOrDefault(line.OfferId);
-                result.Add(BuildLine(line, identity, product, quote,
+                var purchase = BuildLine(line, identity, product, quote,
                     weights?.GetValueOrDefault(identity.CatalogVariantId), market, currency, channel,
-                    quote is not null ? line.MerchandisingCampaignId : null));
+                    quote is not null ? line.MerchandisingCampaignId : null);
+                if (policies is not null && policies.TryGetValue(identity.CatalogVariantId, out var effective))
+                {
+                    var capability = sale[line.OfferId];
+                    purchase = purchase with { RewardFacts = new(line.LineId,
+                        new(effective.UnitOfMeasureId, effective.DecimalPlaces, effective.Step, effective.RoundingMode),
+                        new(identity.OfferId, identity.CatalogVariantId, identity.SellerPartyId,
+                            capability.SaleCapable, capability.GiftCapable && capability.EligibleForGift, null), null) };
+                }
+                result.Add(purchase);
             }
         }
         if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))

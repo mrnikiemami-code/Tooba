@@ -79,13 +79,41 @@ internal sealed class CampaignBundlePurchaseFactReader(ICurrentCommerceContext c
                 var definition = definitions[group.Key];
                 var weight = ResolveUnitGrams(definition, channel, identities, grams);
                 var quote = quotes.GetValueOrDefault(group.Key);
+                var components = BuildRewardComponents(definition, proofs[group.Key]);
                 foreach (var line in group)
-                    output.Add(BuildLine(line, quote, weight, market, currency, channel, at));
+                    output.Add(BuildLine(line, quote, weight, market, currency, channel, at) with
+                    {
+                        RewardFacts = new(line.LineId, null, null, components)
+                    });
             }
         }
         if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
             throw new InvalidOperationException("Commerce context changed while reading bundle facts.");
         return output.OrderBy(x => x.LineId).ToArray();
+    }
+
+    // Sidecar retains original component demand, never expands units or creates paid component lines.
+    private static IReadOnlyList<CampaignRewardComponentFact>? BuildRewardComponents(
+        BundleDefinitionReference definition, BundleSaleProof proof)
+    {
+        if (proof.Components.Count != definition.Components.Count
+            || proof.Components.Select(c => c.OfferId).Distinct().Count() != proof.Components.Count) return null;
+        var byOffer = proof.Components.ToDictionary(c => c.OfferId);
+        var result = new List<CampaignRewardComponentFact>(definition.Components.Count);
+        foreach (var component in definition.Components)
+        {
+            if (!byOffer.TryGetValue(component.OfferId, out var fact)) return null;
+            var identity = fact.Identity;
+            var capability = fact.Capability;
+            var owner = identity is not null && identity.OfferId == component.OfferId
+                && identity.SellerPartyId == component.SellerPartyId && identity.CatalogVariantId != Guid.Empty
+                && capability is not null && capability.OfferId == component.OfferId && capability.Exists
+                ? new CampaignRewardOfferFact(component.OfferId, identity.CatalogVariantId, identity.SellerPartyId,
+                    capability.SaleCapable, capability.GiftCapable && capability.EligibleForGift, fact.AvailableQuantity)
+                : null;
+            result.Add(new(component.OfferId, component.Quantity, owner));
+        }
+        return result.AsReadOnly();
     }
 
     private async Task<IReadOnlyDictionary<Guid, long?>> ReadWeightFactsAsync(
