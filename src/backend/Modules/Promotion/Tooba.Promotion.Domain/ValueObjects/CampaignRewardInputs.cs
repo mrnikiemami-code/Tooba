@@ -1,4 +1,5 @@
 using Tooba.BuildingBlocks;
+using Tooba.Promotion.Domain.Policies;
 
 namespace Tooba.Promotion.Domain.ValueObjects;
 
@@ -43,4 +44,5 @@ public sealed record CampaignRewardCandidateFacts(int? CurrencyScale, QuantityRo
     IReadOnlyList<CampaignRewardGiftSupply>? GiftSupply = null,
     IReadOnlyDictionary<Guid, decimal>? PaidOfferDemand = null,
     IReadOnlyList<string>? ExecutionGates = null,
-    IReadOnlyList<Guid>? EligiblePartnerIds = null);
+    IReadOnlyList<Guid>? EligiblePartnerIds = null,
+    CampaignRewardPaidMoneyBasis? PaidMoneyBasis = null);

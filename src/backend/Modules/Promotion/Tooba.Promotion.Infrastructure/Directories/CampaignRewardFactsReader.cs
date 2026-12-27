@@ -90,6 +90,20 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
                     gates.Add("PAID_PRICE_UNPROVED");
                 lines.Add(facts);
             }
+            CampaignRewardPaidMoneyBasis? paidMoney = null;
+            // Cart/S12 and current Checkout provide exact raw extensions, not an owner-approved
+            // rounded economic-group base. The global quantity mode alone is not that proof.
+            if (scale is int currencyScale && rounding is { } quantityMode
+                && !gates.Any(g => g.StartsWith("PAID_", StringComparison.Ordinal)
+                    || g == "BUNDLE_COMPONENT_FACTS_UNPROVED")
+                && CampaignRewardCurrency.TryCreate(terms.Document.Currency, currencyScale, out var currency))
+            {
+                if (!CampaignRewardPaidBasisCompiler.TryCompile(currency, quantityMode, null, prepared.At,
+                    candidate.Purchases, out paidMoney, out var blocker))
+                    gates.Add(blocker ?? "PAID_MONEY_BASIS_UNPROVED");
+            }
+            else gates.Add("PAID_MONEY_BASIS_UNPROVED");
+
             var gifts = giftRead.Gifts.GetValueOrDefault(candidate.RevisionId) ?? [];
             if (gifts.Count != terms.Gifts.Count) gates.Add("GIFT_SUPPLIER_OR_AGREEMENT_UNPROVED");
             var giftSupply = supply.Rows.GetValueOrDefault(candidate.RevisionId) ?? [];
@@ -103,7 +117,7 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             if (terms.Document.Benefits.Any(b => b.Family == "shipping_discount"))
                 gates.Add("GATE-SHIPPING-QUOTE-SCOPE");
             result.Add(candidate.RevisionId, new(scale, rounding, lines.AsReadOnly(), gates.Order(StringComparer.Ordinal).ToArray(), gifts,
-                giftSupply, gifts.Count > 0 ? supply.PaidDemand : null, executionGates.Order(StringComparer.Ordinal).ToArray(), eligiblePartners));
+                giftSupply, gifts.Count > 0 ? supply.PaidDemand : null, executionGates.Order(StringComparer.Ordinal).ToArray(), eligiblePartners, paidMoney));
         }
         return new(result, giftRead, partnerRead);
     }
