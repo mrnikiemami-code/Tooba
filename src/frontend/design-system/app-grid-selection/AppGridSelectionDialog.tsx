@@ -820,7 +820,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
                 </div>
               ) : (
                 <><p className="font-medium">{allMatchingAction.resultCountLabel(resultTotal)}</p>
-                <p className="text-xs text-muted">{allMatchingAction.description(resultTotal)}</p></>
+                {allMatchingAction.description(resultTotal) ? <p className="text-xs text-muted">{allMatchingAction.description(resultTotal)}</p> : null}</>
               )}
             </div>
             {allMatching ? (
@@ -850,7 +850,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           />
         ) : null}
 
-        <MessageBox open={open && Boolean(feedbackError)} title={title} text={feedbackError ?? ""}
+        <MessageBox tone="danger" open={open && Boolean(feedbackError)} title={title} text={feedbackError ?? ""}
           closeLabel={cancelLabel} testId={`${testId}-feedback`} onClose={dismissFeedback} />
         <ToastRegion message={open && !feedbackError ? selectionNotice : null} />
         {serverSelection && retryDelta && serverSelection.labels.retryLabel ? <Button type="button" disabled={serverBusy} onClick={retryDelta}>{serverSelection.labels.retryLabel}</Button> : null}

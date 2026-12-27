@@ -226,13 +226,13 @@ function OperationalCustomerPickerSession({
   const labels = useMemo<AppGridServerSelectionLabels>(() => ({
     selectAllMatchingLabel: copy.selectAllResultsMatchingFilters,
     resultCountLabel: (count: number) => customerTargetText(copy.valueCustomersMatchTheFilters, format.format(count)),
-    description: () => copy.thisSelectsMatchingResultsAcross,
+    description: () => "",
     confirmationTitle: copy.confirmSelectionOfAllMatching,
     confirmationDescription: (count: number) => customerTargetText(copy.allValueResultsMatchingThe, format.format(count)),
     confirmLabel: copy.selectAllMatchingResults,
     cancelLabel: copy.goBack,
     processingLabel: copy.preparingSelection,
-    completedLabel: (count: number) => `${customerTargetText(copy.selectionCount, format.format(count))} · ${copy.operationalMatchOnSave}`,
+    completedLabel: (count: number) => customerTargetText(copy.selectionCount, format.format(count)),
     clearLabel: copy.clearAllSelections,
     errorLabel: copy.selectionOperationFailed,
     sessionErrorLabel: copy.selectionSessionFailed,
@@ -496,7 +496,6 @@ function OperationalCustomerPickerSession({
         onClose={() => setOpen(false)}
         onConfirm={() => undefined}
         title={label}
-        description={copy.useQuickAndAdvancedSearch}
         columns={columns}
         queryAdapter={queryAdapter}
         locale={resourceLocale}

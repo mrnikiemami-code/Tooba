@@ -162,7 +162,6 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
       onClose={onClose}
       onConfirm={rows => confirm(rows)}
       title={titleText}
-      description={copy.contractReferencePickerDescription}
       columns={columns}
       queryAdapter={queryAdapter}
       initialSelected={initialRows}

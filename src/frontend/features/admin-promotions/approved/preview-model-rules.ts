@@ -30,6 +30,12 @@ export function previewRuleList(campaign: PreviewCampaign): PreviewRule[] {
   return previewCampaignRules(campaign);
 }
 
+/** The save/review gate requires a benefit for every rule, including legacy campaigns. */
+export function previewHasRuleWithoutBenefits(campaign: PreviewCampaign): boolean {
+  const rules = previewRuleList(campaign);
+  return rules.length === 0 || rules.some(rule => rule.rewards.length === 0);
+}
+
 export function previewActiveRuleId(campaign: PreviewCampaign): string {
   const rules = previewRuleList(campaign);
   if (rules.length === 0) return "";

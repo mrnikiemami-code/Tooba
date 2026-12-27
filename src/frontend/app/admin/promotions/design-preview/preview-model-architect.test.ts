@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { previewHasRuleWithoutBenefits } from "../../../../features/admin-promotions/approved/preview-model-rules.ts";
 import { previewCart, previewTemplateSeed } from "./preview-fixtures.ts";
 import { previewCartFacts, previewCloneCampaign, previewEvaluateTree, previewNewGroup, previewNewPredicate, previewScopeFromSelector, previewSimulate, previewSimulationIsConsistent, PREVIEW_FULL_PLATFORM_FUNDING, PREVIEW_FULL_SELLER_FUNDING, type PreviewCampaign, type PreviewReward } from "./preview-model.ts";
 const cart = () => previewCart("cart-single");
@@ -48,4 +49,15 @@ test("basic: non-matching campaign currency cannot grant a discount on IRR fixtu
 });
 test("basic: owner authority intersects scope without rewriting it",()=>{
  const c=active();c.ownerSellerId="seller-2";const before=JSON.stringify(c.scope);const r=previewSimulate({campaigns:[c],cart:cart(),couponCode:null});assert.equal(r.order.lineDiscountMinor,0);assert.equal(JSON.stringify(c.scope),before);
+});
+
+test("save/review gate detects absent benefits in legacy and every explicit rule", () => {
+ const c = active();
+ const legacy = {...c, rules: undefined};
+ assert.equal(previewHasRuleWithoutBenefits({...legacy, rewards: []}), true);
+ assert.equal(previewHasRuleWithoutBenefits(legacy), false);
+ const rule = {id: "rule-1", condition: c.condition, rewards: c.rewards};
+ assert.equal(previewHasRuleWithoutBenefits({...c, rules: []}), true);
+ assert.equal(previewHasRuleWithoutBenefits({...c, rules: [rule]}), false);
+ assert.equal(previewHasRuleWithoutBenefits({...c, rules: [rule, {...rule, id: "rule-2", rewards: []}]}), true);
 });

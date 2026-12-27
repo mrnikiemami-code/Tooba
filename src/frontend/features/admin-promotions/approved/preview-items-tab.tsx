@@ -148,7 +148,7 @@ function DirectSelectionDialog({
     const labels: AppGridServerSelectionLabels = {
       selectAllMatchingLabel: pm.targetSelectAll,
       resultCountLabel: count => `${fmt.format(count)} ${refM.refRowNoun}`,
-      description: () => pm.itemsPickerDescription,
+      description: () => "",
       confirmationTitle: pm.targetSelectAll,
       confirmationDescription: count => promotionPreviewText(pm.spSelectAllConfirmDesc, { count: fmt.format(count) }),
       confirmLabel: refM.refConfirm, cancelLabel: refM.refCancel, processingLabel: pm.targetSelectAll,
@@ -175,7 +175,6 @@ function DirectSelectionDialog({
       onClose={onClose}
       onConfirm={() => undefined}
       title={title}
-      description={pm.itemsPickerDescription}
       columns={binding.columns}
       queryAdapter={binding.queryAdapter}
       locale={legacyResourceLocaleForCulture(locale)}

@@ -59,7 +59,7 @@ function ScopedCampaignCustomerMultiSelect({ scope, committed, request, onChange
   const labels = useMemo(() => ({
     selectAllMatchingLabel: copy.selectAllResultsMatchingFilters,
     resultCountLabel: (count: number) => customerTargetText(copy.valueCustomersMatchTheFilters, format.format(count)),
-    description: () => copy.thisSelectsMatchingResultsAcross,
+    description: () => "",
     confirmationTitle: copy.confirmSelectionOfAllMatching,
     confirmationDescription: (count: number) => customerTargetText(copy.allValueResultsMatchingThe, format.format(count)),
     confirmLabel: copy.selectAllMatchingResults,
@@ -97,7 +97,7 @@ function ScopedCampaignCustomerMultiSelect({ scope, committed, request, onChange
     selectedCountLabel={count => customerTargetText(copy.selectionCount, format.format(count))}
     dialog={{
       columns, queryAdapter: binding.queryAdapter,
-      direction, culture, description: copy.useQuickAndAdvancedSearch,
+      direction, culture,
       gridId: "promotion.customer-selection." + scope.side,
       testId: testId + "-dialog", allLabel: copy.allCustomers, selectedLabel: copy.selectedCustomers,
       confirmLabel: copy.confirmSelection, cancelLabel: copy.cancel, emptyLabel: copy.noCustomersSelectedYet,
