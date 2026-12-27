@@ -87,6 +87,31 @@ test("admin owner selection binds create, list and reopen to the selected resour
   ]);
 });
 
+test("platform seller-owned list uses the aggregate scope query and rejects non-seller rows", async () => {
+  const calls: string[] = [];
+  const summary = { lifecycle: "draft", name: "Campaign", localizedNames: null,
+    effectiveFrom: draft.effectiveFrom, effectiveTo: null, budgetMode: null, budgetCapMinor: null };
+  const sellerRow = { ...draft, sellerPartyId: seller.toUpperCase(), summary };
+  const api = createCommercialCampaignApi({ kind: "platform" }, async path => {
+    calls.push(path);
+    return json({ rows: [sellerRow], totalCount: 21, page: 2, pageSize: 20 });
+  });
+  const list = await api.listSellerOwned(2, true);
+  assert.deepEqual(calls, ["/v1/admin/promotion-campaigns?ownerScope=seller&page=2&pageSize=20"]);
+  assert.equal(list.rows[0].sellerPartyId, seller);
+  assert.equal(list.rows[0].summary!.lifecycle, "draft");
+  const respond = (row: unknown) => createCommercialCampaignApi({ kind: "platform" }, async () =>
+    json({ rows: [row], totalCount: 1, page: 1, pageSize: 20 }));
+  await assert.rejects(respond({ ...sellerRow, sellerPartyId: null }).listSellerOwned(1, true));
+  await assert.rejects(respond({ ...sellerRow, sellerPartyId: "fixture-seller" }).listSellerOwned(1, true));
+  await assert.rejects(createCommercialCampaignApi({ kind: "admin-seller", sellerPartyId: seller }, async () =>
+    json({ rows: [sellerRow], totalCount: 1, page: 1, pageSize: 20 })).listSellerOwned());
+  let requested = 0;
+  const invalid = createCommercialCampaignApi({ kind: "platform" }, async () => { requested++; return json({}); });
+  await assert.rejects(invalid.listSellerOwned(0));
+  assert.equal(requested, 0);
+});
+
 test("admin campaign owner capabilities follow the authoritative edition and reject an invalid response", async () => {
   const calls: string[] = [];
   assert.equal(await readAdminCampaignEdition(async (path, init) => {

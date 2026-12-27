@@ -64,6 +64,7 @@ export function PreviewCampaignList({
   operational = false,
   readListPage,
   listVersion,
+  canCreate = true,
 }: {
   campaigns: readonly PreviewCampaignListRow[];
   locale: PreviewLocale;
@@ -78,6 +79,7 @@ export function PreviewCampaignList({
   operational?: boolean;
   readListPage?: (page: number) => Promise<{ rows: PreviewCampaignListRow[]; total: number }>;
   listVersion?: number;
+  canCreate?: boolean;
 }) {
   const catalog = useApprovedCatalog();
   const lang = previewLocaleLanguageId(locale);
@@ -166,7 +168,7 @@ export function PreviewCampaignList({
         <h2 className="text-base font-semibold">{messages.navCampaigns}</h2>
         <div className="flex flex-wrap gap-2">
           {!operational ? <Button type="button" tone="secondary" onClick={onTemplates}>{promotionPreviewOwnerText(locale, "fromTemplate")}</Button> : null}
-          <Button type="button" onClick={onNew} data-testid="promotion-preview-new">{promotionPreviewOwnerText(locale, operational ? "operationalNewCampaignName" : "newCampaign")}</Button>
+          {canCreate ? <Button type="button" onClick={onNew} data-testid="promotion-preview-new">{promotionPreviewOwnerText(locale, operational ? "operationalNewCampaignName" : "newCampaign")}</Button> : null}
         </div>
       </div>
       {!operational ? <p className="text-xs text-muted">{promotionPreviewOwnerText(locale, "boundedSampleDataPressEnterToApply")}</p> : null}

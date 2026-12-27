@@ -1267,22 +1267,7 @@ function actorId(): string {
   return window.localStorage.getItem(ADMIN_ACTOR_STORAGE_KEY) ?? DEFAULT_ADMIN_ACTOR_ID;
 }
 
-/** Actor نمونهٔ Admin را از seam توسعهٔ Host می‌گیرد و برای درخواست‌های بعدی نگه می‌دارد. */
-export async function prepareAdminDevActor(): Promise<boolean> {
-  if (typeof window === "undefined") return false;
-  if (window.localStorage.getItem(ADMIN_ACTOR_STORAGE_KEY)) return true;
-  try {
-    const response = await fetch("/v1/admin/dev-context", { headers: { Accept: "application/json" } });
-    if (!response.ok) return false;
-    const payload = record(await response.json());
-    const actor = payload ? text(prop(payload, "actorUserId", "ActorUserId")) : "";
-    if (!actor) return false;
-    window.localStorage.setItem(ADMIN_ACTOR_STORAGE_KEY, actor);
-    return true;
-  } catch {
-    return false;
-  }
-}
+export { prepareAdminDevActor } from "../../lib/admin/admin-dev-actor.ts";
 
 async function read(path: string): Promise<AdminResult<unknown>> {
   try {

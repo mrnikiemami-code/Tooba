@@ -50,21 +50,30 @@ public sealed partial class CampaignCustomerAccessTests
         await using var app = builder.Build();
         CommercialCampaignEndpoints.Map(app);
         var routes = ((IEndpointRouteBuilder)app).DataSources.SelectMany(x => x.Endpoints).OfType<RouteEndpoint>().ToArray();
-        Assert.Equal(23, routes.Length);
-        Assert.Equal(9, routes.Count(r =>
+        Assert.Equal(28, routes.Length);
+        Assert.Equal(12, routes.Count(r =>
             r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == CampaignCustomerRouteOwner.Platform));
-        Assert.Equal(9, routes.Count(r =>
+        Assert.Equal(11, routes.Count(r =>
             r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == CampaignCustomerRouteOwner.AdminSeller));
         Assert.Equal(5, routes.Count(r =>
             r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == CampaignCustomerRouteOwner.Seller));
         RouteEndpoint Find(CampaignCustomerRouteOwner owner, string method, bool item) => routes.Single(r =>
-            r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == owner
-            && r.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Contains(method)
-            && (item
-                ? r.RoutePattern.RawText!.EndsWith("{campaignId:guid}", StringComparison.Ordinal)
-                    || r.RoutePattern.RawText.EndsWith("{campaignId:guid}/seller/{sellerPartyId:guid}",
-                        StringComparison.Ordinal)
-                : !r.RoutePattern.RawText!.Contains("{campaignId:guid}", StringComparison.Ordinal)));
+        {
+            var expected = item
+                ? owner == CampaignCustomerRouteOwner.AdminSeller
+                    ? "v1/admin/promotion-campaigns/{campaignId:guid}/seller/{sellerPartyId:guid}"
+                    : owner == CampaignCustomerRouteOwner.Seller
+                        ? "v1/seller/promotion-campaigns/{campaignId:guid}"
+                        : "v1/admin/promotion-campaigns/{campaignId:guid}"
+                : owner == CampaignCustomerRouteOwner.AdminSeller
+                    ? "v1/admin/promotion-campaigns/seller/{sellerPartyId:guid}"
+                    : owner == CampaignCustomerRouteOwner.Seller
+                        ? "v1/seller/promotion-campaigns"
+                        : "v1/admin/promotion-campaigns";
+            return r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == owner
+                && r.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Contains(method)
+                && r.RoutePattern.RawText!.Trim('/') == expected;
+        });
         using var scope = app.Services.CreateScope();
         foreach (var request in new[] { typeof(CreatePromotionCampaignDraftCommand), typeof(GetPromotionCampaignDraftQuery), typeof(ListPromotionCampaignDraftsQuery) })
             Assert.Single(scope.ServiceProvider.GetServices(typeof(IValidator<>).MakeGenericType(request)));
@@ -102,6 +111,29 @@ public sealed partial class CampaignCustomerAccessTests
         h.Authorization.Decision = AuthorizationDecision.Unavailable("controlled-test");
         Assert.Equal(503, await InvokeAsync(app, Find(CampaignCustomerRouteOwner.Platform, "GET", false), h.Campaign, null));
         Assert.Equal(calls, recording.Calls);
+
+        h.Authorization.Decision = AuthorizationDecision.Allow();
+        Assert.Equal(200, await InvokeAsync(app, Find(CampaignCustomerRouteOwner.Platform, "GET", false), h.Campaign,
+            null, query: "?page=2&ownerScope=seller"));
+        Assert.True(recording.SellerOwnedListCalled);
+        Assert.Equal(2, recording.Page);
+        Assert.Equal(20, recording.PageSize);
+        calls = recording.Calls;
+        Assert.Equal(404, await InvokeAsync(app, Find(CampaignCustomerRouteOwner.AdminSeller, "GET", false), h.Campaign,
+            null, h.Seller.Seller, "?ownerScope=seller"));
+        Assert.Equal(404, await InvokeAsync(app, Find(CampaignCustomerRouteOwner.Seller, "GET", false), h.Campaign,
+            null, query: "?ownerScope=seller"));
+        Assert.Equal(400, await InvokeAsync(app, Find(CampaignCustomerRouteOwner.Platform, "GET", false), h.Campaign,
+            null, query: "?ownerScope=platform"));
+        Assert.Equal(400, await InvokeAsync(app, Find(CampaignCustomerRouteOwner.Platform, "GET", false), h.Campaign,
+            null, query: "?ownerScope="));
+        Assert.Equal(calls, recording.Calls);
+        h.Edition.Current = new EditionContext(ToobaEdition.SingleStore, "test");
+        h.Tenant.Current = new TenantContext(new TenantId("test-store"), TenantStatus.Active,
+            new ConnectionReference("test-db"), "Test", null, null, "test.local", null);
+        Assert.Equal(404, await InvokeAsync(app, Find(CampaignCustomerRouteOwner.Platform, "GET", false), h.Campaign,
+            null, query: "?ownerScope=seller"));
+        Assert.Equal(calls, recording.Calls);
     }
 
     // Controlled route persistence seam; no live DB or physical authorization outage claim.
@@ -112,6 +144,8 @@ public sealed partial class CampaignCustomerAccessTests
         public Guid? CreationId { get; private set; }
         public string Name { get; private set; } = "";
         public Guid? ListOwner { get; private set; }
+        public bool SellerOwnedListCalled { get; private set; }
+        public int Page { get; private set; }
         public int PageSize { get; private set; }
         public int Calls { get; private set; }
         public PromotionCampaignScope? LastReadScope { get; private set; }
@@ -138,9 +172,16 @@ public sealed partial class CampaignCustomerAccessTests
                     return Task.FromResult(View());
                 case nameof(IPromotionCampaignDraftStore.ListAsync):
                     ListOwner = (Guid?)args![0];
+                    Page = (int)args[1]!;
                     PageSize = (int)args[2]!;
                     IReadOnlyList<PromotionCampaignDraft> rows = ListOwner == Owner ? [View()] : [];
-                    return Task.FromResult(new PromotionCampaignDraftPage(rows, rows.Count, (int)args[1]!, PageSize));
+                    return Task.FromResult(new PromotionCampaignDraftPage(rows, rows.Count, Page, PageSize));
+                case nameof(IPromotionCampaignDraftStore.ListSellerOwnedAsync):
+                    SellerOwnedListCalled = true;
+                    Page = (int)args![0]!;
+                    PageSize = (int)args[1]!;
+                    IReadOnlyList<PromotionCampaignDraft> ownedRows = [View() with { SellerPartyId = Guid.NewGuid() }];
+                    return Task.FromResult(new PromotionCampaignDraftPage(ownedRows, ownedRows.Count, Page, PageSize));
                 default: throw new NotSupportedException(method.Name);
             }
         }

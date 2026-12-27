@@ -69,6 +69,21 @@ export function CampaignOwnerScopeField({ownerId, locale, messages, onOwnerChang
   </div>;
 }
 
+/** Marketplace operational scope control: switches the authorized campaign grid itself, with no seller picker dialog. */
+export function CampaignOwnershipScopeField({scope, locale, messages, onScopeChange, previewMessages}:{
+  scope:"platform"|"seller-owned"; locale:PreviewLocale; messages:PreviewMessages;
+  onScopeChange:(scope:"platform"|"seller-owned")=>void; previewMessages:ReturnType<typeof promotionPreviewMessagesFor>;
+}) {
+  return <div className="min-w-0 space-y-1">
+    <span className="block text-sm font-medium">{messages.ownerLabel}</span>
+    <div role="group" aria-label={messages.ownerLabel} className="flex min-w-0 flex-wrap items-center gap-2">
+      <Button type="button" tone={scope==="seller-owned"?"primary":"secondary"} aria-pressed={scope==="seller-owned"} onClick={()=>onScopeChange("seller-owned")} data-testid="promotion-preview-owner">{promotionPreviewOwnerText(locale,"sellerOwnershipScope")}</Button>
+      <Button type="button" tone={scope==="platform"?"primary":"secondary"} aria-pressed={scope==="platform"} onClick={()=>onScopeChange("platform")} data-testid="promotion-preview-owner-platform">{previewMessages.fundingPayerPlatform}</Button>
+    </div>
+    <p className="text-xs text-muted">{promotionPreviewOwnerText(locale,"sellerOwnershipScopeHint")}</p>
+  </div>;
+}
+
 /** Seller-owned / single-store campaigns are locked to the context's real identity; never editable and
  * never a fixture label — a real seller GUID re-resolves its name, otherwise the exact ID is retained. */
 function FixedOwnerField({kind, sellerId, locale, messages, previewMessages}:{

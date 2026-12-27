@@ -363,6 +363,9 @@ public sealed class CampaignWorkspaceSaveCommandTests
         public Task<PromotionCampaignDraftPage> ListAsync(Guid? authorizedOwnerSellerId, int page, int pageSize, CancellationToken token) =>
             throw new NotSupportedException();
 
+        public Task<PromotionCampaignDraftPage> ListSellerOwnedAsync(int page, int pageSize, CancellationToken token) =>
+            throw new NotSupportedException();
+
         public Task<PromotionCampaignDraft> GetAsync(PromotionCampaignScope scope, CancellationToken token) =>
             throw new NotSupportedException();
 

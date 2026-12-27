@@ -25,6 +25,7 @@ public interface IPromotionCampaignDraftStore
     Task<PromotionCampaignDraft> CreateAsync(Guid? authorizedOwnerSellerId, string name,
         DateTimeOffset from, DateTimeOffset? to, CancellationToken token, Guid? creationId = null);
     Task<PromotionCampaignDraftPage> ListAsync(Guid? authorizedOwnerSellerId, int page, int pageSize, CancellationToken token);
+    Task<PromotionCampaignDraftPage> ListSellerOwnedAsync(int page, int pageSize, CancellationToken token);
     Task<PromotionCampaignDraft> GetAsync(PromotionCampaignScope scope, CancellationToken token);
     Task<PromotionCampaignRuleReceipt> AppendRuleAsync(PromotionCampaignScope scope, string name,
         long expectedRevision, CancellationToken token);

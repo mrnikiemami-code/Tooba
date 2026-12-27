@@ -80,6 +80,7 @@ const AUTHORING_ISSUE_KEYS: Record<string, PromotionPreviewOwnerMessageKey> = {
   "customer.authority-changed": "customerSelectionAuthorityChanged",
   "customer.matching-changed": "customerSelectionMatchingChanged",
   "customer.matching-reselect-required": "customerSelectionMatchingReselect",
+  "campaign.owner-required": "campaignOwnerRequired",
 };
 
 function authoringIssueKey(code: string): PromotionPreviewOwnerMessageKey | null {

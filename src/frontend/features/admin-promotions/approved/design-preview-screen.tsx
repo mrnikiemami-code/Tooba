@@ -81,7 +81,7 @@ export function PromotionDesignPreviewScreen({
 }: {
   ownerContext?:PreviewOwnerContext;
   controller?: PromotionWorkspaceController;
-  onCampaignOpened?: (campaignId: string) => void; ownerScopeControl?: ReactNode;
+  onCampaignOpened?: (campaignId: string, ownerSellerId?: string | null) => void; ownerScopeControl?: ReactNode;
 } = {}) {
   const catalog = useApprovedCatalog();
   const { PREVIEW_CAMPAIGNS, previewTemplateSeed } = catalog;
@@ -164,7 +164,7 @@ export function PromotionDesignPreviewScreen({
       return;
     }
     applyOpened(result.campaign, nextMode === "edit" && result.campaign.status !== "draft" ? "view" : nextMode, result.issues, result.editToken);
-    onCampaignOpened?.(result.campaign.id);
+    onCampaignOpened?.(result.campaign.id, result.campaign.ownerSellerId ?? null);
   }, [controller, applyOpened, locale, onCampaignOpened]);
 
   const mutate = (fn: (current: PreviewCampaign) => PreviewCampaign) => {
@@ -326,7 +326,7 @@ export function PromotionDesignPreviewScreen({
           return;
         }
         applyOpened(result.campaign, "edit", result.issues, result.editToken);
-        onCampaignOpened?.(result.campaign.id);
+        onCampaignOpened?.(result.campaign.id, result.campaign.ownerSellerId ?? null);
       });
       return;
     }
@@ -596,7 +596,7 @@ export function PromotionDesignPreviewScreen({
                 onDelete={removeCampaign}
                 operational={operational}
                 readListPage={controller?.readListPage}
-                listVersion={controller?.listVersion}
+                listVersion={controller?.listVersion} canCreate={controller?.canCreate}
               />
               {controller && controller.listStatus === "ready" && controller.listWarning ? (
                 <div role="status" className="flex flex-wrap items-center gap-3 rounded-ds border border-border px-3 py-2 text-sm" data-testid="promotion-operational-list-warning">
@@ -605,7 +605,7 @@ export function PromotionDesignPreviewScreen({
                 </div>
               ) : null}
               {controller && controller.listStatus === "ready" && listCampaigns.length === 0 ? (
-                <p className="text-sm text-muted" data-testid="promotion-operational-list-empty">{promotionPreviewOwnerText(locale, "operationalListEmpty")}</p>
+                <p className="text-sm text-muted" data-testid="promotion-operational-list-empty">{promotionPreviewOwnerText(locale, controller?.canCreate === false ? "operationalSellerListEmpty" : "operationalListEmpty")}</p>
               ) : null}
             </>
           )}

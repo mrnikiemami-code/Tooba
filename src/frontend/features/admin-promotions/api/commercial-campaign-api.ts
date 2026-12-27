@@ -64,14 +64,15 @@ export function createCommercialCampaignApi(owner: CampaignCustomerOwner, reques
   const expectedOwner = owner.kind === "platform" ? null : owner.kind === "admin-seller" ? owner.sellerPartyId : authenticatedSellerPartyId;
   if (expectedOwner !== null && !guid(expectedOwner)) throw new RangeError("invalid-seller-scope");
   const expected = expectedOwner?.toLowerCase() ?? null;
-  function draft(raw: unknown): CommercialCampaignDraft {
+  function draft(raw: unknown, sellerOwned = false): CommercialCampaignDraft {
     const d = record(raw);
-    const seller = d.sellerPartyId == null ? null : d.sellerPartyId;
-    if (!guid(d.campaignId) || (seller !== null && !guid(seller)) || (seller?.toLowerCase() ?? null) !== expected
+    const rawSeller = d.sellerPartyId == null ? null : d.sellerPartyId;
+    const seller = rawSeller == null ? null : (guid(rawSeller) ? rawSeller.toLowerCase() : invalid());
+    if (!guid(d.campaignId) || (sellerOwned ? seller === null : seller !== expected)
         || typeof d.name !== "string" || !d.name.trim() || d.name.length > 256 || !instant(d.effectiveFrom)
         || (d.effectiveTo != null && (!instant(d.effectiveTo) || Date.parse(d.effectiveTo) <= Date.parse(d.effectiveFrom)))
         || !count(d.revision) || d.revision < 1) return invalid();
-    return { campaignId: d.campaignId.toLowerCase(), sellerPartyId: expected, name: d.name, effectiveFrom: d.effectiveFrom,
+    return { campaignId: d.campaignId.toLowerCase(), sellerPartyId: sellerOwned ? seller : expected, name: d.name, effectiveFrom: d.effectiveFrom,
       effectiveTo: typeof d.effectiveTo === "string" ? d.effectiveTo : null, revision: d.revision };
   }
   function summary(raw: unknown): CommercialCampaignListSummary {
@@ -104,20 +105,29 @@ export function createCommercialCampaignApi(owner: CampaignCustomerOwner, reques
     return data;
   }
   const get = (path: string) => send(path, { method: "GET", headers: { Accept: "application/json" } }, 200);
+  async function readPage(path: string, pageNumber: number, requireSummary: boolean, sellerOwned: boolean): Promise<CommercialCampaignPage> {
+    if (!Number.isSafeInteger(pageNumber) || pageNumber < 1 || pageNumber > 100000) throw new RangeError("invalid-campaign-page");
+    const d = record(await get(path));
+    if (d.page !== pageNumber || d.pageSize !== 20 || !count(d.totalCount) || !Array.isArray(d.rows)
+        || d.rows.length > 20 || d.rows.length > d.totalCount) return invalid();
+    if (requireSummary && d.rows.length !== Math.max(0, Math.min(20, d.totalCount - (pageNumber - 1) * 20))) return invalid();
+    const rows = d.rows.map(raw => {
+      const row = draft(raw, sellerOwned);
+      const value = record(raw).summary;
+      return value != null || requireSummary ? { ...row, summary: summary(value) } : row;
+    });
+    if (new Set(rows.map(x => x.campaignId)).size !== rows.length) return invalid();
+    return { rows, totalCount: d.totalCount, page: pageNumber, pageSize: 20 };
+  }
   return {
     async list(page = 1, requireSummary = false): Promise<CommercialCampaignPage> {
       if (!Number.isSafeInteger(page) || page < 1 || page > 100000) throw new RangeError("invalid-campaign-page");
-      const d = record(await get(base + "?page=" + page + "&pageSize=20"));
-      if (d.page !== page || d.pageSize !== 20 || !count(d.totalCount) || !Array.isArray(d.rows)
-          || d.rows.length > 20 || d.rows.length > d.totalCount) return invalid();
-      if (requireSummary && d.rows.length !== Math.max(0, Math.min(20, d.totalCount - (page - 1) * 20))) return invalid();
-      const rows = d.rows.map(raw => {
-        const row = draft(raw);
-        const value = record(raw).summary;
-        return value != null || requireSummary ? { ...row, summary: summary(value) } : row;
-      });
-      if (new Set(rows.map(x => x.campaignId)).size !== rows.length) return invalid();
-      return { rows, totalCount: d.totalCount, page, pageSize: 20 };
+      return readPage(base + "?page=" + page + "&pageSize=20", page, requireSummary, false);
+    },
+    async listSellerOwned(pageNumber = 1, requireSummary = false): Promise<CommercialCampaignPage> {
+      if (owner.kind !== "platform") throw new RangeError("invalid-seller-scope");
+      if (!Number.isSafeInteger(pageNumber) || pageNumber < 1 || pageNumber > 100000) throw new RangeError("invalid-campaign-page");
+      return readPage(base + "?ownerScope=seller&page=" + pageNumber + "&pageSize=20", pageNumber, requireSummary, true);
     },
     async read(campaignId: string): Promise<CommercialCampaignDraft> {
       const path = campaignCustomerTreePath({ campaignId, owner }).replace(/\/customer-targeting$/, "");

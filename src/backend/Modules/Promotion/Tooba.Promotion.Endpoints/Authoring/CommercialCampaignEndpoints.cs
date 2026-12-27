@@ -73,11 +73,25 @@ internal static class CommercialCampaignEndpoints
         return Results.Ok(new { sellerOwnershipAvailable = edition.Current?.Edition == ToobaEdition.Marketplace });
     }
 
-    private static async Task<IResult> List(int? page, int? pageSize, ISender sender, CampaignCustomerAccess access,
-        ApiResponseFactory api, HttpContext context, CancellationToken token)
+    private static async Task<IResult> List(int? page, int? pageSize, string? ownerScope, ISender sender,
+        CampaignCustomerAccess access, ICurrentEdition edition, ApiResponseFactory api, HttpContext context,
+        CancellationToken token)
     {
         var authorized = await RequireCollectionAsync(context, access, false, token);
-        return api.From(await sender.Send(new ListPromotionCampaignDraftsQuery(authorized.OwnerSellerId, page ?? 1, pageSize ?? 20), token));
+        var sellerOwned = false;
+        if (ownerScope is not null)
+        {
+            var routeOwner = context.GetEndpoint()?.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner;
+            // Seller-owned aggregation exists only on the Marketplace platform collection.
+            if (ownerScope != "seller" || routeOwner != CampaignCustomerRouteOwner.Platform
+                || edition.Current?.Edition != ToobaEdition.Marketplace || authorized.OwnerSellerId is not null)
+                throw new SemanticException(new SemanticError(ownerScope == "seller"
+                    ? PromotionErrorCodes.Missing
+                    : PromotionErrorCodes.CampaignValidation));
+            sellerOwned = true;
+        }
+        return api.From(await sender.Send(new ListPromotionCampaignDraftsQuery(
+            authorized.OwnerSellerId, page ?? 1, pageSize ?? 20, sellerOwned), token));
     }
 
     private static async Task<IResult> Create(CreateCommercialCampaignBody body, ISender sender,

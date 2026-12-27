@@ -4,13 +4,15 @@ import { ApprovedCatalogContext } from "../approved/catalog-context.tsx";
 import { catalogForScope, type ApprovedCatalogSnapshot, type CatalogLoad } from "../approved/catalog-snapshot.ts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ADMIN_ACTOR_STORAGE_KEY } from "../../../lib/admin/admin-result.ts";
+import { ADMIN_DEV_ACTOR_EVENT, prepareAdminDevActor } from "../../../lib/admin/admin-dev-actor.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { createAdminCampaignCustomerRequest } from "../api/campaign-customer-request.ts";
 import { loadOperationalCatalog } from "../operational/operational-catalog.ts";
 import { createPromotionWorkspaceController, type OperationalRuntime } from "../operational/operational-controller.ts";
+import { isGuid } from "../operational/preview-ids.ts";
 import { PromotionDesignPreviewScreen } from "../approved/design-preview-screen.tsx";
-import { CampaignOwnerScopeField } from "../approved/preview-basic.tsx";
+import { CampaignOwnershipScopeField } from "../approved/preview-basic.tsx";
 import { previewMessages } from "../approved/preview-i18n.ts";
 import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
 import { adminCommercialCampaignOwner, readAdminCampaignEdition } from "../api/commercial-campaign-api.ts";
@@ -18,23 +20,30 @@ import { Button } from "../../../design-system";
 import { PromotionPartnerRuntimeContext, type PartnerRuntime } from "../approved/partner-runtime-context.tsx";
 import { customerSelectionActorKey, customerSelectionOwnerKey } from "../approved/preview-customer-selection-reference.ts";
 
+type ListScope = "platform" | "seller-owned";
+
 /** Operational admin screen: the approved campaign workspace bound to authoritative Host APIs. */
 export function OperationalPromotionWorkspace() {
   const { locale } = useRegistryLocale();
   const [actor, setActor] = useState<string | null | undefined>(undefined);
-  const [ownerScope, setOwnerScope] = useState<{ actor: string | null; sellerId: string | null } | null>(null);
-  const changeOwner = useCallback((sellerId: string | null) => {
-    if (actor !== undefined) setOwnerScope({ actor, sellerId });
-  }, [actor]);
-  const [opened, setOpened] = useState<{ runtime: OperationalRuntime; id: string } | null>(null);
+  const [scope, setScope] = useState<ListScope>("platform");
+  const [opened, setOpened] = useState<{ runtime: OperationalRuntime; id: string; ownerSellerId: string | null } | null>(null);
   const [loaded, setLoaded] = useState<CatalogLoad<OperationalRuntime> | null>(null);
   const [, setVersion] = useState(0);
 
   useEffect(() => {
-    const sync = () => setActor(window.localStorage.getItem(ADMIN_ACTOR_STORAGE_KEY));
-    sync();
+    let current = true;
+    const sync = () => {
+      if (current) setActor(window.localStorage.getItem(ADMIN_ACTOR_STORAGE_KEY));
+    };
     window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
+    window.addEventListener(ADMIN_DEV_ACTOR_EVENT, sync);
+    void prepareAdminDevActor().then(sync, sync);
+    return () => {
+      current = false;
+      window.removeEventListener("storage", sync);
+      window.removeEventListener(ADMIN_DEV_ACTOR_EVENT, sync);
+    };
   }, []);
 
   const request = useMemo(() => (actor === undefined ? null : createAdminCampaignCustomerRequest(actor)), [actor]);
@@ -54,50 +63,73 @@ export function OperationalPromotionWorkspace() {
   }, [request, editionAttempt]);
   const activeEdition = editionResult?.request === request && editionResult.attempt === editionAttempt ? editionResult : null;
   const edition = activeEdition?.edition;
-  const ownerSellerId = edition === "marketplace" && ownerScope?.actor === actor ? ownerScope?.sellerId ?? null : null;
+  const activeScope: ListScope = edition === "marketplace" && scope === "seller-owned" ? "seller-owned" : "platform";
+  const changeScope = useCallback((next: ListScope) => {
+    setScope(next);
+    setOpened(null);
+  }, []);
 
   const runtime = useMemo<OperationalRuntime | null>(() => (request && edition ? {
-    owner: adminCommercialCampaignOwner(ownerSellerId),
+    owner: adminCommercialCampaignOwner(null),
     request,
     locale: locale.culture,
     languageId: locale.languageId,
-    edition: edition === "single-store" ? "single-store" : ownerSellerId ? "marketplace-seller" : "marketplace-platform",
+    edition: edition === "single-store" ? "single-store" : "marketplace-platform",
     sellerAuthorized: false,
     actorKey: actor?.trim() ? "admin:" + actor.trim() : undefined,
-  } : null), [actor, request, locale.culture, locale.languageId, ownerSellerId, edition]);
+    listScope: activeScope,
+  } : null), [actor, request, locale.culture, locale.languageId, activeScope, edition]);
 
-  const partnerRuntime = useMemo<PartnerRuntime>(() => runtime ? {
+  const openedForRuntime = opened && opened.runtime === runtime ? opened : null;
+  const campaignId = openedForRuntime?.id ?? null;
+  const rawOwnerSellerId = openedForRuntime?.ownerSellerId;
+  const campaignOwnerSellerId = activeScope === "seller-owned" && isGuid(rawOwnerSellerId) ? rawOwnerSellerId.toLowerCase() : null;
+  const effectiveOwner = useMemo(() => {
+    if (!runtime) return null;
+    return campaignOwnerSellerId ? adminCommercialCampaignOwner(campaignOwnerSellerId) : runtime.owner;
+  }, [runtime, campaignOwnerSellerId]);
+  const catalogRuntime = useMemo<OperationalRuntime | null>(() => {
+    if (!runtime) return null;
+    return {
+      ...runtime,
+      owner: effectiveOwner ?? runtime.owner,
+      edition: runtime.edition === "single-store" ? "single-store" : campaignOwnerSellerId ? "marketplace-seller" : "marketplace-platform",
+      listScope: "platform",
+    };
+  }, [runtime, effectiveOwner, campaignOwnerSellerId]);
+
+  const partnerRuntime = useMemo<PartnerRuntime>(() => runtime && effectiveOwner ? {
     kind: "operational",
     request: runtime.request,
     lane: "admin",
-    owner: runtime.owner,
+    owner: effectiveOwner,
     actorKey: customerSelectionActorKey(runtime.actorKey),
-    ownerKey: customerSelectionOwnerKey(runtime.owner),
-  } : { kind: "preview" }, [runtime]);
+    ownerKey: customerSelectionOwnerKey(effectiveOwner),
+  } : { kind: "preview" }, [runtime, effectiveOwner]);
 
   const controller = useMemo(
     () => (runtime ? createPromotionWorkspaceController(runtime, () => setVersion((value) => value + 1)) : null),
     [runtime],
   );
 
-  const campaignId = opened && opened.runtime === runtime ? opened.id : null;
   useEffect(() => {
-    if (!runtime) return;
+    if (!runtime || !catalogRuntime) return;
     let current = true;
     const publish = (catalog: ApprovedCatalogSnapshot | null, failed: boolean) => {
       if (!current) return;
       setLoaded(previous => failed && previous?.runtime === runtime && previous.catalog
         ? { ...previous, failed: true } : { runtime, campaignId, catalog, failed });
     };
-    void loadOperationalCatalog({ ...runtime, campaignId: campaignId ?? undefined, isCancelled: () => !current })
+    void loadOperationalCatalog({ ...catalogRuntime, campaignId: campaignId ?? undefined, isCancelled: () => !current })
       .then(catalog => { if (catalog) publish(catalog, false); })
       .catch(() => publish(null, true));
     return () => { current = false; };
-  }, [runtime, campaignId]);
+  }, [runtime, catalogRuntime, campaignId]);
 
-  const handleCampaignOpened = useCallback((id: string) => {
-    if (runtime) setOpened({ runtime, id });
-  }, [runtime]);
+  const handleCampaignOpened = useCallback((id: string, ownerSellerId?: string | null) => {
+    if (!runtime) return;
+    setOpened({ runtime, id, ownerSellerId: activeScope === "seller-owned" && isGuid(ownerSellerId) ? ownerSellerId.toLowerCase() : null });
+  }, [runtime, activeScope]);
   // A new actor/locale is rejected during render, before any effect runs. Keep the editor mounted
   // during a same-runtime campaign refresh, but never expose the previous campaign's audience.
   const active = loaded?.runtime === runtime ? loaded : null;
@@ -111,7 +143,7 @@ export function OperationalPromotionWorkspace() {
   if (!runtime || !controller || !catalog) {
     return <div className="space-y-2">
       <p role={active?.failed ? "alert" : "status"}>{promotionPreviewOwnerText(locale.culture, active?.failed ? "operationalListError" : "operationalListLoading")}</p>
-      {active?.failed && ownerSellerId ? <Button type="button" tone="secondary" onClick={() => changeOwner(null)}>{promotionPreviewMessagesFor(locale.culture).fundingPayerPlatform}</Button> : null}
+      {active?.failed && activeScope === "seller-owned" ? <Button type="button" tone="secondary" onClick={() => changeScope("platform")}>{promotionPreviewMessagesFor(locale.culture).fundingPayerPlatform}</Button> : null}
     </div>;
   }
   return (
@@ -119,10 +151,10 @@ export function OperationalPromotionWorkspace() {
     {active?.failed ? <p role="alert">{promotionPreviewOwnerText(locale.culture, "operationalOpenError")}</p> : null}
     <PromotionPartnerRuntimeContext.Provider value={partnerRuntime}>
       <PromotionDesignPreviewScreen
-        key={ownerSellerId ?? "platform"}
+        key={`${edition ?? ""}:${activeScope}:${actor ?? ""}`}
         ownerContext={edition === "single-store" ? { kind: "single-store" } : { kind: "marketplace-admin" }}
-        ownerScopeControl={edition === "marketplace" ? <CampaignOwnerScopeField ownerId={ownerSellerId} locale={locale.culture}
-          messages={previewMessages(locale.culture)} previewMessages={promotionPreviewMessagesFor(locale.culture)} onOwnerChange={changeOwner} /> : undefined}
+        ownerScopeControl={edition === "marketplace" ? <CampaignOwnershipScopeField scope={activeScope} locale={locale.culture}
+          messages={previewMessages(locale.culture)} previewMessages={promotionPreviewMessagesFor(locale.culture)} onScopeChange={changeScope} /> : undefined}
         controller={controller}
         onCampaignOpened={handleCampaignOpened}
       />

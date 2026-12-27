@@ -26,6 +26,7 @@ public sealed class ListPromotionCampaignDraftsQueryValidator : CampaignCustomer
     public ListPromotionCampaignDraftsQueryValidator()
     {
         RuleFor(x => x.AuthorizedOwnerSellerId).Must(id => id != Guid.Empty).WithErrorCode(InvalidInput);
+        RuleFor(x => x.AuthorizedOwnerSellerId).Null().When(x => x.SellerOwnedOnly).WithErrorCode(InvalidInput);
         RuleFor(x => x.Page).InclusiveBetween(1, 100000).WithErrorCode(InvalidInput);
         RuleFor(x => x.PageSize).InclusiveBetween(1, 20).WithErrorCode(InvalidInput);
     }

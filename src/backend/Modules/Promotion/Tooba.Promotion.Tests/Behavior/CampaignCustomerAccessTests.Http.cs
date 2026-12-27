@@ -196,7 +196,7 @@ public sealed partial class CampaignCustomerAccessTests
         Assert.Equal(targetSeller, recording.Scope.OwnerSellerId);
     }
 
-    private static async Task<int> InvokeAsync(WebApplication app, RouteEndpoint endpoint, Guid campaignId, object? body, Guid? sellerPartyId = null)
+    private static async Task<int> InvokeAsync(WebApplication app, RouteEndpoint endpoint, Guid campaignId, object? body, Guid? sellerPartyId = null, string? query = null)
     {
         using var scope = app.Services.CreateScope();
         var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
@@ -206,6 +206,7 @@ public sealed partial class CampaignCustomerAccessTests
         context.Request.RouteValues["sessionId"] = Guid.NewGuid().ToString("D");
         if (sellerPartyId is { } targetSeller)
             context.Request.RouteValues["sellerPartyId"] = targetSeller.ToString("D");
+        if (query is not null) context.Request.QueryString = new QueryString(query);
         context.Request.Path = "/customer-targeting-test";
         context.Request.Headers.AcceptLanguage = "en";
         context.Response.Body = new MemoryStream();

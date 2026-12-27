@@ -52,11 +52,10 @@ import { mapPreviewCustomerTarget, type DirectCustomerCriterion } from "./previe
 import { mapPreviewRuleTree, type RuleTreeRead } from "./preview-rule-tree-mapper.ts";
 import { MAX_INLINE_SCOPE_SET_MEMBERS, type ScopeSetMembers } from "./preview-scope-mapper.ts";
 import type {
-  PromotionWorkspaceController,
-  WorkspaceListStatus,
   WorkspaceOpenResult,
-  WorkspaceOpenStatus,
 } from "../approved/workspace-controller.ts";
+
+export type OperationalListScope = "platform" | "seller-owned";
 
 export type OperationalRuntime = {
   owner: CampaignCustomerOwner;
@@ -70,6 +69,7 @@ export type OperationalRuntime = {
   lane?: "admin" | "seller";
   /** Stable authenticated actor/panel identity bound to hydrated customer selection references. */
   actorKey?: string;
+  listScope?: OperationalListScope;
   now?: () => string;
 };
 
@@ -81,7 +81,7 @@ function referenceOptions(runtime: OperationalRuntime) {
   };
 }
 
-type OpenedWorkspace = {
+export type OpenedWorkspace = {
   contract: CampaignContractSnapshot;
   rules: readonly CampaignConditionRule[];
   customerSets: readonly CampaignWorkspaceOpenedCustomerSet[];
@@ -101,7 +101,7 @@ export class OperationalMappingError extends Error {
 
 const newUuid = (): string => globalThis.crypto.randomUUID();
 
-function issuesOf(error: unknown): string[] {
+export function issuesOf(error: unknown): string[] {
   if (error instanceof OperationalMappingError) return error.issues;
   if (error instanceof CampaignCustomerApiError) {
     const code = error.code || `admin.http.${error.status}`;
@@ -331,8 +331,11 @@ export async function loadOperationalCampaign(
 export async function listOperationalCampaigns(runtime: OperationalRuntime, page = 1): Promise<{
   campaigns: PreviewCampaignListRow[]; totalCount: number; issues: string[];
 }> {
+  const sellerOwned = runtime.owner.kind === "platform" && runtime.listScope === "seller-owned";
+  if (runtime.listScope === "seller-owned" && runtime.owner.kind !== "platform")
+    throw new OperationalMappingError(["campaign.owner-required"]);
   const commercialApi = createCommercialCampaignApi(runtime.owner, runtime.request, runtime.authenticatedSellerPartyId);
-  const result = await commercialApi.list(page, true);
+  const result = sellerOwned ? await commercialApi.listSellerOwned(page, true) : await commercialApi.list(page, true);
   const campaigns = result.rows.map(row => {
     const summary = row.summary;
     if (!summary) throw new OperationalMappingError(["admin.invalid-response"]);
@@ -351,6 +354,8 @@ export async function listOperationalCampaigns(runtime: OperationalRuntime, page
 export async function createOperationalCampaign(
   runtime: OperationalRuntime, name: string,
 ): Promise<OperationalOpenResult> {
+  if (runtime.owner.kind === "platform" && runtime.listScope === "seller-owned")
+    return { campaign: null, issues: ["campaign.owner-required"] };
   try {
     const commercialApi = createCommercialCampaignApi(runtime.owner, runtime.request, runtime.authenticatedSellerPartyId);
     const finalName = (name ?? "").trim() || "New campaign";
@@ -660,124 +665,4 @@ export async function confirmOperationalCampaign(
 
 /* ————————————————————— workspace controller ————————————————————— */
 
-export function createPromotionWorkspaceController(
-  runtime: OperationalRuntime, notify?: () => void,
-): PromotionWorkspaceController {
-  const state = {
-    listStatus: "loading" as WorkspaceListStatus,
-    listError: null as string | null,
-    listWarning: null as string | null,
-    openStatus: "idle" as WorkspaceOpenStatus,
-    openError: null as string | null,
-    saving: false,
-    saveError: null as string | null,
-    confirming: false,
-    confirmError: null as string | null,
-    listVersion: 0,
-    campaigns: [] as PreviewCampaignListRow[],
-    totalCount: 0,
-  };
-  let listToken = 0;
-  const openedEdits = new Map<string, OpenedWorkspace>();
-  function register(result: OperationalOpenResult): WorkspaceOpenResult {
-    const { opened, ...publicResult } = result;
-    if (!opened || !result.campaign || result.issues.length) return publicResult;
-    const editToken = newUuid();
-    openedEdits.set(editToken, opened);
-    if (openedEdits.size > 8) openedEdits.delete(openedEdits.keys().next().value!);
-    return { ...publicResult, editToken };
-  }
-
-  async function refreshList(): Promise<void> {
-    const token = ++listToken;
-    state.listStatus = "loading";
-    state.listError = null;
-    state.listWarning = null;
-    notify?.();
-    try {
-      const result = await listOperationalCampaigns(runtime);
-      if (token !== listToken) return;
-      state.campaigns = result.campaigns;
-      state.totalCount = result.totalCount;
-      state.listStatus = "ready";
-      // Partial load failures must stay visible instead of silently omitting rows from the list.
-      state.listWarning = result.issues.length > 0 ? [...new Set(result.issues)].join(" • ") : null;
-    } catch (error) {
-      if (token !== listToken) return;
-      state.listStatus = "error";
-      state.listError = issuesOf(error).join(" • ");
-    }
-    state.listVersion += 1;
-    notify?.();
-  }
-
-  return {
-    operational: true,
-    get listStatus() { return state.listStatus; },
-    get listError() { return state.listError; },
-    get listWarning() { return state.listWarning; },
-    get openStatus() { return state.openStatus; },
-    get openError() { return state.openError; },
-    get saving() { return state.saving; },
-    get saveError() { return state.saveError; },
-    get confirming() { return state.confirming; },
-    get confirmError() { return state.confirmError; },
-    get listVersion() { return state.listVersion; },
-    get campaigns() { return state.campaigns; },
-    reloadList() { void refreshList(); },
-    async readListPage(page) {
-      if (page === 1 && state.listStatus === "ready")
-        return { rows: [...state.campaigns], total: state.totalCount };
-      const result = await listOperationalCampaigns(runtime, page);
-      return { rows: result.campaigns, total: result.totalCount };
-    },
-    async openCampaign(campaignId: string): Promise<WorkspaceOpenResult> {
-      state.openStatus = "loading";
-      state.openError = null;
-      notify?.();
-      const result = register(await loadOperationalCampaign(runtime, campaignId));
-      state.openStatus = result.campaign ? "ready" : "error";
-      state.openError = result.campaign ? null : result.issues.join(" • ");
-      notify?.();
-      return result;
-    },
-    async createCampaign(name: string): Promise<WorkspaceOpenResult> {
-      state.openStatus = "loading";
-      state.openError = null;
-      notify?.();
-      const result = register(await createOperationalCampaign(runtime, name));
-      state.openStatus = result.campaign ? "ready" : "error";
-      state.openError = result.campaign ? null : result.issues.join(" • ");
-      notify?.();
-      if (result.campaign || result.writeCommitted) await refreshList();
-      return result;
-    },
-    async saveCampaign(campaign: PreviewCampaign, description: string | undefined, editToken?: string | null): Promise<WorkspaceOpenResult> {
-      state.saving = true;
-      state.saveError = null;
-      notify?.();
-      const result = register(await saveOperationalCampaign(runtime, campaign, description, editToken ? openedEdits.get(editToken) : undefined));
-      if (editToken && result.writeCommitted) openedEdits.delete(editToken);
-      state.saving = false;
-      state.saveError = result.campaign ? null : result.issues.join(" • ");
-      notify?.();
-      if (result.campaign || result.writeCommitted) await refreshList();
-      return result;
-    },
-    async confirmCampaign(campaign: PreviewCampaign): Promise<WorkspaceOpenResult> {
-      state.confirming = true;
-      state.confirmError = null;
-      notify?.();
-      const result = await confirmOperationalCampaign(runtime, campaign);
-      state.confirming = false;
-      state.confirmError = result.campaign ? null : result.issues.join(" • ");
-      notify?.();
-      if (result.campaign || result.writeCommitted) await refreshList();
-      return result;
-    },
-    clearSaveError() {
-      state.saveError = null;
-      notify?.();
-    },
-  };
-}
+export { createPromotionWorkspaceController } from "./operational-workspace-controller.ts";

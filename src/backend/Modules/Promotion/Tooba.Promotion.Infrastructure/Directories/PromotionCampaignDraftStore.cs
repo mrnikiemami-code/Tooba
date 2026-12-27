@@ -163,11 +163,24 @@ internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock 
         return new(rows, total, campaign.Revision);
     }
 
-    public async Task<PromotionCampaignDraftPage> ListAsync(Guid? authorizedOwnerSellerId, int page, int pageSize, CancellationToken token)
+    public Task<PromotionCampaignDraftPage> ListAsync(Guid? authorizedOwnerSellerId, int page, int pageSize, CancellationToken token)
     {
         if (authorizedOwnerSellerId == Guid.Empty || page is < 1 or > 100000 || pageSize is < 1 or > 20) Invalid();
+        return ListPageAsync(db.Set<CommercialCampaign>().AsNoTracking()
+            .Where(x => x.SellerPartyId == authorizedOwnerSellerId), page, pageSize, token);
+    }
+
+    public Task<PromotionCampaignDraftPage> ListSellerOwnedAsync(int page, int pageSize, CancellationToken token)
+    {
+        if (page is < 1 or > 100000 || pageSize is < 1 or > 20) Invalid();
+        return ListPageAsync(db.Set<CommercialCampaign>().AsNoTracking()
+            .Where(x => x.SellerPartyId != null), page, pageSize, token);
+    }
+
+    private async Task<PromotionCampaignDraftPage> ListPageAsync(IQueryable<CommercialCampaign> query, int page,
+        int pageSize, CancellationToken token)
+    {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
-        var query = db.Set<CommercialCampaign>().AsNoTracking().Where(x => x.SellerPartyId == authorizedOwnerSellerId);
         var total = await query.CountAsync(token);
         var rows = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.CampaignId)
             .Skip((page - 1) * pageSize).Take(pageSize)

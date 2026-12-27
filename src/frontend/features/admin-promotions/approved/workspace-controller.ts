@@ -34,6 +34,8 @@ export interface PromotionWorkspaceController {
   campaigns: readonly PreviewCampaignListRow[];
   /** Authoritative list page; no contract-detail reads. */
   readListPage?(page: number): Promise<{ rows: PreviewCampaignListRow[]; total: number }>;
+  /** Aggregate seller-owned list cannot mint a new campaign until a concrete owner scope is chosen. */
+  readonly canCreate?: boolean;
   reloadList(): void;
   openCampaign(campaignId: string): Promise<WorkspaceOpenResult>;
   createCampaign(name: string): Promise<WorkspaceOpenResult>;

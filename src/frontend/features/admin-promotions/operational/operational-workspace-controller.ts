@@ -1,0 +1,192 @@
+import { adminCommercialCampaignOwner } from "../api/commercial-campaign-api.ts";
+import type { PromotionWorkspaceController, WorkspaceListStatus, WorkspaceOpenResult, WorkspaceOpenStatus } from "../approved/workspace-controller.ts";
+import type { PreviewCampaign, PreviewCampaignListRow } from "../approved/preview-model-campaign.ts";
+import { isGuid } from "./preview-ids.ts";
+import {
+  confirmOperationalCampaign,
+  createOperationalCampaign,
+  issuesOf,
+  listOperationalCampaigns,
+  loadOperationalCampaign,
+  saveOperationalCampaign,
+  type OpenedWorkspace,
+  type OperationalRuntime,
+} from "./operational-controller.ts";
+
+const newUuid = (): string => globalThis.crypto.randomUUID();
+
+type RegisteredEdit = { opened: OpenedWorkspace; runtime: OperationalRuntime; campaignId: string };
+
+export function createPromotionWorkspaceController(
+  runtime: OperationalRuntime, notify?: () => void,
+): PromotionWorkspaceController {
+  const state = {
+    listStatus: "loading" as WorkspaceListStatus,
+    listError: null as string | null,
+    listWarning: null as string | null,
+    openStatus: "idle" as WorkspaceOpenStatus,
+    openError: null as string | null,
+    saving: false,
+    saveError: null as string | null,
+    confirming: false,
+    confirmError: null as string | null,
+    listVersion: 0,
+    campaigns: [] as PreviewCampaignListRow[],
+    totalCount: 0,
+  };
+  const sellerScoped = runtime.owner.kind === "platform" && runtime.listScope === "seller-owned";
+  let listToken = 0;
+  const openedEdits = new Map<string, RegisteredEdit>();
+  const campaignRuntimes = new Map<string, OperationalRuntime>();
+  const ownerByCampaignId = new Map<string, string>();
+
+  function sellerRuntime(campaignId: string): OperationalRuntime | null {
+    if (!sellerScoped || !isGuid(campaignId)) return null;
+    const owner = campaignRuntimes.get(campaignId.toLowerCase())?.owner
+      ?? (() => {
+        const seller = ownerByCampaignId.get(campaignId.toLowerCase());
+        return seller && isGuid(seller) ? adminCommercialCampaignOwner(seller) : null;
+      })();
+    if (!owner || owner.kind !== "admin-seller") return null;
+    return { ...runtime, owner, edition: "marketplace-seller", listScope: "platform", lane: "admin" };
+  }
+
+  function runtimeForCampaign(campaignId: string): OperationalRuntime | null {
+    if (!sellerScoped) return runtime;
+    if (!isGuid(campaignId)) return runtime;
+    return sellerRuntime(campaignId);
+  }
+
+  function rememberRows(rows: readonly PreviewCampaignListRow[]) {
+    if (!sellerScoped) return;
+    for (const row of rows) {
+      const id = row.id.toLowerCase();
+      ownerByCampaignId.delete(id);
+      if (isGuid(row.ownerSellerId)) ownerByCampaignId.set(id, row.ownerSellerId.toLowerCase());
+    }
+  }
+
+  function register(result: WorkspaceOpenResult & { opened?: OpenedWorkspace }, effective: OperationalRuntime,
+    campaignId?: string): WorkspaceOpenResult {
+    const { opened, ...publicResult } = result;
+    if (result.campaign && campaignId) campaignRuntimes.set(campaignId.toLowerCase(), effective);
+    if (!opened || !result.campaign || result.issues.length) return publicResult;
+    const editToken = newUuid();
+    openedEdits.set(editToken, { opened, runtime: effective, campaignId: result.campaign.id.toLowerCase() });
+    if (openedEdits.size > 8) openedEdits.delete(openedEdits.keys().next().value!);
+    return { ...publicResult, editToken };
+  }
+
+  async function refreshList(): Promise<void> {
+    const token = ++listToken;
+    state.listStatus = "loading";
+    state.listError = null;
+    state.listWarning = null;
+    notify?.();
+    try {
+      const result = await listOperationalCampaigns(runtime);
+      if (token !== listToken) return;
+      rememberRows(result.campaigns);
+      state.campaigns = result.campaigns;
+      state.totalCount = result.totalCount;
+      state.listStatus = "ready";
+      // Partial load failures must stay visible instead of silently omitting rows from the list.
+      state.listWarning = result.issues.length > 0 ? [...new Set(result.issues)].join(" • ") : null;
+    } catch (error) {
+      if (token !== listToken) return;
+      state.listStatus = "error";
+      state.listError = issuesOf(error).join(" • ");
+    }
+    state.listVersion += 1;
+    notify?.();
+  }
+
+  return {
+    operational: true,
+    canCreate: !sellerScoped,
+    get listStatus() { return state.listStatus; },
+    get listError() { return state.listError; },
+    get listWarning() { return state.listWarning; },
+    get openStatus() { return state.openStatus; },
+    get openError() { return state.openError; },
+    get saving() { return state.saving; },
+    get saveError() { return state.saveError; },
+    get confirming() { return state.confirming; },
+    get confirmError() { return state.confirmError; },
+    get listVersion() { return state.listVersion; },
+    get campaigns() { return state.campaigns; },
+    reloadList() { void refreshList(); },
+    async readListPage(page) {
+      if (page === 1 && state.listStatus === "ready")
+        return { rows: [...state.campaigns], total: state.totalCount };
+      const result = await listOperationalCampaigns(runtime, page);
+      rememberRows(result.campaigns);
+      return { rows: result.campaigns, total: result.totalCount };
+    },
+    async openCampaign(campaignId: string): Promise<WorkspaceOpenResult> {
+      state.openStatus = "loading";
+      state.openError = null;
+      notify?.();
+      const effective = runtimeForCampaign(campaignId);
+      if (!effective) {
+        const result = { campaign: null, issues: ["campaign.owner-required"] };
+        state.openStatus = "error";
+        state.openError = result.issues.join(" • ");
+        notify?.();
+        return result;
+      }
+      const result = register(await loadOperationalCampaign(effective, campaignId), effective, campaignId);
+      state.openStatus = result.campaign ? "ready" : "error";
+      state.openError = result.campaign ? null : result.issues.join(" • ");
+      notify?.();
+      return result;
+    },
+    async createCampaign(name: string): Promise<WorkspaceOpenResult> {
+      state.openStatus = "loading";
+      state.openError = null;
+      notify?.();
+      const result = sellerScoped
+        ? { campaign: null, issues: ["campaign.owner-required"] }
+        : register(await createOperationalCampaign(runtime, name), runtime);
+      state.openStatus = result.campaign ? "ready" : "error";
+      state.openError = result.campaign ? null : result.issues.join(" • ");
+      notify?.();
+      if (result.campaign || result.writeCommitted) await refreshList();
+      return result;
+    },
+    async saveCampaign(campaign: PreviewCampaign, description: string | undefined, editToken?: string | null): Promise<WorkspaceOpenResult> {
+      state.saving = true;
+      state.saveError = null;
+      notify?.();
+      const edit = editToken ? openedEdits.get(editToken) : undefined;
+      const effective = edit?.runtime ?? runtimeForCampaign(campaign.id);
+      const result = effective
+        ? register(await saveOperationalCampaign(effective, campaign, description, edit?.opened), effective, campaign.id)
+        : { campaign: null, issues: ["campaign.owner-required"] };
+      if (editToken && result.writeCommitted) openedEdits.delete(editToken);
+      state.saving = false;
+      state.saveError = result.campaign ? null : result.issues.join(" • ");
+      notify?.();
+      if (result.campaign || result.writeCommitted) await refreshList();
+      return result;
+    },
+    async confirmCampaign(campaign: PreviewCampaign): Promise<WorkspaceOpenResult> {
+      state.confirming = true;
+      state.confirmError = null;
+      notify?.();
+      const effective = runtimeForCampaign(campaign.id);
+      const result = effective
+        ? register(await confirmOperationalCampaign(effective, campaign), effective, campaign.id)
+        : { campaign: null, issues: ["campaign.owner-required"] };
+      state.confirming = false;
+      state.confirmError = result.campaign ? null : result.issues.join(" • ");
+      notify?.();
+      if (result.campaign || result.writeCommitted) await refreshList();
+      return result;
+    },
+    clearSaveError() {
+      state.saveError = null;
+      notify?.();
+    },
+  };
+}
