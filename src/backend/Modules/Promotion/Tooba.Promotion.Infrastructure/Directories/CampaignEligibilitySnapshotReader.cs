@@ -35,13 +35,10 @@ internal sealed class CampaignEligibilitySnapshotReader(
         var keys = new HashSet<Guid>();
         foreach (var line in facts.Purchases)
         {
-            keys.Add(line.OfferId);
-            keys.Add(line.VariantId);
-            keys.Add(line.ProductId);
-            keys.Add(line.SellerId);
+            AddPurchaseKeys(keys, line);
         }
 
-        if (!keys.Contains(Guid.Empty))
+        if (facts.Purchases.All(x => x.HasValidIdentity))
         {
             var lookup = keys.ToArray();
             // A hit is only a candidate. The evaluator checks the exact kind,
@@ -61,6 +58,14 @@ internal sealed class CampaignEligibilitySnapshotReader(
         var batch = candidates.Select(x => new EligibilityInput(x.RevisionId, x.TermsFingerprint,
             channel, facts, customerUserId)).ToArray();
         return await ReadCoreAsync(batch, now, token);
+    }
+
+    private static void AddPurchaseKeys(HashSet<Guid> keys, EligibilityPurchase line)
+    {
+        if (line.OfferId is Guid offer && offer != Guid.Empty) keys.Add(offer);
+        if (line.VariantId is Guid variant && variant != Guid.Empty) keys.Add(variant);
+        if (line.ProductId is Guid product && product != Guid.Empty) keys.Add(product);
+        if (line.SellerId != Guid.Empty) keys.Add(line.SellerId);
     }
 
     private IQueryable<CampaignContractRevision> ActiveScope(DateTimeOffset instant, string market,
@@ -110,10 +115,7 @@ internal sealed class CampaignEligibilitySnapshotReader(
         {
             foreach (var line in basket)
             {
-                keys.Add(line.OfferId);
-                keys.Add(line.VariantId);
-                keys.Add(line.ProductId);
-                keys.Add(line.SellerId);
+                AddPurchaseKeys(keys, line);
                 if (line.BrandId.HasValue) keys.Add(line.BrandId.Value);
                 if (line.Categories is not null) keys.UnionWith(line.Categories);
                 if (line.CategoriesWithAncestors is not null) keys.UnionWith(line.CategoriesWithAncestors);

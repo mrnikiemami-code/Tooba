@@ -49,13 +49,78 @@ public sealed class CampaignConditionEvaluatorTests
     public void Independent_minimums_survive_split_lines(int first, int second, bool expected)
     {
         var root = Root();
-        var required = new PromotionProductQuantityOperands([new(a.ProductId, first), new(b.ProductId, second)]);
+        var required = new PromotionProductQuantityOperands([new(a.ProductId!.Value, first), new(b.ProductId!.Value, second)]);
         var node = PromotionConditionNode.CreateProductQuantities(Guid.NewGuid(), version, root, 0, required, Now);
         var facts = Facts() with {
             Purchases = [a with { Quantity = 4 }, a with { LineId = Guid.NewGuid(), Quantity = 6 }, b],
             Minimums = new Dictionary<Guid, PromotionProductQuantityOperands> { [node.NodeId] = required }
         };
         Assert.Equal<bool?>(expected, CampaignConditionEvaluator.Evaluate(version, [root, node], facts).Eligible);
+    }
+
+    [Fact]
+    public void Bundle_target_matches_exact_paid_revision_without_component_identity()
+    {
+        var root = Root();
+        var key = new ScopedBundleKey(Guid.NewGuid(), 3);
+        var node = PromotionConditionNode.CreateBundleRevisions(Guid.NewGuid(), version, root, 0,
+            new PromotionBundleRevisionOperands([key]), Now);
+        var bundle = EligibilityPurchase.ForBundle(Guid.NewGuid(), a.SellerId, key, 2, 150, 300, 400);
+        var other = bundle with { LineId = Guid.NewGuid(), Bundle = key with { BundleRevision = 4 } };
+        Assert.True(bundle.HasValidIdentity);
+        var match = CampaignConditionEvaluator.Evaluate(version, [root, node], Facts() with { Purchases = [a, bundle, other] });
+        Assert.True(match.Eligible);
+        Assert.Equal(bundle.LineId, Assert.Single(match.LineIds));
+        Assert.False(CampaignCandidateRouting.RequiresPurchaseKey([version], [root, node]));
+        Assert.False(CampaignConditionEvaluator.Evaluate(version, [root, node], Facts() with { Purchases = [other] }).Eligible);
+
+        // A bundle cannot masquerade as a component Offer or Product.
+        var mixed = bundle with { OfferId = a.OfferId, VariantId = a.VariantId, ProductId = a.ProductId };
+        Assert.Null(CampaignConditionEvaluator.Evaluate(version, [root, node], Facts() with { Purchases = [mixed] }).Eligible);
+        Assert.Null(CampaignConditionEvaluator.Evaluate(version, [root, node],
+            Facts() with { Purchases = [bundle with { Quantity = 1.5m }] }).Eligible);
+    }
+
+    [Fact]
+    public void Bundle_is_not_an_offer_even_under_negation_or_offer_sale_price()
+    {
+        var bundle = EligibilityPurchase.ForBundle(Guid.NewGuid(), a.SellerId,
+            new ScopedBundleKey(Guid.NewGuid(), 1), 1, 50, 50, null);
+        var root = Root("not");
+        var offer = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, root, 0,
+            "offer_id", "in", false, Now);
+        offer.ApplyMembershipDelta(1, 0);
+        var facts = Facts() with { Purchases = [bundle], Members = new Dictionary<Guid, IReadOnlySet<Guid>>
+            { [offer.NodeId] = new HashSet<Guid> { a.OfferId!.Value } } };
+        Assert.Null(CampaignConditionEvaluator.Evaluate(version, [root, offer], facts).Eligible);
+
+        var priceRoot = Root();
+        var price = PromotionConditionNode.CreateSalePrice(Guid.NewGuid(), version, priceRoot, 0,
+            new PromotionSalePriceOperands("lte", 100, null, "IRR"), "IRR", Now);
+        Assert.Null(CampaignConditionEvaluator.Evaluate(version, [priceRoot, price], facts).Eligible);
+    }
+
+    [Fact]
+    public void Whole_bundle_counts_once_in_basket_but_never_as_independent_product_quantity()
+    {
+        var bundle = EligibilityPurchase.ForBundle(Guid.NewGuid(), a.SellerId,
+            new ScopedBundleKey(Guid.NewGuid(), 1), 2, 150, 300, 400);
+        var root = Root();
+        var required = new PromotionProductQuantityOperands([new(a.ProductId!.Value, 1)]);
+        var quantity = PromotionConditionNode.CreateProductQuantities(Guid.NewGuid(), version, root, 0, required, Now);
+        var facts = Facts() with { Purchases = [bundle], Minimums = new Dictionary<Guid, PromotionProductQuantityOperands>
+            { [quantity.NodeId] = required } };
+        Assert.False(CampaignConditionEvaluator.Evaluate(version, [root, quantity], facts).Eligible);
+
+        var cartRoot = Root();
+        var lines = PromotionConditionNode.CreateScalar(Guid.NewGuid(), version, cartRoot, 0,
+            new PromotionScalarOperands("cart_line_count", "eq", Value: 1), Now);
+        var amount = PromotionConditionNode.CreateScalar(Guid.NewGuid(), version, cartRoot, 1,
+            new PromotionScalarOperands("cart_amount", "eq", Value: 300, Currency: "IRR"), Now);
+        var units = PromotionConditionNode.CreateScalar(Guid.NewGuid(), version, cartRoot, 2,
+            new PromotionScalarOperands("cart_quantity", "eq", Value: 2), Now);
+        Assert.Equal(bundle.LineId, Assert.Single(CampaignConditionEvaluator.Evaluate(version,
+            [cartRoot, lines, amount, units], facts).LineIds));
     }
 
     [Fact]
@@ -156,7 +221,7 @@ public sealed class CampaignConditionEvaluatorTests
                 })
             }, new EligibilityMember
             {
-                RevisionId = revisionId, SelectionSetId = set.SelectionSetId, ReferenceId = a.OfferId, Kind = "condition"
+                RevisionId = revisionId, SelectionSetId = set.SelectionSetId, ReferenceId = a.OfferId!.Value, Kind = "condition"
             });
             await write.SaveChangesAsync();
         }

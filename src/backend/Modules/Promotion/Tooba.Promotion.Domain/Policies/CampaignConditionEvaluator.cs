@@ -4,11 +4,28 @@ using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
 
-/// <summary>خط خرید مجاز با قیمت پیش از مزیت، مقدار و وزن واحد.</summary>
-public sealed record EligibilityPurchase(Guid LineId, Guid OfferId, Guid SellerId, Guid VariantId,
-    Guid ProductId, decimal Quantity, decimal? SalePrice, decimal? MerchandiseAmount,
+/// <summary>خط خرید مجاز؛ یا یک Offer مستقل، یا یک نسخه دقیق از بسته با قیمت مستقل کل بسته.</summary>
+public sealed record EligibilityPurchase(Guid LineId, Guid? OfferId, Guid SellerId, Guid? VariantId,
+    Guid? ProductId, decimal Quantity, decimal? SalePrice, decimal? MerchandiseAmount,
     decimal? UnitGrams, Guid? BrandId = null, IReadOnlySet<Guid>? Categories = null,
-    IReadOnlySet<Guid>? CategoriesWithAncestors = null, ScopedBundleKey? Bundle = null);
+    IReadOnlySet<Guid>? CategoriesWithAncestors = null, ScopedBundleKey? Bundle = null)
+{
+    /// <summary>هویت انحصاری خط را کنترل می‌کند؛ بسته هرگز با Offer یکی از اجزا نمایش داده نمی‌شود.</summary>
+    public bool HasValidIdentity => LineId != Guid.Empty && SellerId != Guid.Empty && Quantity > 0
+        && (Bundle is { } bundle
+            ? bundle.BundleId != Guid.Empty && bundle.BundleRevision > 0
+                && OfferId is null && VariantId is null && ProductId is null
+                && BrandId is null && Categories is null && CategoriesWithAncestors is null
+                && Quantity == decimal.Truncate(Quantity)
+            : OfferId is Guid offer && offer != Guid.Empty
+                && VariantId is Guid variant && variant != Guid.Empty
+                && ProductId is Guid product && product != Guid.Empty);
+
+    /// <summary>خط بسته از هویت و نسخه واقعی خرید مالک ساخته می‌شود؛ اجزا خطوط خرید مستقل نیستند.</summary>
+    public static EligibilityPurchase ForBundle(Guid lineId, Guid sellerId, ScopedBundleKey bundle,
+        decimal quantity, decimal? unitPrice, decimal? merchandiseAmount, decimal? unitGrams) =>
+        new(lineId, null, sellerId, null, null, quantity, unitPrice, merchandiseAmount, unitGrams, Bundle: bundle);
+}
 
 /// <summary>سابقه معتبر در بازه، ارز و دامنه همان گره.</summary>
 public sealed record EligibilityHistory(int? OrderCount, decimal? NetSpend);
@@ -36,8 +53,7 @@ public static class CampaignConditionEvaluator
             || string.IsNullOrWhiteSpace(facts.Currency)
             || nodes.Any(n => n.PromotionVersionId != version || n.NodeId == Guid.Empty || n.Depth is < 1 or > 8)
             || nodes.Select(n => n.NodeId).Distinct().Count() != nodes.Count
-            || facts.Purchases.Any(x => x.LineId == Guid.Empty || x.Quantity <= 0 || x.SellerId == Guid.Empty
-                || x.OfferId == Guid.Empty || x.ProductId == Guid.Empty || x.VariantId == Guid.Empty)
+            || facts.Purchases.Any(x => !x.HasValidIdentity)
             || facts.Purchases.Select(x => x.LineId).Distinct().Count() != facts.Purchases.Count)
             return Unknown;
 
@@ -120,25 +136,27 @@ public static class CampaignConditionEvaluator
             {
                 if (fact != "qualifying_quantity" || n.ReferenceKind is null || n.ValueAmount is not decimal minimum) return null;
                 new PromotionQualifyingQuantityOperands(n.ReferenceKind, op, minimum, n.ValueAmountUpper).RequireValid();
-                var total = lines.Where(x => ids.Contains(n.ReferenceKind == "product_id" ? x.ProductId : x.VariantId))
+                var total = lines.Where(x => (n.ReferenceKind == "product_id" ? x.ProductId : x.VariantId) is Guid key
+                        && ids.Contains(key))
                     .Sum(x => x.Quantity);
                 return _ => f.HasCart ? Compare(total, n) : null;
             }
             if (!PromotionConditionNode.IsTargetFact(fact) || (n.IncludeDescendants && fact != "category_id")) return null;
             if (fact == "offer_id" && op == "all_of")
             {
-                var complete = lines.Select(x => x.OfferId).Where(ids.Contains).Distinct().Count() == n.MemberCount;
-                return line => f.HasCart ? complete && ids.Contains(line.OfferId) : null;
+                var complete = lines.Where(x => x.OfferId is Guid key && ids.Contains(key))
+                    .Select(x => x.OfferId).Distinct().Count() == n.MemberCount;
+                return line => f.HasCart && line.OfferId is Guid offer ? complete && ids.Contains(offer) : null;
             }
             if (op is not ("in" or "not_in") && (fact == "offer_id" || op is not ("eq" or "neq"))) return null;
             return line =>
             {
                 bool? found = fact switch
                 {
-                    "offer_id" => ids.Contains(line.OfferId),
+                    "offer_id" => line.OfferId is Guid offer ? ids.Contains(offer) : null,
                     "seller_party_id" => ids.Contains(line.SellerId),
-                    "product_id" => ids.Contains(line.ProductId),
-                    "variant_id" => ids.Contains(line.VariantId),
+                    "product_id" => line.ProductId is Guid product ? ids.Contains(product) : null,
+                    "variant_id" => line.VariantId is Guid variant ? ids.Contains(variant) : null,
                     "brand_id" => line.BrandId is { } brand ? ids.Contains(brand) : null,
                     "category_id" => (n.IncludeDescendants ? line.CategoriesWithAncestors : line.Categories)?.Overlaps(ids),
                     _ => null
@@ -151,7 +169,8 @@ public static class CampaignConditionEvaluator
             if (fact != PromotionConditionNode.ProductQuantityFact || op != "gte"
                 || !f.Minimums.TryGetValue(n.NodeId, out var minimums)) return null;
             minimums.RequireValid();
-            var totals = lines.GroupBy(x => x.ProductId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+            var totals = lines.Where(x => x.ProductId.HasValue)
+                .GroupBy(x => x.ProductId!.Value).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
             var pass = minimums.Rows.All(x => totals.GetValueOrDefault(x.ProductId) >= x.RequiredQuantity);
             return _ => f.HasCart ? pass : null;
         }
@@ -166,7 +185,8 @@ public static class CampaignConditionEvaluator
             if (fact != PromotionConditionNode.SalePriceFact || n.ValueAmount is not decimal threshold
                 || n.ValueCurrency is null) return null;
             new PromotionSalePriceOperands(op, threshold, n.ValueAmountUpper, n.ValueCurrency).RequireValid(f.Currency);
-            return x => Compare(x.SalePrice, n);
+            // offer_sale_price is an Offer fact, not the independently authored whole bundle price.
+            return x => x.OfferId.HasValue ? Compare(x.SalePrice, n) : null;
         }
         if (fact is "market" or "currency" or "shipping_method" or "payment_method" or "weekday")
         {
