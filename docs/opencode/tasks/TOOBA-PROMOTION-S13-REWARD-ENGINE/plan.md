@@ -6,6 +6,11 @@ S12 integration/delta audit: `3f1e077f4c390c862eefc28cdca4b8486346a81f` (35 inte
 Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدون فعال‌سازی اقتصادی؛ پذیرش runtime صادر نشده؛ این سند برای اجرای پس از اتمام و تحویل S12 است.**
 مجری: Claude. این فایل TASK و plan یکپارچه است؛ طرح موازی، گزارش میانی و Evidence جدید نساز. روی HEAD فعلی پس از دریافت تکمیل S12 کار کن. ابتدا اختلاف HEAD با baseline را در مسیرهای مشخص‌شده بررسی کن، کد جدید S12 و اصلاحات معمار را حفظ کن. اگر تغییر هم‌زمان وجود دارد، merge غیرمخرب؛ نه force push، reset یا branch جدید. هیچ دسترسی به لوکال مالک برای این ممیزی انجام نشده است.
 
+## نقطه بازیابی معمار — checkpoint L (S13-03، تخصیص مشترک)
+
+- والد `54d3b02ab0d25e0c6124a469a2db728c838658e0`. **DONE_SOURCE:** `CampaignRewardAllocator` exact rational weight → denominator مشترک bounded، cap/weight ordered saturation و floor/remainder پس از normalize، tie با canonical Guid؛ بدون تخصیص به وزن صفر و بدون loop به مبلغ. `TryAllocateFunding` همان S11 AllocateShares بعد از validation 10000 BPS و ترتیب allocation ذخیره‌شده، immutable outputs و sum/cap verification. `CampaignRewardMathTests` فقط source cases هدفمند (overflow، scale، exact ratio، capped/tie/funding)، اجرا نشده. 
+- **ادامه:** paid monetary basis/grouping و اتصال به fact reader با حفظ price identity و اثبات owner rounding؛ اگر owner policy ناشناخته/scale ناسازگار است gate واقعی، نه حدس. سپس محور ۳ source audit و تحویل برای یک validation اثرپذیر، نه replay. هیچ اجرای award/checkout یا محور۴. Build/DEV/Graphify/guards NOT_RUN.
+
 ## نقطه بازیابی معمار — checkpoint K (S13-03، هسته پول و مقدار)
 
 - والد `d9b2a075ba8414a3823a3c253beea1514dd99655`. **DONE_SOURCE:** `CampaignQuantity.TryToScaled` (بدون float)، `CampaignRewardCurrency/Money/Math` (scale 0..4، cap 2^53−1، تبدیل authored بدون rounding، جمع/تفریق و مقدار exact، percentage با Int128، quantization تفکیک‌شده از award)، `CampaignRewardFraction` (GCD و BigInteger bounded، default invalid، جمع/ضرب/تفریق/تقسیم/مقایسه). قرارداد عمومی authoring و S12 تغییری نکرده است. currency shape تنها پس از اثبات registry توسط reader معتبر است؛ هیچ fallback ارز یا اجرای award.
