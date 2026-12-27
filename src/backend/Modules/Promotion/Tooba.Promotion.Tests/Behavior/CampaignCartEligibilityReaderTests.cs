@@ -68,6 +68,40 @@ public sealed class CampaignCartEligibilityReaderTests
     }
 
     [Fact]
+    public void Reward_cache_identity_separates_same_ids_in_different_trusted_scopes()
+    {
+        var connectionA = new ConnectionReference("tenant-db-a");
+        var connectionB = new ConnectionReference("tenant-db-b");
+        CommerceContext Store(string id, ConnectionReference connection) =>
+            new(new EditionContext(ToobaEdition.SingleStore, "test-deployment"),
+                new TenantContext(new TenantId(id), TenantStatus.Active, connection, null, null, null, "test.local", null),
+                connection, "test");
+        var a = Store("tenant-a", connectionA);
+        var b = Store("tenant-b", connectionB);
+        var market = new CommerceContext(new EditionContext(ToobaEdition.Marketplace, "test-deployment"),
+            null, new ConnectionReference("marketplace-db"), "test");
+        var builder = new CanonicalCacheKeyBuilder();
+        var campaign = Guid.NewGuid();
+        var seller = Guid.NewGuid();
+        var rule = new EligibilityRuleIdentity(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1);
+        CacheKey? Key(CommerceContext scope, Guid owner, string currency = "IRR") =>
+            CampaignEligibilitySnapshotReader.TryImmutableKey(rule, campaign, owner, new string('a', 64),
+                scope, "IR", currency, "Marketplace", builder, "promotion-reward", "snapshot", 1, 1);
+        var key = Key(a, seller);
+        Assert.NotNull(key);
+        Assert.NotNull(Key(b, seller));
+        Assert.NotNull(Key(market, seller));
+        Assert.NotEqual(key, Key(b, seller));
+        Assert.NotEqual(key, Key(a with { Edition = a.Edition with { DeploymentId = "other-deployment" } }, seller));
+        Assert.NotEqual(key, Key(market, seller));
+        Assert.NotEqual(key, Key(a, Guid.NewGuid()));
+        Assert.NotEqual(key, Key(a, seller, "USD"));
+        Assert.NotEqual(key, Key(Store("tenant-a", connectionB), seller));
+        Assert.Null(Key(a with { DatabaseConnectionReference = connectionB }, seller));
+        Assert.Null(Key(market with { Tenant = a.Tenant }, seller));
+    }
+
+    [Fact]
     public void Reward_candidate_must_match_exact_cart_and_authoritative_paid_line()
     {
         var cart = Guid.NewGuid();
@@ -78,6 +112,15 @@ public sealed class CampaignCartEligibilityReaderTests
             CampaignSellerId: line.SellerId, RuleCount: 1);
         var paid = new Dictionary<Guid, EligibilityPurchase> { [line.LineId] = line };
         Assert.True(CampaignRewardSnapshotReader.MatchesPaidCart(cart, decision, paid));
+        var platformDecision = decision with { CampaignSellerId = null };
+        var none = new HashSet<(Guid Revision, Guid Seller)>();
+        Assert.False(CampaignRewardSnapshotReader.HasSellingConsent(platformDecision, true, none));
+        Assert.True(CampaignRewardSnapshotReader.HasSellingConsent(platformDecision, false, none));
+        Assert.True(CampaignRewardSnapshotReader.HasSellingConsent(decision, true, none));
+        Assert.False(CampaignRewardSnapshotReader.HasSellingConsent(platformDecision, true,
+            new HashSet<(Guid, Guid)> { (Guid.NewGuid(), line.SellerId), (decision.RevisionId, Guid.NewGuid()) }));
+        Assert.True(CampaignRewardSnapshotReader.HasSellingConsent(platformDecision, true,
+            new HashSet<(Guid, Guid)> { (decision.RevisionId, line.SellerId) }));
         Assert.False(CampaignRewardSnapshotReader.MatchesPaidCart(Guid.NewGuid(), decision, paid));
         Assert.False(CampaignRewardSnapshotReader.MatchesPaidCart(cart, decision, new Dictionary<Guid, EligibilityPurchase>()));
         Assert.False(CampaignRewardSnapshotReader.MatchesPaidCart(cart,

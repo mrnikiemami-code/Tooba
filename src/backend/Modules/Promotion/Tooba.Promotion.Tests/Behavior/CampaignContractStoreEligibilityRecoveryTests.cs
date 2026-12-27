@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
@@ -30,6 +32,16 @@ public sealed partial class CampaignContractStoreTests
         Assert.Equal(confirmed.Snapshot.TermsFingerprint, terms.TermsFingerprint);
         Assert.Equal(version, terms.PromotionVersionId);
         Assert.Equal(0, terms.CurrencyScale);
+        // Even a self-consistent recomputed digest does not authorize unknown
+        // or repeated JSON properties in this exact immutable format.
+        CampaignRewardSnapshot Tampered(string payload) => new()
+        {
+            RevisionId = reward.RevisionId, CampaignId = reward.CampaignId,
+            TermsFingerprint = reward.TermsFingerprint, Format = reward.Format, Algorithm = reward.Algorithm,
+            Payload = payload, PayloadHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload))).ToLowerInvariant()
+        };
+        Assert.Null(CampaignRewardSnapshotCodec.Decode(Tampered("{\"UnexpectedField\":true," + reward.Payload[1..])));
+        Assert.Null(CampaignRewardSnapshotCodec.Decode(Tampered("{\"Format\":1," + reward.Payload[1..])));
         var verified = await store.RecoverAsync(scope, grant, revision, 3, default);
         Assert.Equal("ALREADY_PRESENT", verified.Status);
         Assert.Null(verified.Reason);

@@ -69,8 +69,10 @@ internal sealed class EligibilityContextFactLoader(IEnumerable<IEligibilityConte
     }
 
     internal async Task<IReadOnlyDictionary<EligibilityFactKey, EligibilityFactValue>> ReadAsync(
-        IReadOnlyList<EligibilityFactRequest> requests, CancellationToken token)
+        IReadOnlyList<EligibilityFactRequest> requests, CancellationToken token, Action? verifyScope = null)
     {
+        token.ThrowIfCancellationRequested();
+        verifyScope?.Invoke();
         var result = new Dictionary<EligibilityFactKey, EligibilityFactValue>();
         var readers = sources.ToArray();
         var byFact = readers.SelectMany(r => r.Facts.Select(f => (Fact: f, Reader: r)))
@@ -79,12 +81,15 @@ internal sealed class EligibilityContextFactLoader(IEnumerable<IEligibilityConte
             .GroupBy(r => byFact[r.Node.PredicateFact!].Single()))
         {
             token.ThrowIfCancellationRequested();
+            verifyScope?.Invoke();
             var batch = group.ToArray();
             var expected = batch.Select(r => r.Key).ToHashSet();
             IReadOnlyDictionary<EligibilityFactKey, EligibilityFactValue> loaded;
             try { loaded = await group.Key.ReadAsync(batch, token); }
-            catch (ContractOperationException) { continue; }
-            catch (TimeoutException) { continue; }
+            catch (ContractOperationException) when (!token.IsCancellationRequested) { continue; }
+            catch (TimeoutException) when (!token.IsCancellationRequested) { continue; }
+            token.ThrowIfCancellationRequested();
+            verifyScope?.Invoke();
             // Owner failures remain missing; a foreign/extra key cannot enter the decision.
             if (loaded.Keys.Any(key => !expected.Contains(key))) continue;
             var byKey = batch.ToDictionary(r => r.Key);
@@ -95,6 +100,8 @@ internal sealed class EligibilityContextFactLoader(IEnumerable<IEligibilityConte
                 result.Add(pair.Key, pair.Value);
             }
         }
+        token.ThrowIfCancellationRequested();
+        verifyScope?.Invoke();
         return result;
     }
 

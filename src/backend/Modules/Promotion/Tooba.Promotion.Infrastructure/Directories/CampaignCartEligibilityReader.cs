@@ -18,7 +18,11 @@ internal sealed record AuthorizedPurchasePartition(IReadOnlyList<AuthorizedOffer
 // Request-local state, never cached or returned outside the protected internal pipeline.
 internal sealed record PreparedCartEligibility(CommerceContext Context, StoreCommerceContext Store, CartAccess Access,
     CartEligibilitySnapshot Cart, DateTimeOffset At, IReadOnlyList<EligibilityPreparedBatch> Batches,
-    IReadOnlyDictionary<string, IReadOnlyList<EligibilityPurchase>>? PaidPurchases = null);
+    IReadOnlyDictionary<string, IReadOnlyList<EligibilityPurchase>>? PaidPurchases = null)
+{
+    // Request-local access proof contains the guest secret; do not render it in diagnostics.
+    public override string ToString() => nameof(PreparedCartEligibility);
+}
 
 // Read-only application adapter. Scope, identity and amounts must come from owner contracts.
 internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotReader carts,
@@ -161,7 +165,9 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
         var store = storeCommerce.Current ?? throw new InvalidOperationException("promotion.cart.commerce_unresolved");
         if (authenticatedUserId == Guid.Empty) throw new ArgumentException("promotion.cart.buyer_invalid");
         var now = clock.UtcNow;
+        RequireScope(context, store, token);
         var resolved = await purchases.ReadCardsAsync(offerIds, token, now);
+        RequireScope(context, store, token);
         var contexts = resolved.Lines.Select(line => new EligibilityContext(line.LineId,
             CreateFacts(resolved.Market, resolved.Currency, false, [line]))).ToArray();
         var evaluated = await snapshots.DiscoverAndReadBatchAsync(contexts, resolved.Channel.ToString(),
@@ -170,8 +176,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
         var byCard = evaluated.ToLookup(x => x.ContextId);
         var cards = offerIds.Select(id => new CampaignCardEligibility(id, available.Contains(id) ? null : "OFFER_UNAVAILABLE",
             byCard[id].Select(x => Map(resolved.Currency, x)).ToArray())).ToArray();
-        if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
-            throw new InvalidOperationException("promotion.cart.commerce_changed_cards");
+        RequireScope(context, store, token);
         return new(resolved.Market, resolved.Currency, resolved.Channel.ToString(), now, cards);
     }
 

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Domain.Policies;
@@ -16,7 +17,11 @@ internal static class CampaignRewardSnapshotCodec
     internal const int Format = 1;
     internal const int Algorithm = 1;
     internal const int MaxPayloadBytes = 4 * 1024 * 1024;
-    private static readonly JsonSerializerOptions Json = new() { MaxDepth = 32 };
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        MaxDepth = 32,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+    };
 
     internal static CampaignRewardSnapshot Encode(CampaignRewardSnapshotTerms terms)
     {
@@ -37,7 +42,9 @@ internal static class CampaignRewardSnapshotCodec
             || !string.Equals(Hash(row.Payload), row.PayloadHash, StringComparison.Ordinal)) return null;
         try
         {
-            var terms = JsonSerializer.Deserialize<CampaignRewardSnapshotTerms>(row.Payload, Json);
+            using var parsed = JsonDocument.Parse(row.Payload, new JsonDocumentOptions { MaxDepth = Json.MaxDepth });
+            if (!UniqueProperties(parsed.RootElement)) return null;
+            var terms = parsed.RootElement.Deserialize<CampaignRewardSnapshotTerms>(Json);
             if (terms is null || terms.RevisionId != row.RevisionId || terms.CampaignId != row.CampaignId
                 || terms.TermsFingerprint != row.TermsFingerprint) return null;
             Validate(terms);
@@ -49,6 +56,22 @@ internal static class CampaignRewardSnapshotCodec
             // Malformed old/corrupt payload is not a zero-cost or eligible reward.
             return null;
         }
+    }
+
+    // System.Text.Json on .NET 8 otherwise permits duplicate JSON properties
+    // (last one wins). The format is bounded before walking the typed document.
+    private static bool UniqueProperties(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in element.EnumerateObject())
+                if (!names.Add(property.Name) || !UniqueProperties(property.Value)) return false;
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+            foreach (var item in element.EnumerateArray())
+                if (!UniqueProperties(item)) return false;
+        return true;
     }
 
     private static bool WithinBudget(string payload) =>

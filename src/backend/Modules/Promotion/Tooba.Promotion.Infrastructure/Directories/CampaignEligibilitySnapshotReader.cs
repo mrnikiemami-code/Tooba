@@ -316,7 +316,8 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
         var selections = batch.GroupBy(x => x.ContextId).ToDictionary(g => g.Key, g => g.First().CartSelection);
         var factRequests = EligibilityContextFactLoader.Requests(pending.Select(x => x.Work).ToArray(), context, now, carts, selections);
         RequireCurrentScope(context, token);
-        var loaded = await new EligibilityContextFactLoader(sources ?? []).ReadAsync(factRequests, token);
+        var loaded = await new EligibilityContextFactLoader(sources ?? []).ReadAsync(factRequests, token,
+            () => RequireCurrentScope(context, token));
         RequireCurrentScope(context, token);
         foreach (var (revision, rule, work) in pending)
         {

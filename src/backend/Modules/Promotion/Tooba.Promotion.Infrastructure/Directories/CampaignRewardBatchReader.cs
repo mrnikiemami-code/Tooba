@@ -66,7 +66,8 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             eligibility.RequirePreparedScope(prepared, token);
             choiceTargetSeen = request is not null && snapshots.Values.Any(s =>
                 CampaignRewardGiftPolicy.MatchesChoiceTarget(s.Terms, request));
-            facts = await factsReader.ReadAsync(prepared, snapshots, budget, token);
+            facts = await factsReader.ReadAsync(prepared, snapshots, budget, token,
+                () => eligibility.RequirePreparedScope(prepared, token));
             eligibility.RequirePreparedScope(prepared, token);
             var setPriceProofs = setPriceProofReader is null
                 ? new Dictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof>>()
@@ -146,7 +147,8 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                             shipping[decision.RevisionId], credits[decision.RevisionId], loyalty[decision.RevisionId])));
                 }
             eligibility.RequirePreparedScope(prepared, token);
-            staleOwners = await factsReader.VerifyAsync(prepared, facts, token);
+            staleOwners = await factsReader.VerifyAsync(prepared, facts, token,
+                () => eligibility.RequirePreparedScope(prepared, token));
             eligibility.RequirePreparedScope(prepared, token);
         }
         catch (CampaignRewardResourceLimitException)

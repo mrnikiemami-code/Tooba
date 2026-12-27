@@ -33,7 +33,10 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
             || b.Market != prepared.Cart.Market))
             throw new InvalidOperationException("promotion.reward.snapshot_context_unresolved");
         RequireScope(context, token);
-        var paid = IndexPaidCart(prepared);
+        if (!prepared.Batches.Any(b => b.Decisions.Any(d => d.Eligible == true)))
+            return new Dictionary<Guid, RewardSnapshotRead>();
+        budget.ChargeWork((long)prepared.Cart.Lines.Count + prepared.Cart.BundleLines.Count);
+        var paid = IndexPaidCart(prepared, token);
         var channel = prepared.Cart.Channel.ToString();
         var enabled = cache is not null && keys is not null && settings is { Enabled: true };
         var requests = prepared.Batches.SelectMany(b => b.Decisions.Where(d => d.Eligible == true)
@@ -42,7 +45,8 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
             // Even an invalid duplicate positive decision makes this revision ambiguous.
             .Where(g => g.Count() == 1).Select(g => g.Single())
             .Where(x => paid.TryGetValue(x.Batch.Currency, out var lines)
-                && MatchesPaidCart(prepared.Cart.CartId, x.Decision, lines))
+                && MatchesPaidCart(prepared.Cart.CartId, x.Decision, lines)
+                && HasSellingConsent(x.Decision, context.Edition.Edition == ToobaEdition.Marketplace, x.Batch.Consents))
             .Select(x => new Request(x.Decision, x.Batch.Currency, enabled
                 ? CampaignEligibilitySnapshotReader.TryImmutableKey(
                     new(x.Decision.RevisionId, x.Decision.PromotionId!.Value, x.Decision.VersionId!.Value, x.Decision.RuleVersion!.Value),
@@ -84,7 +88,12 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
         IsRewardCandidate(decision) && decision.ContextId == cartId
         && decision.Purchases.All(p => paid.TryGetValue(p.LineId, out var line) && line == p);
 
-    private static Dictionary<string, Dictionary<Guid, EligibilityPurchase>> IndexPaidCart(PreparedCartEligibility prepared)
+    internal static bool HasSellingConsent(EligibilityDecision decision, bool marketplace,
+        IReadOnlySet<(Guid Revision, Guid Seller)> consents) =>
+        !marketplace || decision.CampaignSellerId.HasValue
+        || decision.Purchases.All(p => consents.Contains((decision.RevisionId, p.SellerId)));
+
+    private static Dictionary<string, Dictionary<Guid, EligibilityPurchase>> IndexPaidCart(PreparedCartEligibility prepared, CancellationToken token)
     {
         var result = new Dictionary<string, Dictionary<Guid, EligibilityPurchase>>(StringComparer.Ordinal);
         if (prepared.PaidPurchases is null) return result;
@@ -92,11 +101,15 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
         if (authorized.Count != prepared.PaidPurchases.Count) return result;
         foreach (var (currency, partition) in authorized)
         {
+            token.ThrowIfCancellationRequested();
             if (!prepared.PaidPurchases.TryGetValue(currency, out var lines)
                 || lines.Count != partition.Offers.Count + partition.Bundles.Count) return [];
             var indexed = new Dictionary<Guid, EligibilityPurchase>();
             foreach (var line in lines)
+            {
+                token.ThrowIfCancellationRequested();
                 if (!line.HasValidIdentity || !indexed.TryAdd(line.LineId, line)) return [];
+            }
             foreach (var offer in partition.Offers)
                 if (!indexed.TryGetValue(offer.LineId, out var offerLine) || offerLine.OfferId != offer.OfferId
                     || offerLine.SellerId != offer.SellerId || offerLine.VariantId != offer.VariantId
@@ -117,11 +130,14 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
 
     internal static bool IsRewardCandidate(EligibilityDecision d) =>
         d.Eligible == true && d.RuleCount == 1 && d.ContextId != Guid.Empty && d.CampaignId != Guid.Empty
-        && d.RevisionId != Guid.Empty && d.PromotionId is Guid promotion && promotion != Guid.Empty
+        && d.RevisionId != Guid.Empty && d.CampaignRevision > 0
+        && d.TermsFingerprint is { Length: 64 } && d.TermsFingerprint.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f')
+        && d.PromotionId is Guid promotion && promotion != Guid.Empty
         && d.VersionId is Guid version && version != Guid.Empty && d.RuleVersion > 0
-        && d.Lines.Count > 0 && d.Lines.Distinct().Count() == d.Lines.Count
-        && d.Purchases.Count == d.Lines.Count && d.Purchases.Select(p => p.LineId).ToHashSet().SetEquals(d.Lines)
-        && d.Purchases.All(p => p.HasValidIdentity && (d.CampaignSellerId is null || p.SellerId == d.CampaignSellerId));
+        && d.Lines is { Count: > 0 } && d.Purchases is not null && d.Lines.Distinct().Count() == d.Lines.Count
+        && d.Purchases.Count == d.Lines.Count
+        && d.Purchases.All(p => p is not null && p.HasValidIdentity && (d.CampaignSellerId is null || p.SellerId == d.CampaignSellerId))
+        && d.Purchases.Select(p => p.LineId).ToHashSet().SetEquals(d.Lines);
 
     private async Task ReadCachedAsync(Request[] requests, Dictionary<Guid, RewardSnapshotRead> output,
         CommerceContext context, CancellationToken token)

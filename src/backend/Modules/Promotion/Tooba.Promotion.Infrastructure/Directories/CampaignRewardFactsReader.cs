@@ -15,8 +15,15 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
     CampaignRewardPartnerReader partners)
 {
     internal async Task<RewardFactRead> ReadAsync(
-        PreparedCartEligibility prepared, IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots, CampaignRewardWorkBudget budget, CancellationToken token)
+        PreparedCartEligibility prepared, IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots,
+        CampaignRewardWorkBudget budget, CancellationToken token, Action? verifyScope = null)
     {
+        void Check()
+        {
+            token.ThrowIfCancellationRequested();
+            verifyScope?.Invoke();
+        }
+        Check();
         if (snapshots.Count == 0) return new(new Dictionary<Guid, CampaignRewardCandidateFacts>());
         var candidates = prepared.Batches.SelectMany(b => b.Decisions.Where(d => d.Eligible == true
             && snapshots.ContainsKey(d.RevisionId))).ToArray();
@@ -25,24 +32,30 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
         IReadOnlyList<SystemCurrencyView> current = [];
         QuantityRoundingMode? rounding = null;
         try { current = await currencies.ListActiveAsync(token); }
-        catch (ContractOperationException) { current = []; }
-        catch (TimeoutException) { current = []; }
+        catch (ContractOperationException) when (!token.IsCancellationRequested) { current = []; }
+        catch (TimeoutException) when (!token.IsCancellationRequested) { current = []; }
+        Check();
         try
         {
             var mode = await catalog.GetGlobalRoundingModeAsync(token);
             if (Enum.IsDefined(mode)) rounding = mode;
         }
-        catch (ContractOperationException) { rounding = null; }
-        catch (TimeoutException) { rounding = null; }
+        catch (ContractOperationException) when (!token.IsCancellationRequested) { rounding = null; }
+        catch (TimeoutException) when (!token.IsCancellationRequested) { rounding = null; }
+        Check();
         var scales = current.GroupBy(c => c.Code, StringComparer.Ordinal)
             .Where(g => g.Count() == 1 && g.Single().DecimalPlaces is >= 0 and <= 4)
             .ToDictionary(g => g.Key, g => g.Single().DecimalPlaces, StringComparer.Ordinal);
 
+        Check();
         var giftRead = await giftTerms.ReadAsync(prepared, snapshots, budget, token);
+        Check();
         var requiresPaidDemand = snapshots.Values.Any(s => s.Terms.Document.Benefits.Any(
             b => CampaignRewardEconomicBundlePolicy.Supports(b) || CampaignRewardGiftPolicy.SupportsChoice(b)));
         var supply = await supplyReader.ReadAsync(prepared, giftRead, rounding, budget, token, requiresPaidDemand);
+        Check();
         var partnerRead = await partners.ReadAsync(snapshots, budget, token);
+        Check();
         var result = new Dictionary<Guid, CampaignRewardCandidateFacts>(candidates.Length);
         foreach (var candidate in candidates)
         {
@@ -124,6 +137,7 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
                     || CampaignRewardGiftPolicy.SupportsChoice(b))
                     ? supply.PaidDemand : null, executionGates.Order(StringComparer.Ordinal).ToArray(), eligiblePartners, paidMoney));
         }
+        Check();
         return new(result, giftRead, partnerRead, supply);
     }
 
@@ -159,11 +173,17 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
     }
 
     internal async Task<IReadOnlySet<Guid>> VerifyAsync(PreparedCartEligibility prepared, RewardFactRead read,
-        CancellationToken token)
+        CancellationToken token, Action? verifyScope = null)
     {
+        token.ThrowIfCancellationRequested();
+        verifyScope?.Invoke();
         var changed = read.GiftRead is null ? new HashSet<Guid>()
             : (await giftTerms.VerifyAsync(prepared, read.GiftRead, token)).ToHashSet();
+        token.ThrowIfCancellationRequested();
+        verifyScope?.Invoke();
         if (read.PartnerRead is not null) changed.UnionWith(await partners.VerifyAsync(read.PartnerRead, token));
+        token.ThrowIfCancellationRequested();
+        verifyScope?.Invoke();
         return changed;
     }
 
