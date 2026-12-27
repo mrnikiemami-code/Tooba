@@ -131,6 +131,22 @@ internal sealed partial class CampaignContractStore
         }
         if (resolvedSupplier != sellerPartyId) throw RejectReplacement();
 
+        // ResolveReferencesAsync already validates the entire modified document. For stock,
+        // check only the proposed row, even for a choice or tier. A different available
+        // option cannot satisfy this proposal, and unrelated sellers must not block it.
+        var stockScope = modified with
+        {
+            Benefits = [placement.Benefit with { GiftItems = [newRow], Tiers = [] }],
+        };
+        try
+        {
+            await ValidateExternalFactsAsync(stockScope, token);
+        }
+        catch (Exception ex) when (ex is ContractOperationException or OverflowException)
+        {
+            throw RejectReplacement();
+        }
+
         var plan = EffectivePlan(document, placement.Benefit.BenefitId) ?? throw RejectReplacement();
         var authority = CampaignContractRules.ExpectedGiftOfferAuthority(plan.Allocations ?? []);
         if (plan.PlanId != commitment.PlanId
