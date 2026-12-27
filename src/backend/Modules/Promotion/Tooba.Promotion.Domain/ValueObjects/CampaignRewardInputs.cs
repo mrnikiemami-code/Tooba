@@ -13,9 +13,15 @@ public sealed record CampaignRewardOfferFact(Guid OfferId, Guid VariantId, Guid 
 /// <summary>Immutable bundle composition relation plus request-local owner fact, not a second paid line.</summary>
 public sealed record CampaignRewardComponentFact(Guid OfferId, decimal UnitsPerBundle, CampaignRewardOfferFact? Offer);
 
+/// <summary>Actual Pricing selection provenance; bundle PriceId is immutable, while Offer price has an owner revision.</summary>
+public sealed record CampaignRewardPriceFact(Guid PriceId, string Authority, string? OwnerVersion,
+    DateTimeOffset ValidFrom, DateTimeOffset? ValidTo, string Currency, int? AuthoredScale,
+    Guid? MerchandisingCampaignId, bool ImmutableAuthoredAmount);
+
 /// <summary>Additional owner facts attached to an exact S12 paid line without changing its public DTO.</summary>
 public sealed record CampaignRewardPaidLineFacts(Guid LineId, CampaignRewardQuantityFact? Quantity,
-    CampaignRewardOfferFact? Offer, IReadOnlyList<CampaignRewardComponentFact>? Components);
+    CampaignRewardOfferFact? Offer, IReadOnlyList<CampaignRewardComponentFact>? Components,
+    CampaignRewardPriceFact? Price = null);
 
 /// <summary>Exactly authorized frozen gift terms, with original provenance preserved.</summary>
 public sealed record CampaignRewardEffectiveGift(CampaignRewardGiftCommitment Original,
@@ -36,4 +42,5 @@ public sealed record CampaignRewardCandidateFacts(int? CurrencyScale, QuantityRo
     IReadOnlyList<CampaignRewardEffectiveGift>? Gifts = null,
     IReadOnlyList<CampaignRewardGiftSupply>? GiftSupply = null,
     IReadOnlyDictionary<Guid, decimal>? PaidOfferDemand = null,
-    IReadOnlyList<string>? ExecutionGates = null);
+    IReadOnlyList<string>? ExecutionGates = null,
+    IReadOnlyList<Guid>? EligiblePartnerIds = null);

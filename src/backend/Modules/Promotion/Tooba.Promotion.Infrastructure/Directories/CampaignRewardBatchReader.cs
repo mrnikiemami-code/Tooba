@@ -13,7 +13,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         var prepared = await eligibility.PrepareCartAsync(cartId, authenticatedUserId, guestSecret, token, selectedPayment);
         var snapshots = await rewards.ReadAsync(prepared, token);
         var facts = await factsReader.ReadAsync(prepared, snapshots, token);
-        var staleGifts = await factsReader.VerifyAsync(prepared, facts, token);
+        var staleOwners = await factsReader.VerifyAsync(prepared, facts, token);
         var verified = await eligibility.FinalizeCartAsync(prepared, token,
             snapshots.ToDictionary(x => x.Key, x => x.Value.PayloadHash));
         var candidates = verified.Decisions.Select(d =>
@@ -24,8 +24,8 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 || read.Terms.PromotionId != d.PromotionId || read.Terms.PromotionVersionId != d.VersionId
                 || read.Terms.RuleVersion != d.RuleVersion || read.Terms.TermsFingerprint != d.TermsFingerprint)
                 return new CampaignRewardCandidatePreparation(d, "RECONFIRM_REQUIRED", null, null);
-            if (staleGifts.Contains(d.RevisionId))
-                return new CampaignRewardCandidatePreparation(d, "STALE_GIFT_ADMISSION", null, null);
+            if (staleOwners.Contains(d.RevisionId))
+                return new CampaignRewardCandidatePreparation(d, "STALE_REWARD_OWNER_FACTS", null, null);
             if (!facts.Candidates.TryGetValue(d.RevisionId, out var ownerFacts))
                 return new CampaignRewardCandidatePreparation(d, "OWNER_FACTS_UNPROVED", null, null);
             if (ownerFacts.UnresolvedGates.Contains(CampaignRewardFactsReader.ResourceLimit))

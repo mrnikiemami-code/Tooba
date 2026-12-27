@@ -340,7 +340,8 @@ public sealed partial class PriceDirectory : IPriceDirectory, IPriceLookupGatewa
                         && x.Channel == priceChannel
                         && x.Currency == currencyCode.Value
                         && x.QualifierKind == PriceQualifierKind.Base
-                        && x.Status == PriceStatus.Active)
+                        && x.Status == PriceStatus.Active
+                        && x.ValidFrom <= at && (x.ValidTo == null || at < x.ValidTo))
             .ToListAsync(cancellationToken);
 
         return ToEffectiveQuotes(matches, at);
@@ -374,7 +375,8 @@ public sealed partial class PriceDirectory : IPriceDirectory, IPriceLookupGatewa
                         && x.Currency == currencyCode.Value
                         && x.QualifierKind == PriceQualifierKind.MerchandisingCampaign
                         && x.QualifierKey == key
-                        && x.Status == PriceStatus.Active)
+                        && x.Status == PriceStatus.Active
+                        && x.ValidFrom <= at && (x.ValidTo == null || at < x.ValidTo))
             .ToListAsync(cancellationToken);
 
         return ToEffectiveQuotes(matches, at);
@@ -632,7 +634,12 @@ public sealed partial class PriceDirectory : IPriceDirectory, IPriceLookupGatewa
             price.Amount,
             price.Currency,
             TaxExclusive: true,
-            IsAuthored: true);
+            IsAuthored: true)
+        {
+            Provenance = new(PriceRevision(price), price.ValidFrom, price.ValidTo, price.QualifierKind.ToString(),
+                price.QualifierKind == PriceQualifierKind.MerchandisingCampaign
+                    && Guid.TryParseExact(price.QualifierKey, "D", out var campaign) ? campaign : null)
+        };
 
     private static AuthoredPriceSnapshot ToSnapshot(AuthoredPrice price) =>
         new(

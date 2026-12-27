@@ -5,11 +5,13 @@ using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
-internal sealed record RewardFactRead(IReadOnlyDictionary<Guid, CampaignRewardCandidateFacts> Candidates, RewardGiftRead? GiftRead = null);
+internal sealed record RewardFactRead(IReadOnlyDictionary<Guid, CampaignRewardCandidateFacts> Candidates, RewardGiftRead? GiftRead = null,
+    RewardPartnerRead? PartnerRead = null);
 
 // Owner facts are request-local and intentionally not part of the immutable snapshot cache.
 internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currencies, ICatalogCheckoutLookup catalog,
-    CampaignRewardGiftTermsReader giftTerms, CampaignRewardSupplyReader supplyReader)
+    CampaignRewardGiftTermsReader giftTerms, CampaignRewardSupplyReader supplyReader,
+    CampaignRewardPartnerReader partners)
 {
     internal const long MaxWorkItems = 100_000;
     internal const string ResourceLimit = "EVALUATION_RESOURCE_LIMIT";
@@ -48,6 +50,7 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
         if (supply.ResourceLimit)
             return new(candidates.ToDictionary(d => d.RevisionId, _ => new CampaignRewardCandidateFacts(null, null, [],
                 [ResourceLimit])));
+        var partnerRead = await partners.ReadAsync(snapshots, token);
         var result = new Dictionary<Guid, CampaignRewardCandidateFacts>(candidates.Length);
         foreach (var candidate in candidates)
         {
@@ -78,8 +81,16 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
                     || facts.Components.Any(c => c.Offer is null || !c.Offer.SaleCapable
                         || c.Offer.OfferId != c.OfferId || c.Offer.SellerId != line.SellerId || c.UnitsPerBundle <= 0)))
                     gates.Add("BUNDLE_COMPONENT_FACTS_UNPROVED");
-                if (line.SalePrice is null || line.MerchandiseAmount is null || line.PriceId is null
-                    || line.PriceId == Guid.Empty || line.Bundle is not null && line.PriceCurrencyScale != scale)
+                if (line.SalePrice is not decimal unit || unit < 0 || line.MerchandiseAmount is null || line.PriceId is null
+                    || line.PriceId == Guid.Empty || !scale.HasValue || decimal.Round(unit, scale.Value) != unit
+                    || facts.Price is not { } price || price.PriceId != line.PriceId || price.Currency != terms.Document.Currency
+                    || price.ValidFrom > prepared.At || price.ValidTo is { } end && prepared.At >= end
+                    || (line.Bundle is not null
+                        ? !price.ImmutableAuthoredAmount || price.Authority != "BundleBase"
+                            || price.AuthoredScale != scale || line.PriceCurrencyScale != scale
+                        : price.ImmutableAuthoredAmount || string.IsNullOrWhiteSpace(price.OwnerVersion)
+                            || price.MerchandisingCampaignId != line.MerchandisingCampaignId
+                            || price.Authority != (line.MerchandisingCampaignId.HasValue ? "MerchandisingCampaign" : "Base")))
                     gates.Add("PAID_PRICE_UNPROVED");
                 lines.Add(facts);
             }
@@ -89,19 +100,26 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             if (gifts.Count != giftSupply.Count || giftSupply.Any(s => s.Blocker is not null))
                 gates.Add("GIFT_SUPPLY_FACTS_UNPROVED");
             if (terms.Gifts.Count > 0) executionGates.Add("GATE-GIFT-SUPPLY-VALUATION-CONTRACT");
-            if (terms.Document.FundingPlans.Any(p => p.Allocations.Any(a => a.PartyType == "partner")))
-                gates.Add("PARTNER_OWNER_FACTS_PENDING");
+            var requiredPartners = partnerRead.RequiredByRevision[candidate.RevisionId];
+            var eligiblePartners = requiredPartners.Where(partnerRead.Eligible.Contains).Order().ToArray();
+            if (eligiblePartners.Length != requiredPartners.Count) gates.Add("PARTNER_OWNER_FACTS_UNPROVED");
+            if (requiredPartners.Count > 0) executionGates.Add("GATE-PARTNER-MASTER-REGISTRY");
             if (terms.Document.Benefits.Any(b => b.Family == "shipping_discount"))
                 gates.Add("GATE-SHIPPING-QUOTE-SCOPE");
             result.Add(candidate.RevisionId, new(scale, rounding, lines.AsReadOnly(), gates.Order(StringComparer.Ordinal).ToArray(), gifts,
-                giftSupply, gifts.Count > 0 ? supply.PaidDemand : null, executionGates.Order(StringComparer.Ordinal).ToArray()));
+                giftSupply, gifts.Count > 0 ? supply.PaidDemand : null, executionGates.Order(StringComparer.Ordinal).ToArray(), eligiblePartners));
         }
-        return new(result, giftRead);
+        return new(result, giftRead, partnerRead);
     }
 
     internal async Task<IReadOnlySet<Guid>> VerifyAsync(PreparedCartEligibility prepared, RewardFactRead read,
-        CancellationToken token) => read.GiftRead is null ? new HashSet<Guid>()
-            : await giftTerms.VerifyAsync(prepared, read.GiftRead, token);
+        CancellationToken token)
+    {
+        var changed = read.GiftRead is null ? new HashSet<Guid>()
+            : (await giftTerms.VerifyAsync(prepared, read.GiftRead, token)).ToHashSet();
+        if (read.PartnerRead is not null) changed.UnionWith(await partners.VerifyAsync(read.PartnerRead, token));
+        return changed;
+    }
 
     internal static bool WithinWorkBudget(IReadOnlyCollection<EligibilityDecision> candidates,
         IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots)

@@ -81,10 +81,13 @@ internal sealed class CampaignBundlePurchaseFactReader(ICurrentCommerceContext c
                 var quote = quotes.GetValueOrDefault(group.Key);
                 var components = BuildRewardComponents(definition, proofs[group.Key]);
                 foreach (var line in group)
-                    output.Add(BuildLine(line, quote, weight, market, currency, channel, at) with
-                    {
-                        RewardFacts = new(line.LineId, null, null, components)
-                    });
+                {
+                    var purchase = BuildLine(line, quote, weight, market, currency, channel, at);
+                    var price = purchase.PriceId is not null && quote is not null
+                        ? new CampaignRewardPriceFact(quote.PriceId, "BundleBase", null, quote.ValidFrom,
+                            quote.ValidTo, quote.Currency, quote.CurrencyScale, null, true) : null;
+                    output.Add(purchase with { RewardFacts = new(line.LineId, null, null, components, price) });
+                }
             }
         }
         if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))

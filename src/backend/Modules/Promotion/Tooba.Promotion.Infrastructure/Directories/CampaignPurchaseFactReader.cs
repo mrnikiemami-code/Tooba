@@ -128,7 +128,8 @@ internal sealed class CampaignPurchaseFactReader(
                     purchase = purchase with { RewardFacts = new(line.LineId,
                         new(effective.UnitOfMeasureId, effective.DecimalPlaces, effective.Step, effective.RoundingMode),
                         new(identity.OfferId, identity.CatalogVariantId, identity.SellerPartyId,
-                            capability.SaleCapable, capability.GiftCapable && capability.EligibleForGift, null), null) };
+                            capability.SaleCapable, capability.GiftCapable && capability.EligibleForGift, null), null,
+                        RewardPrice(line, purchase, quote, now)) };
                 }
                 result.Add(purchase);
             }
@@ -136,6 +137,21 @@ internal sealed class CampaignPurchaseFactReader(
         if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
             throw new InvalidOperationException("Commerce context changed while reading purchase facts.");
         return new(market, currency, channel, now, result.ToArray());
+    }
+
+    // Existing effective quote, no second owner read. Missing metadata affects S13 only.
+    private static CampaignRewardPriceFact? RewardPrice(AuthorizedOfferPurchase line, EligibilityPurchase purchase,
+        PriceQuote? quote, DateTimeOffset at)
+    {
+        if (quote?.Provenance is not { } proof || purchase.PriceId != quote.PriceId
+            || string.IsNullOrWhiteSpace(proof.Revision) || proof.ValidFrom > at
+            || proof.ValidTo is { } end && at >= end || proof.MerchandisingCampaignId != line.MerchandisingCampaignId
+            || proof.QualifierKind != (line.MerchandisingCampaignId.HasValue ? "MerchandisingCampaign" : "Base"))
+            return null;
+        // The legacy Offer row has no historical currency scale. S13 validates the exact
+        // major amount against the current authoritative registry + frozen campaign scale.
+        return new(quote.PriceId, proof.QualifierKind, proof.Revision, proof.ValidFrom, proof.ValidTo,
+            quote.Currency, null, proof.MerchandisingCampaignId, false);
     }
 
     internal static bool HasSaleIdentity(AuthorizedOfferPurchase line, OfferReference identity,
