@@ -62,13 +62,8 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             token.ThrowIfCancellationRequested();
             var terms = snapshots[candidate.RevisionId].Terms;
             var gates = new HashSet<string>(StringComparer.Ordinal);
-            var executionGates = new HashSet<string>(CampaignContractRules.ActivationBlockers(terms.Document), StringComparer.Ordinal);
-            // Coupon text is intentionally absent from the immutable payload, but its gate must survive.
-            if (terms.HasCoupon)
-            {
-                executionGates.Add("GATE-COUPON-CODE-POLICY");
-                executionGates.Add("GATE-COUPON-ORDERING-EXCLUSIVITY");
-            }
+            var executionGates = new HashSet<string>(CampaignRewardExecutionGatePolicy.FromTerms(terms,
+                prepared.Context.Edition.Edition == ToobaEdition.Marketplace), StringComparer.Ordinal);
             int? scale = scales.TryGetValue(terms.Document.Currency, out var configured)
                 && configured == terms.CurrencyScale ? configured : null;
             if (!scale.HasValue) gates.Add("CURRENCY_SCALE_UNPROVED");
@@ -123,9 +118,6 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             var gifts = giftRead.Gifts.GetValueOrDefault(candidate.RevisionId) ?? [];
             var giftSupply = supply.Rows.GetValueOrDefault(candidate.RevisionId) ?? [];
             gates.UnionWith(MandatoryGiftGates(terms, gifts, giftSupply));
-            if (terms.Document.Benefits.Any(CampaignRewardGiftPolicy.SupportsChoice))
-                executionGates.Add("GATE-GIFT-CHOICE-SCOPE");
-            if (terms.Gifts.Count > 0) executionGates.Add("GATE-GIFT-SUPPLY-VALUATION-CONTRACT");
             var requiredPartners = partnerRead.RequiredByRevision[candidate.RevisionId];
             var eligiblePartners = requiredPartners.Where(partnerRead.Eligible.Contains).Order().ToArray();
             if (eligiblePartners.Length != requiredPartners.Count) gates.Add("PARTNER_OWNER_FACTS_UNPROVED");

@@ -64,6 +64,79 @@ public sealed class CampaignRewardCostPolicyTests
             [], []);
 
     [Fact]
+    public void Candidate_gate_projection_keeps_all_canonical_execution_boundaries_without_stopping_independent_math()
+    {
+        var cash = Terms(Cash());
+        var platform = CampaignRewardExecutionGatePolicy.FromTerms(cash, true);
+        Assert.Equal(new[]
+        {
+            "GATE-BUDGET-FUNDING-RESIDUAL-REFUND",
+            "GATE-COMPOSITION-CONFLICT",
+            "GATE-PARTICIPATION-LIFECYCLE-EDGES",
+            "GATE-REFUND-ALLOCATION",
+            "GATE-TAX-ORDERING"
+        }, platform);
+        Assert.Empty(CampaignContractRules.ActivationBlockers(cash.Document)); // S11 semantics unchanged.
+        Assert.DoesNotContain("GATE-PARTICIPATION-LIFECYCLE-EDGES",
+            CampaignRewardExecutionGatePolicy.FromTerms(cash, false));
+        Assert.DoesNotContain("GATE-PARTICIPATION-LIFECYCLE-EDGES",
+            CampaignRewardExecutionGatePolicy.FromTerms(cash with { SellerPartyId = SellerA }, true));
+
+        var facts = Facts() with { ExecutionGates = platform };
+        var goods = CampaignRewardGoodsPolicy.CalculateIndependent(cash.Document.Benefits, facts.PaidMoneyBasis,
+            Stamp.MatchedLineIds, null);
+        Assert.Equal(CampaignRewardGoodsStatus.Calculated, Assert.Single(goods).Status);
+        var limits = CampaignRewardLimitPolicy.Prepare(cash, Stamp);
+        var sources = Empty with { Goods = goods };
+        var costs = CampaignRewardCostPolicy.ProjectIndependent(cash, Stamp, facts, true, limits, sources);
+        Assert.Equal(CampaignRewardFundingStatus.Provisional, Assert.Single(costs).Funding.Status);
+        var merged = CampaignRewardExecutionGatePolicy.WithVerifiedProposals(facts, sources, limits, costs);
+        Assert.Empty(merged.UnresolvedGates);
+        Assert.Equal(platform.ToArray(), merged.ExecutionGates!.ToArray());
+        Assert.Equal("CASH_PROPOSALS_NOT_ADMITTED", CampaignRewardBatchReader.ProposalStatus(goods, [], [], [], [], [], [], [], []));
+    }
+
+    [Fact]
+    public void Candidate_gates_report_coupon_partner_legacy_and_family_dependencies_without_guessing_tier_semantics()
+    {
+        var all = Terms(
+            Cash(1) with { Family = "set_price", SetPriceVariant = "bundle", BundleCompositionMode = "choose_n" },
+            Cash(2) with { Form = "tiered", Family = null, TierMode = "marginal" },
+            Cash(3) with { Family = "gift_choice", GiftItems = [new(Id(20), "offer", Id(21), null, null, 1)] },
+            Cash(4) with { Family = "shipping_discount" },
+            Cash(5) with { Family = "cashback" },
+            Cash(6) with { Family = "loyalty_points" });
+        all = all with { HasCoupon = true, Document = all.Document with
+        {
+            Limits = all.Document.Limits! with { FunderLimits = [new(Id(110), "partner", Id(111), 500)] }
+        } };
+        var gates = CampaignRewardExecutionGatePolicy.FromTerms(all, true);
+        // All 16 frozen S11 IDs plus the pre-existing local gift-choice proof gate.
+        Assert.Equal(new[]
+        {
+            "GATE-BUDGET-FUNDING-RESIDUAL-REFUND", "GATE-BUNDLE-CATALOG-CONTRACT", "GATE-CHOOSE-N",
+            "GATE-COMPOSITION-CONFLICT", "GATE-COUPON-CODE-POLICY", "GATE-COUPON-ORDERING-EXCLUSIVITY",
+            "GATE-CREDIT-REDEMPTION-RELEASE", "GATE-GIFT-CHOICE-SCOPE", "GATE-GIFT-SUPPLY-VALUATION-CONTRACT",
+            "GATE-LOYALTY-PROGRAM-FUNDING", "GATE-MARGINAL-TIER", "GATE-PARTICIPATION-LIFECYCLE-EDGES",
+            "GATE-PARTNER-MASTER-REGISTRY", "GATE-REFUND-ALLOCATION",
+            "GATE-SETPRICE-UNCONVENTIONAL-THRESHOLD", "GATE-SHIPPING-QUOTE-SCOPE", "GATE-TAX-ORDERING"
+        }, gates);
+        var cumulative = Terms(Cash() with { Form = "tiered", Family = null, TierMode = "cumulative" });
+        Assert.DoesNotContain("GATE-MARGINAL-TIER", CampaignRewardExecutionGatePolicy.FromTerms(cumulative, true));
+
+        // Local proof gates, including a marginal allocation requirement detected by
+        // the tier policy, stay visible only when the verified proposal carries them.
+        var facts = Facts() with { ExecutionGates = CampaignRewardExecutionGatePolicy.FromTerms(cumulative, true) };
+        var sources = Empty with { Tiers = [new(Id(1), CampaignRewardGoodsStatus.Blocked,
+            "TIER_QUANTITY_CONTEXT_UNPROVED", null, ["GATE-MARGINAL-TIER", "GATE-TIER-QUANTITY-SCOPE-PROOF"])] };
+        var result = CampaignRewardExecutionGatePolicy.WithVerifiedProposals(facts, sources,
+            CampaignRewardLimitPolicy.Prepare(cumulative, Stamp), []);
+        Assert.Contains("GATE-MARGINAL-TIER", result.ExecutionGates!);
+        Assert.Contains("GATE-TIER-QUANTITY-SCOPE-PROOF", result.ExecutionGates!);
+        Assert.Empty(result.UnresolvedGates);
+    }
+
+    [Fact]
     public void Actual_cash_line_savings_not_gross_are_funded_and_final_scope_is_exact()
     {
         var terms = Terms(Cash()); var facts = Facts();

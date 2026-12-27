@@ -224,6 +224,10 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                     prepared.Context.Edition.Edition == ToobaEdition.Marketplace))
                 return new CampaignRewardCandidatePreparation(d, "STALE_REWARD_OWNER_FACTS", null, null);
 
+            ownerFacts = CampaignRewardExecutionGatePolicy.WithVerifiedProposals(ownerFacts,
+                new(proposals, tierProposals, setPriceProposals, bundleProposals, giftProposals, choiceProposals,
+                    shippingProposals, creditProposals, loyaltyProposals), limitProposal, costProposals);
+
             var status = ownerFacts.UnresolvedGates.Count > 0 ? "OWNER_FACTS_BLOCKED"
                 : ProposalStatus(proposals, tierProposals, setPriceProposals, bundleProposals, giftProposals,
                     choiceProposals, shippingProposals, creditProposals, loyaltyProposals);
