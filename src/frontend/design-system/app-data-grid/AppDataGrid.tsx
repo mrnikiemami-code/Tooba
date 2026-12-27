@@ -16,7 +16,7 @@ import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-quartz.css";
 import "./theme.css";
 
-import { FileDown, FileSpreadsheet, Filter, FilterX } from "lucide-react";
+import { Filter, FilterX } from "lucide-react";
 import { Button } from "../primitives/core";
 import { moveColumn } from "../data-grid/serialize";
 import type {
@@ -56,7 +56,7 @@ import {
 } from "./saved-view-state";
 import type { AppGridFilterColumnDef } from "./filter-column-def";
 import { buildAgGridLocaleText, resolveGridLocale, gridResourcesFor } from "./locale-text";
-import { exportRowsToCsv, exportRowsToXlsx } from "./export";
+import { GridExportToolbarActions } from "./GridExportToolbarActions";
 import { COLUMN_FILTER_APPLY_PARAMS, filtersEqual, shouldCommitGridQuery } from "./filter-commit";
 import { commitSearchQuery } from "./search-commit";
 import { isSelectedViewDirty, resolveViewApplyQuery } from "./saved-view-dirty";
@@ -716,17 +716,6 @@ export function AppDataGrid<T extends { id: string }>({
     }
   }
 
-  async function exportCurrent(format: "csv" | "xlsx") {
-    if (loading || error || !getExportRow || exportHeaders.length === 0) return;
-    const data = (selected.length > 0 ? selected : rows).map(getExportRow);
-    const stamp = new Date().toISOString().slice(0, 10);
-    if (format === "csv") {
-      await exportRowsToCsv(`${exportFilenameBase}-${stamp}.csv`, exportHeaders, data);
-    } else {
-      await exportRowsToXlsx(`${exportFilenameBase}-${stamp}.xlsx`, "Sheet1", exportHeaders, data);
-    }
-  }
-
   const defaultColDef = useMemo<ColDef<T>>(
     () => ({
       sortable: true,
@@ -808,32 +797,9 @@ export function AppDataGrid<T extends { id: string }>({
             {messages.columns}
           </button>
           ) : null}
-          {capabilities.csvExport && getExportRow ? (
-            <button
-              type="button"
-              data-app-grid-toolbar-btn
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-sm font-medium shadow-sm hover:bg-secondary"
-              disabled={loading || Boolean(error)}
-              onClick={() => void exportCurrent("csv")}
-              data-testid="app-grid-export-csv"
-            >
-              <FileDown className="size-4 shrink-0 text-primary" aria-hidden />
-              {messages.exportCsv}
-            </button>
-          ) : null}
-          {capabilities.excelExport && getExportRow ? (
-              <button
-                type="button"
-                data-app-grid-toolbar-btn
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-sm font-medium shadow-sm hover:bg-secondary"
-                disabled={loading || Boolean(error)}
-                onClick={() => void exportCurrent("xlsx")}
-                data-testid="app-grid-export-xlsx"
-              >
-                <FileSpreadsheet className="size-4 shrink-0 text-primary" aria-hidden />
-                {messages.exportExcel}
-              </button>
-          ) : null}
+          <GridExportToolbarActions csv={capabilities.csvExport} excel={capabilities.excelExport}
+            disabled={loading || Boolean(error)} rows={rows} selected={selected} getExportRow={getExportRow}
+            headers={exportHeaders} filenameBase={exportFilenameBase} labels={messages} />
           {capabilities.rowSelection && selected.length > 0 ? (
             <span className="text-sm text-muted tabular-nums" data-testid="app-grid-selected-count">
               {messages.selectedCount}: {selected.length.toLocaleString(culture)}

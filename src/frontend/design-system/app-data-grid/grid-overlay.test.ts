@@ -76,7 +76,16 @@ test("globals define explicit overlay layering tokens", () => {
 
 test("deletion opt-in retains stable row model and reconciles selected rows across refresh", () => {
   const source = readFileSync(join(dir, "AppDataGrid.tsx"), "utf8");
-  assert.match(source, /rowData=\{loading && deselectRowIds === undefined \? \[\] : rows\}/);
+  assert.match(source, /rowData=\{loading && deselectRowIds === undefined && dataScopeKey === undefined \? \[\] : rows\}/);
   assert.match(source, /onRowDataUpdated=.*deselectRowIds !== undefined.*getSelectedRows\(\)/);
   assert.match(source, /selected=\{\(loading \|\| error\) && deselectRowIds !== undefined \? \[\] : selected\}/);
+});
+
+test("scoped grid retains its shell and never presents another scope's rows or selection", () => {
+  const source = readFileSync(join(dir, "AppDataGrid.tsx"), "utf8");
+  assert.match(source, /const scopeCurrent = resultScope === dataScopeKey/);
+  assert.match(source, /const rows = scopeCurrent \? loadedRows : emptyRows/);
+  assert.match(source, /const selected = scopeCurrent \? loadedSelection : emptyRows/);
+  assert.match(source, /scopeRef\.current !== dataScopeKey/);
+  assert.match(source, /<GridExportToolbarActions[\s\S]*?disabled=\{loading \|\| Boolean\(error\)\}/);
 });
