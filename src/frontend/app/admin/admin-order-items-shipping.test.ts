@@ -32,7 +32,7 @@ test("items-shipping shell is mounted above financial section", () => {
 
 test("carrier execution is group-scoped inside items-shipping panel", () => {
   const panel = readFileSync(join(dir, "admin-order-items-shipping-panel.tsx"), "utf8");
-  const execution = readFileSync(join(dir, "admin-order-group-carrier-execution.tsx"), "utf8");
+  const execution = readFileSync(join(dir, "orders/admin-order-group-carrier-execution.tsx"), "utf8");
   const feature = readFileSync(
     join(dir, "..", "..", "features", "order-carrier-execution", "order-group-carrier-execution.tsx"),
     "utf8",

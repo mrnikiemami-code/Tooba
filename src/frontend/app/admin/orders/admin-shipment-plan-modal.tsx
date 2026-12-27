@@ -1,16 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "../../design-system/primitives/core";
-import { Dialog } from "../../design-system/primitives/overlays";
-import { mapAdminErrorMessage } from "./admin-error-map";
+import { Button } from "../../../design-system/primitives/core";
+import { Dialog } from "../../../design-system/primitives/overlays";
+import { mapAdminErrorMessage } from "../admin-error-map";
 import {
   executeAdminOrderOperation,
   loadShipmentDispatchPlanPreview,
   type AdminShipmentDispatchPlanOption,
   type AdminShipmentDispatchPlanPreview,
   type AdminOrderOperationRequest,
-} from "./admin-order-operations";
+} from "../admin-order-operations";
 import {
   clearShipmentPlanAttemptIfCurrent,
   endShipmentPlanReview,
@@ -26,7 +26,7 @@ import {
   operationalInstantLabel,
   operationalTimeWindowLabel,
   operationalTimeZoneLabel,
-} from "../../lib/operational-format";
+} from "../../../lib/operational-format";
 
 type Props = {
   open: boolean;

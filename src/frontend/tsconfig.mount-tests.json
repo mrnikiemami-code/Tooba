@@ -7,10 +7,11 @@
   "include": [
     "features/order-carrier-execution/**/*.ts",
     "features/order-carrier-execution/**/*.tsx",
-    "app/admin/product-physical-specification*.ts",
-    "app/admin/product-physical-specification*.tsx",
+    "app/admin/products/product-physical-specification*.ts",
+    "app/admin/products/product-physical-specification*.tsx",
     "app/admin/admin-create-shipment-modal*.ts",
     "app/admin/admin-create-shipment-modal*.tsx",
+    "app/admin/orders/admin-create-shipment-modal.mount.test.ts",
     "app/admin/admin-api.ts",
     "app/admin/admin-error-map.ts",
     "app/admin/admin-order-operations.ts",

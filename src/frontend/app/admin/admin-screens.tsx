@@ -23,7 +23,7 @@ import { useRegistryLocale } from "../../lib/i18n/locale-context.tsx";
 import { reservationBadgeClass, reservationStateEnumOptions } from "./admin-reservation-cycle";
 export { AdminOrderDetailScreen } from "./admin-order-detail-screen";
 export { AdminContentScreen } from "./content-list";
-export { AdminReturnDetailScreen } from "./admin-return-workspace";
+export { AdminReturnDetailScreen } from "./returns/admin-return-workspace";
 import {
   ADMIN_ORDER_GRID_VIEW_KEY, createHostSavedViewStore, ADMIN_SETTLEMENT_GRID_VIEW_KEY, ADMIN_PAYOUT_GRID_VIEW_KEY,
 } from "./saved-view-store";

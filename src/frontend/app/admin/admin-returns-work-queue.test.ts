@@ -79,14 +79,14 @@ test("AdminReturnsScreen delegates to work queue screen and the detail barrel ke
   assert.match(screens, /AdminReturnsWorkQueueScreen/);
   assert.match(screens, /export function AdminReturnsScreen/);
   // The compatibility re-export is the reviewed case workspace, not the legacy detail card.
-  assert.match(screens, /export \{ AdminReturnDetailScreen \} from "\.\/admin-return-workspace"/);
+  assert.match(screens, /export \{ AdminReturnDetailScreen \} from "\.\/returns\/admin-return-workspace"/);
   assert.doesNotMatch(screens, /ReturnDetailCard/);
   assert.doesNotMatch(screens, /تلاش مجدد بازگشت وجه/);
   assert.doesNotMatch(screens, /title="مرجوعی و بازپرداخت"/);
 });
 
 test("case workspace is the single action owner and never sends before persisting the intent", () => {
-  const workspace = readFileSync(join(dir, "admin-return-workspace.tsx"), "utf8");
+  const workspace = readFileSync(join(dir, "returns/admin-return-workspace.tsx"), "utf8");
   assert.match(workspace, /data-testid="admin-return-workspace"/);
   // TB-280: every published action keeps its stable test id, but they are now produced from ONE ordered plan whose
   // first offered entry is the single prominent next step.
@@ -562,6 +562,6 @@ test("receipt review never preselects arrival and bounds each portion by the uni
   assert.equal(collectReceiptItems([{ ...line, decimalPlaces: null, usable: "1" }]).items.length, 0);
 
   // The bounded quantity fields carry the 44px minimum target.
-  const source = readFileSync(join(dir, "admin-return-workspace.tsx"), "utf8");
+  const source = readFileSync(join(dir, "returns/admin-return-workspace.tsx"), "utf8");
   assert.match(source, /min-h-11 w-full/);
 });

@@ -1,15 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Field, Input } from "../../design-system";
-import { authoringMessages } from "../../features/admin-shipping-authoring/messages/authoring-messages.ts";
-import { listCarrierAccounts } from "../../features/admin-shipping-authoring/api/carrier-authoring-api.ts";
+import { Field, Input } from "../../../design-system";
+import { authoringMessages } from "../../../features/admin-shipping-authoring/messages/authoring-messages.ts";
+import { listCarrierAccounts } from "../../../features/admin-shipping-authoring/api/carrier-authoring-api.ts";
 import {
   ADMIN_ACTOR_STORAGE_KEY,
   ADMIN_DEV_ACTOR_HEADER,
   DEFAULT_ADMIN_ACTOR_ID,
   adminRequestHeaders,
-} from "../../lib/admin/admin-result.ts";
+} from "../../../lib/admin/admin-result.ts";
 
 type ShipmentState = "Pending" | "Succeeded" | "Failed" | "Unknown" | number;
 

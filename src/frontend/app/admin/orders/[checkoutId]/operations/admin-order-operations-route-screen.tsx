@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  formatAdminShipmentStatus,
   loadAdminOrderDetail,
   type AdminOrderDetail,
-  type AdminOperationalDeliveryGroup,
   type AdminResult,
   type AdminShipment,
 } from "../../../admin-api";
+import {
+  formatAdminShipmentStatus,
+  type AdminOperationalDeliveryGroup,
+} from "../../admin-order-model";
 import {
   operationalDayLabel,
   operationalTimeWindowLabel,

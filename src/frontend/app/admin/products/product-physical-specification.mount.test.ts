@@ -1,9 +1,9 @@
 /**
  * Defect C — mount real product physical editor fields through save/read roundtrip.
  * Run with:
- *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/product-physical-specification.mount.test.ts
+ *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/products/product-physical-specification.mount.test.ts
  */
-import "../../features/order-carrier-execution/install-jsdom-globals.ts";
+import "../../../features/order-carrier-execution/install-jsdom-globals.ts";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import test from "node:test";
@@ -13,7 +13,7 @@ import {
   q,
   setInputValue,
   waitFor,
-} from "../../features/order-carrier-execution/test-dom-harness.ts";
+} from "../../../features/order-carrier-execution/test-dom-harness.ts";
 import { PHYSICAL_SPEC_VALIDATION_FA } from "./product-physical-specification.ts";
 import { ProductPhysicalSpecificationRoundtripFixture } from "./product-physical-specification-roundtrip-fixture.tsx";
 

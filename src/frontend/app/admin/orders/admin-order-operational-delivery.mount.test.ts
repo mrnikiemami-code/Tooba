@@ -9,23 +9,23 @@
  * refusal retention, lost response, viewer scope, one parcel owner) with a real jsdom + react-dom
  * mount of the shipped panel.
  * Run with:
- *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/admin-order-operational-delivery.mount.test.ts
+ *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/orders/admin-order-operational-delivery.mount.test.ts
  */
-import "../../features/order-carrier-execution/install-jsdom-globals.ts";
+import "../../../features/order-carrier-execution/install-jsdom-globals.ts";
 import assert from "node:assert/strict";
 import { act, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import test from "node:test";
 import { toast } from "react-toastify";
-import {
-  mapAdminOrderDetail,
-  type AdminOperationalDeliveryGroup,
-  type AdminOrderDetail,
-  type AdminOrderLine,
-  type AdminShipment,
-} from "./admin-api.ts";
+import { mapAdminOrderDetail } from "../admin-api.ts";
+import type {
+  AdminOperationalDeliveryGroup,
+  AdminOrderDetail,
+  AdminOrderLine,
+  AdminShipment,
+} from "./admin-order-model.ts";
 import { AdminOrderOperationalDeliverySection } from "./admin-order-operational-delivery-section.tsx";
-import { AdminOrderItemsShippingPanel } from "./admin-order-items-shipping-panel.tsx";
+import { AdminOrderItemsShippingPanel } from "../admin-order-items-shipping-panel.tsx";
 import { clearShipmentPlanAttempt } from "./admin-shipment-plan-attempt.ts";
 import {
   click,
@@ -37,7 +37,7 @@ import {
   qq,
   setInputValue,
   waitFor,
-} from "../../features/order-carrier-execution/test-dom-harness.ts";
+} from "../../../features/order-carrier-execution/test-dom-harness.ts";
 import {
   clearOperationalGroupAttempt,
   readOperationalGroupAttempt,
@@ -48,8 +48,8 @@ import {
   readPostDispatchAttempt,
   writePostDispatchAttempt,
   type PostDispatchExceptionRequest,
-} from "../../features/order-operational-groups/index.ts";
-import { ADMIN_ACTOR_STORAGE_KEY } from "../../lib/admin/admin-result.ts";
+} from "../../../features/order-operational-groups/index.ts";
+import { ADMIN_ACTOR_STORAGE_KEY } from "../../../lib/admin/admin-result.ts";
 
 const CHECKOUT = "c1";
 const GROUP_KEY = "mp-post-combined";
@@ -1061,7 +1061,7 @@ test("panel source uses synchronous single-flight, try/finally and inline error"
   const { dirname, join } = await import("node:path");
   const { fileURLToPath } = await import("node:url");
   const here = dirname(fileURLToPath(import.meta.url));
-  const panel = readFileSync(join(here, "admin-order-items-shipping-panel.tsx"), "utf8");
+  const panel = readFileSync(join(here, "../admin-order-items-shipping-panel.tsx"), "utf8");
   assert.match(panel, /groupWorkflowInFlight/);
   assert.match(panel, /useRef\(false\)/);
   assert.match(panel, /prepare_operational_group/);

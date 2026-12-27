@@ -1,6 +1,6 @@
 import type { ProductTranslationView, ProductWorkspaceView } from "../workspace-model";
 import { formatQuantityDisplay } from "../../../lib/quantity-display";
-import { formatOptionalDecimal } from "../product-physical-specification";
+import { formatOptionalDecimal } from "./product-physical-specification";
 
 export function money(amount: number | undefined, currency: string | undefined): string {
   if (amount == null) {

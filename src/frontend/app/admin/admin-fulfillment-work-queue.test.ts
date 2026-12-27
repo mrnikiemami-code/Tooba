@@ -47,7 +47,7 @@ function row(partial: Partial<FulfillmentListRow> & { sellerPartyId: string; ava
 test("work queue screen uses AppDataGrid not AgGridReact", () => {
   const source = readFileSync(join(dir, "admin-fulfillment-work-queue-screen.tsx"), "utf8");
   // TB-271: the column contract (cells, locators, enum options) lives in its own module beside the screen.
-  const columns = readFileSync(join(dir, "admin-fulfillment-work-queue-columns.tsx"), "utf8");
+  const columns = readFileSync(join(dir, "fulfillments/admin-fulfillment-work-queue-columns.tsx"), "utf8");
   assert.match(source, /AppDataGrid/);
   assert.doesNotMatch(source, /AgGridReact/);
   assert.match(source, /bulkActions/);
@@ -138,7 +138,7 @@ test("fulfillment-queue scope keeps only fulfillment ops for matching id", () =>
 });
 
 test("queue quantity and shipment summary are decimal-aware and GUID-free", () => {
-  const source = readFileSync(join(dir, "admin-fulfillment-work-queue-columns.tsx"), "utf8");
+  const source = readFileSync(join(dir, "fulfillments/admin-fulfillment-work-queue-columns.tsx"), "utf8");
   assert.match(source, /formatFulfillmentQueueQuantity/);
   assert.match(source, /formatFulfillmentShipmentSummary/);
   assert.match(source, /availableActionCodes\.length > 0/);

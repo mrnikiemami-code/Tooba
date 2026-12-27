@@ -9,17 +9,17 @@
  *   4. a retained unresolved attempt keeps its reconcile entry reachable inside this view.
  *
  * Run with:
- *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/admin-order-operations-view.mount.test.ts
+ *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/orders/admin-order-operations-view.mount.test.ts
  */
-import "../../features/order-carrier-execution/install-jsdom-globals.ts";
+import "../../../features/order-carrier-execution/install-jsdom-globals.ts";
 import assert from "node:assert/strict";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import test from "node:test";
-import { mapAdminOrderDetail, type AdminOrderDetail } from "./admin-api.ts";
-import { AdminOrderItemsShippingPanel } from "./admin-order-items-shipping-panel.tsx";
-import { ensureDom, flush, mount, qq, waitFor } from "../../features/order-carrier-execution/test-dom-harness.ts";
-import { OrderOperationsView, type OrderOperationsTargetFact } from "../../features/order-operational-groups/index.ts";
+import { mapAdminOrderDetail, type AdminOrderDetail } from "../admin-api.ts";
+import { AdminOrderItemsShippingPanel } from "../admin-order-items-shipping-panel.tsx";
+import { ensureDom, flush, mount, qq, waitFor } from "../../../features/order-carrier-execution/test-dom-harness.ts";
+import { OrderOperationsView, type OrderOperationsTargetFact } from "../../../features/order-operational-groups/index.ts";
 import {
   clearOperationalGroupAttempt,
   writeOperationalGroupAttempt,

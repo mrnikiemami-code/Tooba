@@ -37,11 +37,11 @@ const adminPanel = readFileSync(
 const adminDetail = readFileSync(join(dir, "../../app/admin/admin-order-detail-screen.tsx"), "utf8");
 const physicalEditor = readFileSync(join(dir, "../../app/admin/product-workspace-screen.tsx"), "utf8");
 const physicalFields = readFileSync(
-  join(dir, "../../app/admin/product-physical-specification-fields.tsx"),
+  join(dir, "../../app/admin/products/product-physical-specification-fields.tsx"),
   "utf8",
 );
 const physicalParsers = readFileSync(
-  join(dir, "../../app/admin/product-physical-specification.ts"),
+  join(dir, "../../app/admin/products/product-physical-specification.ts"),
   "utf8",
 );
 const hostClient = readFileSync(join(dir, "../../app/admin/host-client.ts"), "utf8");

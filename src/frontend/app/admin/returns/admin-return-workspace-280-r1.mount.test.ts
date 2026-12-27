@@ -3,15 +3,15 @@
  * UX1 reviewed money display, UX2 condition-bound resolution dialog, UX3 per-product unit summary.
  *
  * Run with:
- *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/admin-return-workspace-280-r1.mount.test.ts
+ *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/returns/admin-return-workspace-280-r1.mount.test.ts
  */
-import "../../features/order-carrier-execution/install-jsdom-globals.ts";
+import "../../../features/order-carrier-execution/install-jsdom-globals.ts";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import test from "node:test";
 import { AdminReturnWorkspace } from "./admin-return-workspace.tsx";
-import { click, ensureDom, flush, mount, q, qq, setInputValue, waitFor } from "../../features/order-carrier-execution/test-dom-harness.ts";
-import { returnIntentStorageKey } from "../returns/return-review-intent.ts";
+import { click, ensureDom, flush, mount, q, qq, setInputValue, waitFor } from "../../../features/order-carrier-execution/test-dom-harness.ts";
+import { returnIntentStorageKey } from "../../returns/return-review-intent.ts";
 
 ensureDom();
 

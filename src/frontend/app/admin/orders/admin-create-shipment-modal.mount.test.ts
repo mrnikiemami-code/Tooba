@@ -1,9 +1,9 @@
 /**
  * TB-252-R2 — mount AdminCreateShipmentModal: compact copy, Jalali date, one inline error, same-tick single request.
  * Run with:
- *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/admin-create-shipment-modal.mount.test.ts
+ *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/orders/admin-create-shipment-modal.mount.test.ts
  */
-import "../../features/order-carrier-execution/install-jsdom-globals.ts";
+import "../../../features/order-carrier-execution/install-jsdom-globals.ts";
 import assert from "node:assert/strict";
 import { createElement, useState } from "react";
 import test from "node:test";
@@ -15,19 +15,19 @@ import {
   q,
   qq,
   waitFor,
-} from "../../features/order-carrier-execution/test-dom-harness.ts";
-import { AdminCreateShipmentModal } from "./admin-create-shipment-modal.tsx";
+} from "../../../features/order-carrier-execution/test-dom-harness.ts";
+import { AdminCreateShipmentModal } from "../admin-create-shipment-modal.tsx";
 import {
   AdminAssignShipmentTrackingModal,
   suggestShipmentTracking,
-} from "./admin-assign-shipment-tracking-modal.tsx";
+} from "../admin-assign-shipment-tracking-modal.tsx";
 import type {
   AdminAcceptedShippingGroup,
   AdminOrderDetail,
   AdminOrderLine,
   AdminSellerOrder,
-} from "./admin-api.ts";
-import type { AdminOrderOperationRequest } from "./admin-order-operations.ts";
+} from "./admin-order-model.ts";
+import type { AdminOrderOperationRequest } from "../admin-order-operations.ts";
 
 const CHECKOUT = "chk-252r2";
 const SELLER = "so-252r2";

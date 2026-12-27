@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "react-toastify";
-import { Button, Dialog, MessageBox } from "../../design-system";
-import { formatQuantityDisplayFa } from "../../lib/quantity-display";
-import { toPersianDigits } from "../../lib/persian-digits";
-import { mapAdminErrorMessage } from "./admin-error-map";
-import { executeAdminOrderOperation } from "./admin-order-operations";
-import type { AdminResult } from "./admin-api";
+import { Button, Dialog, MessageBox } from "../../../design-system";
+import { formatQuantityDisplayFa } from "../../../lib/quantity-display";
+import { toPersianDigits } from "../../../lib/persian-digits";
+import { mapAdminErrorMessage } from "../admin-error-map";
+import { executeAdminOrderOperation } from "../admin-order-operations";
+import type { AdminResult } from "../admin-api";
 import {
   adminRetryReturnRefund,
   adminStartReturnRefund,
@@ -26,7 +26,7 @@ import {
   sendReviewedReturnCommand,
   type ReturnSnapshot,
   type ReturnWorkDescription,
-} from "../returns/return-api";
+} from "../../returns/return-api";
 import {
   buildReturnReviewIntent,
   clearReturnReviewIntentIfCurrent,
@@ -41,7 +41,7 @@ import {
   type ReturnReviewAction,
   type ReturnReviewIntent,
   type ReturnReviewIntentRead,
-} from "../returns/return-review-intent";
+} from "../../returns/return-review-intent";
 import {
   MAX_QUANTITY_SCALE,
   normalizeQuantityInput,
@@ -52,9 +52,9 @@ import {
   unitsFromWireNumber,
   unitsToExactText,
   unitsToWireNumber,
-} from "../returns/return-quantity";
+} from "../../returns/return-quantity";
 
-export type { ReturnReviewAction, ReturnReviewIntent } from "../returns/return-review-intent";
+export type { ReturnReviewAction, ReturnReviewIntent } from "../../returns/return-review-intent";
 
 /**
  * TB-280-R1 UX3: presence of any received goods is a boolean fact. Unlike units (pcs vs grams) must never be added into
@@ -263,7 +263,7 @@ import {
   formatCeilingFa,
   type QuantityProblem,
   type ReceiptDraftLine,
-} from "../returns/return-receipt-quantities";
+} from "../../returns/return-receipt-quantities";
 export {
   collectReceiptItems,
   describeQuantityProblem,
@@ -276,7 +276,7 @@ export {
   MAX_QUANTITY_SCALE,
   normalizeQuantityInput,
   quantityStep,
-} from "../returns/return-quantity";
+} from "../../returns/return-quantity";
 
 /** The decimal value of an exact integer-units quantity, for display and compatibility callers. */
 export function parseExactQuantity(raw: string): number | null {

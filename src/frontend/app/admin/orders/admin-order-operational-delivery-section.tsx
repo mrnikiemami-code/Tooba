@@ -14,15 +14,15 @@ import {
   type AdminOrderLine,
   type AdminSellerOrder,
   type AdminShipment,
-} from "./admin-api";
+} from "./admin-order-model";
 import {
   operationalDayLabel,
   operationalInstantLabel,
   operationalTimeWindowLabel,
   operationalTimeZoneLabel,
-} from "../../lib/operational-format";
-import type { AdminShipmentDispatchPlanStored } from "./admin-order-operations";
-import { MessageBox } from "../../design-system";
+} from "../../../lib/operational-format";
+import type { AdminShipmentDispatchPlanStored } from "../admin-order-operations";
+import { MessageBox } from "../../../design-system";
 import {
   clearOperationalGroupAttempt,
   markOperationalGroupAttemptFailed,
@@ -44,7 +44,7 @@ import {
   type PostDispatchExceptionRequest,
   type PostDispatchParcelLine,
   type PostDispatchSubmitOutcome,
-} from "../../features/order-operational-groups";
+} from "../../../features/order-operational-groups";
 
 export type OperationalCreateTarget = {
   seller: AdminSellerOrder;

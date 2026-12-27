@@ -1,4 +1,4 @@
-import { formatQuantityDisplay } from "../../lib/quantity-display";
+import { formatQuantityDisplay } from "../../../lib/quantity-display";
 
 export const PHYSICAL_SPEC_VALIDATION_FA =
   "وزن و ابعاد فیزیکی در صورت ورود باید عدد مثبت باشند (گرم / سانتی‌متر).";

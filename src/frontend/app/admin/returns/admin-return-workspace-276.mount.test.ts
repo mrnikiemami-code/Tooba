@@ -13,9 +13,9 @@
  * 6. a late answer for an OLD case can never paint on, or release, the NEW case's surface (presentation epoch).
  *
  * Run with:
- *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/admin-return-workspace-276.mount.test.ts
+ *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/returns/admin-return-workspace-276.mount.test.ts
  */
-import "../../features/order-carrier-execution/install-jsdom-globals.ts";
+import "../../../features/order-carrier-execution/install-jsdom-globals.ts";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import test from "node:test";
@@ -31,13 +31,13 @@ import {
   qq,
   setInputValue,
   waitFor,
-} from "../../features/order-carrier-execution/test-dom-harness.ts";
+} from "../../../features/order-carrier-execution/test-dom-harness.ts";
 import {
   buildReturnReviewIntent,
   returnIntentStorageKey,
   serializeReturnReviewIntent,
   type ReturnReviewIntent,
-} from "../returns/return-review-intent.ts";
+} from "../../returns/return-review-intent.ts";
 
 ensureDom();
 

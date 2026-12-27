@@ -32,7 +32,7 @@ import {
   type FulfillmentQueueCounts,
   type FulfillmentTimeScope,
 } from "../fulfillment/fulfillment-work-queue-dispatch";
-import { createFulfillmentWorkQueueColumns } from "./admin-fulfillment-work-queue-columns";
+import { createFulfillmentWorkQueueColumns } from "./fulfillments/admin-fulfillment-work-queue-columns";
 import { mapAdminErrorMessage } from "./admin-error-map";
 import { ADMIN_FULFILLMENT_GRID_VIEW_KEY, createHostSavedViewStore } from "./saved-view-store";
 import { fromPersianDigits } from "../../lib/persian-digits.ts";

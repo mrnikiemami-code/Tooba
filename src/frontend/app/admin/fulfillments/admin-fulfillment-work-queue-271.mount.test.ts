@@ -8,13 +8,13 @@
  * locator. Filtering is a read: it never mutates a work unit and never clears a retained planning attempt.
  *
  * Run with:
- *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/admin-fulfillment-work-queue-271.mount.test.ts
+ *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/fulfillments/admin-fulfillment-work-queue-271.mount.test.ts
  */
-import "../../features/order-carrier-execution/install-jsdom-globals.ts";
+import "../../../features/order-carrier-execution/install-jsdom-globals.ts";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import test from "node:test";
-import { AdminFulfillmentWorkQueueScreen } from "./admin-fulfillment-work-queue-screen.tsx";
+import { AdminFulfillmentWorkQueueScreen } from "../admin-fulfillment-work-queue-screen.tsx";
 import {
   click,
   ensureDom,
@@ -24,7 +24,7 @@ import {
   qq,
   setInputValue,
   waitFor,
-} from "../../features/order-carrier-execution/test-dom-harness.ts";
+} from "../../../features/order-carrier-execution/test-dom-harness.ts";
 
 ensureDom();
 

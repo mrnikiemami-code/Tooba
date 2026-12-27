@@ -12,11 +12,11 @@ import {
   type AdminOrderLine,
   type AdminSellerOrder,
   type AdminShipment,
-} from "./admin-api";
+} from "./orders/admin-order-model";
 import { AdminCreateShipmentModal } from "./admin-create-shipment-modal";
-import { AdminShipmentPlanModal } from "./admin-shipment-plan-modal";
+import { AdminShipmentPlanModal } from "./orders/admin-shipment-plan-modal";
 import { AdminConsolidatedPackageSection } from "./admin-consolidated-package-section";
-import { AdminOrderOperationalDeliverySection } from "./admin-order-operational-delivery-section";
+import { AdminOrderOperationalDeliverySection } from "./orders/admin-order-operational-delivery-section";
 import {
   AdminAssignShipmentTrackingModal,
 } from "./admin-assign-shipment-tracking-modal";
@@ -42,7 +42,7 @@ import {
 } from "./admin-order-operations";
 import { sellerQuickActionLabels } from "./admin-order-operations-scope";
 import { parseQuantityInput } from "../../lib/quantity-display";
-import { AdminOrderGroupCarrierExecution } from "./admin-order-group-carrier-execution";
+import { AdminOrderGroupCarrierExecution } from "./orders/admin-order-group-carrier-execution";
 import {
   ADMIN_ACTOR_STORAGE_KEY,
   ADMIN_DEV_ACTOR_HEADER,

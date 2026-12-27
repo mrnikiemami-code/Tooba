@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 import { Eye, PackageCheck } from "lucide-react";
-import { AppGridRowActionsCell, type AppGridRowAction } from "../../design-system/app-data-grid/app-grid-row-actions";
-import type { GridColumnDef } from "../../design-system/data-grid";
+import { AppGridRowActionsCell, type AppGridRowAction } from "../../../design-system/app-data-grid/app-grid-row-actions";
+import type { GridColumnDef } from "../../../design-system/data-grid";
 import {
   formatFulfillmentDate,
   formatFulfillmentQueueQuantity,
@@ -11,7 +11,7 @@ import {
   formatFulfillmentStatus,
   fulfillmentStatusBadgeClass,
   type FulfillmentListRow,
-} from "../fulfillment/fulfillment-api";
+} from "../../fulfillment/fulfillment-api";
 import {
   formatCustomerReceiving,
   formatDispatchBucketLabel,
@@ -23,9 +23,9 @@ import {
   formatPreparationState,
   formatWorkUnitOrdinal,
   normalizeDispatchToken,
-} from "../fulfillment/fulfillment-work-queue-dispatch";
-import { AdminOrderOperationsMenu } from "./admin-order-operations-menu";
-import { toPersianDigits } from "../../lib/persian-digits.ts";
+} from "../../fulfillment/fulfillment-work-queue-dispatch";
+import { AdminOrderOperationsMenu } from "../admin-order-operations-menu";
+import { toPersianDigits } from "../../../lib/persian-digits.ts";
 
 /**
  * TB-271 — the queue's column contract, kept beside the screen but out of it.

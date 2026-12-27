@@ -8,9 +8,9 @@
  * exactly as the server reports it.
  *
  * Run with:
- *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/admin-shipment-plan-270r2.mount.test.ts
+ *   npx tsx --tsconfig tsconfig.mount-tests.json --test app/admin/orders/admin-shipment-plan-270r2.mount.test.ts
  */
-import "../../features/order-carrier-execution/install-jsdom-globals.ts";
+import "../../../features/order-carrier-execution/install-jsdom-globals.ts";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -18,7 +18,7 @@ import test from "node:test";
 import {
   mapAdminOrderDetail,
   type AdminOrderDetail,
-} from "./admin-api.ts";
+} from "../admin-api.ts";
 import { AdminShipmentPlanModal } from "./admin-shipment-plan-modal.tsx";
 import { AdminOrderOperationalDeliverySection } from "./admin-order-operational-delivery-section.tsx";
 import {
@@ -34,12 +34,12 @@ import {
   q,
   qq,
   waitFor,
-} from "../../features/order-carrier-execution/test-dom-harness.ts";
+} from "../../../features/order-carrier-execution/test-dom-harness.ts";
 import type {
   AdminOrderOperationRequest,
   AdminShipmentDispatchPlanOption,
   AdminShipmentDispatchPlanPreview,
-} from "./admin-order-operations.ts";
+} from "../admin-order-operations.ts";
 
 ensureDom();
 

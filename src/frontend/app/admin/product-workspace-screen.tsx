@@ -50,12 +50,12 @@ import { AdminSearchableCombobox } from "./admin-searchable-combobox";
 import { CatalogTagsCard } from "./catalog-tags-card";
 import { type ProductWorkspaceView } from "./workspace-model";
 import { formatQuantityDisplay } from "../../lib/quantity-display";
-import { ProductPhysicalSpecificationFields } from "./product-physical-specification-fields";
+import { ProductPhysicalSpecificationFields } from "./products/product-physical-specification-fields";
 import {
   PHYSICAL_SPEC_VALIDATION_FA,
   parseOptionalPositiveDecimal,
   parseOptionalWholeGrams,
-} from "./product-physical-specification";
+} from "./products/product-physical-specification";
 import { storefrontMediaUrl } from "../storefront/storefront-api";
 import { toast } from "react-toastify";
 

@@ -20,7 +20,7 @@ test("252 panel opens create from accepted group cards", () => {
   assert.match(src, /AdminOrderOperationalDeliverySection/);
   assert.match(src, /setShipmentModalTarget/);
   assert.doesNotMatch(src, /setShipmentModalSellerId/);
-  const op = readFileSync(join(root, "admin-order-operational-delivery-section.tsx"), "utf8");
+  const op = readFileSync(join(root, "orders/admin-order-operational-delivery-section.tsx"), "utf8");
   assert.match(op, /admin-order-operational-create-/);
   assert.match(op, /shippingGroups/);
 });

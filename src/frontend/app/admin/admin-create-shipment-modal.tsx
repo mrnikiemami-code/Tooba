@@ -11,7 +11,7 @@ import type {
   AdminOrderDetail,
   AdminOrderLine,
   AdminSellerOrder,
-} from "./admin-api";
+} from "./orders/admin-order-model";
 
 export type CreateShipmentLineSelection = {
   line: AdminOrderLine;
