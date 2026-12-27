@@ -6,6 +6,11 @@ S12 integration/delta audit: `3f1e077f4c390c862eefc28cdca4b8486346a81f` (35 inte
 Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدون فعال‌سازی اقتصادی؛ پذیرش runtime صادر نشده؛ این سند برای اجرای پس از اتمام و تحویل S12 است.**
 مجری: Claude. این فایل TASK و plan یکپارچه است؛ طرح موازی، گزارش میانی و Evidence جدید نساز. روی HEAD فعلی پس از دریافت تکمیل S12 کار کن. ابتدا اختلاف HEAD با baseline را در مسیرهای مشخص‌شده بررسی کن، کد جدید S12 و اصلاحات معمار را حفظ کن. اگر تغییر هم‌زمان وجود دارد، merge غیرمخرب؛ نه force push، reset یا branch جدید. هیچ دسترسی به لوکال مالک برای این ممیزی انجام نشده است.
 
+## نقطه بازیابی معمار — checkpoint K (S13-03، هسته پول و مقدار)
+
+- والد `d9b2a075ba8414a3823a3c253beea1514dd99655`. **DONE_SOURCE:** `CampaignQuantity.TryToScaled` (بدون float)، `CampaignRewardCurrency/Money/Math` (scale 0..4، cap 2^53−1، تبدیل authored بدون rounding، جمع/تفریق و مقدار exact، percentage با Int128، quantization تفکیک‌شده از award)، `CampaignRewardFraction` (GCD و BigInteger bounded، default invalid، جمع/ضرب/تفریق/تقسیم/مقایسه). قرارداد عمومی authoring و S12 تغییری نکرده است. currency shape تنها پس از اثبات registry توسط reader معتبر است؛ هیچ fallback ارز یا اجرای award.
+- **ادامه:** allocator capped exact (stable ID، funding order) و paid base/consumed grouping طبق §4؛ owner rounding را از سورس واقعی اثبات کن و در نبود proof fail closed. تست‌های متمرکز source برای همین math/allocator، بدون اجرای remote-only. محور ۴ شروع نشده. Build/DEV/Graphify/guards NOT_RUN.
+
 ## نقطه بازیابی معمار — checkpoint J (همگام‌سازی با اصلاحات تازه S12)
 
 - parent معمار `ac9e2af4d233ea71c1eac57e673b2647113ce0fc` و parent شاخه اجرا `bf3f39162952575eec39f97c187654b2b20ff7c5`. این merge فقط روی شاخه معمار است. ۱۴ فایل delta اجرایی شامل import Pricing، error codes/explicit catches، XML contract doc و دو اصلاح fixture S12؛ در شش فایل همپوشان صرفاً خط‌های اصلاحی Claude روی source S13 موجود منتقل شدند، نه جایگزینی فایل. کدهای خطا و catchهای جدید S13 نیز هماهنگ شدند. هیچ تغییر guard/baseline/DB/checkout، شاخه اجرا دست‌نخورده. source diff و remote parity تنها بررسی؛ build/test/Graphify/PG NOT_RUN.
