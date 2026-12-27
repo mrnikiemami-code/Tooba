@@ -46,7 +46,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             .Concat(cart.BundleLines.Select(l => (l.LineId, l.SellerId, Currency: l.Currency!)))
             .ToDictionary(l => l.LineId, l => (l.SellerId, l.Currency));
         var now = clock.UtcNow;
-        var results = new List<CampaignCartEligibilityDecision>();
+        var prepared = new List<EligibilityPreparedBatch>();
         foreach (var (currency, lines) in partitions)
         {
             var resolved = await purchases.ReadAsync(lines.Offers, cart.Market, currency, token, now);
@@ -55,26 +55,30 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             var bundles = lines.Bundles.Count == 0 ? Array.Empty<EligibilityPurchase>()
                 : await bundlePurchases.ReadAsync(lines.Bundles, resolved.Market, resolved.Currency, resolved.Channel, now, token);
             var facts = CreateFacts(resolved.Market, resolved.Currency, true, [.. resolved.Lines, .. bundles]);
-            var evaluated = await snapshots.DiscoverAndReadBatchAsync(
+            var batch = await snapshots.PrepareDiscoveryBatchAsync(
                 [new(cart.CartId, facts, cart.CartId, cart.Version,
                     new(authorizedLines, selectedPayment is { } choice && choice.Currency == currency ? choice.MethodId : null))], resolved.Channel.ToString(),
                 cart.CustomerUserId, token, now);
-            results.AddRange(evaluated.Select(x => Map(currency, x)));
+            if (batch is not null) prepared.Add(batch);
         }
 
         // Reread from Cart without re-quoting; no positive result survives a change of cart or owner.
         var current = await carts.ReadAsync(cartId, access, token);
         if (!SameSnapshot(cart, current))
             throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
-        await VerifySelectionsAsync(cart, results, token);
+        await VerifySelectionsAsync(cart, prepared.SelectMany(b => b.Decisions), token);
         if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
             throw new InvalidOperationException("Commerce context changed during cart evaluation.");
-        return new(cartId, cart.Version, now, cart.Market, cart.Channel.ToString(), results.ToArray());
+        var verified = await snapshots.VerifyPreparedBatchesAsync(prepared, token);
+        if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
+            throw new InvalidOperationException("Commerce context changed during cart verification.");
+        return new(cartId, cart.Version, now, cart.Market, cart.Channel.ToString(),
+            verified.SelectMany(b => b.Decisions.Select(x => Map(b.Currency, x))).ToArray());
     }
 
     // A selection can change without changing Cart.Version. Reread only owner facts actually consumed.
     private async Task VerifySelectionsAsync(CartEligibilitySnapshot cart,
-        IReadOnlyList<CampaignCartEligibilityDecision> decisions, CancellationToken token)
+        IEnumerable<EligibilityDecision> decisions, CancellationToken token)
     {
         var stamps = decisions.SelectMany(d => d.SourceVersions).ToArray();
         var shippingStamps = stamps.Where(s => s.Authority == CampaignSelectionFactSource.ShippingAuthority).ToArray();

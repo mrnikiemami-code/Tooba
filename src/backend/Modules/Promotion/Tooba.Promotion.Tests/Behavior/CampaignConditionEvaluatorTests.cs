@@ -524,6 +524,25 @@ public sealed class CampaignConditionEvaluatorTests
         var otherOffer = Facts() with { Purchases = [a with { OfferId = Guid.NewGuid() }] };
         Assert.Empty(await reader.DiscoverAndReadAsync(otherOffer, "Marketplace", null, default));
         Assert.Empty(await reader.DiscoverAndReadAsync(Facts() with { Currency = "USD" }, "Marketplace", null, default));
+
+        // A bundle has a valid identity but no independent Offer key. Both
+        // discovery and per-context pruning must preserve Unknown, even while
+        // a separate ordinary context with a nonmatching key is pruned.
+        var bundle = EligibilityPurchase.ForBundle(Guid.NewGuid(), a.SellerId,
+            new ScopedBundleKey(Guid.NewGuid(), 1), 1, 50, 50, null);
+        var bundleFacts = Facts() with { Purchases = [bundle] };
+        var bundleDecision = Assert.Single(await reader.DiscoverAndReadAsync(bundleFacts, "Marketplace", null, default));
+        Assert.Null(bundleDecision.Eligible);
+        Assert.Equal("UNKNOWN", bundleDecision.Reason);
+        Assert.Empty(bundleDecision.Lines);
+        var bundleContextId = Guid.NewGuid();
+        var ordinaryContextId = Guid.NewGuid();
+        var mixedContexts = await reader.DiscoverAndReadBatchAsync(
+            [new(bundleContextId, bundleFacts), new(ordinaryContextId, otherOffer)],
+            "Marketplace", null, default);
+        var retained = Assert.Single(mixedContexts);
+        Assert.Equal(bundleContextId, retained.ContextId);
+        Assert.Null(retained.Eligible);
         var stale = Assert.Single(await reader.ReadBatchAsync([input with { TermsFingerprint = new string('b', 64) }], default));
         Assert.Null(stale.Eligible);
         Assert.Empty(stale.Lines);
@@ -607,8 +626,50 @@ public sealed class CampaignConditionEvaluatorTests
         await db.SaveChangesAsync();
         Assert.Equal(a.LineId, Assert.Single(Assert.Single(await reader.DiscoverAndReadAsync(
             Facts(), "Marketplace", null, default)).Lines));
+        // A second currency uses its own genuine contract. Revoking consent
+        // after the first partition but before the second must invalidate only
+        // the stale original partition at the final combined fence.
+        var usdCampaign = CommercialCampaign.CreateDraft(Guid.NewGuid(), a.SellerId, "USD Campaign",
+            Now.AddHours(-1), null, Now, "IR");
+        var usdRevision = CampaignContractRevision.CreateDraft(Guid.NewGuid(), usdCampaign.CampaignId, 1,
+            usdCampaign.Name, a.SellerId, "IR", "USD", usdCampaign.EffectiveFrom, null, null, fingerprint, Now);
+        usdRevision.TransitionTo("confirmed", Now);
+        usdRevision.TransitionTo("published", Now);
+        usdRevision.TransitionTo("active", Now);
+        var usdVersion = Guid.NewGuid();
+        var usdRoot = PromotionConditionNode.CreateGroup(Guid.NewGuid(), usdVersion, null, 0, "all", Now);
+        db.AddRange(usdCampaign, usdRevision, new EligibilityHeader
+        {
+            RevisionId = usdRevision.RevisionId, TermsFingerprint = fingerprint, RuleCount = 1,
+            Audience = JsonSerializer.Serialize(new { Format = 1, Definition = (string?)null, Sets = Array.Empty<object>() })
+        }, new EligibilityRule
+        {
+            RevisionId = usdRevision.RevisionId, PromotionId = Guid.NewGuid(), PromotionVersionId = usdVersion, VersionNumber = 1,
+            Payload = JsonSerializer.Serialize(new
+            {
+                Format = 1, SellerPartyId = a.SellerId, EffectiveFrom = usdCampaign.EffectiveFrom, Nodes = new[] { usdRoot },
+                Sets = Array.Empty<object>(), Quantities = Array.Empty<object>()
+            })
+        });
+        await db.SaveChangesAsync();
+        var first = await reader.PrepareDiscoveryBatchAsync([new(Guid.NewGuid(), Facts())], "Marketplace", null, default);
+        Assert.NotNull(first);
+        Assert.True(Assert.Single(first!.Decisions).Eligible);
         selling.Exclude(Now);
         await db.SaveChangesAsync();
+        var second = await reader.PrepareDiscoveryBatchAsync([new(Guid.NewGuid(), Facts() with { Currency = "USD" })],
+            "Marketplace", null, default);
+        Assert.NotNull(second);
+        Assert.True(Assert.Single(second!.Decisions).Eligible);
+        var verified = await reader.VerifyPreparedBatchesAsync([first!, second!], default);
+        var invalidated = Assert.Single(verified.Single(x => x.Currency == "IRR").Decisions);
+        Assert.Null(invalidated.Eligible);
+        Assert.Equal("STALE_REVISION", invalidated.Reason);
+        Assert.Empty(invalidated.Lines);
+        Assert.Empty(invalidated.Purchases);
+        Assert.Empty(invalidated.Quantities);
+        Assert.Empty(invalidated.SourceVersions);
+        Assert.True(Assert.Single(verified.Single(x => x.Currency == "USD").Decisions).Eligible);
         var excluded = Assert.Single(await reader.DiscoverAndReadAsync(Facts(), "Marketplace", null, default));
         Assert.False(excluded.Eligible);
         Assert.Empty(excluded.Lines);
