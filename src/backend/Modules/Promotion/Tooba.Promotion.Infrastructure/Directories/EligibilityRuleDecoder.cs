@@ -49,7 +49,7 @@ internal static class EligibilityRuleDecoder
                 || doc.Sets.Length > doc.Nodes.Length
                 || doc.EffectiveFrom == default || doc.Nodes.Any(x => x is null)
                 || doc.Sets.Any(x => x is null || x.SelectionSetId == Guid.Empty
-                    || x.PromotionVersionId != versionId || x.MemberCount < 1)
+                    || x.PromotionVersionId != versionId || x.MemberCount is < 1 or > PromotionConditionSelectionSet.MaximumStaticMembers)
                 || doc.Quantities.Length > doc.Nodes.Length * PromotionProductQuantityOperands.MaximumProducts
                 || doc.Quantities.Any(x => x is null)
                 || doc.Sets.Select(x => x.SelectionSetId).Distinct().Count() != doc.Sets.Length)

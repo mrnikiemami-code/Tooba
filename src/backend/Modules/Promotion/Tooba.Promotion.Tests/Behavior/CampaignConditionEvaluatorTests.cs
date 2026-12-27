@@ -210,6 +210,175 @@ public sealed class CampaignConditionEvaluatorTests
         Assert.Empty(match.Quantities!);
     }
 
+    // One persisted-shape matrix: each fact goes through the same JSON decoder used by the reader,
+    // including the authoritative selection descriptors and per-product relational operands.
+    [Theory]
+    [InlineData("offer_id")]
+    [InlineData("product_id")]
+    [InlineData("variant_id")]
+    [InlineData("brand_id")]
+    [InlineData("category_id")]
+    [InlineData("seller_party_id")]
+    [InlineData("market")]
+    [InlineData("currency")]
+    [InlineData("first_purchase")]
+    [InlineData("history_order_count")]
+    [InlineData("history_purchase_amount")]
+    [InlineData("cart_amount")]
+    [InlineData("cart_line_count")]
+    [InlineData("cart_quantity")]
+    [InlineData("cart_weight")]
+    [InlineData("shipping_method")]
+    [InlineData("payment_method")]
+    [InlineData("weekday")]
+    [InlineData("clock_range")]
+    [InlineData("qualifying_quantity")]
+    [InlineData("offer_all_of")]
+    [InlineData("offer_sale_price")]
+    [InlineData("bundle_revision")]
+    [InlineData("qualifying_product_quantities")]
+    public void Stored_condition_matrix_proves_match_nonmatch_and_missing_fact(string fact)
+    {
+        var root = Root();
+        var id = Guid.NewGuid();
+        var facts = Facts() with { Purchases = [a] };
+        var positive = facts;
+        var negative = facts;
+        var missing = facts with { Purchases = [a with { SellerId = Guid.Empty }] };
+        var card = a with { LineId = a.OfferId!.Value, Quantity = 0, MerchandiseAmount = null };
+        var withoutCart = facts with { HasCart = false, Purchases = [card] };
+        IReadOnlyList<PromotionConditionProductQuantity> quantities = [];
+        PromotionConditionNode node;
+        PromotionConditionNode Scalar(PromotionScalarOperands operands) =>
+            PromotionConditionNode.CreateScalar(id, version, root, 0, operands, Now);
+        PromotionConditionNode Reference(PromotionReferenceSetOperands operands) =>
+            PromotionConditionNode.CreateReferenceSet(id, version, root, 0, operands, Now);
+        EligibilityFacts Member(EligibilityFacts f, params Guid[] members) =>
+            f with { Members = new Dictionary<Guid, IReadOnlySet<Guid>> { [id] = members.ToHashSet() } };
+        EligibilityFacts History(int? count, decimal? amount) =>
+            facts with { History = new Dictionary<Guid, EligibilityHistory> { [id] = new(count, amount) } };
+        EligibilityFacts Shipping(params string[] methods) =>
+            facts with { Shipping = new Dictionary<Guid, IReadOnlySet<string>> { [id] = methods.ToHashSet() } };
+
+        switch (fact)
+        {
+            case "offer_id": case "product_id": case "variant_id": case "brand_id": case "category_id": case "seller_party_id":
+                var category = Guid.NewGuid();
+                var key = fact switch
+                {
+                    "offer_id" => a.OfferId!.Value, "product_id" => a.ProductId!.Value,
+                    "variant_id" => a.VariantId!.Value, "brand_id" => a.BrandId!.Value,
+                    "seller_party_id" => a.SellerId, _ => category
+                };
+                node = PromotionConditionNode.CreateDirectTarget(id, version, root, 0, fact,
+                    fact == "offer_id" ? "in" : "eq", fact == "category_id", Now);
+                node.ApplyMembershipDelta(1, 0);
+                if (fact == "category_id")
+                    facts = facts with { Purchases = [a with { Categories = new HashSet<Guid> { Guid.NewGuid() },
+                        CategoriesWithAncestors = new HashSet<Guid> { category } }] };
+                positive = Member(facts, key);
+                negative = Member(facts);
+                missing = fact switch
+                {
+                    "brand_id" => Member(facts with { Purchases = [a with { BrandId = null }] }, key),
+                    "category_id" => Member(facts with { Purchases = [a with { CategoriesWithAncestors = null }] }, key),
+                    _ => Member(missing, key)
+                };
+                break;
+            case "market":
+                node = Reference(new(fact, "eq", ["IR"]));
+                negative = facts with { Market = "TR" }; missing = facts with { Market = "" };
+                break;
+            case "currency":
+                node = Reference(new(fact, "eq", ["IRR"]));
+                negative = facts with { Currency = "USD" }; missing = facts with { Currency = "" };
+                break;
+            case "first_purchase":
+                node = Scalar(new(fact, "exists"));
+                positive = History(0, null); negative = History(1, null); missing = facts; break;
+            case "history_order_count":
+                node = Scalar(new(fact, "gte", Value: 2, HistoryWindow: "all"));
+                positive = History(2, null); negative = History(1, null); missing = facts; break;
+            case "history_purchase_amount":
+                node = Scalar(new(fact, "gte", Value: 190, Currency: "IRR", HistoryWindow: "all"));
+                positive = History(null, 190); negative = History(null, 189); missing = facts; break;
+            case "cart_amount":
+                node = Scalar(new(fact, "gte", Value: 1100, Currency: "IRR"));
+                negative = facts with { Purchases = [a with { MerchandiseAmount = 1099 }] };
+                missing = facts with { Purchases = [a with { MerchandiseAmount = null }] }; break;
+            case "cart_line_count":
+                node = Scalar(new(fact, "eq", Value: 1));
+                negative = facts with { Purchases = [a, b] }; missing = withoutCart; break;
+            case "cart_quantity":
+                node = Scalar(new(fact, "gte", Value: 10));
+                negative = facts with { Purchases = [a with { Quantity = 9.5m }] }; missing = withoutCart; break;
+            case "cart_weight":
+                node = Scalar(new(fact, "gte", Value: 1, Unit: "kg"));
+                negative = facts with { Purchases = [a with { UnitGrams = 99 }] };
+                missing = facts with { Purchases = [a with { UnitGrams = null }] }; break;
+            case "shipping_method":
+                node = Reference(new(fact, "eq", ["a"]));
+                positive = Shipping("a"); negative = Shipping("a", "b"); missing = facts; break;
+            case "payment_method":
+                var method = Guid.NewGuid();
+                node = Reference(new(fact, "eq", PaymentMethodIds: [method]));
+                positive = facts with { PaymentMethod = method };
+                negative = facts with { PaymentMethod = Guid.NewGuid() }; missing = facts; break;
+            case "weekday":
+                node = Reference(new(fact, "eq", ["thu"]));
+                negative = facts with { LocalTime = Now.AddDays(1) }; missing = facts with { LocalTime = null }; break;
+            case "clock_range":
+                node = Scalar(new(fact, "between", TimeFrom: new TimeOnly(22, 0), TimeTo: new TimeOnly(2, 0)));
+                negative = facts with { LocalTime = Now.AddHours(12) }; missing = facts with { LocalTime = null }; break;
+            case "qualifying_quantity":
+                node = PromotionConditionNode.CreateQualifyingQuantity(id, version, root, 0,
+                    new("product_id", "gte", 10), Now);
+                node.ApplyMembershipDelta(1, 0);
+                positive = Member(facts, a.ProductId!.Value);
+                negative = Member(facts with { Purchases = [a with { Quantity = 9 }] }, a.ProductId.Value);
+                missing = Member(withoutCart, a.ProductId.Value); break;
+            case "offer_all_of":
+                node = PromotionConditionNode.CreateDirectTarget(id, version, root, 0, "offer_id", "all_of", false, Now);
+                node.ApplyMembershipDelta(2, 0);
+                positive = Member(facts with { Purchases = [a, b] }, a.OfferId!.Value, b.OfferId!.Value);
+                negative = Member(facts, a.OfferId.Value);
+                missing = Member(withoutCart, a.OfferId.Value); break;
+            case "offer_sale_price":
+                node = PromotionConditionNode.CreateSalePrice(id, version, root, 0,
+                    new("between", 110, 120, "IRR"), "IRR", Now);
+                negative = facts with { Purchases = [a with { SalePrice = 109 }] };
+                missing = facts with { Purchases = [a with { SalePrice = null }] }; break;
+            case "bundle_revision":
+                var bundle = new ScopedBundleKey(Guid.NewGuid(), 2);
+                node = PromotionConditionNode.CreateBundleRevisions(id, version, root, 0, new([bundle]), Now);
+                var purchase = EligibilityPurchase.ForBundle(Guid.NewGuid(), a.SellerId, bundle, 1, 110, 110, 100);
+                positive = facts with { Purchases = [purchase] };
+                negative = facts with { Purchases = [purchase with { Bundle = bundle with { BundleRevision = 3 } }] };
+                break;
+            case "qualifying_product_quantities":
+                var operands = new PromotionProductQuantityOperands([new(a.ProductId!.Value, 10)]);
+                node = PromotionConditionNode.CreateProductQuantities(id, version, root, 0, operands, Now);
+                quantities = PromotionConditionProductQuantity.CreateRows(node, operands);
+                negative = facts with { Purchases = [a with { Quantity = 9 }] }; missing = withoutCart; break;
+            default: throw new ArgumentOutOfRangeException(nameof(fact));
+        }
+        var sets = node.IsMembershipPredicate ? new[] { PromotionConditionSelectionSet.Create(Guid.NewGuid(), node, Now) }
+            : Array.Empty<PromotionConditionSelectionSet>();
+        var stored = new EligibilityRule
+        {
+            RevisionId = Guid.NewGuid(), PromotionId = Guid.NewGuid(), PromotionVersionId = version, VersionNumber = 1,
+            Payload = JsonSerializer.Serialize(new { Format = 1, EffectiveFrom = Now, Nodes = new[] { root, node },
+                Sets = sets, Quantities = quantities })
+        };
+        var decoded = Assert.IsType<FrozenRule>(EligibilityRuleDecoder.Decode(stored));
+        EligibilityMatch Check(EligibilityFacts f) => CampaignConditionEvaluator.Evaluate(version, decoded.Nodes,
+            f with { Minimums = decoded.Minimums });
+        Assert.True(Check(positive).Eligible);
+        Assert.False(Check(negative).Eligible);
+        Assert.Null(Check(missing).Eligible);
+        Assert.Empty(Check(missing).LineIds);
+    }
+
     private sealed class HistorySource : IEligibilityContextFactSource
     {
         public IReadOnlySet<string> Facts { get; } = new HashSet<string> { "first_purchase" };
@@ -287,7 +456,9 @@ public sealed class CampaignConditionEvaluatorTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options;
         var revisionId = Guid.NewGuid();
         var fingerprint = new string('a', 64);
-        var revision = CampaignContractRevision.CreateDraft(revisionId, Guid.NewGuid(), 1, "Campaign",
+        var campaign = CommercialCampaign.CreateDraft(Guid.NewGuid(), a.SellerId, "Campaign",
+            Now.AddHours(-1), null, Now, "IR");
+        var revision = CampaignContractRevision.CreateDraft(revisionId, campaign.CampaignId, 1, "Campaign",
             a.SellerId, "IR", "IRR", Now.AddHours(-1), null, null, fingerprint, Now);
         revision.TransitionTo("confirmed", Now);
         revision.TransitionTo("published", Now);
@@ -298,7 +469,7 @@ public sealed class CampaignConditionEvaluatorTests
         var set = PromotionConditionSelectionSet.Create(Guid.NewGuid(), leaf, Now);
         await using (var write = new PromotionDbContext(options))
         {
-            write.AddRange(revision, new EligibilityHeader
+            write.AddRange(campaign, revision, new EligibilityHeader
             {
                 RevisionId = revisionId, RuleCount = 1, RequiresPurchaseKey = true, TermsFingerprint = fingerprint,
                 Audience = JsonSerializer.Serialize(new { Format = 1, Definition = (string?)null, Sets = Array.Empty<object>() })
@@ -381,8 +552,80 @@ public sealed class CampaignConditionEvaluatorTests
         }
         else Assert.Equal(0, batchCache.Reads);
         Assert.Equal(0, ruleCoordinator.Count);
+        // A later contract must defeat candidate discovery even if an inconsistent
+        // predecessor still says Active. The concurrency revision is not a contract number.
+        read.Add(CampaignContractRevision.CreateDraft(Guid.NewGuid(), campaign.CampaignId, 2,
+            "Campaign", a.SellerId, "IR", "IRR", Now.AddHours(-1), null, null, fingerprint, Now));
+        await read.SaveChangesAsync();
+        Assert.Empty(await reader.ReadBatchAsync([input], default));
+        Assert.Empty(await reader.DiscoverAndReadAsync(Facts(), "Marketplace", null, default));
         context.Current = null;
         await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ReadBatchAsync([input], default));
+    }
+
+    [Fact]
+    public async Task Marketplace_requires_current_confirmed_owner_and_selling_consent_even_with_active_snapshot()
+    {
+        var options = new DbContextOptionsBuilder<PromotionDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options;
+        var campaign = CommercialCampaign.CreateDraft(Guid.NewGuid(), null, "Platform",
+            Now.AddHours(-1), null, Now.AddHours(-4), "IR");
+        var fingerprint = new string('a', 64);
+        var deadline = Now.AddHours(-2);
+        var revision = CampaignContractRevision.CreateDraft(Guid.NewGuid(), campaign.CampaignId, 1, campaign.Name,
+            null, "IR", "IRR", campaign.EffectiveFrom, null, deadline, fingerprint, Now.AddHours(-4));
+        campaign.ConfirmContract(campaign.Revision, revision.RevisionNumber, deadline, fingerprint, Now.AddHours(-3));
+        revision.TransitionTo("confirmed", Now.AddHours(-3));
+        var root = Root();
+        CampaignParticipationRequest Request(Guid seller, string role) =>
+            CampaignParticipationRequest.Create(Guid.NewGuid(), campaign.CampaignId, revision.RevisionNumber,
+                seller, [role], deadline, fingerprint, campaign.Name, campaign.EffectiveFrom, null, Now.AddHours(-3));
+        var selling = Request(a.SellerId, PromotionParticipationRoles.Selling);
+        var gift = Request(b.SellerId, PromotionParticipationRoles.GiftSupplier);
+        selling.Accept(Now.AddHours(-3));
+        gift.Accept(Now.AddHours(-3));
+        await using var db = new PromotionDbContext(options);
+        db.AddRange(campaign, revision, selling, gift, new EligibilityHeader
+        {
+            RevisionId = revision.RevisionId, TermsFingerprint = fingerprint, RuleCount = 1,
+            Audience = JsonSerializer.Serialize(new { Format = 1, Definition = (string?)null, Sets = Array.Empty<object>() })
+        }, new EligibilityRule
+        {
+            RevisionId = revision.RevisionId, PromotionId = Guid.NewGuid(), PromotionVersionId = version, VersionNumber = 1,
+            Payload = JsonSerializer.Serialize(new
+            {
+                Format = 1, EffectiveFrom = campaign.EffectiveFrom, Nodes = new[] { root },
+                Sets = Array.Empty<object>(), Quantities = Array.Empty<object>()
+            })
+        });
+        await db.SaveChangesAsync();
+        var reader = new CampaignEligibilitySnapshotReader(db, new RequestContext(), new Clock(), new NoTypedLeaves());
+        Assert.Empty(await reader.DiscoverAndReadAsync(Facts(), "Marketplace", null, default));
+        // Controlled inconsistent fixture only; never opens the S11 production publication gate.
+        revision.TransitionTo("published", Now.AddHours(-2));
+        revision.TransitionTo("active", Now.AddHours(-1));
+        await db.SaveChangesAsync();
+        Assert.Equal(a.LineId, Assert.Single(Assert.Single(await reader.DiscoverAndReadAsync(
+            Facts(), "Marketplace", null, default)).Lines));
+        selling.Exclude(Now);
+        await db.SaveChangesAsync();
+        var excluded = Assert.Single(await reader.DiscoverAndReadAsync(Facts(), "Marketplace", null, default));
+        Assert.False(excluded.Eligible);
+        Assert.Empty(excluded.Lines);
+        campaign.AdvanceRevision(campaign.Revision, Now);
+        await db.SaveChangesAsync();
+        Assert.Empty(await reader.DiscoverAndReadAsync(Facts(), "Marketplace", null, default));
+    }
+
+    [Fact]
+    public void Duplicate_sibling_order_is_invalid_even_when_both_predicates_match()
+    {
+        var root = Root();
+        var first = PromotionConditionNode.CreateScalar(Guid.NewGuid(), version, root, 0,
+            new("cart_quantity", "gte", Value: 1), Now);
+        var second = PromotionConditionNode.CreateScalar(Guid.NewGuid(), version, root, 0,
+            new("cart_line_count", "gte", Value: 1), Now);
+        Assert.Null(CampaignConditionEvaluator.Evaluate(version, [root, first, second], Facts()).Eligible);
     }
 
     [Theory]

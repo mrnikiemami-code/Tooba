@@ -18,7 +18,7 @@ internal sealed record EligibilityRulePayload(int Format, int Evaluator, string 
 internal sealed partial class CampaignEligibilitySnapshotReader
 {
     private const int PayloadFormat = 1;
-    private const int EvaluatorVersion = 1;
+    private const int EvaluatorVersion = 2;
     private sealed record RuleRequest(EligibilityRuleIdentity Rule, Guid CampaignId, string Fingerprint, CacheKey? Key);
     private sealed record RuleRead(FrozenRule? Decoded, EligibilityRulePayload? Payload);
     private sealed record Claimed(RuleRequest Request, TaskCompletionSource<EligibilityRulePayload?>? Slot);

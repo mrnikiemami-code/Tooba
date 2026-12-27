@@ -41,7 +41,7 @@ public sealed class RedisToobaCache : ICacheProvider, ICacheBatch, IDisposable
     private readonly bool _stampede;
     private readonly int _maxBytes;
     private readonly RedisCacheConnection _connection;
-    private readonly ConcurrentDictionary<(CacheKey Key, Type Type), TaskCompletionSource<object?>> _inflight = new();
+    private readonly ConcurrentDictionary<(CacheKey Key, Type Type, string Generation), TaskCompletionSource<object?>> _inflight = new();
 
     private sealed record RedisFence(RedisToobaCache Owner, CacheKey Key, Dictionary<string, string> Generations) : CacheWriteFence;
     private sealed record Envelope(int Format, string Type, bool IsNull, long? AbsoluteUtcTicks, long? SlidingMs,
@@ -298,8 +298,16 @@ public sealed class RedisToobaCache : ICacheProvider, ICacheBatch, IDisposable
             token.ThrowIfCancellationRequested();
             var existing = await GetManyAsync<T>([key], token).ConfigureAwait(false);
             if (existing.TryGetValue(key, out var hit)) return hit;
-            if (!_stampede) return await LoadAndStoreAsync(key, factory, policy, null, token).ConfigureAwait(false);
-            var identity = (key, typeof(T));
+            // A caller arriving after invalidation must not join a factory admitted by
+            // the old generation, even if that factory is still running on this process.
+            // Without a trusted fence (outage), run the source directly and don't publish or store.
+            var fences = await CaptureWriteFencesAsync([new(key, policy)], token).ConfigureAwait(false);
+            var fence = fences.GetValueOrDefault(key) as RedisFence;
+            if (!_stampede || fence is null)
+                return await LoadAndStoreAsync(key, factory, policy, fence, null, token).ConfigureAwait(false);
+            var generation = Hash(string.Join("|", fence.Generations.OrderBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => g.Key + "=" + g.Value)));
+            var identity = (key, typeof(T), generation);
             var own = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var active = _inflight.GetOrAdd(identity, own);
             if (!ReferenceEquals(active, own))
@@ -312,11 +320,11 @@ public sealed class RedisToobaCache : ICacheProvider, ICacheBatch, IDisposable
             {
                 existing = await GetManyAsync<T>([key], token).ConfigureAwait(false);
                 if (existing.TryGetValue(key, out hit)) { own.TrySetResult(hit); return hit; }
-                return await LoadAndStoreAsync(key, factory, policy, own, token).ConfigureAwait(false);
+                return await LoadAndStoreAsync(key, factory, policy, fence, own, token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                _inflight.TryRemove(new KeyValuePair<(CacheKey, Type), TaskCompletionSource<object?>>(identity, own));
+                _inflight.TryRemove(new KeyValuePair<(CacheKey, Type, string), TaskCompletionSource<object?>>(identity, own));
                 own.TrySetCanceled(token);
                 throw;
             }
@@ -325,14 +333,13 @@ public sealed class RedisToobaCache : ICacheProvider, ICacheBatch, IDisposable
                 if (own.TrySetException(ex)) _ = own.Task.Exception;
                 throw;
             }
-            finally { _inflight.TryRemove(new KeyValuePair<(CacheKey, Type), TaskCompletionSource<object?>>(identity, own)); }
+            finally { _inflight.TryRemove(new KeyValuePair<(CacheKey, Type, string), TaskCompletionSource<object?>>(identity, own)); }
         }
     }
 
     private async Task<T?> LoadAndStoreAsync<T>(CacheKey key, Func<CancellationToken, Task<T?>> factory, CachePolicy policy,
-        TaskCompletionSource<object?>? publish, CancellationToken token) where T : class
+        RedisFence? fence, TaskCompletionSource<object?>? publish, CancellationToken token) where T : class
     {
-        var fences = await CaptureWriteFencesAsync([new(key, policy)], token).ConfigureAwait(false);
         var clock = Stopwatch.StartNew();
         T? value;
         try { value = await factory(token).ConfigureAwait(false); }
@@ -340,7 +347,7 @@ public sealed class RedisToobaCache : ICacheProvider, ICacheBatch, IDisposable
         finally { _observer.FactoryDuration(Provider, key, clock.Elapsed.TotalMilliseconds); }
         token.ThrowIfCancellationRequested();
         publish?.TrySetResult(value);
-        if (fences.TryGetValue(key, out var fence))
+        if (fence is not null)
             await SetManyAsync<T>([new(key, value, policy, fence)], token).ConfigureAwait(false);
         return value;
     }

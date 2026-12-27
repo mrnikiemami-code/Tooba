@@ -68,7 +68,7 @@ public static class CampaignConditionEvaluator
     /// <summary>همه داده‌ها از پیش بارگیری می‌شوند. هیچ دسترسی بیرونی هنگام ارزیابی وجود ندارد.</summary>
     public static EligibilityMatch Evaluate(Guid version, IReadOnlyList<PromotionConditionNode> nodes, EligibilityFacts facts)
     {
-        if (version == Guid.Empty || nodes.Count == 0 || string.IsNullOrWhiteSpace(facts.Market)
+        if (version == Guid.Empty || nodes.Count is 0 or > PromotionVersion.MaxConditionNodes || string.IsNullOrWhiteSpace(facts.Market)
             || string.IsNullOrWhiteSpace(facts.Currency)
             || nodes.Any(n => n.PromotionVersionId != version || n.NodeId == Guid.Empty || n.Depth is < 1 or > 8)
             || nodes.Select(n => n.NodeId).Distinct().Count() != nodes.Count
@@ -93,6 +93,7 @@ public static class CampaignConditionEvaluator
         {
             visited++;
             var group = children.GetValueOrDefault(n.NodeId) ?? [];
+            if (group.Select(child => child.SortOrder).Distinct().Count() != group.Length) return false;
             if (n.NodeKind == "predicate")
             {
                 if (group.Length != 0) return false;

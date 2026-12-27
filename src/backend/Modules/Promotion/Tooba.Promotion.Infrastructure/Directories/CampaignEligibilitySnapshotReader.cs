@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Tooba.CustomerAudience.Contracts.Dtos;
 using Tooba.CustomerAudience.Contracts.Ports;
 using Microsoft.EntityFrameworkCore;
@@ -53,7 +54,8 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
         var now = evaluatedAt ?? clock.UtcNow;
         var lines = nonempty.SelectMany(x => x.Facts.Purchases).ToArray();
         var sellers = lines.Select(x => x.SellerId).Distinct().ToArray();
-        var active = ActiveScope(now, facts.Market, facts.Currency, sellers);
+        var active = ActiveScope(now, facts.Market, facts.Currency, sellers,
+            context.Edition.Edition == ToobaEdition.Marketplace);
         var keys = new HashSet<Guid>();
         foreach (var line in lines) AddPurchaseKeys(keys, line);
 
@@ -90,12 +92,30 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
     }
 
     private IQueryable<CampaignContractRevision> ActiveScope(DateTimeOffset instant, string market,
-        string currency, Guid[] sellers) =>
-        db.Set<CampaignContractRevision>().AsNoTracking().Where(r =>
-            r.Lifecycle == CampaignContractLifecycles.Active && r.EffectiveFrom <= instant
-            && (r.EffectiveTo == null || instant < r.EffectiveTo) && r.Currency == currency
-            && (r.Market == null || r.Market == market)
-            && (r.SellerPartyId == null || sellers.Contains(r.SellerPartyId.Value)));
+        string currency, Guid[] sellers, bool marketplace)
+    {
+        var revisions = db.Set<CampaignContractRevision>().AsNoTracking();
+        var campaigns = db.Set<CommercialCampaign>().AsNoTracking();
+        // The contract revision number is NOT the commercial concurrency revision.
+        // Match the latest durable contract and the same authoritative owner/header.
+        // S11's no-participation path intentionally keeps CommercialCampaign in Draft.
+        return revisions.Where(r =>
+            r.Lifecycle == CampaignContractLifecycles.Active && r.ContractVersion == 1
+            && r.ConfirmedAt != null && r.PublishedAt != null && r.ActivatedAt != null
+            && r.ActivatedAt <= instant && r.EndedAt == null && r.WithdrawnAt == null && r.SupersededAt == null
+            && r.EffectiveFrom <= instant && (r.EffectiveTo == null || instant < r.EffectiveTo)
+            && r.Currency == currency && (r.Market == null || r.Market == market)
+            && (r.SellerPartyId == null || sellers.Contains(r.SellerPartyId.Value))
+            && !revisions.Any(next => next.CampaignId == r.CampaignId && next.RevisionNumber > r.RevisionNumber)
+            && campaigns.Any(c => c.CampaignId == r.CampaignId && c.SellerPartyId == r.SellerPartyId
+                && c.Market == r.Market && c.Name == r.Name && c.EffectiveFrom == r.EffectiveFrom
+                && c.EffectiveTo == r.EffectiveTo
+                && (marketplace && r.SellerPartyId == null
+                    ? c.Status == CampaignStatuses.Confirmed && c.ConfirmedRevision == r.RevisionNumber
+                        && c.ParticipationFingerprint == r.TermsFingerprint && c.ParticipationDeadline == r.ParticipationDeadline
+                    : c.Status == CampaignStatuses.Draft && c.ConfirmedRevision == null
+                        && c.ParticipationFingerprint == null && c.ParticipationDeadline == null)));
+    }
 
     internal Task<IReadOnlyList<EligibilityDecision>> ReadBatchAsync(
         IReadOnlyList<EligibilityInput> batch, CancellationToken token) =>
@@ -111,7 +131,11 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
         var ids = batch.Select(x => x.RevisionId).Distinct().ToArray();
         if (batch.Select(x => (x.ContextId, x.RevisionId)).Distinct().Count() != batch.Count || ids.Contains(Guid.Empty)
             || batch.Any(x => x.Facts.Market != batch[0].Facts.Market || x.Channel != batch[0].Channel
-                || x.Facts.Currency != batch[0].Facts.Currency || x.CustomerUserId != batch[0].CustomerUserId))
+                || x.Facts.Currency != batch[0].Facts.Currency || x.CustomerUserId != batch[0].CustomerUserId
+                || x.Facts.HasCart != batch[0].Facts.HasCart)
+            || batch.GroupBy(x => x.ContextId).Any(g => g.Any(x => x.Facts != g.First().Facts
+                || x.CartId != g.First().CartId || x.CartVersion != g.First().CartVersion
+                || x.CartSelection != g.First().CartSelection)))
             throw new ArgumentException("One eligibility batch requires a single buyer and commerce scope.", nameof(batch));
 
         var market = batch[0].Facts.Market;
@@ -121,7 +145,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
         var marketplace = context.Edition.Edition == ToobaEdition.Marketplace;
 
         IQueryable<CampaignContractRevision> Active(DateTimeOffset instant) =>
-            ActiveScope(instant, market, currency, sellers).Where(r => ids.Contains(r.RevisionId));
+            ActiveScope(instant, market, currency, sellers, marketplace).Where(r => ids.Contains(r.RevisionId));
 
         var revisions = await Active(now).ToDictionaryAsync(x => x.RevisionId, token);
         if (revisions.Count == 0) return [];
@@ -154,15 +178,17 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
         var matches = members.ToLookup(x => (x.RevisionId, x.Kind, x.SelectionSetId), x => x.ReferenceId);
         var routingMembers = members.Where(x => x.Kind == "condition").ToLookup(x => x.RevisionId, x => x.ReferenceId);
 
-        async Task<HashSet<(Guid Revision, Guid Seller)>> Consents()
+        async Task<HashSet<(Guid Revision, Guid Seller)>> Consents(DateTimeOffset instant)
         {
             if (!marketplace || revisions.Values.All(x => x.SellerPartyId.HasValue)) return [];
-            var rows = await (from r in Active(now)
+            var rows = await (from r in Active(instant)
                               join c in db.Set<CommercialCampaign>().AsNoTracking() on r.CampaignId equals c.CampaignId
                               join p in db.Set<CampaignParticipationRequest>().AsNoTracking() on r.CampaignId equals p.CampaignId
                               where r.SellerPartyId == null && c.SellerPartyId == null
+                                  && c.Status == CampaignStatuses.Confirmed
                                   && c.ConfirmedRevision == r.RevisionNumber && c.ParticipationFingerprint == r.TermsFingerprint
                                   && p.CampaignRevision == r.RevisionNumber && p.TermsFingerprint == r.TermsFingerprint
+                                  && p.ResponseDeadline == r.ParticipationDeadline
                                   && sellers.Contains(p.SellerPartyId) && p.Status == CampaignParticipationStatuses.Accepted
                               select new { r.RevisionId, p.SellerPartyId, p.Roles }).ToArrayAsync(token);
             return rows.Where(x => x.Roles.Split(',').Contains(PromotionParticipationRoles.Selling))
@@ -183,10 +209,11 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
         if (probes.Length > 0 && buyer is Guid user && user != Guid.Empty)
         {
             try { answers = await membership.ProbeBatchAsync(probes, user, token); }
-            catch (ContractOperationException) { /* No proof for typed leaves. */ }
-            catch (TimeoutException) { /* Unrelated campaigns remain evaluable. */ }
+            catch (Exception ex) when (!token.IsCancellationRequested
+                && ex is ContractOperationException or SemanticException or TimeoutException or DbException)
+            { /* No proof for typed leaves; unrelated campaigns remain evaluable. */ }
         }
-        var consent = await Consents();
+        var consent = await Consents(now);
         var output = new List<EligibilityDecision>();
         var pending = new List<(CampaignContractRevision Revision, EligibilityRuleIdentity Rule, EligibilityRuleWork Work)>();
         var audienceByRevision = new Dictionary<Guid, bool?>();
@@ -198,7 +225,9 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
             if (!revisions.TryGetValue(id, out var revision)) continue;
             var fingerprint = revision.TermsFingerprint;
             if (!headers.TryGetValue(id, out var header) || header.TermsFingerprint != fingerprint
-                || fingerprint != input.TermsFingerprint || header.RuleCount == 0 || grouped[id].Count() != header.RuleCount)
+                || fingerprint != input.TermsFingerprint || header.RuleCount <= 0 || grouped[id].Count() != header.RuleCount
+                || grouped[id].Any(r => r.PromotionId == Guid.Empty || r.PromotionVersionId == Guid.Empty || r.VersionNumber < 1)
+                || grouped[id].Select(r => r.PromotionVersionId).Distinct().Count() != header.RuleCount)
             {
                 output.Add(new(input.ContextId, revision.CampaignId, id, revision.RevisionNumber,
                     null, null, null, fingerprint, null, "RECONFIRM_REQUIRED", [], [], [], []));
@@ -282,12 +311,15 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
 
         if (!ReferenceEquals(context, commerce.Current))
             throw new InvalidOperationException("Commerce context changed during eligibility evaluation.");
-        var latest = await Active(clock.UtcNow).ToDictionaryAsync(x => x.RevisionId, x => x.TermsFingerprint, token);
-        var refreshed = await Consents();
+        var checkedAt = clock.UtcNow;
+        var latest = await Active(checkedAt).ToDictionaryAsync(x => x.RevisionId, x => x.TermsFingerprint, token);
+        var refreshed = await Consents(checkedAt);
         if (!ReferenceEquals(context, commerce.Current))
             throw new InvalidOperationException("Commerce context changed during eligibility verification.");
         var changed = consent.Except(refreshed).Concat(refreshed.Except(consent)).Select(x => x.Revision).ToHashSet();
         return output.Select(x => latest.GetValueOrDefault(x.RevisionId) != x.TermsFingerprint || changed.Contains(x.RevisionId)
+            || (x.Eligible == true && x.PromotionId is Guid promotion
+                && decoded.GetValueOrDefault((x.RevisionId, promotion)) is { } rule && rule.EffectiveTo <= checkedAt)
             ? x with { Eligible = null, Lines = [], Purchases = [], Quantities = [], SourceVersions = [], Reason = "STALE_REVISION" } : x)
             .OrderBy(x => x.ContextId).ThenBy(x => x.CampaignId).ThenBy(x => x.RevisionId)
             .ThenBy(x => x.PromotionId).ThenBy(x => x.VersionId).ToArray();

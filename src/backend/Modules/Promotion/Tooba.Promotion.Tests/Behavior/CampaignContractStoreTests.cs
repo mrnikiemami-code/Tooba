@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Tooba.BuildingBlocks;
 using Tooba.Catalog.Contracts;
+using Tooba.CustomerAudience.Contracts.Ports;
 using Tooba.Localization.Contracts.Ports;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
@@ -10,6 +11,7 @@ using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Infrastructure.Persistence;
@@ -123,9 +125,10 @@ public sealed partial class CampaignContractStoreTests
     [Fact]
     public async Task Lifecycle_transitions_freeze_revision_and_new_save_supersedes_it()
     {
-        await using var db = new PromotionDbContext(Db());
+        var options = Db();
+        await using var db = new PromotionDbContext(options);
         var campaignId = Guid.NewGuid();
-        await Seed(db, campaignId);
+        var version = await SeedRecoveryRuleAsync(db, campaignId);
         var store = Store(db, new Facts());
         var scope = new PromotionCampaignScope(campaignId, Seller);
 
@@ -137,7 +140,7 @@ public sealed partial class CampaignContractStoreTests
         Assert.NotNull(confirmed.Snapshot.ConfirmedAt);
         Assert.Equal(3, confirmed.Snapshot.CampaignRevision);
         var frozen = await db.Set<EligibilityHeader>().AsNoTracking().SingleAsync(x => x.RevisionId == revisionId);
-        Assert.Equal(0, frozen.RuleCount);
+        Assert.Equal(1, frozen.RuleCount);
         Assert.Equal((await db.Set<CampaignContractRevision>().AsNoTracking()
             .SingleAsync(x => x.RevisionId == revisionId)).TermsFingerprint, frozen.TermsFingerprint);
         var published = await store.TransitionAsync(scope, 3, revisionId, "published", null, null, default);
@@ -147,6 +150,23 @@ public sealed partial class CampaignContractStoreTests
         Assert.Equal("active", active.Snapshot.Lifecycle);
         Assert.NotNull(active.Snapshot.ActivatedAt);
         Assert.Equal(5, active.Snapshot.CampaignRevision);
+
+        var line = new EligibilityPurchase(Guid.NewGuid(), Offer, Seller, Guid.NewGuid(), Guid.NewGuid(),
+            1, 100, 100, null);
+        var facts = new EligibilityFacts("IR", "IRR", null, true, [line],
+            new Dictionary<Guid, IReadOnlySet<Guid>>(), new Dictionary<Guid, PromotionProductQuantityOperands>(),
+            new Dictionary<Guid, EligibilityHistory>(), new Dictionary<Guid, IReadOnlySet<string>>(), null);
+        async Task<IReadOnlyList<EligibilityDecision>> ReadFreshAsync()
+        {
+            await using var independent = new PromotionDbContext(options);
+            var reader = new CampaignEligibilitySnapshotReader(independent, new RecoveryCommerce(), new FixedClock(),
+                new LifecycleNoAudience());
+            return await reader.DiscoverAndReadAsync(facts, "Marketplace", null, default);
+        }
+        var eligibility = Assert.Single(await ReadFreshAsync());
+        Assert.True(eligibility.Eligible);
+        Assert.Equal(version, eligibility.VersionId);
+        Assert.Equal(line.LineId, Assert.Single(eligibility.Lines));
 
         // Reopen the actual persisted document, retaining its benefit, plan and allocation IDs.
         // The successor must allocate physical IDs internally, not rely on clients inventing new IDs.
@@ -178,6 +198,14 @@ public sealed partial class CampaignContractStoreTests
         Assert.Equal("active", transition.FromStatus);
         Assert.Equal("superseded_by_revision_2", transition.Reason);
         Assert.Equal(previous.TermsFingerprint, transition.TermsFingerprint);
+        Assert.Empty(await ReadFreshAsync());
+    }
+
+    private sealed class LifecycleNoAudience : IAudienceMembershipBatch
+    {
+        public Task<IReadOnlyDictionary<AudienceProbe, bool?>> ProbeBatchAsync(
+            IReadOnlyCollection<AudienceProbe> probes, Guid customerUserId, CancellationToken token) =>
+            throw new InvalidOperationException("Untargeted lifecycle fixture does not require audience probes.");
     }
 
     [Fact]
