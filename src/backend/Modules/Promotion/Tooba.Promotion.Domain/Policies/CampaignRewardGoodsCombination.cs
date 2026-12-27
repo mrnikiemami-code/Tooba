@@ -59,7 +59,7 @@ public static partial class CampaignRewardGoodsPolicy
         var portions = new List<Portion>();
         if (repetitions > 0)
         {
-            // Each product walks its economically stable groups and then its LineIds once.
+            // Each product walks its economically stable groups and then its capacity-aware lines once.
             // n*r is bounded by the total product demand already proved above.
             foreach (var demand in demands)
             {
@@ -122,7 +122,7 @@ public static partial class CampaignRewardGoodsPolicy
         var lines = new List<LinePortion>();
         long left = targetQty;
         long totalCapacity = 0;
-        foreach (var line in group.Lines)
+        foreach (var line in group.ConsumptionLines())
         {
             if (left == 0) break;
             long consumed = Math.Min(left, line.Paid.ScaledQuantity);
@@ -143,7 +143,8 @@ public static partial class CampaignRewardGoodsPolicy
             // The line cannot receive more than its actual remaining base or its consumed
             // proportional capacity. If penny attribution cannot fund the aggregate exact award,
             // Finish blocks rather than shifting a discount onto an unconsumed line.
-            var capacity = Math.Min(line.Remaining, Math.Min(groupCapacity, lineCapacity));
+            var capacity = Math.Min(line.Remaining, standaloneBasis ? lineCapacity
+                : Math.Min(groupCapacity, lineCapacity));
             if (!CampaignRewardMath.TryAddMinor(totalCapacity, capacity, out var nextCapacity)) return false;
             totalCapacity = nextCapacity;
             lines.Add(new(line, consumed, capacity, weight));

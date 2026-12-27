@@ -16,7 +16,7 @@ public sealed record CampaignRewardPaidMoneyLine(Guid LineId, long ScaledQuantit
 /// <summary>One economic group. Partial consumption is measured against its actual aggregate
 /// basis and quantity, not against an invented rounded unit or a count of cart lines.</summary>
 public sealed record CampaignRewardPaidMoneyGroup(CampaignRewardPaidGroupKey Key, long ScaledQuantity,
-    CampaignRewardFraction ExactMinor, long BaseMinor, IReadOnlyList<CampaignRewardPaidMoneyLine> Lines)
+    CampaignRewardFraction ExactMinor, long BaseMinor, IReadOnlyList<CampaignRewardPaidMoneyLine> Lines, QuantityRoundingMode? OwnerBaseRounding = null)
 {
     public bool TryConsumed(long scaledQuantity, out CampaignRewardFraction basis) =>
         CampaignRewardMath.TryConsumed(BaseMinor, scaledQuantity, ScaledQuantity, out basis);
@@ -141,7 +141,7 @@ public static class CampaignRewardPaidBasisCompiler
             var amounts = allocations.ToDictionary(x => x.Id, x => x.Minor);
             var moneyLines = lines.OrderBy(x => x.Id)
                 .Select(x => new CampaignRewardPaidMoneyLine(x.Id, x.Quantity, x.Exact, amounts[x.Id])).ToArray();
-            output.Add(new(key, quantity, exact, amount, Array.AsReadOnly(moneyLines)));
+            output.Add(new(key, quantity, exact, amount, Array.AsReadOnly(moneyLines), ownerBaseRounding));
             total = nextTotal;
         }
         basis = new(currency, total, output.AsReadOnly());

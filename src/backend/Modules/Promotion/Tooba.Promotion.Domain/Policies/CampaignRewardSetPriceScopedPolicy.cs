@@ -12,7 +12,7 @@ public static class CampaignRewardSetPriceScopedPolicy
     private const string QuantityGate = "GATE-SETPRICE-QUANTITY-SCOPE-PROOF";
     private sealed record Matched(CampaignRewardGoodsScope.Group Group, SetPriceTargetInput Target);
     private sealed record Portion(Guid Id, long Quantity, long Capacity, CampaignRewardFraction Raw);
-    private sealed record Selected(CampaignRewardSetPriceGroup Result, Portion Group, IReadOnlyList<Portion> Lines);
+    private sealed record Selected(CampaignRewardSetPriceGroup Result, Portion Group, long PromisedSaving, IReadOnlyList<Portion> Lines);
 
     public static bool Supports(BenefitInput b) =>
         b.Form == "single" && b.Family == "set_price" && b.SetPriceVariant == "unit";
@@ -107,7 +107,9 @@ public static class CampaignRewardSetPriceScopedPolicy
             }
             var record = new CampaignRewardSetPriceGroup(entry.Target.TargetId, key.SellerId, key.Price.PriceId,
                 key.OfferId, key.Bundle, selection);
-            if (!TryPortions(group, record, out var selected))
+            if (!TryPromisedSaving(group, record.Selection, out var promisedSaving))
+                return Failure(id, CampaignRewardGoodsStatus.Blocked, "SETPRICE_PROMISED_PRICE_UNPROVED");
+            if (!TryPortions(group, record, promisedSaving, out var selected))
                 return Failure(id, CampaignRewardGoodsStatus.Blocked, "SETPRICE_ALLOCATION_CAPACITY_UNPROVED");
             selections.Add(selected!);
         }
@@ -160,14 +162,42 @@ public static class CampaignRewardSetPriceScopedPolicy
         return true;
     }
 
+    // Monetary rounding is the independently proven paid-basis owner policy, NOT UOM rounding.
+    // The canonical consumed accounting amount and native quote must agree, and subtracting
+    // the award must leave exactly the owner-rounded promised extension.
+    private static bool TryPromisedSaving(CampaignRewardGoodsScope.Group group,
+        CampaignRewardSetPriceStepSelection choice, out long saving)
+    {
+        saving = 0;
+        var mode = group.Paid.OwnerBaseRounding;
+        if (!group.Paid.TryConsumed(choice.ConsumedQuantityScaled, out var accounting)
+            || !TryOwnerAmount(accounting, mode, out var consumed)
+            || !TryOwnerAmount(choice.RawBaseMinor, mode, out var quote)
+            || consumed != quote
+            || !TryOwnerAmount(choice.RawSpecialMinor, mode, out var special)
+            || !CampaignRewardMath.TrySubtractMinor(consumed, special, out saving)
+            || !CampaignRewardMath.TryRoundOwnerBase(choice.RawSavingsMinor, QuantityRoundingMode.Floor, out var floor)
+            || !TryCeiling(choice.RawSavingsMinor, out var ceiling)) return false;
+        return saving >= floor && saving <= ceiling;
+    }
+
+    private static bool TryOwnerAmount(CampaignRewardFraction value, QuantityRoundingMode? mode, out long amount)
+    {
+        amount = 0;
+        // Exact integer extensions do not require a rounding decision.
+        if (value.Denominator == System.Numerics.BigInteger.One)
+            return CampaignRewardMath.TryRoundOwnerBase(value, QuantityRoundingMode.Floor, out amount);
+        return mode.HasValue && CampaignRewardMath.TryRoundOwnerBase(value, mode.Value, out amount);
+    }
+
     private static bool TryPortions(CampaignRewardGoodsScope.Group group, CampaignRewardSetPriceGroup result,
-        out Selected? selected)
+        long promisedSaving, out Selected? selected)
     {
         selected = null;
         var choice = result.Selection;
         long left = choice.ConsumedQuantityScaled;
         var portions = new List<Portion>();
-        foreach (var line in group.Lines)
+        foreach (var line in group.ConsumptionLines())
         {
             if (left == 0) break;
             long take = Math.Min(left, line.Paid.ScaledQuantity);
@@ -184,7 +214,7 @@ public static class CampaignRewardSetPriceScopedPolicy
             || !TryCeiling(groupExact, out var groupCapacity)
             || !CampaignRewardMath.TrySumMinor(portions.Select(p => p.Capacity), out var lineCapacity)) return false;
         selected = new(result, new(group.Paid.Key.Price.PriceId, choice.ConsumedQuantityScaled,
-            Math.Min(lineCapacity, Math.Min(groupCapacity, group.Remaining)), choice.RawSavingsMinor), portions.AsReadOnly());
+            Math.Min(lineCapacity, Math.Min(groupCapacity, group.Remaining)), choice.RawSavingsMinor), promisedSaving, portions.AsReadOnly());
         return true;
     }
 
@@ -192,11 +222,17 @@ public static class CampaignRewardSetPriceScopedPolicy
         long discount, out IReadOnlyList<CampaignRewardGoodsLine> lines)
     {
         lines = [];
-        if (!TryProtectedAllocate(discount, selections.Select(s => s.Group).ToArray(), out var groups)) return false;
+        // Each exact economic group must keep its promised price. Independent raw-award
+        // quantization is admissible only when the sum of those protected savings agrees.
+        if (!CampaignRewardMath.TrySumMinor(selections.Select(s => s.PromisedSaving), out var promised)
+            || promised != discount) return false;
         var amounts = new Dictionary<Guid, (long Quantity, long Discount)>();
         foreach (var selection in selections)
         {
-            if (!TryProtectedAllocate(groups[selection.Group.Id], selection.Lines, out var shares)) return false;
+            if (selection.PromisedSaving > selection.Group.Capacity
+                || !CampaignRewardAllocator.TryAllocate(selection.PromisedSaving, selection.Lines.Select(l =>
+                    new CampaignRewardAllocationInput(l.Id, l.Capacity, l.Raw)).ToArray(), out var allocated)) return false;
+            var shares = allocated.ToDictionary(a => a.Id, a => a.Minor);
             foreach (var line in selection.Lines)
                 if (!amounts.TryAdd(line.Id, (line.Quantity, shares[line.Id]))) return false;
         }
@@ -218,34 +254,6 @@ public static class CampaignRewardSetPriceScopedPolicy
             || !CampaignRewardMath.TrySumMinor(output.Select(l => l.RemainingMinor), out var post)
             || post != scope.OriginalBase - discount) return false;
         lines = Array.AsReadOnly(output.OrderBy(l => l.LineId).ToArray());
-        return true;
-    }
-
-    // Protected prices: each group/line receives floor or ceiling of its OWN exact
-    // saving, never a haircut or a penny borrowed from an unrelated consumed context.
-    // Reserve floors first; the shared allocator apportions only fractional remainders.
-    private static bool TryProtectedAllocate(long total, IReadOnlyList<Portion> portions,
-        out IReadOnlyDictionary<Guid, long> amounts)
-    {
-        amounts = new Dictionary<Guid, long>();
-        var floors = new Dictionary<Guid, long>();
-        var remainders = new List<CampaignRewardAllocationInput>(portions.Count);
-        long floorSum = 0;
-        foreach (var p in portions)
-        {
-            if (!CampaignRewardMath.TryRoundOwnerBase(p.Raw, QuantityRoundingMode.Floor, out var floor)
-                || !TryCeiling(p.Raw, out var ceiling) || floor > p.Capacity
-                || !floors.TryAdd(p.Id, floor) || !CampaignRewardMath.TryAddMinor(floorSum, floor, out var next)
-                || !TryWhole(floor, out var whole) || !p.Raw.TrySubtract(whole, out var remainder)) return false;
-            floorSum = next;
-            remainders.Add(new(p.Id, Math.Min(ceiling, p.Capacity) - floor, remainder));
-        }
-        if (!CampaignRewardMath.TrySubtractMinor(total, floorSum, out var residual)
-            || !CampaignRewardAllocator.TryAllocate(residual, remainders, out var shares)) return false;
-        foreach (var share in shares)
-            if (!CampaignRewardMath.TryAddMinor(floors[share.Id], share.Minor, out var amount)) return false;
-            else floors[share.Id] = amount;
-        amounts = floors;
         return true;
     }
 

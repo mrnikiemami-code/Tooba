@@ -7,6 +7,31 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 مجری: Claude. این فایل TASK و plan یکپارچه است؛ طرح موازی، گزارش میانی و Evidence جدید نساز. روی HEAD فعلی پس از دریافت تکمیل S12 کار کن. ابتدا اختلاف HEAD با baseline را در مسیرهای مشخص‌شده بررسی کن، کد جدید S12 و اصلاحات معمار را حفظ کن. اگر تغییر هم‌زمان وجود دارد، merge غیرمخرب؛ نه force push، reset یا branch جدید. هیچ دسترسی به لوکال مالک برای این ممیزی انجام نشده است.
 
 
+## وضعیت زنده رفع ایرادهای ممیزی AO — شاخه معمار
+
+مبنای ممیزی: checkpoint AO. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
+
+| شناسه | شدت | وضعیت جاری |
+|---|---|---|
+| S13-R01 | P0 | DONE_SOURCE (NOT_RUN) |
+| S13-R02 | P0 | DONE_SOURCE (NOT_RUN) |
+| S13-R03 | P1 | OPEN |
+| S13-R04 | P1 | OPEN |
+| S13-R05 | P1 | OPEN |
+| S13-R06 | P1 | OPEN |
+| S13-R07 | P0 | OPEN |
+| S13-R08 | P1 | OPEN |
+| S13-R09 | P1 | OPEN |
+| S13-R10 | P1 | OPEN |
+| S13-R11 | P0 | OPEN |
+| S13-R12 | P1 | OPEN |
+| S13-R13 | P1 | OPEN |
+| S13-R14 | P2 | OPEN |
+
+### تاریخچه اصلاح‌های سورس
+
+- R01 / R02 — سیاست monetary rounding مالک در paid group حفظ شد؛ تطبیق قیمت وعده‌شده با accounting و award مستقل، بدون haircut؛ ظرفیت واقعی در همان گروه اقتصادی برای combination/SetPrice/economic bundle به‌صورت canonical مصرف می‌شود؛ line allocation تنها از قسمت مصرف‌شده و سقف گروه، بدون تغییر owner/qualifier. fixtureهای fractional split/merge و promised-price اصلاح/افزوده شدند؛ اجرا NOT_RUN.
+
 ## نقطه بازیابی معمار ارشد — checkpoint AO (ممیزی مستقل سورس S13؛ 2026-12-28)
 
 - ممیزی خواندنی روی HEAD قطعی `9d7bbea5ff7598cf3511fa8d1b9c7d64859a187d`، اختلاف با plan baseline `0946198711c313cefaf0d372de96f68f1e311301`: 41 commit / 101 files. آخرین checkpoint AN همه 01..14 را DONE_SOURCE (نه runtime admission) اعلام کرده؛ بررسی مستقل زیر نشان می‌دهد coding-scope از نظر معماری هنوز قابل بستن نیست. شاخه معمار از کلاد `db95df4262660de15a44d1ae3aa3adff4ea473d4` جدا شده (40 commit اختصاصی معمار، 13 commit اختصاصی کلاد، merge base `bf3f39162952575eec39f97c187654b2b20ff7c5`). ادغام کور، force push، و overwrite ممنوع.

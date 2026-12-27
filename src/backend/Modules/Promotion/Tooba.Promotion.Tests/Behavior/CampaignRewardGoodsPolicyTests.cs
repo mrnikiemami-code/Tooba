@@ -14,7 +14,7 @@ public sealed class CampaignRewardGoodsPolicyTests
     private static readonly Guid Benefit = Id(800);
 
     private static EligibilityPurchase Purchase(int line, int product, decimal quantity, decimal price,
-        int precision = 0, int? offer = null, Guid? seller = null, Guid? unit = null, decimal? step = null)
+        int precision = 0, int? offer = null, Guid? seller = null, Guid? unit = null, decimal? step = null, QuantityRoundingMode rounding = QuantityRoundingMode.Nearest)
     {
         var offerId = Id(100 + (offer ?? product));
         var priceId = Id(200 + (offer ?? product));
@@ -23,17 +23,20 @@ public sealed class CampaignRewardGoodsPolicyTests
         return new EligibilityPurchase(Id(line), offerId, sellerId, variantId, Id(400 + product),
             quantity, price, price * quantity, null, PriceId: priceId)
         {
-            RewardFacts = new(Id(line), new(unit ?? Unit, precision, step, QuantityRoundingMode.Nearest),
+            RewardFacts = new(Id(line), new(unit ?? Unit, precision, step, rounding),
                 new(offerId, variantId, sellerId, true, false, null), null,
                 new(priceId, "Base", "v1", At, null, "IRR", null, null, false))
         };
     }
 
-    private static CampaignRewardPaidMoneyBasis Basis(params EligibilityPurchase[] lines)
+    private static CampaignRewardPaidMoneyBasis Basis(params EligibilityPurchase[] lines) =>
+        Basis(QuantityRoundingMode.Nearest, lines);
+
+    private static CampaignRewardPaidMoneyBasis Basis(QuantityRoundingMode rounding, params EligibilityPurchase[] lines)
     {
         Assert.True(CampaignRewardCurrency.TryCreate("IRR", 0, out var currency));
-        Assert.True(CampaignRewardPaidBasisCompiler.TryCompile(currency, QuantityRoundingMode.Nearest,
-            QuantityRoundingMode.Nearest, At, lines, out var result, out var blocker), blocker);
+        Assert.True(CampaignRewardPaidBasisCompiler.TryCompile(currency, rounding,
+            rounding, At, lines, out var result, out var blocker), blocker);
         return result!;
     }
 
@@ -137,6 +140,21 @@ public sealed class CampaignRewardGoodsPolicyTests
         var reverse = Basis(Purchase(3, 2, 1, 20), Purchase(1, 1, 1, 10, offer: 1),
             Purchase(2, 1, 10, 900000, offer: 10));
         Assert.Equal(result.Lines.ToArray(), Valid(Run(benefit, reverse), 30).Lines.ToArray());
+    }
+
+    [Fact]
+    public void Fractional_combination_consumes_actual_accounting_capacity_independent_of_cart_split()
+    {
+        var benefit = Cash("repeating_combination", 1, combo: [new(Id(810), Id(401), 1)]);
+        var rounding = QuantityRoundingMode.Floor;
+        var merged = Basis(rounding, Purchase(20, 1, 1.9m, 1, 1, step: 0.1m, rounding: rounding));
+        var split = Basis(rounding, Enumerable.Range(1, 10)
+            .Select(i => Purchase(i, 1, 0.1m, 1, 1, step: 0.1m, rounding: rounding))
+            .Append(Purchase(20, 1, 0.9m, 1, 1, step: 0.1m, rounding: rounding)).ToArray());
+        var a = Valid(Run(benefit, merged), 1);
+        var b = Valid(Run(benefit, split), 1);
+        Assert.Equal(a.Lines.Sum(l => l.ConsumedQuantityScaled), b.Lines.Sum(l => l.ConsumedQuantityScaled));
+        Assert.All(b.Lines.Where(l => l.ConsumedQuantityScaled == 0), l => Assert.Equal(0L, l.DiscountMinor));
     }
 
     [Fact]

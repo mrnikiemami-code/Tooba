@@ -255,15 +255,28 @@ public sealed class CampaignRewardSetPriceUnitMathTests
     {
         var (benefit, proof) = ScopedMatrix([new(Id(10), Id(1001), 7, "IRR")], [new(Id(1001), Seller)]);
         benefit = benefit with { Caps = [new(benefit.BenefitId, "money", 2)] };
-        var result = Scoped(benefit, proof, Paid(Purchase(50, 1, 0.5m, 10, 2, 0.25m),
+        var split = Scoped(benefit, proof, Paid(Purchase(50, 1, 0.5m, 10, 2, 0.25m),
+            Purchase(51, 1, 0.5m, 10, 2, 0.25m)));
+        var merged = Scoped(benefit, proof, Paid(Purchase(52, 1, 1m, 10, 2, 0.25m)));
+        // Rounded base 8 and promised price 5 require 3, not the independently rounded 2.
+        Assert.Equal(CampaignRewardGoodsStatus.Blocked, split.Status);
+        Assert.Equal(split.Reason, merged.Reason);
+        Assert.Null(split.Calculation);
+        Assert.Null(merged.Calculation);
+
+        var (validBenefit, validProof) = ScopedMatrix([new(Id(10), Id(1001), 8, "IRR")], [new(Id(1001), Seller)]);
+        validBenefit = validBenefit with { Caps = [new(validBenefit.BenefitId, "quantity", null, 0.75m, 2)] };
+        var valid = Scoped(validBenefit, validProof, Paid(Purchase(50, 1, 0.5m, 10, 2, 0.25m),
             Purchase(51, 1, 0.5m, 10, 2, 0.25m))).Calculation!;
-        Assert.Equal(2L, result.DiscountMinor);
-        Assert.Equal(Fraction(9, 4), result.RawSavingsMinor);
-        Assert.Equal(75L, result.Lines.Sum(l => l.ConsumedQuantityScaled));
-        Assert.Equal(7L, Assert.Single(result.Groups).Selection.SpecialUnitMinor);
-        var merged = Scoped(benefit, proof, Paid(Purchase(52, 1, 1m, 10, 2, 0.25m))).Calculation!;
-        Assert.Equal(result.DiscountMinor, merged.DiscountMinor);
-        Assert.Equal(result.RawSavingsMinor, merged.RawSavingsMinor);
+        Assert.Equal(2L, valid.DiscountMinor);
+        Assert.Equal(75L, valid.Lines.Sum(l => l.ConsumedQuantityScaled));
+        Assert.Equal(valid.DiscountMinor, Scoped(validBenefit, validProof,
+            Paid(Purchase(52, 1, 1m, 10, 2, 0.25m))).Calculation!.DiscountMinor);
+
+        var (pennyBenefit, pennyProof) = ScopedMatrix([new(Id(10), Id(1001), 1, "IRR")], [new(Id(1001), Seller)]);
+        var penny = Scoped(pennyBenefit, pennyProof, Paid(Purchase(50, 1, 0.6m, 2, 1, 0.1m)));
+        Assert.Equal(CampaignRewardGoodsStatus.Blocked, penny.Status);
+        Assert.Null(penny.Calculation);
 
         // Actual owner base rounding can make the native protected award impossible.
         // Two groups each raw 0.4 savings, but zero actual rounded paid capacity: never shift to a third line.
@@ -289,8 +302,10 @@ public sealed class CampaignRewardSetPriceUnitMathTests
             Purchase(51, 2, 1, 100, unit: Id(702))));
         Assert.Equal("SETPRICE_QUANTITY_CONTEXT_UNPROVED", incompatible.Reason);
         Assert.Null(incompatible.Calculation);
-        var valid = Scoped(quantityBenefit, proof, Paid(Purchase(50, 1, 1, 100, 2, 0.25m),
-            Purchase(51, 2, 1, 100, 2, 0.25m)));
+        var (exactBenefit, exactProof) = ScopedMatrix([new(Id(10), Id(1001), 80, "IRR"),
+            new(Id(11), Id(1002), 60, "IRR")], [new(Id(1001), Seller), new(Id(1002), Seller)]);
+        var valid = Scoped(exactBenefit with { Caps = quantityBenefit.Caps }, exactProof,
+            Paid(Purchase(50, 1, 1, 100, 2, 0.25m), Purchase(51, 2, 1, 100, 2, 0.25m)));
         Assert.Contains("GATE-SETPRICE-QUANTITY-SCOPE-PROOF", valid.ExecutionGates);
         Assert.Equal(125L, valid.Calculation!.Lines.Sum(l => l.ConsumedQuantityScaled));
     }

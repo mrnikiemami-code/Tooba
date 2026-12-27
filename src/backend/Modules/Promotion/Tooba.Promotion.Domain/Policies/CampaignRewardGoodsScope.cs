@@ -7,7 +7,24 @@ namespace Tooba.Promotion.Domain.Policies;
 internal sealed class CampaignRewardGoodsScope
 {
     internal sealed record Line(CampaignRewardPaidMoneyLine Paid, long Remaining);
-    internal sealed record Group(CampaignRewardPaidMoneyGroup Paid, long Remaining, IReadOnlyList<Line> Lines);
+    internal sealed record Group(CampaignRewardPaidMoneyGroup Paid, long Remaining, IReadOnlyList<Line> Lines)
+    {
+        // Identical economic identity only: represent the canonical group portion using
+        // actual accounting capacity first. Exact comparison, no profitable Offer selection.
+        // For composed residuals keep the established line order (S14 owns that policy).
+        internal IReadOnlyList<Line> ConsumptionLines()
+        {
+            if (Remaining != Paid.BaseMinor || Lines.Count < 2) return Lines;
+            var ordered = Lines.ToArray();
+            Array.Sort(ordered, (a, b) =>
+            {
+                var order = ((Int128)b.Remaining * a.Paid.ScaledQuantity)
+                    .CompareTo((Int128)a.Remaining * b.Paid.ScaledQuantity);
+                return order != 0 ? order : a.Paid.LineId.CompareTo(b.Paid.LineId);
+            });
+            return ordered;
+        }
+    }
 
     internal CampaignRewardCurrency Currency { get; }
     internal long OriginalBase { get; }

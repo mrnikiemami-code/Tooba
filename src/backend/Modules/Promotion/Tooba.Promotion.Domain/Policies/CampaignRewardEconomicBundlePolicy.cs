@@ -204,7 +204,7 @@ public static class CampaignRewardEconomicBundlePolicy
                 accounted = nextAccounted;
                 var part = new List<LinePortion>();
                 long left = take;
-                foreach (var line in group.Lines)
+                foreach (var line in group.ConsumptionLines())
                 {
                     if (left == 0) break;
                     long used = Math.Min(left, line.Paid.ScaledQuantity);
@@ -214,9 +214,9 @@ public static class CampaignRewardEconomicBundlePolicy
                             key.QuantityPolicy!.Step, false, false, out var exactQty) || used != exactQty
                         || !CampaignRewardMath.TryExtended(key.UnitMinor, used, key.QuantityPrecision, out var weight)
                         || !CampaignRewardMath.TryConsumed(line.Remaining, used, line.Paid.ScaledQuantity, out var actualLine)
-                        || !Ceiling(actualLine, out var lineCapacity) || !Ceiling(weight, out var rawLineCapacity))
+                        || !Ceiling(actualLine, out var lineCapacity))
                         return false;
-                    part.Add(new(line.Paid.LineId, used, Math.Min(line.Remaining, Math.Min(lineCapacity, rawLineCapacity)), weight));
+                    part.Add(new(line.Paid.LineId, used, Math.Min(line.Remaining, lineCapacity), weight));
                     left -= used;
                 }
                 if (left != 0 || !CampaignRewardMath.TrySumMinor(part.Select(p => p.Capacity), out var capacity)) return false;
