@@ -12,7 +12,11 @@ public sealed record PromotionCampaignDraft(Guid CampaignId, Guid? SellerPartyId
 /// <summary>Scalar metadata from the latest contract revision; never contains members or economic terms.</summary>
 public sealed record PromotionCampaignListSummary(string Lifecycle, string Name,
     IReadOnlyDictionary<string, string>? LocalizedNames, DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo,
-    string? BudgetMode, long? BudgetCapMinor);
+    string? BudgetMode, long? BudgetCapMinor)
+{
+    /// <summary>Authoritative localized display value for grid queries.</summary>
+    public string? DisplayName { get; init; }
+}
 
 public sealed record PromotionCampaignRuleReceipt(PromotionAuthoringDraft Rule, long CampaignRevision);
 public sealed record PromotionCampaignRulePage(IReadOnlyList<PromotionAuthoringDraft> Rows, int TotalCount,
