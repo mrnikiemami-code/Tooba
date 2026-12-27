@@ -18,6 +18,8 @@ internal static class CommercialCampaignEndpoints
 {
     internal static void Map(IEndpointRouteBuilder app)
     {
+        app.MapGet("/v1/admin/promotion-campaigns/owner-capabilities", ReadOwnerCapabilities)
+            .WithMetadata(new CampaignCustomerRouteAuthority(CampaignCustomerRouteOwner.Platform));
         MapOwner(app.MapGroup("/v1/admin/promotion-campaigns"), CampaignCustomerRouteOwner.Platform,
             "/{campaignId:guid}", "", confirm: true);
         MapOwner(app.MapGroup("/v1/admin/promotion-campaigns"), CampaignCustomerRouteOwner.AdminSeller,
@@ -62,6 +64,13 @@ internal static class CommercialCampaignEndpoints
             requestedSeller = seller;
         }
         return await access.RequireAuthorityAsync(context, owner, requestedSeller, mutate, token);
+    }
+
+    private static async Task<IResult> ReadOwnerCapabilities(HttpContext context, CampaignCustomerAccess access,
+        ICurrentEdition edition, CancellationToken token)
+    {
+        await RequireCollectionAsync(context, access, false, token);
+        return Results.Ok(new { sellerOwnershipAvailable = edition.Current?.Edition == ToobaEdition.Marketplace });
     }
 
     private static async Task<IResult> List(int? page, int? pageSize, ISender sender, CampaignCustomerAccess access,

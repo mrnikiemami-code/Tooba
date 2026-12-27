@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adminCommercialCampaignOwner, createCommercialCampaignApi } from "./commercial-campaign-api.ts";
+import { adminCommercialCampaignOwner, createCommercialCampaignApi, readAdminCampaignEdition } from "./commercial-campaign-api.ts";
 import { CampaignCustomerApiError } from "./campaign-customer-selection-api.ts";
 
 const id = "10000000-0000-0000-0000-000000000001";
@@ -85,4 +85,17 @@ test("admin owner selection binds create, list and reopen to the selected resour
     "/v1/admin/promotion-campaigns/seller/" + seller + "?page=1&pageSize=20",
     "/v1/admin/promotion-campaigns/" + id + "/seller/" + seller,
   ]);
+});
+
+test("admin campaign owner capabilities follow the authoritative edition and reject an invalid response", async () => {
+  const calls: string[] = [];
+  assert.equal(await readAdminCampaignEdition(async (path, init) => {
+    calls.push(path + ":" + init.method);
+    return json({ sellerOwnershipAvailable: false });
+  }), "single-store");
+  assert.deepEqual(calls, ["/v1/admin/promotion-campaigns/owner-capabilities:GET"]);
+  assert.equal(await readAdminCampaignEdition(async () => json({ sellerOwnershipAvailable: true })), "marketplace");
+  await assert.rejects(readAdminCampaignEdition(async () => json({ sellerOwnershipAvailable: "false" })));
+  await assert.rejects(readAdminCampaignEdition(async () => json({ errorCode: "access.denied" }, 403)),
+    (e: unknown) => e instanceof CampaignCustomerApiError && e.status === 403);
 });

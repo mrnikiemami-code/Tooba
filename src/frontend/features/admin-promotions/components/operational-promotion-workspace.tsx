@@ -13,7 +13,7 @@ import { PromotionDesignPreviewScreen } from "../approved/design-preview-screen.
 import { CampaignOwnerScopeField } from "../approved/preview-basic.tsx";
 import { previewMessages } from "../approved/preview-i18n.ts";
 import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
-import { adminCommercialCampaignOwner } from "../api/commercial-campaign-api.ts";
+import { adminCommercialCampaignOwner, readAdminCampaignEdition } from "../api/commercial-campaign-api.ts";
 import { Button } from "../../../design-system";
 import { PromotionPartnerRuntimeContext, type PartnerRuntime } from "../approved/partner-runtime-context.tsx";
 import { customerSelectionActorKey, customerSelectionOwnerKey } from "../approved/preview-customer-selection-reference.ts";
@@ -23,7 +23,6 @@ export function OperationalPromotionWorkspace() {
   const { locale } = useRegistryLocale();
   const [actor, setActor] = useState<string | null | undefined>(undefined);
   const [ownerScope, setOwnerScope] = useState<{ actor: string | null; sellerId: string | null } | null>(null);
-  const ownerSellerId = ownerScope?.actor === actor ? ownerScope?.sellerId ?? null : null;
   const changeOwner = useCallback((sellerId: string | null) => {
     if (actor !== undefined) setOwnerScope({ actor, sellerId });
   }, [actor]);
@@ -40,15 +39,32 @@ export function OperationalPromotionWorkspace() {
 
   const request = useMemo(() => (actor === undefined ? null : createAdminCampaignCustomerRequest(actor)), [actor]);
 
-  const runtime = useMemo<OperationalRuntime | null>(() => (request ? {
+  const [editionAttempt, setEditionAttempt] = useState(0);
+  const [editionResult, setEditionResult] = useState<{
+    request: NonNullable<typeof request>; attempt: number; edition: "single-store" | "marketplace" | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!request) return;
+    let current = true;
+    void readAdminCampaignEdition(request).then(
+      edition => { if (current) setEditionResult({ request, attempt: editionAttempt, edition }); },
+      () => { if (current) setEditionResult({ request, attempt: editionAttempt, edition: null }); },
+    );
+    return () => { current = false; };
+  }, [request, editionAttempt]);
+  const activeEdition = editionResult?.request === request && editionResult.attempt === editionAttempt ? editionResult : null;
+  const edition = activeEdition?.edition;
+  const ownerSellerId = edition === "marketplace" && ownerScope?.actor === actor ? ownerScope?.sellerId ?? null : null;
+
+  const runtime = useMemo<OperationalRuntime | null>(() => (request && edition ? {
     owner: adminCommercialCampaignOwner(ownerSellerId),
     request,
     locale: locale.culture,
     languageId: locale.languageId,
-    edition: ownerSellerId ? "marketplace-seller" : "marketplace-platform",
+    edition: edition === "single-store" ? "single-store" : ownerSellerId ? "marketplace-seller" : "marketplace-platform",
     sellerAuthorized: false,
     actorKey: actor?.trim() ? "admin:" + actor.trim() : undefined,
-  } : null), [actor, request, locale.culture, locale.languageId, ownerSellerId]);
+  } : null), [actor, request, locale.culture, locale.languageId, ownerSellerId, edition]);
 
   const partnerRuntime = useMemo<PartnerRuntime>(() => runtime ? {
     kind: "operational",
@@ -86,6 +102,12 @@ export function OperationalPromotionWorkspace() {
   // during a same-runtime campaign refresh, but never expose the previous campaign's audience.
   const active = loaded?.runtime === runtime ? loaded : null;
   const catalog = useMemo(() => catalogForScope(loaded, runtime, campaignId), [loaded, runtime, campaignId]);
+  if (activeEdition && !edition) {
+    return <div className="space-y-2" role="alert">
+      <p>{promotionPreviewOwnerText(locale.culture, "operationalListError")}</p>
+      <Button type="button" tone="secondary" onClick={() => setEditionAttempt(value => value + 1)}>{promotionPreviewOwnerText(locale.culture, "operationalRetry")}</Button>
+    </div>;
+  }
   if (!runtime || !controller || !catalog) {
     return <div className="space-y-2">
       <p role={active?.failed ? "alert" : "status"}>{promotionPreviewOwnerText(locale.culture, active?.failed ? "operationalListError" : "operationalListLoading")}</p>
@@ -98,9 +120,9 @@ export function OperationalPromotionWorkspace() {
     <PromotionPartnerRuntimeContext.Provider value={partnerRuntime}>
       <PromotionDesignPreviewScreen
         key={ownerSellerId ?? "platform"}
-        ownerContext={{ kind: "marketplace-admin" }}
-        ownerScopeControl={<CampaignOwnerScopeField ownerId={ownerSellerId} locale={locale.culture}
-          messages={previewMessages(locale.culture)} previewMessages={promotionPreviewMessagesFor(locale.culture)} onOwnerChange={changeOwner} />}
+        ownerContext={edition === "single-store" ? { kind: "single-store" } : { kind: "marketplace-admin" }}
+        ownerScopeControl={edition === "marketplace" ? <CampaignOwnerScopeField ownerId={ownerSellerId} locale={locale.culture}
+          messages={previewMessages(locale.culture)} previewMessages={promotionPreviewMessagesFor(locale.culture)} onOwnerChange={changeOwner} /> : undefined}
         controller={controller}
         onCampaignOpened={handleCampaignOpened}
       />

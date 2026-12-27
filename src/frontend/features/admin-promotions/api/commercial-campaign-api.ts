@@ -28,6 +28,23 @@ const count = (v: unknown): v is number => typeof v === "number" && Number.isSaf
 const instant = (v: unknown): v is string => typeof v === "string" && /(?:Z|[+-]\d\d:\d\d)$/i.test(v) && Number.isFinite(Date.parse(v));
 const record = (v: unknown): Record<string, unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : invalid();
 
+/** Owner options come from the authenticated Host, not from the selected UI scope. */
+export async function readAdminCampaignEdition(request: Request): Promise<"single-store" | "marketplace"> {
+  let response: Response;
+  try {
+    response = await request("/v1/admin/promotion-campaigns/owner-capabilities", { method: "GET", headers: { Accept: "application/json" } });
+  } catch { throw new CampaignCustomerApiError(0, "host-unreachable"); }
+  const data: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const code = data && typeof data === "object" ? (data as Record<string, unknown>).errorCode : undefined;
+    throw new CampaignCustomerApiError(response.status, typeof code === "string" ? code : "admin.http." + response.status);
+  }
+  if (response.status !== 200) return invalid();
+  const available = record(data).sellerOwnershipAvailable;
+  if (typeof available !== "boolean") return invalid();
+  return available ? "marketplace" : "single-store";
+}
+
 /** Selecting an admin owner changes only the requested resource scope, never the authenticated actor. */
 export function adminCommercialCampaignOwner(sellerPartyId: string | null): CampaignCustomerOwner {
   if (sellerPartyId === null) return { kind: "platform" };
