@@ -127,6 +127,8 @@ export function Dialog({
   showCloseButton = true,
   size = "md",
   contained = false,
+  role,
+  describedBy,
 }: {
   title: string;
   titleIcon?: ReactNode;
@@ -141,8 +143,11 @@ export function Dialog({
    * (e.g. a grid body). Background page scroll is locked while open.
    */
   contained?: boolean;
+  role?: "dialog" | "alertdialog";
+  describedBy?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
@@ -168,6 +173,9 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      role={role}
+      aria-labelledby={titleId}
+      aria-describedby={describedBy}
       style={{
         position: "fixed", inset: 0, margin: "auto", height: contained ? "min(48rem, calc(100dvh - 2rem))" : "fit-content", maxHeight: "calc(100dvh - 2rem)",
         ...(contained ? { display: open ? "flex" : "none", flexDirection: "column", overflow: "hidden" } : null),
@@ -186,7 +194,10 @@ export function Dialog({
         widthClass,
       )}
     >
-      <h2 className={cn("mb-3 shrink-0 text-lg font-semibold", titleIcon && "flex items-center gap-2")}>{titleIcon}{titleIcon ? <span>{title}</span> : title}</h2>
+      <h2 id={titleId} className={cn("mb-3 shrink-0 text-lg font-semibold", titleIcon ? "flex items-center gap-2" : undefined)}>
+        {titleIcon ? <span aria-hidden className="flex shrink-0">{titleIcon}</span> : null}
+        <span>{title}</span>
+      </h2>
       <div className={cn("min-w-0 w-full whitespace-normal break-words", contained && "flex min-h-0 flex-1 flex-col")}>{children}</div>
       {showCloseButton ? (
         <div className="mt-4 flex justify-end">
@@ -226,17 +237,34 @@ export function MessageBox({
   actions?: ReactNode;
   onClose: () => void;
 }) {
+  const textId = useId();
   // Nothing is rendered while closed: an always-present empty <dialog> would be a second modal surface
   // in the DOM and would break "one visible feedback surface" ownership on the page.
   if (!open) return null;
-  const Icon = tone === "danger" ? CircleAlert : tone === "warning" ? TriangleAlert : Info;
-  const iconColor = tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : "text-primary";
+  const presentation = tone === "danger"
+    ? { Icon: CircleAlert, icon: "text-danger", badge: "bg-danger/10" }
+    : tone === "warning"
+      ? { Icon: TriangleAlert, icon: "text-warning", badge: "bg-warning/10" }
+      : { Icon: Info, icon: "text-info", badge: "bg-info/10" };
+  const { Icon } = presentation;
   return (
-    <Dialog open onClose={onClose} title={title} titleIcon={<Icon aria-hidden className={cn("size-6 shrink-0", iconColor)} />} showCloseButton={false}>
-      <div className="space-y-3 text-sm text-foreground" data-testid={testId}>
-        <p className="break-words">{text}</p>
+    <Dialog
+      open
+      role="alertdialog"
+      describedBy={textId}
+      onClose={onClose}
+      title={title}
+      titleIcon={(
+        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", presentation.badge)}>
+          <Icon className={cn("size-5 shrink-0", presentation.icon)} />
+        </span>
+      )}
+      showCloseButton={false}
+    >
+      <div className="space-y-3 text-sm text-foreground" data-testid={testId} data-tone={tone}>
+        <p id={textId} className="break-words">{text}</p>
         {children}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {actions ?? (
             <Button
               type="button"

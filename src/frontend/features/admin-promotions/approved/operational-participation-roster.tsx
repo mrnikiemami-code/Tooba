@@ -236,14 +236,14 @@ export function OperationalParticipationRoster({ campaignId, revision, request, 
       pickerOptions={{ pageSize: 20, searchDebounceMs: 300 }}
       readOnly={{ closeLabel: messages.participationClose, countLabel: total => fmt.format(total) + " " + ref.refRowNoun,
         refreshToken: refresh }} />
-    <MessageBox open={selected !== null && canMutate} title={messages.participationExclude}
+    <MessageBox tone="warning" open={selected !== null && canMutate} title={messages.participationExclude}
       text={selected ? (selected.displayName ?? messages.participationNameUnavailable) + " — " + messages.participationExcludeConfirm : messages.participationExcludeConfirm} onClose={() => { if (!busy) setSelected(null); }}
       testId="participation-exclude-confirmation" actions={<>
         <Button type="button" tone="secondary" disabled={busy} onClick={() => setSelected(null)}>{ref.refCancel}</Button>
         <Button type="button" tone="danger" disabled={busy || !canMutate || !pageReady}
           onClick={() => void confirm()}>{messages.participationExclude}</Button>
       </>} />
-    <MessageBox open={review !== null} title={messages.participationGiftReviewTitle}
+    <MessageBox tone="info" open={review !== null} title={messages.participationGiftReviewTitle}
       text={review && pending ? (review.displayName ?? messages.participationNameUnavailable) + " — " + messages.participationGiftApproveConfirm : ""}
       onClose={() => { if (!busy) setReview(null); }} testId="participation-gift-review-dialog"
       actions={<>
@@ -282,9 +282,9 @@ export function OperationalParticipationRoster({ campaignId, revision, request, 
         </div>
       </div> : null}
     </MessageBox>
-    <MessageBox open={failure} title={messages.participationTitle} text={messages.participationExcludeFailed}
+    <MessageBox tone="danger" open={failure} title={messages.participationTitle} text={messages.participationExcludeFailed}
       closeLabel={messages.participationClose} onClose={() => setFailure(false)} />
-    <MessageBox open={decisionFailure} title={messages.participationTitle} text={messages.participationGiftDecisionFailed}
+    <MessageBox tone="danger" open={decisionFailure} title={messages.participationTitle} text={messages.participationGiftDecisionFailed}
       closeLabel={messages.participationClose} onClose={() => setDecisionFailure(false)} />
   </>;
 }

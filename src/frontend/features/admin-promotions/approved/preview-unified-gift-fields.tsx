@@ -477,7 +477,7 @@ export function PreviewLegacyGiftReadonly({ reward, mode, onChange }: {
       <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" data-testid="gift-legacy-repair-open" onClick={() => setConfirm(true)}>
         {m.giftLegacyRepair}
       </Button>
-      <MessageBox open={confirm} title={m.giftLegacyRepairTitle} text={m.giftLegacyRepairText} testId="gift-legacy-repair-confirmation"
+      <MessageBox tone="warning" open={confirm} title={m.giftLegacyRepairTitle} text={m.giftLegacyRepairText} testId="gift-legacy-repair-confirmation"
         onClose={() => setConfirm(false)}
         actions={<>
           <Button type="button" tone="secondary" data-testid="gift-legacy-repair-cancel" onClick={() => setConfirm(false)}>{m.giftLegacyRepairCancel}</Button>

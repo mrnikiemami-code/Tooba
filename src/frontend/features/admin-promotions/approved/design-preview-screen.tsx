@@ -108,7 +108,7 @@ export function PromotionDesignPreviewScreen({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-  const [modal, setModal] = useState<{ title: string; text: string; details?: string[]; tone?: "warning" | "danger" } | null>(null);
+  const [modal, setModal] = useState<{ title: string; text: string; details?: string[]; tone?: "info" | "warning" | "danger" } | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [ownerChoiceOpen, setOwnerChoiceOpen] = useState(false);
   const [newOwnerId, setNewOwnerId] = useState<string | null>(null);
@@ -122,7 +122,7 @@ export function PromotionDesignPreviewScreen({
   const m = previewMessages(locale);
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const lang = previewLocaleLanguageId(locale);
-  const failure = useCallback((text: string, result?: WorkspaceOpenResult) => setModal({ title: promotionPreviewOwnerText(locale, "operationFailedTitle"), text, details: result ? previewOperationalIssueDetails(locale, result.issues, pm) : undefined }), [locale, pm]);
+  const failure = useCallback((text: string, result?: WorkspaceOpenResult) => setModal({ tone: "danger", title: promotionPreviewOwnerText(locale, "operationFailedTitle"), text, details: result ? previewOperationalIssueDetails(locale, result.issues, pm) : undefined }), [locale, pm]);
   const edition = previewEditionOf(ownerContext.kind === "marketplace-admin" && draft?.ownerSellerId ? {kind:"marketplace-seller"} : ownerContext);
   const sellerPreviewId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : draft?.ownerSellerId ?? null;
   const readiness = previewCurrencyReadiness(draft?.currencyCode, currencies, currencyStatus);
@@ -461,7 +461,7 @@ export function PromotionDesignPreviewScreen({
   };
   const errors = draft && mode === "edit" ? validation() : [];
   const currencyGateText = !currencyReady ? promotionPreviewOwnerText(locale, readiness.reason ?? "currencyPrecisionUnavailable") : "";
-  const showValidation = () => setModal({ title: promotionPreviewOwnerText(locale, "saveValidationTitle"), text: promotionPreviewOwnerText(locale, "saveValidationDetail"), details: errors });
+  const showValidation = () => setModal({ tone: "danger", title: promotionPreviewOwnerText(locale, "saveValidationTitle"), text: promotionPreviewOwnerText(locale, "saveValidationDetail"), details: errors });
   const save = () => {
     if (!draft || mode !== "edit" || busyRef.current || !catalogReady) return;
     if (errors.length) { showValidation(); return; }
@@ -509,13 +509,17 @@ export function PromotionDesignPreviewScreen({
   };
   const review = () => {
     if (operational || !draft || mode !== "edit") return;
-    if (errors.length) { setScreen("basic"); setNotice(errors.join(" • ")); return; }
+    if (errors.length) { setScreen("basic"); showValidation(); return; }
     const scope = resolvedParticipation?.consequence ?? previewParticipationConsequence(draft, edition, undefined, undefined, catalog);
-    if (scope.mode !== "platform") { setNotice(m.reviewGate); return; }
+    if (scope.mode !== "platform") { setModal({ tone: "warning", title: m.reviewPublish, text: m.reviewGate }); return; }
     const result = previewPrepareParticipationRequest(draft, scope, resolvedParticipation?.fingerprint ?? "", PREVIEW_NOW_ISO);
     setScreen("funding");
     if (!result.ok) {
-      setNotice(result.reason === "scope" ? pm.participationRosterIncomplete : result.reason === "future" ? pm.participationDeadlineFuture : pm.participationReviewDeadline);
+      setModal({
+        tone: "danger",
+        title: m.reviewPublish,
+        text: result.reason === "scope" ? pm.participationRosterIncomplete : result.reason === "future" ? pm.participationDeadlineFuture : pm.participationReviewDeadline,
+      });
       return;
     }
     if (result.changed) patch({ participation: result.participation });

@@ -86,7 +86,7 @@ export function PreviewRuleBar({
           ) : null}
         </div>
       )}
-      <MessageBox open={pendingDelete !== null} title={m.rulesDeleteTitle} text={m.rulesDeleteHint} testId="rule-delete-confirmation"
+      <MessageBox tone="warning" open={pendingDelete !== null} title={m.rulesDeleteTitle} text={m.rulesDeleteHint} testId="rule-delete-confirmation"
         onClose={() => setPendingDelete(null)}
         actions={<>
           <Button type="button" tone="secondary" onClick={() => setPendingDelete(null)}>{m.cancelBenefit}</Button>

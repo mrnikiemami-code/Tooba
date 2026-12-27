@@ -191,11 +191,13 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var term = request.Search.Trim().ToLower();
-            var matchingUserIds = checkouts
-                .Where(c =>
-                    c.RecipientName.ToLower().Contains(term)
-                    || c.ContactMobile.ToLower().Contains(term))
+            var matchingUserIds = EfGridQuery.ApplySearchAny(
+                    checkouts,
+                    request.Search,
+                    c => c.RecipientName,
+                    c => c.RecipientFirstName,
+                    c => c.RecipientLastName,
+                    c => c.ContactMobile)
                 .Select(c => c.PlacedByUserId)
                 .Distinct();
             filtered = filtered.Where(a => matchingUserIds.Contains(a.UserId));
@@ -305,11 +307,25 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
 
     private static IQueryable<Guid> ResolveUserIdsByCheckoutText(GridFilterRequest filter, IQueryable<CheckoutGroup> query)
     {
-        var fieldIsName = filter.Field == "name";
-        query = fieldIsName
-            ? EfGridQuery.ApplyTextFilter(query, x => x.RecipientName, filter)
-            : EfGridQuery.ApplyTextFilter(query, x => x.ContactMobile, filter);
-        return query.Select(x => x.PlacedByUserId).Distinct();
+        if (filter.Field != "name")
+        {
+            return EfGridQuery.ApplyTextFilter(query, x => x.ContactMobile, filter)
+                .Select(x => x.PlacedByUserId).Distinct();
+        }
+
+        var op = (filter.Operator ?? string.Empty).Trim();
+        var byName = EfGridQuery.ApplyTextFilter(query, x => x.RecipientName, filter)
+            .Select(x => x.PlacedByUserId);
+        var byFirst = EfGridQuery.ApplyTextFilter(query, x => x.RecipientFirstName, filter)
+            .Select(x => x.PlacedByUserId);
+        var byLast = EfGridQuery.ApplyTextFilter(query, x => x.RecipientLastName, filter)
+            .Select(x => x.PlacedByUserId);
+        if (op is "blank" or "notEqual" or "notContains")
+        {
+            return byName.Intersect(byFirst).Intersect(byLast);
+        }
+
+        return byName.Concat(byFirst).Concat(byLast).Distinct();
     }
 
     private static IQueryable<CustomerAgg> Order(IQueryable<CustomerAgg> source, GridSortRequest sort)
@@ -344,7 +360,14 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
             .Where(x => userIds.Contains(x.PlacedByUserId))
             .GroupBy(x => x.PlacedByUserId)
             .Select(g => g.OrderByDescending(x => x.SubmittedAt).ThenBy(x => x.CheckoutId)
-                .Select(x => new { x.PlacedByUserId, x.RecipientName, x.ContactMobile }).First())
+                .Select(x => new
+                {
+                    x.PlacedByUserId,
+                    x.RecipientName,
+                    x.RecipientFirstName,
+                    x.RecipientLastName,
+                    x.ContactMobile,
+                }).First())
             .ToListAsync(cancellationToken);
         var latestByUser = latestRows.ToDictionary(x => x.PlacedByUserId);
 
@@ -353,9 +376,12 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
             latestByUser.TryGetValue(agg.UserId, out var latest);
             return new AdminCustomerListItem(
                 agg.UserId,
-                latest is null || string.IsNullOrWhiteSpace(latest.RecipientName)
-                    ? "مشتری توبا"
-                    : latest.RecipientName,
+                latest is null
+                    ? StorefrontRecipientNames.DisplayOrFallback(null, null, null)
+                    : StorefrontRecipientNames.DisplayOrFallback(
+                        latest.RecipientFirstName,
+                        latest.RecipientLastName,
+                        latest.RecipientName),
                 latest is null || string.IsNullOrWhiteSpace(latest.ContactMobile)
                     ? null
                     : latest.ContactMobile,

@@ -168,7 +168,7 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
         <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" disabled={currentPage >= pageCount - 1} onClick={() => setPage(currentPage + 1)} data-testid="sp-pager-next">{m.spNext}</Button>
       </div>
     ) : null}
-    <MessageBox open={feedback !== null} title={m.spSpecial} text={feedback ?? ""} onClose={() => setFeedback(null)} testId="sp-group-feedback"
+    <MessageBox tone="danger" open={feedback !== null} title={m.spSpecial} text={feedback ?? ""} onClose={() => setFeedback(null)} testId="sp-group-feedback"
       actions={<Button type="button" onClick={() => setFeedback(null)}>{m.itemsViewClose}</Button>} />
   </div>;
 }

@@ -838,7 +838,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         ) : null}
 
         {!readOnly && !serverSelection && allMatchingAction ? (
-          <MessageBox open={open && allMatchingConfirmOpen && !feedbackError}
+          <MessageBox tone="warning" open={open && allMatchingConfirmOpen && !feedbackError}
             title={allMatchingAction.confirmationTitle}
             text={allMatchingAction.confirmationDescription(resultTotal)}
             testId={`${testId}-all-matching-confirmation`}
