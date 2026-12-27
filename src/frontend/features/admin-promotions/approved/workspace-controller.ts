@@ -34,11 +34,11 @@ export interface PromotionWorkspaceController {
   campaigns: readonly PreviewCampaignListRow[];
   /** Authoritative list page; no contract-detail reads. */
   readListPage?(page: number): Promise<{ rows: PreviewCampaignListRow[]; total: number }>;
-  /** Aggregate seller-owned list cannot mint a new campaign until a concrete owner scope is chosen. */
+  /** Creation requires a concrete authorized owner, chosen before a draft is persisted. */
   readonly canCreate?: boolean;
   reloadList(): void;
   openCampaign(campaignId: string): Promise<WorkspaceOpenResult>;
-  createCampaign(name: string): Promise<WorkspaceOpenResult>;
+  createCampaign(name: string, ownerSellerId?: string | null): Promise<WorkspaceOpenResult>;
   saveCampaign(campaign: PreviewCampaign, description: string | undefined, editToken?: string | null): Promise<WorkspaceOpenResult>;
   /** Authorized draft → confirmed transition through the real campaign contract; publish/activation stay gated. */
   confirmCampaign(campaign: PreviewCampaign): Promise<WorkspaceOpenResult>;

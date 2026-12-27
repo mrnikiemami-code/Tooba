@@ -104,3 +104,19 @@ export function previewOperationalIssueText(locale: string, codes: readonly stri
   }
   return keys.map(key => promotionPreviewOwnerText(locale, key)).join(" • ");
 }
+
+/** A known domain issue is located in its responsible tab; unknown errors remain general. */
+export function previewOperationalIssueDetails(locale: string, codes: readonly string[], messages: ReturnType<typeof promotionPreviewMessagesFor>): string[] {
+  return [...new Set(codes.map(code => {
+    const tab: PromotionPreviewTab | undefined =
+      /^(profile\.|contract\.currency|campaign\.owner)/.test(code) ? "basic" :
+      /^(scope\.|item\.)/.test(code) ? "items" :
+      /^(rule\.|condition\.)/.test(code) ? "conditions" :
+      /^customer\./.test(code) ? "customers" :
+      /^(gift\.|tier\.|benefit\.)/.test(code) ? "rewards" :
+      /^(funding\.|participation\.)/.test(code) ? "funding" :
+      /^limits\./.test(code) ? "limits" : undefined;
+    const text = previewOperationalIssueText(locale, [code]);
+    return tab ? messages[PROMOTION_PREVIEW_TAB_KEYS[tab]] + ": " + text : text;
+  }))];
+}

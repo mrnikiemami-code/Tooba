@@ -25,10 +25,10 @@ function sellerOwnedRuntime(recorded: string[]) {
   return rt;
 }
 
-test("seller-owned controller hides creation and refuses unowned campaign ids before calling the Host", async () => {
+test("seller-owned controller offers creation but requires an explicit owner and refuses unknown ids", async () => {
   const recorded: string[] = [];
   const controller = createPromotionWorkspaceController(sellerOwnedRuntime(recorded));
-  assert.equal(controller.canCreate, false);
+  assert.equal(controller.canCreate, true);
   const created = await controller.createCampaign("New");
   assert.equal(created.campaign, null);
   assert.deepEqual(created.issues, ["campaign.owner-required"]);
@@ -62,4 +62,16 @@ test("platform controller keeps creation and the platform collection path", asyn
   const page = await controller.readListPage(1);
   assert.deepEqual(page, { rows: [], total: 0 });
   assert.deepEqual(recorded, ["GET /v1/admin/promotion-campaigns?page=1&pageSize=20"]);
+});
+
+test("Marketplace creation selects an explicit seller before POST, while SingleStore cannot", async () => {
+  const recorded: string[] = [];
+  const runtime = sellerOwnedRuntime(recorded);
+  const controller = createPromotionWorkspaceController(runtime);
+  await controller.createCampaign("New", seller);
+  assert.deepEqual(recorded, ["POST /v1/admin/promotion-campaigns/seller/" + seller]);
+  recorded.length = 0;
+  const single = createPromotionWorkspaceController({ ...runtime, edition: "single-store", listScope: "platform" });
+  assert.deepEqual((await single.createCampaign("New", seller)).issues, ["campaign.owner-required"]);
+  assert.deepEqual(recorded, []);
 });

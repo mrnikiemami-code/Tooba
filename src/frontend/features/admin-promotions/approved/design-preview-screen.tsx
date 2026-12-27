@@ -3,7 +3,8 @@ import { useApprovedCatalog } from "./catalog-context.tsx";
 import { promotionCurrencyReferenceLabel } from "../../../lib/i18n/promotion-resource-resolver.ts";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Badge, Button, Card, Field, Input } from "../../../design-system";
+import { toast } from "react-toastify";
+import { Badge, Button, Card, Field, Input, MessageBox } from "../../../design-system";
 import {
   PREVIEW_PATTERNS,
   previewCampaignFromTemplate,
@@ -27,7 +28,7 @@ import { previewMessages, previewStatusLabel, previewStatusTone, type PreviewMes
 import { PreviewCampaignList } from "./preview-campaign-list.tsx";
 import { previewCampaignCurrencyLocked, previewCampaignCurrencyMismatch } from "./preview-currency-model.ts";
 import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
-import { PreviewBasic, type PreviewOwnerContext } from "./preview-basic.tsx";
+import { CampaignOwnerScopeField, PreviewBasic, type PreviewOwnerContext } from "./preview-basic.tsx";
 import { type AdminOfferCurrencyOption } from "../../../app/admin/offers/admin-offer-api";
 import { operationalLane, partnerReferenceRequest, previewOfferCurrencies, usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import { PreviewTargetCustomers } from "./preview-target-customers.tsx";
@@ -68,11 +69,11 @@ import { promotionLimitIssueText, promotionLimitsFormMessagesFor } from "../../.
 import {
   previewQuantityConditionIssues, previewRepairQuantityCondition, previewSyncConditionQuantities,
 } from "./preview-quantity-condition.ts";
-import type { PromotionWorkspaceController } from "./workspace-controller.ts";
+import type { PromotionWorkspaceController, WorkspaceOpenResult } from "./workspace-controller.ts";
 import { blankCampaign, usePreviewParticipationDerived } from "./preview-participation-derived.ts";
 import {
   PROMOTION_PREVIEW_TABS, PROMOTION_PREVIEW_TAB_KEYS, previewActiveAuthoringBlockers, previewCurrencyReadiness,
-  previewOperationalIssueText, type PromotionPreviewScreen,
+  previewOperationalIssueText, previewOperationalIssueDetails, type PromotionPreviewScreen, type PromotionPreviewTab,
 } from "./preview-operational-guards.ts";
 export function PromotionDesignPreviewScreen({
   ownerContext = {kind:"marketplace-admin"},
@@ -105,6 +106,11 @@ export function PromotionDesignPreviewScreen({
   const [description, setDescription] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [modal, setModal] = useState<{ title: string; text: string; details?: string[] } | null>(null);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [ownerChoiceOpen, setOwnerChoiceOpen] = useState(false);
+  const [newOwnerId, setNewOwnerId] = useState<string | null>(null);
   const [limitsInvalid, setLimitsInvalid] = useState<Record<string, string>>({});
   const [creditEditorInvalid, setCreditEditorInvalid] = useState(false);
   // User-initiated retry for a failed authoritative scope/seller read; bumps the resolver request key.
@@ -115,6 +121,7 @@ export function PromotionDesignPreviewScreen({
   const m = previewMessages(locale);
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const lang = previewLocaleLanguageId(locale);
+  const failure = useCallback((text: string, result?: WorkspaceOpenResult) => setModal({ title: promotionPreviewOwnerText(locale, "operationFailedTitle"), text, details: result ? previewOperationalIssueDetails(locale, result.issues, pm) : undefined }), [locale, pm]);
   const edition = previewEditionOf(ownerContext.kind === "marketplace-admin" && draft?.ownerSellerId ? {kind:"marketplace-seller"} : ownerContext);
   const sellerPreviewId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : draft?.ownerSellerId ?? null;
   const readiness = previewCurrencyReadiness(draft?.currencyCode, currencies, currencyStatus);
@@ -148,28 +155,27 @@ export function PromotionDesignPreviewScreen({
       ? previewOperationalIssueText(locale, issues)
       : "";
     const legacy = historicalMultiple ? pm.legacyMultiRuleReadOnly : "";
-    setNotice([legacy, issueText].filter(Boolean).join(" • "));
-  }, [ownerContext, operational, pm.legacyMultiRuleReadOnly, locale]);
+    if (operational) { if (legacy || issueText) setModal({ title: m.readOnlyBadge, text: [legacy, issueText].filter(Boolean).join(" • ") }); }
+    else setNotice([legacy, issueText].filter(Boolean).join(" • "));
+  }, [ownerContext, operational, pm.legacyMultiRuleReadOnly, locale, m.readOnlyBadge]);
   const open = useCallback((row: PreviewCampaign, nextMode: "edit" | "view") => {
     applyOpened(row, nextMode);
   }, [applyOpened]);
 
   const openOperational = useCallback(async (id: string, nextMode: "edit" | "view") => {
-    if (!controller) return;
-    setBusy(true);
-    setNotice(promotionPreviewOwnerText(locale, "operationalOpenLoading"));
-    const result = await controller.openCampaign(id);
-    setBusy(false);
-    if (!result.campaign) {
-      setNotice(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : "operationalOpenError"));
-      return;
-    }
-    applyOpened(result.campaign, nextMode === "edit" && result.campaign.status !== "draft" ? "view" : nextMode, result.issues, result.editToken);
-    onCampaignOpened?.(result.campaign.id, result.campaign.ownerSellerId ?? null);
-  }, [controller, applyOpened, locale, onCampaignOpened]);
+    if (!controller || busyRef.current) return;
+    busyRef.current = true; setBusy(true);
+    try {
+      const result = await controller.openCampaign(id);
+      if (!result.campaign) { failure(promotionPreviewOwnerText(locale, "operationalOpenError"), result); return; }
+      applyOpened(result.campaign, nextMode === "edit" && result.campaign.status !== "draft" ? "view" : nextMode, result.issues, result.editToken);
+      onCampaignOpened?.(result.campaign.id, result.campaign.ownerSellerId ?? null);
+    } catch { failure(promotionPreviewOwnerText(locale, "operationalOpenError")); }
+    finally { busyRef.current = false; setBusy(false); }
+  }, [controller, applyOpened, locale, onCampaignOpened, failure]);
 
   const mutate = (fn: (current: PreviewCampaign) => PreviewCampaign) => {
-    if (mode !== "edit") return;
+    if (mode !== "edit" || busyRef.current) return;
     setDraft((current) => (current ? fn(current) : current));
   };
   const patch = (next: Partial<PreviewCampaign>) => mutate((current) => next.currencyCode !== undefined && next.currencyCode !== current.currencyCode && previewCampaignCurrencyLocked(current) ? current : ({ ...current, ...next }));
@@ -316,71 +322,65 @@ export function PromotionDesignPreviewScreen({
     open(next, "edit");
     setNotice(promotionPreviewOwnerText(locale, "independentCopyWithAFreshIdentityUsage"));
   };
-  const makeNew = () => {
+  const createNew = (ownerSellerId?: string | null) => {
     if (controller) {
-      setBusy(true);
-      setNotice(promotionPreviewOwnerText(locale, "operationalOpenLoading"));
-      void controller.createCampaign(promotionPreviewOwnerText(locale, "operationalNewCampaignName")).then((result) => {
-        setBusy(false);
-        if (!result.campaign) {
-          setNotice(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : "operationalOpenError"));
-          return;
-        }
+      if (busyRef.current) return;
+      busyRef.current = true; setBusy(true);
+      void controller.createCampaign(promotionPreviewOwnerText(locale, "operationalNewCampaignName"), ownerSellerId).then(result => {
+        if (!result.campaign) { failure(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : "operationalOpenError"), result); return; }
         applyOpened(result.campaign, "edit", result.issues, result.editToken);
         onCampaignOpened?.(result.campaign.id, result.campaign.ownerSellerId ?? null);
-      });
+      }).catch(() => failure(promotionPreviewOwnerText(locale, "operationalOpenError"))).finally(() => { busyRef.current = false; setBusy(false); });
       return;
     }
-    const row = blankCampaign(`campaign-new-${serial.current++}`, "", "", "custom");
-    open(row, "edit");
+    open(blankCampaign(`campaign-new-${serial.current++}`, "", "", "custom"), "edit");
   };
+  const makeNew = () => { if (controller && ownerContext.kind === "marketplace-admin") { setNewOwnerId(null); setOwnerChoiceOpen(true); } else createNew(); };
+  const leave = () => { setDiscardOpen(false); setDraft(null); onCampaignClosed?.(); setScreen("campaigns"); setNotice(""); controller?.clearSaveError(); };
   const back = () => {
-    if (mode === "edit" && draft && (JSON.stringify(draft) !== initial.current || description !== (draft.description ?? "")) && !window.confirm(operational ? promotionPreviewOwnerText(locale, "operationalDiscardConfirm") : m.discardConfirm)) return;
-    setDraft(null);
-    onCampaignClosed?.();
-    setScreen("campaigns");
-    setNotice("");
-    controller?.clearSaveError();
+    if (busyRef.current) return;
+    if (mode === "edit" && draft && (JSON.stringify(draft) !== initial.current || description !== (draft.description ?? ""))) { setDiscardOpen(true); return; }
+    leave();
   };
   const validation = (): string[] => {
     if (!draft) return [m.basicValidationName];
     const errors: string[] = [];
-    if (creditEditorInvalid) errors.push(pm.moneyInvalidInput);
-    if (!registry.languages.filter(row=>row.active).some(row=>previewRegistryNameValue(draft.names,row).trim())) errors.push(m.basicValidationName);
+    const add = (tab: PromotionPreviewTab, message: string) => errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS[tab]]}: ${message}`);
+    if (creditEditorInvalid) add("rewards", pm.moneyInvalidInput);
+    if (!registry.languages.filter(row=>row.active).some(row=>previewRegistryNameValue(draft.names,row).trim())) add("basic", m.basicValidationName);
     const from = Date.parse(draft.validFrom);
     const to = Date.parse(draft.validTo);
-    if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) errors.push(m.basicValidationDates);
+    if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) add("basic", m.basicValidationDates);
     const currency = scopeCurrency;
-    if (!readiness.ready && readiness.reason) errors.push(promotionPreviewOwnerText(locale, readiness.reason));
-    const blockerText = previewOperationalIssueText(locale, activeBlockers.map(blocker => blocker.code));
-    if (blockerText) errors.push(blockerText);
-    if (previewCampaignCurrencyMismatch(draft)) errors.push(promotionPreviewMessagesFor(registry.locale.culture).basicCurrencyConflict);
+    if (!readiness.ready && readiness.reason) add("basic", promotionPreviewOwnerText(locale, readiness.reason));
+    errors.push(...previewOperationalIssueDetails(locale, activeBlockers.map(blocker => blocker.code), pm));
+    if (previewCampaignCurrencyMismatch(draft)) add("basic", pm.basicCurrencyConflict);
     if (!currencyReady) return [...new Set(errors)];
     if (Array.isArray(draft.rules)) {
       for (const rule of draft.rules) {
-        const name = pm.itemsTitle;
-        errors.push(...previewConditionValidationMessages(rule.condition, edition === "single-store", m));
+        const name = pm[PROMOTION_PREVIEW_TAB_KEYS.items];
+        previewConditionValidationMessages(rule.condition, edition === "single-store", m).forEach(message => add("conditions", message));
         const state = scopeResolutions.byRuleId[rule.id];
         if (scopedBundleIds(rule.itemScope).length > 0) errors.push(`${name}: ${pm.spBundlePreviewOnly}`);
         if (scopedBundleKeys(rule.itemScope).length && !rule.rewards.some(reward => scopedBundleMatrixMatches(rule.itemScope, reward))) errors.push(`${name}: ${pm.spScopeChanged}`);
         for (const reward of rule.rewards) {
           if (reward.kind === "line-target-price" && reward.design?.specialPriceQtyCap != null) {
             const support = previewTierQuantitySupport(rule.itemScope, state);
-            if (support.status !== "authoritative" || reward.design.specialPriceQtyPrecision == null || reward.design.specialPriceQtyPrecision > support.precision) errors.push(`${name}: ${pm.tierV2QuantityUnavailableError}`);
+            if (support.status !== "authoritative" || reward.design.specialPriceQtyPrecision == null || reward.design.specialPriceQtyPrecision > support.precision) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.tierV2QuantityUnavailableError}`);
           }
           if (reward.kind === "quantity-tier" || reward.kind === "spend-tier") {
             if (previewTierIsV2(reward)) {
               const quantitySupport = previewTierQuantitySupport(rule.itemScope, state);
               const tierIssues = previewTierV2Issues(reward, Boolean(operational && catalog.giftSelectionAdapter && !catalog.giftSelectionAdapter.labelledFixture), quantitySupport);
-              if (tierIssues.includes("tier-v2-quantity-pending")) errors.push(`${name}: ${pm.tierV2QuantityPendingError}`);
-              if (tierIssues.includes("tier-v2-quantity-unavailable")) errors.push(`${name}: ${pm.tierV2QuantityUnavailableError}`);
-              if (tierIssues.includes("tier-v2-quantity-precision")) errors.push(`${name}: ${pm.tierV2QuantityBoundsError}`);
-              if (tierIssues.some((issue) => issue === "tier-v2-bounds" || issue === "tier-v2-overlap" || issue === "tier-v2-empty")) errors.push(`${name}: ${pm.tierV2BoundsError}`);
-              if (tierIssues.some((issue) => issue === "tier-v2-gift-pending" || issue === "tier-v2-gift-invalid")) errors.push(`${name}: ${pm.tierV2GiftPendingError}`);
-              if (tierIssues.some((issue) => issue === "tier-v2-benefit-empty" || issue === "tier-v2-benefit-invalid" || issue === "tier-v2-legacy-component")) errors.push(`${name}: ${pm.tierV2BenefitError}`);
-              if (tierIssues.includes("tier-v2-repeat-unsupported")) errors.push(`${name}: ${pm.tierV2RepeatError}`);
+              if (tierIssues.includes("tier-v2-quantity-pending")) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.tierV2QuantityPendingError}`);
+              if (tierIssues.includes("tier-v2-quantity-unavailable")) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.tierV2QuantityUnavailableError}`);
+              if (tierIssues.includes("tier-v2-quantity-precision")) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.tierV2QuantityBoundsError}`);
+              if (tierIssues.some((issue) => issue === "tier-v2-bounds" || issue === "tier-v2-overlap" || issue === "tier-v2-empty")) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.tierV2BoundsError}`);
+              if (tierIssues.some((issue) => issue === "tier-v2-gift-pending" || issue === "tier-v2-gift-invalid")) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.tierV2GiftPendingError}`);
+              if (tierIssues.some((issue) => issue === "tier-v2-benefit-empty" || issue === "tier-v2-benefit-invalid" || issue === "tier-v2-legacy-component")) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.tierV2BenefitError}`);
+              if (tierIssues.includes("tier-v2-repeat-unsupported")) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.tierV2RepeatError}`);
             } else {
-              errors.push(`${name}: ${pm.tierLegacyNotice}`);
+              errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.tierLegacyNotice}`);
             }
           }
           if (reward.kind === "gift-line" && previewGiftIsV2(reward.design)) {
@@ -405,25 +405,25 @@ export function PromotionDesignPreviewScreen({
                             : "giftItemsInvalidError",
               );
             }
-            for (const key of messageKeys) errors.push(`${name}: ${pm[key as keyof typeof pm]}`);
+            for (const key of messageKeys) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm[key as keyof typeof pm]}`);
           }
-          if (reward.kind === "loyalty-points" && reward.design?.loyaltyVersion === 2 && previewBenefitBlockingIssues(reward, { currency, scopeManaged: true }).includes("loyalty-zero")) errors.push(`${name}: ${pm.lpInvalid}`);
+          if (reward.kind === "loyalty-points" && reward.design?.loyaltyVersion === 2 && previewBenefitBlockingIssues(reward, { currency, scopeManaged: true }).includes("loyalty-zero")) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.lpInvalid}`);
           if (reward.kind === "deferred-credit" && reward.design?.creditVersion === 2) {
             const creditIssues = previewBenefitBlockingIssues(reward, { currency, scopeManaged: true });
-            if (creditIssues.includes("cashback-zero")) errors.push(`${name}: ${pm.cbValueInvalid}`);
-            if (creditIssues.includes("cashback-policy-invalid")) errors.push(`${name}: ${pm.cbPolicyInvalid}`);
+            if (creditIssues.includes("cashback-zero")) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.cbValueInvalid}`);
+            if (creditIssues.includes("cashback-policy-invalid")) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.cbPolicyInvalid}`);
           }
           if (reward.kind === "line-fixed" || reward.kind === "cart-fixed") {
-            if (previewFixedLegacyAggregate(reward.design)) errors.push(`${name}: ${pm.fixedLegacyRepair}`);
+            if (previewFixedLegacyAggregate(reward.design)) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.fixedLegacyRepair}`);
             else if (reward.design?.fixedMode === "combination") {
               const availability = previewFixedCombinationAvailability(rule.itemScope, state);
-              if (availability.status !== "available") errors.push(`${name}: ${availability.reason === "ambiguous" ? pm.fixedCombinationAmbiguous : pm.fixedCombinationBlocked}`);
-              else if (!previewCombinationRowsValid(reward.design.combinationQuantities, availability.products) || reward.design.combinationScopeFingerprint !== availability.fingerprint) errors.push(`${name}: ${pm.fixedCombinationStale}`);
+              if (availability.status !== "available") errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${availability.reason === "ambiguous" ? pm.fixedCombinationAmbiguous : pm.fixedCombinationBlocked}`);
+              else if (!previewCombinationRowsValid(reward.design.combinationQuantities, availability.products) || reward.design.combinationScopeFingerprint !== availability.fingerprint) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.fixedCombinationStale}`);
             }
           }
           if (reward.kind !== "line-target-price" && reward.kind !== "bundle-price") continue;
-          if (!scopedPriceAvailable(rule.itemScope, state, !operational)) errors.push(`${name}: ${pm.spScopeLimit60}`);
-          else if (reward.kind !== "line-target-price" || !scopedBundleMatrixMatches(rule.itemScope, reward) || (!scopedPriceRestored(reward) && reward.design?.scopedPriceScopeKey !== scopedPriceScopeKey(rule.itemScope, draft.currencyCode ?? "", sellerPreviewId ?? null)) || (reward.design?.offerPrices?.length ?? 0) + (reward.design?.bundlePrices?.length ?? 0) !== scopedPriceTargetCount(rule.itemScope, state)) errors.push(`${name}: ${pm.spScopeChanged}`);
+          if (!scopedPriceAvailable(rule.itemScope, state, !operational)) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.spScopeLimit60}`);
+          else if (reward.kind !== "line-target-price" || !scopedBundleMatrixMatches(rule.itemScope, reward) || (!scopedPriceRestored(reward) && reward.design?.scopedPriceScopeKey !== scopedPriceScopeKey(rule.itemScope, draft.currencyCode ?? "", sellerPreviewId ?? null)) || (reward.design?.offerPrices?.length ?? 0) + (reward.design?.bundlePrices?.length ?? 0) !== scopedPriceTargetCount(rule.itemScope, state)) errors.push(`${pm[PROMOTION_PREVIEW_TAB_KEYS.rewards]}: ${pm.spScopeChanged}`);
         }
         if (!state || state.status === "loading") continue;
         if (state.status === "unconfigured") {
@@ -448,37 +448,36 @@ export function PromotionDesignPreviewScreen({
         }
       }
     }
-    if (!Array.isArray(draft.rules)) errors.push(...previewConditionValidationMessages(draft.condition, edition === "single-store", m));
+    if (!Array.isArray(draft.rules)) previewConditionValidationMessages(draft.condition, edition === "single-store", m).forEach(message => add("conditions", message));
     const limitsMessages = promotionLimitsFormMessagesFor(registry.locale.culture);
-    if (Object.keys(limitsInvalid).length > 0) errors.push(limitsMessages.invalidLimits);
+    if (Object.keys(limitsInvalid).length > 0) add("limits", limitsMessages.invalidLimits);
     // The single resolver's own validation: v2 config or legacy projection decides, never a second rule set.
     // Messages are localized and actionable; the raw issue code is never shown to the owner.
-    for (const issue of previewResolvedLimitIssues(draft)) errors.push(promotionLimitIssueText(limitsMessages, issue.code));
-    errors.push(...fundingReviewErrors(draft, edition, pm, operational, catalog));
+    for (const issue of previewResolvedLimitIssues(draft)) add("limits", promotionLimitIssueText(limitsMessages, issue.code));
+    fundingReviewErrors(draft, edition, pm, operational, catalog).forEach(message => add("funding", message));
     return [...new Set(errors)];
   };
   const errors = draft && mode === "edit" ? validation() : [];
   const currencyGateText = !currencyReady ? promotionPreviewOwnerText(locale, readiness.reason ?? "currencyPrecisionUnavailable") : "";
+  const showValidation = () => setModal({ title: promotionPreviewOwnerText(locale, "saveValidationTitle"), text: promotionPreviewOwnerText(locale, "saveValidationDetail"), details: errors });
   const save = () => {
-    if (!draft || mode !== "edit") return;
-    if (errors.length) { setNotice(errors.join(" • ")); return; }
+    if (!draft || mode !== "edit" || busyRef.current || !catalogReady) return;
+    if (errors.length) { showValidation(); return; }
     if (controller) {
-      if (controller.saving) return;
-      setBusy(true);
-      setNotice(promotionPreviewOwnerText(locale, "operationalSaving"));
+      if (controller.saving || controller.confirming) return;
+      busyRef.current = true; setBusy(true);
       void controller.saveCampaign({ ...draft, description }, description, openedEditToken.current).then((result) => {
-        setBusy(false);
         if (!result.campaign) {
           if (result.writeCommitted) { setDraft(null); onCampaignClosed?.(); setScreen("campaigns"); }
-          setNotice(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : result.issues.includes("contract.stale") ? "operationalStale" : "operationalSaveFailed"));
+          failure(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : result.issues.includes("contract.stale") ? "operationalStale" : "operationalSaveFailed"), result);
           return;
         }
         if (result.issues.length > 0) { applyOpened(result.campaign, "view", result.issues); return; }
         setDraft(null);
         onCampaignClosed?.();
         setScreen("campaigns");
-        setNotice(promotionPreviewOwnerText(locale, "operationalSaved"));
-      });
+        toast.success(promotionPreviewOwnerText(locale, "operationalSaved"));
+      }).catch(() => failure(promotionPreviewOwnerText(locale, "operationalSaveFailed"))).finally(() => { busyRef.current = false; setBusy(false); });
       return;
     }
     setCampaigns((rows) => (rows.some((row) => row.id === draft.id) ? rows.map((row) => (row.id === draft.id ? previewCloneCampaign({ ...draft, description }) : row)) : [...rows, previewCloneCampaign({ ...draft, description })]));
@@ -487,23 +486,24 @@ export function PromotionDesignPreviewScreen({
     setNotice(m.savedPreview);
   };
   const confirm = () => {
-    if (!controller || !draft || mode !== "edit") return;
+    if (!controller || !draft || mode !== "edit" || busyRef.current || !catalogReady) return;
     if (controller.confirming || controller.saving) return;
     // Confirmation needs a persisted draft at the current revision; unsaved edits would be confirmed blind.
-    if (errors.length) { setScreen("basic"); setNotice(errors.join(" • ")); return; }
+    if (errors.length) { showValidation(); return; }
     if (JSON.stringify(draft) !== initial.current || description !== (draft.description ?? "")) {
-      setNotice(promotionPreviewOwnerText(locale, "operationalSaveFirst"));
+      failure(promotionPreviewOwnerText(locale, "operationalSaveFirst"));
       return;
     }
+    busyRef.current = true; setBusy(true);
     void controller.confirmCampaign({ ...draft, description }).then((result) => {
       if (!result.campaign) {
         if (result.writeCommitted) { setDraft(null); onCampaignClosed?.(); setScreen("campaigns"); }
-        setNotice(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : result.issues.includes("contract.stale") ? "operationalStale" : "operationalConfirmFailed"));
+        failure(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : result.issues.includes("contract.stale") ? "operationalStale" : "operationalConfirmFailed"), result);
         return;
       }
       applyOpened(result.campaign, "view", result.issues);
-      if (!result.issues.length) setNotice(promotionPreviewOwnerText(locale, "operationalConfirmed"));
-    });
+      if (!result.issues.length) toast.success(promotionPreviewOwnerText(locale, "operationalConfirmed"));
+    }).catch(() => failure(promotionPreviewOwnerText(locale, "operationalConfirmFailed"))).finally(() => { busyRef.current = false; setBusy(false); });
   };
   const review = () => {
     if (operational || !draft || mode !== "edit") return;
@@ -562,17 +562,24 @@ export function PromotionDesignPreviewScreen({
         <h1 className="text-2xl font-bold">{operational ? m.navCampaigns : m.pageTitle}</h1>
       </header>
       {!operational ? <p role="note" className="rounded-ds border border-border bg-secondary/50 px-3 py-2 text-xs text-muted" data-testid="promotion-preview-banner">{promotionPreviewOwnerText(locale, "designPreviewWithSampleDataNoStore")}</p> : null}
-      {notice ? (
+      {!operational && notice ? (
         <p role="status" className="text-sm text-foreground" data-testid="promotion-preview-notice">
           {notice}
         </p>
       ) : null}
-      {draft && activeBlockers.length ? (
+      {!operational && draft && activeBlockers.length ? (
         <p role="alert" className="rounded-ds border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-warning" data-testid="promotion-authoring-blockers">
           {previewOperationalIssueText(locale, activeBlockers.map(blocker => blocker.code))}
         </p>
       ) : null}
 
+      <MessageBox open={Boolean(modal)} title={modal?.title ?? ""} text={modal?.text ?? ""} closeLabel={promotionPreviewOwnerText(locale, "operationClose")} onClose={() => setModal(null)} testId="promotion-operation-message">
+        {modal?.details?.length ? <ul className="list-disc space-y-1 ps-5">{modal.details.map(detail => <li key={detail}>{detail}</li>)}</ul> : null}
+      </MessageBox>
+      <MessageBox open={ownerChoiceOpen} title={promotionPreviewOwnerText(locale, "operationalNewCampaignName")} text={promotionPreviewOwnerText(locale, "chooseOwnerBeforeCreate")} onClose={() => setOwnerChoiceOpen(false)} actions={<><Button tone="secondary" onClick={() => setOwnerChoiceOpen(false)}>{promotionPreviewOwnerText(locale, "cancel")}</Button><Button onClick={() => { setOwnerChoiceOpen(false); createNew(newOwnerId); }}>{promotionPreviewOwnerText(locale, "createAction")}</Button></>}>
+        <CampaignOwnerScopeField ownerId={newOwnerId} locale={locale} messages={m} previewMessages={pm} onOwnerChange={setNewOwnerId} />
+      </MessageBox>
+      <MessageBox open={discardOpen} title={promotionPreviewOwnerText(locale, "discardTitle")} text={operational ? promotionPreviewOwnerText(locale, "operationalDiscardConfirm") : m.discardConfirm} onClose={() => setDiscardOpen(false)} actions={<><Button tone="secondary" onClick={() => setDiscardOpen(false)}>{promotionPreviewOwnerText(locale, "cancel")}</Button><Button onClick={leave}>{promotionPreviewOwnerText(locale, "discardAction")}</Button></>} />
       {!workspace && screen === "campaigns" ? (
         <><fieldset disabled={busy} className="min-w-0">{ownerScopeControl}</fieldset>
               <PreviewCampaignList
