@@ -530,7 +530,7 @@ export const fa = {
   benefitsScopeFromItems: "از کالاهای مشمول",
   benefitsSetPriceScopeHint: "پیشنهادهای واجد شرایط را در زبانهٔ کالاها انتخاب کنید؛ قیمت هنگام ذخیره بررسی می‌شود.",
   benefitsLegacyTargetNote: "هدف قدیمی فقط خواندنی است؛ در مدل جدید کالاها فقط از زبانهٔ کالاها می‌آیند.",
-  benefitsSetPriceScopeStatus: "پیشنهادهای واجد شرایط: {count}",
+  benefitsSetPriceScopeStatus: "پیشنهادها و بسته‌های واجد شرایط: {count}",
   ...faParticipationMessages,
   ...faParticipationMonitor,
   fundingSellerDerived: "فروشندهٔ کالای مشمول",

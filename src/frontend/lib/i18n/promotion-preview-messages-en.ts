@@ -531,7 +531,7 @@ export const en: PromotionPreviewMessages = {
   benefitsScopeFromItems: "From Items",
   benefitsSetPriceScopeHint: "Select eligible Offers in Items; the price is checked on save.",
   benefitsLegacyTargetNote: "Legacy target is read-only; in the new model items come only from the Items tab.",
-  benefitsSetPriceScopeStatus: "Eligible Offers: {count}",
+  benefitsSetPriceScopeStatus: "Eligible Offers and Bundles: {count}",
   ...enParticipationMessages,
   ...enParticipationMonitor,
   fundingSellerDerived: "Seller of applicable items",

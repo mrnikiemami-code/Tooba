@@ -531,7 +531,7 @@ export const ru: PromotionPreviewMessages = {
   benefitsScopeFromItems: "Из вкладки товаров",
   benefitsSetPriceScopeHint: "Выберите подходящие предложения на вкладке «Товары»; цена проверяется при сохранении.",
   benefitsLegacyTargetNote: "Устаревшая цель только для чтения; в новой модели товары берутся только из вкладки «Товары».",
-  benefitsSetPriceScopeStatus: "Подходящие предложения: {count}",
+  benefitsSetPriceScopeStatus: "Подходящие предложения и наборы: {count}",
   ...ruParticipationMessages,
   ...ruParticipationMonitor,
   fundingSellerDerived: "Продавец подходящих товаров",
