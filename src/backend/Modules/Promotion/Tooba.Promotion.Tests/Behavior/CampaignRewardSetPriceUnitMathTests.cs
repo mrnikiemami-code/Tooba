@@ -161,4 +161,155 @@ public sealed class CampaignRewardSetPriceUnitMathTests
         Assert.Equal(5L, big.ConsumedQuantityScaled);
         Assert.Equal(Fraction(5), big.RawSavingsMinor);
     }
+
+    private static readonly DateTimeOffset At = new(2026, 12, 27, 0, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Seller = Id(700);
+    private static readonly Guid Unit = Id(701);
+
+    private static EligibilityPurchase Purchase(int line, int offer, decimal quantity, decimal price,
+        int precision = 0, decimal? step = null, Guid? unit = null, int? priceKey = null)
+    {
+        var offerId = Id(1000 + offer);
+        var variantId = Id(2000 + offer);
+        var priceId = Id(3000 + (priceKey ?? offer));
+        return new EligibilityPurchase(Id(line), offerId, Seller, variantId, Id(4000 + offer),
+            quantity, price, price * quantity, null, PriceId: priceId)
+        {
+            RewardFacts = new(Id(line), new(unit ?? Unit, precision, step, QuantityRoundingMode.Nearest),
+                new(offerId, variantId, Seller, true, false, null), null,
+                new(priceId, "Base", "v1", At, null, "IRR", null, null, false))
+        };
+    }
+
+    private static EligibilityPurchase BundlePurchase(int line, int bundle, long revision, decimal quantity,
+        decimal price, string fingerprint)
+    {
+        var key = new ScopedBundleKey(Id(5000 + bundle), revision);
+        var priceId = Id(6000 + bundle);
+        var part = new CampaignRewardOfferFact(Id(8000 + bundle), Id(9000 + bundle), Seller, true, false, null);
+        return EligibilityPurchase.ForBundle(Id(line), Seller, key, quantity, price, quantity * price,
+            null, priceId, fingerprint, 0) with
+        {
+            RewardFacts = new(Id(line), null, null, [new(part.OfferId, 1, part)],
+                new(priceId, "BundleBase", null, At, null, "IRR", 0, null, true))
+        };
+    }
+
+    private static CampaignRewardPaidMoneyBasis Paid(params EligibilityPurchase[] lines)
+    {
+        Assert.True(CampaignRewardCurrency.TryCreate("IRR", 0, out var currency));
+        Assert.True(CampaignRewardPaidBasisCompiler.TryCompile(currency, QuantityRoundingMode.Nearest,
+            QuantityRoundingMode.Nearest, At, lines, out var result, out var blocker), blocker);
+        return result!;
+    }
+
+    private static (BenefitInput Benefit, CampaignRewardSetPriceMatrixProof Proof) ScopedMatrix(
+        SetPriceTargetInput[] targets, ScopedPriceOfferIdentity[] offers, ScopedPriceBundleIdentity[]? bundles = null)
+    {
+        bundles ??= [];
+        var binding = CampaignScopedPriceMatrix.RequireIdentityBinding(true, offers, targets, "IR", "IRR", Seller, bundles);
+        return (Matrix(targets, binding), new("IR", "IRR", true, offers, bundles));
+    }
+
+    private static CampaignRewardSetPriceProposal Scoped(BenefitInput benefit, CampaignRewardSetPriceMatrixProof? proof,
+        CampaignRewardPaidMoneyBasis basis, Guid[]? matched = null)
+    {
+        var proofs = new Dictionary<Guid, CampaignRewardSetPriceMatrixProof>();
+        if (proof is not null) proofs.Add(benefit.BenefitId, proof);
+        return Assert.Single(CampaignRewardSetPriceScopedPolicy.CalculateIndependent([benefit], basis,
+            matched ?? basis.Groups.SelectMany(g => g.Lines).Select(l => l.LineId).ToArray(), Seller, "IR", "IRR", proofs));
+    }
+
+    [Fact]
+    public void Scoped_does_not_discount_new_dynamic_offer_and_applies_native_cap_in_canonical_order()
+    {
+        SetPriceTargetInput[] targets = [new(Id(10), Id(1001), 80, "IRR"), new(Id(11), Id(1002), 50, "IRR")];
+        var (benefit, proof) = ScopedMatrix(targets, [new(Id(1001), Seller), new(Id(1002), Seller)]);
+        benefit = benefit with { Caps = [new(benefit.BenefitId, "money", 75)] };
+        var basis = Paid(Purchase(50, 1, 2, 100), Purchase(51, 1, 1, 100),
+            Purchase(52, 2, 3, 65), Purchase(53, 3, 10, 1000));
+        var proposed = Scoped(benefit, proof, basis);
+        Assert.Equal(CampaignRewardGoodsStatus.Calculated, proposed.Status);
+        Assert.Contains("GATE-SETPRICE-UNCONVENTIONAL-THRESHOLD", proposed.ExecutionGates);
+        Assert.True(proposed.RequiresComposition);
+        var result = Assert.IsType<CampaignRewardSetPriceCalculation>(proposed.Calculation);
+        Assert.Equal(75L, result.DiscountMinor); // 3*20 + 1*15
+        Assert.Equal(0L, result.Lines.Single(l => l.LineId == Id(53)).DiscountMinor);
+        Assert.Equal(1L, result.Lines.Single(l => l.LineId == Id(52)).ConsumedQuantityScaled);
+        Assert.Equal(result.DiscountMinor, result.Lines.Sum(l => l.DiscountMinor));
+        Assert.Equal(result.PostBenefitMinor, result.Lines.Sum(l => l.RemainingMinor));
+        Assert.Equal(result.EligibleBaseMinor - result.DiscountMinor, result.PostBenefitMinor);
+        var reversed = Scoped(benefit, proof, Paid(Purchase(53, 3, 10, 1000), Purchase(52, 2, 3, 65),
+            Purchase(51, 1, 1, 100), Purchase(50, 1, 2, 100))).Calculation!;
+        Assert.Equal(result.Lines.ToArray(), reversed.Lines.ToArray());
+        Assert.Equal(result.Groups.ToArray(), reversed.Groups.ToArray());
+        Assert.Null(Scoped(benefit, proof, basis, [Id(50), Id(51)]).Calculation);
+        Assert.Null(Scoped(benefit, null, basis).Calculation);
+        Assert.Null(Scoped(benefit, proof with { Complete = false }, basis).Calculation);
+    }
+
+    [Fact]
+    public void Scoped_fractional_native_price_never_redistributes_a_floor_to_extras()
+    {
+        var (benefit, proof) = ScopedMatrix([new(Id(10), Id(1001), 7, "IRR")], [new(Id(1001), Seller)]);
+        benefit = benefit with { Caps = [new(benefit.BenefitId, "money", 2)] };
+        var result = Scoped(benefit, proof, Paid(Purchase(50, 1, 0.5m, 10, 2, 0.25m),
+            Purchase(51, 1, 0.5m, 10, 2, 0.25m))).Calculation!;
+        Assert.Equal(2L, result.DiscountMinor);
+        Assert.Equal(Fraction(9, 4), result.RawSavingsMinor);
+        Assert.Equal(75L, result.Lines.Sum(l => l.ConsumedQuantityScaled));
+        Assert.Equal(7L, Assert.Single(result.Groups).Selection.SpecialUnitMinor);
+        var merged = Scoped(benefit, proof, Paid(Purchase(52, 1, 1m, 10, 2, 0.25m))).Calculation!;
+        Assert.Equal(result.DiscountMinor, merged.DiscountMinor);
+        Assert.Equal(result.RawSavingsMinor, merged.RawSavingsMinor);
+
+        // Actual owner base rounding can make the native protected award impossible.
+        // Two groups each raw 0.4 savings, but zero actual rounded paid capacity: never shift to a third line.
+        var (tiny, tinyProof) = ScopedMatrix([new(Id(20), Id(1001), 1, "IRR"),
+            new(Id(21), Id(1002), 1, "IRR")], [new(Id(1001), Seller), new(Id(1002), Seller)]);
+        var tinyBasis = Paid(Purchase(50, 1, 0.04m, 11, 2), Purchase(51, 2, 0.04m, 11, 2), Purchase(52, 3, 1, 500));
+        var blocked = Scoped(tiny, tinyProof, tinyBasis);
+        Assert.Equal("SETPRICE_ALLOCATION_CAPACITY_UNPROVED", blocked.Reason);
+        Assert.Null(blocked.Calculation);
+    }
+
+    [Fact]
+    public void Scoped_rejects_different_paid_qualifiers_and_incompatible_quantity_cap_units()
+    {
+        var (benefit, proof) = ScopedMatrix([new(Id(10), Id(1001), 80, "IRR"),
+            new(Id(11), Id(1002), 50, "IRR")], [new(Id(1001), Seller), new(Id(1002), Seller)]);
+        var differentPrice = Scoped(benefit, proof, Paid(Purchase(50, 1, 1, 100),
+            Purchase(51, 1, 1, 110, priceKey: 99)));
+        Assert.Equal("SETPRICE_PRICE_CONTEXT_UNPROVED", differentPrice.Reason);
+        Assert.Null(differentPrice.Calculation);
+        var quantityBenefit = benefit with { Caps = [new(benefit.BenefitId, "quantity", null, 1.25m, 2)] };
+        var incompatible = Scoped(quantityBenefit, proof, Paid(Purchase(50, 1, 1, 100),
+            Purchase(51, 2, 1, 100, unit: Id(702))));
+        Assert.Equal("SETPRICE_QUANTITY_CONTEXT_UNPROVED", incompatible.Reason);
+        Assert.Null(incompatible.Calculation);
+        var valid = Scoped(quantityBenefit, proof, Paid(Purchase(50, 1, 1, 100, 2, 0.25m),
+            Purchase(51, 2, 1, 100, 2, 0.25m)));
+        Assert.Contains("GATE-SETPRICE-QUANTITY-SCOPE-PROOF", valid.ExecutionGates);
+        Assert.Equal(125L, valid.Calculation!.Lines.Sum(l => l.ConsumedQuantityScaled));
+    }
+
+    [Fact]
+    public void Scoped_whole_bundle_uses_only_its_authored_paid_price_and_exact_composition()
+    {
+        string fingerprint = new('a', 64);
+        var key = new ScopedBundleKey(Id(5001), 1);
+        var (benefit, proof) = ScopedMatrix(
+            [new(Id(10), null, 400, "IRR", "bundle", key.BundleId, key.BundleRevision)],
+            [], [new(key, Seller, fingerprint)]);
+        benefit = benefit with { Caps = [new(benefit.BenefitId, "money", 250)] };
+        var result = Scoped(benefit, proof, Paid(BundlePurchase(50, 1, 1, 4, 500, fingerprint),
+            Purchase(51, 1, 20, 100))).Calculation!;
+        Assert.Equal(200L, result.DiscountMinor);
+        Assert.Equal(2L, result.Lines.Single(l => l.LineId == Id(50)).ConsumedQuantityScaled);
+        Assert.Equal(0L, result.Lines.Single(l => l.LineId == Id(51)).DiscountMinor);
+        Assert.Equal(Fraction(800), Assert.Single(result.Groups).Selection.RawSpecialMinor);
+        var wrong = Scoped(benefit, proof, Paid(BundlePurchase(50, 1, 1, 4, 500, new string('b', 64))));
+        Assert.Equal("SETPRICE_BUNDLE_PAID_PROOF_UNPROVED", wrong.Reason);
+        Assert.Null(wrong.Calculation);
+    }
 }
