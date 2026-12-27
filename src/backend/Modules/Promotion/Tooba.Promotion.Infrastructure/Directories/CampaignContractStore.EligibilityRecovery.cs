@@ -22,7 +22,7 @@ internal sealed partial class CampaignContractStore
         if (revisionId == Guid.Empty || expectedCampaignRevision < 1 || db.ChangeTracker.HasChanges()
             || (db.ActiveCampaignWorkspaceTransaction is null && db.Database.CurrentTransaction is not null)) Invalid();
         await guard.EnsureCanMutateAsync(token);
-        var ownerCommerce = commerce ?? throw new InvalidOperationException("promotion.recovery.commerce_unresolved");
+        var ownerCommerce = commerce ?? throw new InvalidOperationException(EligibilityInvariantDiagnostics.RecoveryCommerceUnresolved);
         var context = EligibilityCommerceScope.Require(ownerCommerce);
         CampaignEligibilityRecoveryResult Result(string status, string? reason = null) =>
             new(scope.Campaign.CampaignId, revisionId, status) { Reason = reason };
@@ -98,7 +98,7 @@ internal sealed partial class CampaignContractStore
                 }
 
                 if (!ReferenceEquals(context, ownerCommerce.Current))
-                    throw new InvalidOperationException("promotion.recovery.commerce_changed");
+                    throw new InvalidOperationException(EligibilityInvariantDiagnostics.RecoveryCommerceChanged);
                 await tx.CommitAsync(token);
                 return Result(status);
             }

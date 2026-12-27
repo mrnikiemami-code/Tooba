@@ -67,13 +67,84 @@ public sealed class PromotionModuleAmsc001W1MigrateGuardTests
         Assert.False(PromotionErrorCodes.IsHttpReachable(PromotionErrorCodes.DefinitionNameRequired));
         Assert.False(PromotionErrorCodes.IsDomainInvariant(PromotionErrorCodes.Missing));
 
-        // Exact reachability split: 22 HTTP-reachable + 27 domain invariants = 49 declared.
-        Assert.Equal(22, PromotionErrorCodes.HttpReachable.Count);
+        // Exact reachability split: the original 22 public codes plus the eight approved
+        // S11 contract/participation codes, and the unchanged 27 domain invariants.
+        // Pin the actual stable identities, not just the larger count.
+        string[] expectedHttp = [
+            "campaign.member",
+            "campaign.price",
+            "campaign.publish",
+            "campaign.reorder",
+            "campaign.validation",
+            "merchandising.campaign.missing",
+            "promotion.activate.rejected",
+            "promotion.authoring.revision_conflict",
+            "promotion.benefit_selection.empty",
+            "promotion.benefit_selection.invalid",
+            "promotion.benefit_selection.market_unavailable",
+            "promotion.benefit_selection.matching_changed",
+            "promotion.benefit_selection.offer_ineligible",
+            "promotion.benefit_selection.selection_stale",
+            "promotion.benefit_selection.session_missing",
+            "promotion.benefit_selection.set_missing",
+            "promotion.campaign.confirm_rejected",
+            "promotion.contract.transition_rejected",
+            "promotion.coupon.required",
+            "promotion.deactivate.rejected",
+            "promotion.missing",
+            "promotion.mutation.rejected",
+            "promotion.name.required",
+            "promotion.outbox.unmapped_event_type",
+            "promotion.participation.gift_replacement_not_allowed",
+            "promotion.participation.gift_replacement_proposal_missing",
+            "promotion.participation.gift_replacement_rejected",
+            "promotion.participation.request_missing",
+            "promotion.participation.response_rejected",
+            "promotion.participation.terms_unavailable",
+        ];
+        string[] expectedDomain = [
+            "promotion.campaign.archived_cannot_publish",
+            "promotion.campaign.id_required",
+            "promotion.campaign.store_mismatch",
+            "promotion.campaign.store_required",
+            "promotion.campaign.type_required",
+            "promotion.campaign.window_invalid",
+            "promotion.campaign_offer.id_required",
+            "promotion.campaign_offer.offer_required",
+            "promotion.definition.active_immutable",
+            "promotion.definition.fixed_amount_invalid",
+            "promotion.definition.fixed_currency_required",
+            "promotion.definition.fixed_no_percent",
+            "promotion.definition.id_required",
+            "promotion.definition.min_qty_invalid",
+            "promotion.definition.min_subtotal_invalid",
+            "promotion.definition.name_required",
+            "promotion.definition.percent_invalid",
+            "promotion.definition.percent_no_fixed",
+            "promotion.definition.window_invalid",
+            "promotion.translation.locale_required",
+            "promotion.translation.name_required",
+            "promotion.translation.title_required",
+            "promotion.type.code_required",
+            "promotion.type.id_required",
+            "promotion.type.not_found",
+            "promotion.type.system_code_immutable",
+            "promotion.type.system_delete_forbidden",
+        ];
+        Assert.Equal(30, PromotionErrorCodes.HttpReachable.Count);
         Assert.Equal(27, PromotionErrorCodes.DomainInvariants.Count);
-        Assert.Equal(49, PromotionErrorCodes.HttpReachable.Count + PromotionErrorCodes.DomainInvariants.Count);
+        Assert.Equal(57, PromotionErrorCodes.HttpReachable.Count + PromotionErrorCodes.DomainInvariants.Count);
+        Assert.Equal(expectedHttp, PromotionErrorCodes.HttpReachable.OrderBy(x => x, StringComparer.Ordinal).ToArray());
+        Assert.Equal(expectedDomain, PromotionErrorCodes.DomainInvariants.OrderBy(x => x, StringComparer.Ordinal).ToArray());
 
         // Every HTTP-reachable code is registered exactly once by the module contributor.
         var contributor = Read("src/backend/Modules/Promotion/Tooba.Promotion.Endpoints/Errors/PromotionErrorCatalogContributor.cs");
+        var descriptorNames = Regex.Matches(contributor, @"D\(PromotionErrorCodes\.(?<name>\w+),")
+            .Select(m => m.Groups["name"].Value).ToArray();
+        var descriptorCodes = descriptorNames.Select(name =>
+            (string)typeof(PromotionErrorCodes).GetField(name, BindingFlags.Public | BindingFlags.Static)!.GetRawConstantValue()!)
+            .OrderBy(code => code, StringComparer.Ordinal).ToArray();
+        Assert.Equal(expectedHttp, descriptorCodes);
         Assert.Equal(
             PromotionErrorCodes.HttpReachable.Count,
             Regex.Matches(contributor, @"D\(PromotionErrorCodes\.").Count);

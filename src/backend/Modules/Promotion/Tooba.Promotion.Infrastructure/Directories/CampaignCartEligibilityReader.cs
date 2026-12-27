@@ -27,7 +27,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
         string? guestSecret, CancellationToken token, CampaignSelectedPaymentMethod? selectedPayment = null)
     {
         var context = EligibilityCommerceScope.Require(commerce);
-        var store = storeCommerce.Current ?? throw new InvalidOperationException("promotion.cart.commerce_unresolved");
+        var store = storeCommerce.Current ?? throw new InvalidOperationException(EligibilityInvariantDiagnostics.CartCommerceUnresolved);
         var access = new CartAccess(authenticatedUserId, guestSecret);
         var cart = await carts.ReadAsync(cartId, access, token)
             ?? throw new SemanticException(new SemanticError(CartErrorCodes.Missing));
@@ -68,10 +68,10 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
         await VerifySelectionsAsync(cart, prepared.SelectMany(b => b.Decisions), token);
         if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
-            throw new InvalidOperationException("promotion.cart.commerce_changed_evaluation");
+            throw new InvalidOperationException(EligibilityInvariantDiagnostics.CartCommerceChangedEvaluation);
         var verified = await snapshots.VerifyPreparedBatchesAsync(prepared, token);
         if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
-            throw new InvalidOperationException("promotion.cart.commerce_changed_verification");
+            throw new InvalidOperationException(EligibilityInvariantDiagnostics.CartCommerceChangedVerification);
         return new(cartId, cart.Version, now, cart.Market, cart.Channel.ToString(),
             verified.SelectMany(b => b.Decisions.Select(x => Map(b.Currency, x))).ToArray());
     }
@@ -111,7 +111,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
         Guid? authenticatedUserId, CancellationToken token)
     {
         var context = EligibilityCommerceScope.Require(commerce);
-        var store = storeCommerce.Current ?? throw new InvalidOperationException("promotion.cart.commerce_unresolved");
+        var store = storeCommerce.Current ?? throw new InvalidOperationException(EligibilityInvariantDiagnostics.CartCommerceUnresolved);
         if (authenticatedUserId == Guid.Empty) throw new ArgumentException("promotion.cart.buyer_invalid");
         var now = clock.UtcNow;
         var resolved = await purchases.ReadCardsAsync(offerIds, token, now);
@@ -124,7 +124,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
         var cards = offerIds.Select(id => new CampaignCardEligibility(id, available.Contains(id) ? null : "OFFER_UNAVAILABLE",
             byCard[id].Select(x => Map(resolved.Currency, x)).ToArray())).ToArray();
         if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
-            throw new InvalidOperationException("promotion.cart.commerce_changed_cards");
+            throw new InvalidOperationException(EligibilityInvariantDiagnostics.CartCommerceChangedCards);
         return new(resolved.Market, resolved.Currency, resolved.Channel.ToString(), now, cards);
     }
 

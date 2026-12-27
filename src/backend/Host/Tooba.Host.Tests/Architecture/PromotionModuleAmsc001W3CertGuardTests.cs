@@ -105,19 +105,20 @@ public sealed class PromotionModuleAmsc001W3CertGuardTests
             .Where(f => f.IsLiteral && f.FieldType == typeof(string))
             .Select(f => (string)f.GetRawConstantValue()!)
             .ToArray();
-        Assert.Equal(49, declared.Length);
+        Assert.Equal(57, declared.Length);
         Assert.Equal(declared.Length, declared.Distinct(StringComparer.Ordinal).Count());
         Assert.All(declared, code => Assert.True(
             Tooba.Promotion.Contracts.Errors.PromotionErrorCodes.IsKnown(code), code));
         Assert.All(declared, code => Assert.DoesNotContain("authorization.denied", code, StringComparison.Ordinal));
 
-        // Reachability split: 14 HTTP-reachable descriptors registered exactly once + 27 domain invariants.
+        // Reachability split: 30 individually registered HTTP descriptors (22 historical + 8 S11)
+        // and the unchanged 27 domain invariants. W1 also pins every stable code identity.
         var contributor = File.ReadAllText(Path.Combine(
             root, ModuleRoot, "Tooba.Promotion.Endpoints", "Errors", "PromotionErrorCatalogContributor.cs"));
         Assert.Equal(
-            22,
+            30,
             Regex.Matches(contributor, @"D\(PromotionErrorCodes\.").Count);
-        Assert.Equal(49, declared.Length);
+        Assert.Equal(57, declared.Length);
 
         // Every declared code resolves in both bilingual resource sets.
         foreach (var resx in new[] { "PromotionErrors.resx", "PromotionErrors.fa.resx" })
@@ -247,7 +248,7 @@ public sealed class PromotionModuleAmsc001W3CertGuardTests
             }
         }
 
-        // The module owns exactly one DbContext with its own schema and its two unchanged migrations.
+        // The module owns exactly one DbContext with its own schema and its exact approved migrations.
         var dbContexts = Directory.EnumerateFiles(Path.Combine(root, ModuleRoot), "*DbContext*.cs", SearchOption.AllDirectories)
             .Where(f => !IsBuildOutput(f))
             .Where(f => !IsEfMigrationOrSnapshot(f))
@@ -263,7 +264,46 @@ public sealed class PromotionModuleAmsc001W3CertGuardTests
             .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))
             .Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
         Assert.Equal(
-            ["20260823210000_InitialPromotion.cs", "20260919134400_MerchandisingCampaignFoundation.cs", "20261204120000_PromotionConditionAuthoringFoundation.cs", "20261204121000_PromotionConditionMembershipCount.cs", "20261204122000_PromotionAuthoringRuleSchema.cs", "20261204123000_CommercialCampaignAuthoring.cs", "20261204124000_PromotionScalarConditions.cs", "20261204125000_PromotionReferenceSetConditions.cs", "20261204126000_PromotionQualifyingQuantity.cs", "20261204127000_PromotionSelectionEditSessions.cs", "20261205153000_CampaignCustomerSelectionFoundation.cs", "20261205164000_CampaignCustomerEditSessions.cs", "20261205195000_PromotionSelectionSetForeignKeyIndex.cs", "20261206040000_CampaignCustomerMatchingOperations.cs", "20261206043000_CampaignCustomerSessionScope.cs", "20261206045000_CampaignCustomerDeltaReceipts.cs", "20261206050000_CampaignCustomerTargetTree.cs", "20261208155037_CampaignMarketScope.cs", "20261214132557_PromotionBenefitOfferSelections.cs", "20261215120000_PromotionItemScopeSelections.cs"],
+            ["20260823210000_InitialPromotion.cs",
+             "20260919134400_MerchandisingCampaignFoundation.cs",
+             "20261204120000_PromotionConditionAuthoringFoundation.cs",
+             "20261204121000_PromotionConditionMembershipCount.cs",
+             "20261204122000_PromotionAuthoringRuleSchema.cs",
+             "20261204123000_CommercialCampaignAuthoring.cs",
+             "20261204124000_PromotionScalarConditions.cs",
+             "20261204125000_PromotionReferenceSetConditions.cs",
+             "20261204126000_PromotionQualifyingQuantity.cs",
+             "20261204127000_PromotionSelectionEditSessions.cs",
+             "20261205153000_CampaignCustomerSelectionFoundation.cs",
+             "20261205164000_CampaignCustomerEditSessions.cs",
+             "20261205195000_PromotionSelectionSetForeignKeyIndex.cs",
+             "20261206040000_CampaignCustomerMatchingOperations.cs",
+             "20261206043000_CampaignCustomerSessionScope.cs",
+             "20261206045000_CampaignCustomerDeltaReceipts.cs",
+             "20261206050000_CampaignCustomerTargetTree.cs",
+             "20261208155037_CampaignMarketScope.cs",
+             "20261214132557_PromotionBenefitOfferSelections.cs",
+             "20261215120000_PromotionItemScopeSelections.cs",
+             "20261220001752_PromotionCampaignParticipation.cs",
+             "20261221003937_PromotionS11ContractFreeze.cs",
+             "20261222030000_PromotionParticipationExclusion.cs",
+             "20261223043000_PromotionGiftReferenceOfferCommitment.cs",
+             "20261223043349_PromotionGiftCommitmentIndexes.cs",
+             "20261223120000_PromotionContractProfile.cs",
+             "20261225010000_PromotionConditionSetAdoptionIdentity.cs",
+             "20261225040000_PromotionConsentScopeSnapshot.cs",
+             "20261225050000_PromotionConditionProductQuantities.cs",
+             "20261225051000_PromotionConditionSalePrice.cs",
+             "20261225052000_PromotionScopedPriceMatrix.cs",
+             "20261225053000_PromotionExactCampaignQuantities.cs",
+             "20261225054000_PromotionPhysicalBenefitCaps.cs",
+             "20261225235900_PromotionGiftCommitmentCurrencyScale.cs",
+             "20261226011000_PromotionTypedScopedPriceTargets.cs",
+             "20261226012000_PromotionTypedBundleScope.cs",
+             "20261226020000_PromotionTierGiftSupplier.cs",
+             "20261226030000_PromotionSellerGiftReplacement.cs",
+             "20261227090000_CampaignEligibilitySnapshots.cs",
+             "20261227103000_EligibilityCandidateRouting.cs"],
             migrations);
     }
 

@@ -23,12 +23,12 @@ internal sealed class CampaignBundlePurchaseFactReader(ICurrentCommerceContext c
     {
         token.ThrowIfCancellationRequested();
         var context = EligibilityCommerceScope.Require(commerce);
-        var store = storeCommerce.Current ?? throw new InvalidOperationException("promotion.bundle.commerce_unresolved");
+        var store = storeCommerce.Current ?? throw new InvalidOperationException(EligibilityInvariantDiagnostics.BundleCommerceUnresolved);
         if (string.IsNullOrWhiteSpace(market)
             || !(store.AllowedMarkets is { } allowed ? allowed.Contains(market) : store.Market == market)
             || !IsCurrency(currency) || !Enum.IsDefined(channel)
             || !string.Equals(store.SalesChannel?.Trim(), channel.ToString(), StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("promotion.bundle.commerce_scope_invalid");
+            throw new InvalidOperationException(EligibilityInvariantDiagnostics.BundleCommerceScopeInvalid);
         if (lines.Any(x => !IsValidLine(x, currency))
             || lines.Select(x => x.LineId).Distinct().Count() != lines.Count)
             throw InvalidBundle();
@@ -84,7 +84,7 @@ internal sealed class CampaignBundlePurchaseFactReader(ICurrentCommerceContext c
             }
         }
         if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
-            throw new InvalidOperationException("promotion.bundle.commerce_changed");
+            throw new InvalidOperationException(EligibilityInvariantDiagnostics.BundleCommerceChanged);
         return output.OrderBy(x => x.LineId).ToArray();
     }
 

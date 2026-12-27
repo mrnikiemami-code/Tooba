@@ -9,7 +9,7 @@ internal static class EligibilityCommerceScope
         var context = commerce.Current;
         if (context is null || string.IsNullOrWhiteSpace(context.Edition.DeploymentId)
             || string.IsNullOrWhiteSpace(context.DatabaseConnectionReference.Value) || !ValidOwner(context))
-            throw new InvalidOperationException("promotion.eligibility.commerce_context_unresolved");
+            throw new InvalidOperationException(EligibilityInvariantDiagnostics.EligibilityCommerceContextUnresolved);
         return context;
     }
 
