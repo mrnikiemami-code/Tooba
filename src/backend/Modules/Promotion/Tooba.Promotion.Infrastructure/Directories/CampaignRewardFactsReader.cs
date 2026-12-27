@@ -5,23 +5,26 @@ using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
+internal sealed record RewardFactRead(IReadOnlyDictionary<Guid, CampaignRewardCandidateFacts> Candidates, RewardGiftRead? GiftRead = null);
+
 // Owner facts are request-local and intentionally not part of the immutable snapshot cache.
-internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currencies, ICatalogCheckoutLookup catalog)
+internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currencies, ICatalogCheckoutLookup catalog,
+    CampaignRewardGiftTermsReader giftTerms)
 {
     internal const long MaxWorkItems = 100_000;
     internal const string ResourceLimit = "EVALUATION_RESOURCE_LIMIT";
 
-    internal async Task<IReadOnlyDictionary<Guid, CampaignRewardCandidateFacts>> ReadAsync(
+    internal async Task<RewardFactRead> ReadAsync(
         PreparedCartEligibility prepared, IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots, CancellationToken token)
     {
-        if (snapshots.Count == 0) return new Dictionary<Guid, CampaignRewardCandidateFacts>();
+        if (snapshots.Count == 0) return new(new Dictionary<Guid, CampaignRewardCandidateFacts>());
         var candidates = prepared.Batches.SelectMany(b => b.Decisions.Where(d => d.Eligible == true
             && snapshots.ContainsKey(d.RevisionId))).ToArray();
         if (!WithinWorkBudget(candidates, snapshots))
         {
             // Do not arbitrarily grant or truncate a subset based on array order.
-            return candidates.ToDictionary(d => d.RevisionId, _ => new CampaignRewardCandidateFacts(null, null, [],
-                [ResourceLimit]));
+            return new(candidates.ToDictionary(d => d.RevisionId, _ => new CampaignRewardCandidateFacts(null, null, [],
+                [ResourceLimit])));
         }
 
         IReadOnlyList<SystemCurrencyView> current = [];
@@ -40,6 +43,7 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             .Where(g => g.Count() == 1 && g.Single().DecimalPlaces is >= 0 and <= 4)
             .ToDictionary(g => g.Key, g => g.Single().DecimalPlaces, StringComparer.Ordinal);
 
+        var giftRead = await giftTerms.ReadAsync(prepared, snapshots, token);
         var result = new Dictionary<Guid, CampaignRewardCandidateFacts>(candidates.Length);
         foreach (var candidate in candidates)
         {
@@ -76,15 +80,21 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             }
             // These are intentionally unresolved, not live facts invented from the authoring document.
             // The next reader slice must bind these to authoritative owner contracts.
-            if (terms.Gifts.Count > 0) gates.Add("GIFT_OWNER_FACTS_PENDING");
+            var gifts = giftRead.Gifts.GetValueOrDefault(candidate.RevisionId) ?? [];
+            if (gifts.Count != terms.Gifts.Count) gates.Add("GIFT_SUPPLIER_OR_AGREEMENT_UNPROVED");
+            if (gifts.Count > 0) gates.Add("GIFT_OWNER_FACTS_PENDING");
             if (terms.Document.FundingPlans.Any(p => p.Allocations.Any(a => a.PartyType == "partner")))
                 gates.Add("PARTNER_OWNER_FACTS_PENDING");
             if (terms.Document.Benefits.Any(b => b.Family == "shipping_discount"))
                 gates.Add("GATE-SHIPPING-QUOTE-SCOPE");
-            result.Add(candidate.RevisionId, new(scale, rounding, lines.AsReadOnly(), gates.Order(StringComparer.Ordinal).ToArray()));
+            result.Add(candidate.RevisionId, new(scale, rounding, lines.AsReadOnly(), gates.Order(StringComparer.Ordinal).ToArray(), gifts));
         }
-        return result;
+        return new(result, giftRead);
     }
+
+    internal async Task<IReadOnlySet<Guid>> VerifyAsync(PreparedCartEligibility prepared, RewardFactRead read,
+        CancellationToken token) => read.GiftRead is null ? new HashSet<Guid>()
+            : await giftTerms.VerifyAsync(prepared, read.GiftRead, token);
 
     internal static bool WithinWorkBudget(IReadOnlyCollection<EligibilityDecision> candidates,
         IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots)

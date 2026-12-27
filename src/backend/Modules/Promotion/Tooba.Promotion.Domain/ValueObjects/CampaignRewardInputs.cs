@@ -17,6 +17,12 @@ public sealed record CampaignRewardComponentFact(Guid OfferId, decimal UnitsPerB
 public sealed record CampaignRewardPaidLineFacts(Guid LineId, CampaignRewardQuantityFact? Quantity,
     CampaignRewardOfferFact? Offer, IReadOnlyList<CampaignRewardComponentFact>? Components);
 
+/// <summary>Exactly authorized frozen gift terms, with original provenance preserved.</summary>
+public sealed record CampaignRewardEffectiveGift(CampaignRewardGiftCommitment Original,
+    CampaignRewardGiftCommitment Effective, Guid? SupplierRequestId, Guid? AgreementId,
+    string? AgreementFingerprint, int? ProposalVersion);
+
 /// <summary>Request-local metadata. Currency/rounding unavailable stays null; never cached.</summary>
 public sealed record CampaignRewardCandidateFacts(int? CurrencyScale, QuantityRoundingMode? RoundingMode,
-    IReadOnlyList<CampaignRewardPaidLineFacts> PaidLines, IReadOnlyList<string> UnresolvedGates);
+    IReadOnlyList<CampaignRewardPaidLineFacts> PaidLines, IReadOnlyList<string> UnresolvedGates,
+    IReadOnlyList<CampaignRewardEffectiveGift>? Gifts = null);
