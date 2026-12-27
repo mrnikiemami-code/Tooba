@@ -9,7 +9,8 @@ public sealed record EligibilityPurchase(Guid LineId, Guid? OfferId, Guid Seller
     Guid? ProductId, decimal Quantity, decimal? SalePrice, decimal? MerchandiseAmount,
     decimal? UnitGrams, Guid? BrandId = null, IReadOnlySet<Guid>? Categories = null,
     IReadOnlySet<Guid>? CategoriesWithAncestors = null, ScopedBundleKey? Bundle = null,
-    Guid? PriceId = null, Guid? MerchandisingCampaignId = null)
+    Guid? PriceId = null, Guid? MerchandisingCampaignId = null,
+    string? BundleCompositionFingerprint = null, int? PriceCurrencyScale = null)
 {
     /// <summary>هویت انحصاری خط را کنترل می‌کند؛ بسته هرگز با Offer یکی از اجزا نمایش داده نمی‌شود.</summary>
     public bool HasValidIdentity => Quantity > 0 && HasValidReference
@@ -27,8 +28,10 @@ public sealed record EligibilityPurchase(Guid LineId, Guid? OfferId, Guid Seller
 
     /// <summary>خط بسته از هویت و نسخه واقعی خرید مالک ساخته می‌شود؛ اجزا خطوط خرید مستقل نیستند.</summary>
     public static EligibilityPurchase ForBundle(Guid lineId, Guid sellerId, ScopedBundleKey bundle,
-        decimal quantity, decimal? unitPrice, decimal? merchandiseAmount, decimal? unitGrams, Guid? priceId = null) =>
-        new(lineId, null, sellerId, null, null, quantity, unitPrice, merchandiseAmount, unitGrams, Bundle: bundle, PriceId: priceId);
+        decimal quantity, decimal? unitPrice, decimal? merchandiseAmount, decimal? unitGrams, Guid? priceId = null,
+        string? compositionFingerprint = null, int? priceCurrencyScale = null) =>
+        new(lineId, null, sellerId, null, null, quantity, unitPrice, merchandiseAmount, unitGrams, Bundle: bundle, PriceId: priceId,
+            BundleCompositionFingerprint: compositionFingerprint, PriceCurrencyScale: priceCurrencyScale);
 
     /// <summary>کارت صرفاً مرجع است؛ هیچ مقدار خریدی ندارد.</summary>
     public bool IsCardReference => HasValidReference && Bundle is null && Quantity == 0 && MerchandiseAmount is null

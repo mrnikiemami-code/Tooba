@@ -23,12 +23,34 @@ public sealed class CampaignCartEligibilityReaderTests
         var third = Line("IRR");
         var groups = CampaignCartEligibilityReader.Partition(Cart(first, second, third));
         Assert.Equal(2, groups.Count);
-        Assert.Equal(new[] { first.LineId, third.LineId }, groups["IRR"].Select(x => x.LineId));
-        var usd = Assert.Single(groups["USD"]);
+        Assert.Equal(new[] { first.LineId, third.LineId }, groups["IRR"].Offers.Select(x => x.LineId));
+        var usd = Assert.Single(groups["USD"].Offers);
         Assert.Equal(second.LineId, usd.LineId);
         Assert.Equal(second.MerchandisingCampaignId, usd.MerchandisingCampaignId);
         Assert.Equal(second.Quantity, usd.Quantity);
         Assert.Equal(second.SellerId, usd.SellerId);
+    }
+
+    [Fact]
+    public void Mixed_bundle_and_offer_partitions_preserve_types_and_reject_cross_type_duplicate_line_ids()
+    {
+        var offer = Line("IRR");
+        var bundle = new CartEligibilityBundleLine(Guid.NewGuid(), new(Guid.NewGuid(), 2),
+            offer.SellerId, 3, "USD", new string('a', 64));
+        var cart = Cart(offer) with { BundleLines = [bundle] };
+        var partitions = CampaignCartEligibilityReader.Partition(cart);
+        Assert.Equal(2, partitions.Count);
+        Assert.Equal(offer.LineId, Assert.Single(partitions["IRR"].Offers).LineId);
+        Assert.Empty(partitions["IRR"].Bundles);
+        Assert.Empty(partitions["USD"].Offers);
+        Assert.Equal(bundle, Assert.Single(partitions["USD"].Bundles));
+        Assert.Throws<SemanticException>(() => CampaignCartEligibilityReader.Partition(
+            cart with { BundleLines = [bundle with { LineId = offer.LineId }] }));
+        Assert.False(CampaignCartEligibilityReader.SameSnapshot(cart,
+            cart with { BundleLines = [bundle with { Key = bundle.Key with { BundleRevision = 3 } }] }));
+        Assert.False(CampaignCartEligibilityReader.SameSnapshot(cart,
+            cart with { BundleLines = [bundle with { CompositionFingerprint = new string('b', 64) }] }));
+        Assert.True(CampaignCartEligibilityReader.SameSnapshot(cart, cart with { BundleLines = [bundle] }));
     }
 
     [Theory]

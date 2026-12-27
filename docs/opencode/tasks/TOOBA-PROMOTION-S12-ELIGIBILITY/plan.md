@@ -1,5 +1,18 @@
 # S12 | اجرای کامل تشخیص صلاحیت کمپین
 
+## وضعیت اجرایی محور ۲ — ۲۰۲۶/۱۲/۲۷
+
+**پیاده‌سازی خواننده و قرارداد Bundle در S12 تکمیل شد؛ تولید خط واقعی بسته از مدل Cart، وابستگی مرحله مالک (S15) است.** مبنا `6aa16ef2671f7a0c8300a259a97a29d62201096a`. هنوز اجرای واقعی خرید بسته ادعا نمی‌شود.
+
+- `CartEligibilitySnapshot.BundleLines` قرارداد افزودنی و فقط‌خواندنی مالک است: LineId مستقل، BundleRevisionKey نسخه‌دار، seller، مقدار کامل بسته، ارز و fingerprint دقیق. مدل فعلی Cart فقط Offer دارد و صریحاً مجموعه خالی می‌دهد؛ هیچ خط Bundle از اجزا یا DTO کاربر ساخته نمی‌شود. در S15/Cart، فقط خط بسته واقعاً ذخیره‌شده و مجاز را از این فیلد با همان snapshot/version بازگردان.
+- `CampaignBundlePurchaseFactReader` در DI و مسیر `CampaignCartEligibilityReader` متصل است. هر گروه ارز Offer و Bundle را جدا از هم می‌خواند و در یک زمینه معتبر ارزیابی می‌کند. کلیدها حداکثر ۶۰ نسخه در batch و آمادگی فروش از `IOfferBundleLookup` به ازای seller مجاز است. fingerprint، revision، seller، currency، fixed-all-of، sale capability و ظرفیت تعداد کل خطوط همان نسخه بررسی می‌شوند. رد هویت/آمادگی موجب رد زمینه است، نه حذف بی‌صدای خط. این کنترل رزرو موجودی یا تضمین checkout هم‌زمان نیست.
+- `IBundlePriceLookupGateway` قیمت مستقل کل بسته را در همان instant/market/channel/currency و fingerprint می‌دهد. قیمت غایب، نامعتبر، بازنشسته یا خارجی Unknown است؛ جمع قیمت اجزا و fallback نداریم. وزن واحد بسته فقط جمع وزن معتبر variantهای اجزای نسخه ثابت ضرب در مقدار authored همان جزء است؛ وزن نامعلوم یک جزء، وزن بسته را Unknown می‌کند. هیچ شناسه Offer/Product/Variant از اجزا به خط خرید بسته یا benefit منتقل نمی‌شود.
+- خروجی S13 fingerprint نسخه بسته، قیمت مستقل، PriceId، scale معتبر قیمت و quantity کامل را حمل می‌کند. duplicate LineId بین انواع رد می‌شود؛ هر تغییر نسخه، fingerprint، ارز، مالک، مقدار یا مجموعه خطوط در بازخوانی Cart موجب VersionConflict است.
+- تست متمرکز `CampaignBundlePurchaseFactReaderTests` و تغییر لازم در `CampaignCartEligibilityReaderTests` اضافه شد؛ اجرا نشده‌اند. اعتبارسنجی فقط همان کلاس‌های متاثر و compile پروژه در runner مجاز، بدون تکرار مجموعه S11. هیچ migration، تغییر اقتصادی Checkout، جدول Cart یا گارد ایجاد/تغییر نکرد.
+- ادامه مستقیم محور ۳: تاریخچه واقعی خرید (پرداخت موفق، مرجوعی، allocation فروشنده و نرخ تاریخی). وابستگی تولید BundleLine در Cart باز می‌ماند و پذیرش runtime Bundle بدون آن مجاز نیست.
+
+---
+
 ## وضعیت اجرایی محور ۱ — ۲۰۲۶/۱۲/۲۷
 
 **محور ۱: پیاده‌سازی سورس تکمیل شد؛ اجرای هدفمند در محیط runner هنوز انجام نشده است.** مبنا `a00680ee39535c4bd9e92d5bae5b73ca87ed72d8`، روی شاخه معمار. این تغییر پذیرش کل S12 یا S11 نیست.

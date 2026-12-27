@@ -9,9 +9,13 @@ using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
+internal sealed record AuthorizedPurchasePartition(IReadOnlyList<AuthorizedOfferPurchase> Offers,
+    IReadOnlyList<CartEligibilityBundleLine> Bundles);
+
 // Read-only application adapter. Scope, identity and amounts must come from owner contracts.
 internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotReader carts,
-    CampaignPurchaseFactReader purchases, CampaignEligibilitySnapshotReader snapshots,
+    CampaignPurchaseFactReader purchases, CampaignBundlePurchaseFactReader bundlePurchases,
+    CampaignEligibilitySnapshotReader snapshots,
     ICurrentCommerceContext commerce, ICurrentStoreCommerceContext storeCommerce, IClock clock)
     : ICampaignCartEligibilityReader
 {
@@ -34,10 +38,12 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
         var results = new List<CampaignCartEligibilityDecision>();
         foreach (var (currency, lines) in partitions)
         {
-            var resolved = await purchases.ReadAsync(lines, cart.Market, currency, token, now);
+            var resolved = await purchases.ReadAsync(lines.Offers, cart.Market, currency, token, now);
             if (resolved.Channel != cart.Channel)
                 throw new SemanticException(new SemanticError(CartErrorCodes.CommerceChannelUnconfigured));
-            var facts = CreateFacts(resolved.Market, resolved.Currency, true, resolved.Lines);
+            var bundles = lines.Bundles.Count == 0 ? Array.Empty<EligibilityPurchase>()
+                : await bundlePurchases.ReadAsync(lines.Bundles, resolved.Market, resolved.Currency, resolved.Channel, now, token);
+            var facts = CreateFacts(resolved.Market, resolved.Currency, true, [.. resolved.Lines, .. bundles]);
             var evaluated = await snapshots.DiscoverAndReadBatchAsync(
                 [new(cart.CartId, facts, cart.CartId, cart.Version)], resolved.Channel.ToString(),
                 cart.CustomerUserId, token, now);
@@ -85,24 +91,35 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             x.RuleVersion, x.TermsFingerprint, x.Eligible, x.Reason, x.Lines,
             x.Purchases.Select(p => new CampaignEligiblePurchase(p.LineId, p.SellerId, p.OfferId, p.VariantId,
                 p.ProductId, p.Bundle?.BundleId, p.Bundle?.BundleRevision, p.Quantity, p.SalePrice,
-                p.MerchandiseAmount, p.PriceId, p.MerchandisingCampaignId, p.UnitGrams)).ToArray(),
+                p.MerchandiseAmount, p.PriceId, p.MerchandisingCampaignId, p.UnitGrams,
+                p.BundleCompositionFingerprint, p.PriceCurrencyScale)).ToArray(),
             x.Quantities.Select(q => new CampaignEligibilityQuantity(q.NodeId, q.Fact, q.ProductId, q.Actual,
                 q.Required, q.Upper, q.Passed)).ToArray(), x.SourceVersions);
 
-    internal static IReadOnlyDictionary<string, IReadOnlyList<AuthorizedOfferPurchase>> Partition(CartEligibilitySnapshot cart)
+    internal static IReadOnlyDictionary<string, AuthorizedPurchasePartition> Partition(CartEligibilitySnapshot cart)
     {
-        if (cart.Lines.Select(x => x.LineId).Distinct().Count() != cart.Lines.Count)
+        if (cart.Lines is null || cart.BundleLines is null || cart.Lines.Any(x => x is null)
+            || cart.BundleLines.Any(x => x is null))
             throw new SemanticException(new SemanticError(CartErrorCodes.Rejected));
-        if (cart.Lines.Any(x => x.Currency is not { Length: 3 } || x.Currency.Any(c => c is < 'A' or > 'Z')))
+        var ids = cart.Lines.Select(x => x.LineId).Concat(cart.BundleLines.Select(x => x.LineId)).ToArray();
+        if (ids.Contains(Guid.Empty) || ids.Distinct().Count() != ids.Length)
+            throw new SemanticException(new SemanticError(CartErrorCodes.Rejected));
+        var currencies = cart.Lines.Select(x => x.Currency).Concat(cart.BundleLines.Select(x => x.Currency)).ToArray();
+        if (currencies.Any(x => x is not { Length: 3 } || x.Any(c => c is < 'A' or > 'Z')))
             throw new SemanticException(new SemanticError(CartErrorCodes.LineCurrencyMissing));
-        return cart.Lines.GroupBy(x => x.Currency!, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<AuthorizedOfferPurchase>)g.Select(x =>
-                new AuthorizedOfferPurchase(x.LineId, x.OfferId, x.SellerId, x.VariantId, x.Quantity,
-                    g.Key, x.MerchandisingCampaignId)).ToArray(), StringComparer.Ordinal);
+
+        var offers = cart.Lines.ToLookup(x => x.Currency!, StringComparer.Ordinal);
+        var bundles = cart.BundleLines.ToLookup(x => x.Currency!, StringComparer.Ordinal);
+        return currencies.Select(x => x!).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            .ToDictionary(currency => currency, currency => new AuthorizedPurchasePartition(
+                offers[currency].Select(x => new AuthorizedOfferPurchase(x.LineId, x.OfferId, x.SellerId, x.VariantId,
+                    x.Quantity, currency, x.MerchandisingCampaignId)).ToArray(), bundles[currency].ToArray()),
+                StringComparer.Ordinal);
     }
 
     internal static bool SameSnapshot(CartEligibilitySnapshot before, CartEligibilitySnapshot? after) =>
         after is not null && before.CartId == after.CartId && before.Version == after.Version
         && before.CustomerUserId == after.CustomerUserId && before.Market == after.Market
-        && before.Channel == after.Channel && before.Lines.SequenceEqual(after.Lines);
+        && before.Channel == after.Channel && before.Lines.SequenceEqual(after.Lines)
+        && before.BundleLines.SequenceEqual(after.BundleLines);
 }

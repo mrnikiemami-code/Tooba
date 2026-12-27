@@ -30,6 +30,10 @@ public sealed class CartEligibilitySnapshotReader(CartDbContext db, IClock clock
             cart.AccessKind == DomainAccess.Authenticated ? cart.OwnerUserId : null,
             cart.Market, cart.Channel, cart.Lines.OrderBy(x => x.LineId)
                 .Select(x => new CartEligibilityLine(x.LineId, x.OfferId, x.CatalogVariantId,
-                    x.SellerPartyId, x.Quantity, x.QuotedCurrency, x.MerchandisingCampaignId)).ToArray());
+                    x.SellerPartyId, x.Quantity, x.QuotedCurrency, x.MerchandisingCampaignId)).ToArray())
+        {
+            // The current Cart model persists only Offer lines. Never infer a bundle from components.
+            BundleLines = []
+        };
     }
 }

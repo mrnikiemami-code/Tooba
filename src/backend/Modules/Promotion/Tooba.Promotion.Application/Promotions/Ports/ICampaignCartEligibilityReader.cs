@@ -3,7 +3,8 @@ namespace Tooba.Promotion.Application.Promotions.Ports;
 /// <summary>خط خرید اثبات‌شده در یک تصمیم مثبت؛ قیمت قبل از این کمپین و بدون مالیات است.</summary>
 public sealed record CampaignEligiblePurchase(Guid LineId, Guid SellerId, Guid? OfferId, Guid? VariantId,
     Guid? ProductId, Guid? BundleId, long? BundleRevision, decimal Quantity, decimal? UnitPrice,
-    decimal? MerchandiseAmount, Guid? PriceId, Guid? MerchandisingCampaignId, decimal? UnitGrams);
+    decimal? MerchandiseAmount, Guid? PriceId, Guid? MerchandisingCampaignId, decimal? UnitGrams,
+    string? BundleCompositionFingerprint = null, int? PriceCurrencyScale = null);
 
 /// <summary>اندازه و نتیجه خود شرط تعدادی؛ حتی یک شرط نامنطبق در OR نباید به عنوان شرط مثبت مصرف شود.</summary>
 public sealed record CampaignEligibilityQuantity(Guid NodeId, string Fact, Guid? ProductId,
