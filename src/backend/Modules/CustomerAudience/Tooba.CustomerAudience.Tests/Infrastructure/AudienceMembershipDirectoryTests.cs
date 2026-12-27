@@ -1,3 +1,4 @@
+using Tooba.CustomerAudience.Contracts.Ports;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.CustomerAudience.Contracts.Dtos;
@@ -37,6 +38,16 @@ public sealed class AudienceMembershipDirectoryTests
 
         await using var db = new CustomerAudienceDbContext(options);
         var directory = new AudienceMembershipDirectory(db, Marketplace());
+        var requested = new AudienceProbe(new(null, "IR", Seller), AudienceReferenceKind.CustomerGroup, master);
+        var foreign = requested with { Scope = new(null, "IR", Guid.NewGuid()) };
+        var absent = requested with { ReferenceId = missing };
+        var batch = await directory.ProbeBatchAsync([requested, foreign, requested, absent], Customer, default);
+        Assert.Equal(3, batch.Count);
+        Assert.True(batch[requested]);
+        Assert.Null(batch[foreign]);
+        Assert.Null(batch[absent]);
+        var nonmember = await directory.ProbeBatchAsync([requested], Guid.NewGuid(), default);
+        Assert.False(nonmember[requested]);
         Assert.True(await directory.IsMemberAsync(new(null, "IR", Seller), AudienceReferenceKind.CustomerGroup, master, Customer, default));
         Assert.False(await directory.IsMemberAsync(new(null, "IR", Seller), AudienceReferenceKind.CustomerGroup, missing, Customer, default));
         Assert.Null(await directory.ProbeAsync(new(null, "IR", Seller), AudienceReferenceKind.CustomerGroup, missing, Customer, default));

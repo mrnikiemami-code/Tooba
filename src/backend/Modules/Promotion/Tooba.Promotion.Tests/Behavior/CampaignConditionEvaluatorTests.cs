@@ -1,3 +1,4 @@
+using Tooba.CustomerAudience.Contracts.Ports;
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
@@ -105,6 +106,13 @@ public sealed class CampaignConditionEvaluatorTests
         Assert.Null(EligibilityRuleDecoder.Decode(Stored(version, 2)));
     }
 
+    private sealed class NoTypedLeaves : IAudienceMembershipBatch
+    {
+        public Task<IReadOnlyDictionary<AudienceProbe, bool?>> ProbeBatchAsync(
+            IReadOnlyCollection<AudienceProbe> probes, Guid customerUserId, CancellationToken token) =>
+            throw new InvalidOperationException("Untargeted rule must not request memberships.");
+    }
+
     private sealed class Clock : IClock
     {
         public DateTimeOffset UtcNow => Now;
@@ -155,8 +163,8 @@ public sealed class CampaignConditionEvaluatorTests
 
         await using var read = new PromotionDbContext(options);
         var context = new RequestContext();
-        var reader = new CampaignEligibilitySnapshotReader(read, context, new Clock());
-        var input = new EligibilityInput(revisionId, fingerprint, "Marketplace", Facts(), null, new Dictionary<Guid, bool?>());
+        var reader = new CampaignEligibilitySnapshotReader(read, context, new Clock(), new NoTypedLeaves());
+        var input = new EligibilityInput(revisionId, fingerprint, "Marketplace", Facts(), null);
         var decision = Assert.Single(await reader.ReadBatchAsync([input], default));
         Assert.True(decision.Eligible);
         Assert.Equal(a.LineId, Assert.Single(decision.Lines));

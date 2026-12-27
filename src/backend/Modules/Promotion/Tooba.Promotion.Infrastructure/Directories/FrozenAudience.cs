@@ -1,3 +1,5 @@
+using Tooba.CustomerAudience.Contracts.Dtos;
+using Tooba.CustomerAudience.Contracts.Ports;
 using System.Text.Json;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.Aggregates;
@@ -11,7 +13,28 @@ internal static class FrozenAudience
     private sealed record Selection(Guid CampaignId, Guid SelectionSetId, Guid CriterionId, string Side, int MemberCount);
     private sealed record Audience(int Format, string? Definition, Selection[] Sets);
 
+    internal static IReadOnlyDictionary<Guid, AudienceProbe>? Requested(
+        EligibilityHeader header, AudienceScope scope, bool pinnedMarket)
+    {
+        try
+        {
+            var data = JsonSerializer.Deserialize<Audience>(header.Audience);
+            if (data is not { Format: 1, Sets: not null }) return null;
+            if (data.Definition is null) return new Dictionary<Guid, AudienceProbe>();
+            var tree = CampaignCustomerTargetingPolicy.ReadValidated(data.Definition);
+            var leaves = CampaignCustomerTargetingPolicy.RelevantLeaves(tree)
+                .Where(x => x.Kind != "direct_customer").ToArray();
+            if (!pinnedMarket && leaves.Length > 0) return null;
+            return leaves.ToDictionary(x => x.Id, x => new AudienceProbe(scope,
+                x.Kind == "membership_level" ? AudienceReferenceKind.MembershipLevel : AudienceReferenceKind.CustomerGroup, x.Id));
+        }
+        catch (ContractOperationException) { return null; }
+        catch (JsonException) { return null; }
+        catch (ArgumentException) { return null; }
+    }
+
     internal static async Task<bool?> MatchAsync(Guid campaign, EligibilityHeader header, EligibilityInput input,
+        IReadOnlyDictionary<Guid, AudienceProbe>? requested, IReadOnlyDictionary<AudienceProbe, bool?> answers,
         ILookup<(Guid RevisionId, string Kind, Guid SelectionSetId), Guid> members)
     {
         try
@@ -44,7 +67,8 @@ internal static class FrozenAudience
                 }
                 else
                 {
-                    if (!input.AudienceFacts.TryGetValue(leaf.Id, out var fact) || fact is not bool known) return null;
+                    if (requested is null || !requested.TryGetValue(leaf.Id, out var key)
+                        || !answers.TryGetValue(key, out var fact) || fact is not bool known) return null;
                     proven[leaf.Id] = known;
                 }
             }

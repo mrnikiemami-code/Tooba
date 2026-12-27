@@ -44,6 +44,7 @@ public sealed class CustomerAudienceModule : IToobaModule
         services.AddScoped<IAudienceAssignmentStore>(sp => sp.GetRequiredService<AudienceAssignmentDirectory>());
         services.AddScoped<ICustomerAudienceAssignments>(sp => sp.GetRequiredService<AudienceAssignmentDirectory>());
         services.AddScoped<ICustomerAudienceMembershipEligibility, AudienceMembershipDirectory>();
+        services.AddScoped<IAudienceMembershipBatch, AudienceMembershipDirectory>();
         services.AddDbContext<CustomerAudienceDbContext>((sp, options) =>
         {
             var connection = ToobaNpgsql.ResolveForContext(sp.GetRequiredService<ICurrentCommerceContext>(),

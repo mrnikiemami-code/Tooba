@@ -1,3 +1,5 @@
+using Tooba.CustomerAudience.Contracts.Dtos;
+using Tooba.CustomerAudience.Contracts.Ports;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.Aggregates;
@@ -6,16 +8,16 @@ using Tooba.Promotion.Infrastructure.Persistence;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
-// Internal stage only. The upstream owner adapters supply authorized lines and current
-// audience facts per revision. This is deliberately not a checkout or HTTP contract.
+// Internal stage only. The upstream owner adapters supply authorized lines and buyer
+// identity per revision. This is deliberately not a checkout or HTTP contract.
 internal sealed record EligibilityInput(Guid RevisionId, string TermsFingerprint, string Channel,
-    EligibilityFacts Facts, Guid? CustomerUserId, IReadOnlyDictionary<Guid, bool?> AudienceFacts);
+    EligibilityFacts Facts, Guid? CustomerUserId);
 
 internal sealed record EligibilityDecision(Guid RevisionId, Guid? PromotionId, Guid? VersionId,
     string TermsFingerprint, bool? Eligible, string Reason, IReadOnlyList<Guid> Lines);
 
 internal sealed class CampaignEligibilitySnapshotReader(
-    PromotionDbContext db, ICurrentCommerceContext commerce, IClock clock)
+    PromotionDbContext db, ICurrentCommerceContext commerce, IClock clock, IAudienceMembershipBatch membership)
 {
     internal async Task<IReadOnlyList<EligibilityDecision>> ReadBatchAsync(
         IReadOnlyList<EligibilityInput> batch, CancellationToken token)
@@ -92,6 +94,23 @@ internal sealed class CampaignEligibilitySnapshotReader(
                 .Select(x => (x.RevisionId, x.SellerPartyId)).ToHashSet();
         }
 
+        var requests = new Dictionary<Guid, IReadOnlyDictionary<Guid, AudienceProbe>?>();
+        foreach (var revision in revisions.Values)
+        {
+            if (!headers.TryGetValue(revision.RevisionId, out var header)) continue;
+            var scope = new AudienceScope(context.Tenant?.TenantId.Value, market,
+                marketplace ? revision.SellerPartyId : null);
+            requests[revision.RevisionId] = FrozenAudience.Requested(header, scope, revision.Market is not null);
+        }
+        var probes = requests.Values.OfType<IReadOnlyDictionary<Guid, AudienceProbe>>()
+            .SelectMany(x => x.Values).Distinct().ToArray();
+        IReadOnlyDictionary<AudienceProbe, bool?> answers = new Dictionary<AudienceProbe, bool?>();
+        if (probes.Length > 0 && buyer is Guid user && user != Guid.Empty)
+        {
+            try { answers = await membership.ProbeBatchAsync(probes, user, token); }
+            catch (ContractOperationException) { /* No proof for typed leaves. */ }
+            catch (TimeoutException) { /* Unrelated campaigns remain evaluable. */ }
+        }
         var consent = await Consents();
         var output = new List<EligibilityDecision>();
         foreach (var input in batch.OrderBy(x => x.RevisionId))
@@ -106,7 +125,8 @@ internal sealed class CampaignEligibilitySnapshotReader(
                 output.Add(new(id, null, null, fingerprint, null, "RECONFIRM_REQUIRED", []));
                 continue;
             }
-            var audience = await FrozenAudience.MatchAsync(revision.CampaignId, header, input, matches);
+            var audience = await FrozenAudience.MatchAsync(revision.CampaignId, header, input,
+                requests.GetValueOrDefault(id), answers, matches);
             var lines = input.Facts.Purchases.Where(x => revision.SellerPartyId is { } seller
                 ? seller == x.SellerId : !marketplace || consent.Contains((id, x.SellerId))).ToArray();
             foreach (var rule in grouped[id])
