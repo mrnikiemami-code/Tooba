@@ -77,11 +77,12 @@ import {
 export function PromotionDesignPreviewScreen({
   ownerContext = {kind:"marketplace-admin"},
   controller,
-  onCampaignOpened, ownerScopeControl,
+  onCampaignOpened, onCampaignClosed, ownerScopeControl, listScopeKey, catalogReady = true, catalogFailed = false,
 }: {
   ownerContext?:PreviewOwnerContext;
   controller?: PromotionWorkspaceController;
   onCampaignOpened?: (campaignId: string, ownerSellerId?: string | null) => void; ownerScopeControl?: ReactNode;
+  onCampaignClosed?: () => void; listScopeKey?: string; catalogReady?: boolean; catalogFailed?: boolean;
 } = {}) {
   const catalog = useApprovedCatalog();
   const { PREVIEW_CAMPAIGNS, previewTemplateSeed } = catalog;
@@ -117,7 +118,7 @@ export function PromotionDesignPreviewScreen({
   const edition = previewEditionOf(ownerContext.kind === "marketplace-admin" && draft?.ownerSellerId ? {kind:"marketplace-seller"} : ownerContext);
   const sellerPreviewId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : draft?.ownerSellerId ?? null;
   const readiness = previewCurrencyReadiness(draft?.currencyCode, currencies, currencyStatus);
-  const currencyReady = Boolean(draft) && readiness.ready;
+  const currencyReady = Boolean(draft) && readiness.ready && catalogReady;
   const scopeCurrency = readiness.currency;
   const currencyDecimals = readiness.decimals;
   const currencyReference = readiness.reference;
@@ -193,7 +194,7 @@ export function PromotionDesignPreviewScreen({
     return [rule.id, state?.status === "ready" ? state.result.fingerprint : state?.status ?? "missing"];
   }));
   useEffect(() => {
-    if (!draft || !Array.isArray(draft.rules)) return;
+    if (!catalogReady || !draft || !Array.isArray(draft.rules)) return;
     const stateMap = scopeResolutions.byRuleId;
     const hasSync = draft.rules.some((rule) => {
       const state = stateMap[rule.id];
@@ -212,9 +213,9 @@ export function PromotionDesignPreviewScreen({
     });
     // Scope fingerprint changes own synchronization; condition edits without scope changes are untouched.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopeSyncKey]);
+  }, [scopeSyncKey, catalogReady]);
   useEffect(() => {
-    if (!draft || !Array.isArray(draft.rules)) return;
+    if (!catalogReady || !draft || !Array.isArray(draft.rules)) return;
     const stateMap = scopeResolutions.byRuleId;
     let hasSync = false;
     for (const rule of draft.rules) {
@@ -251,7 +252,7 @@ export function PromotionDesignPreviewScreen({
     });
     // Scope fingerprint changes own synchronization; fixed combination rows preserve unchanged quantities.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopeSyncKey]);
+  }, [scopeSyncKey, catalogReady]);
   const patchReward = (rewardId: string, updater: (reward: PreviewReward) => PreviewReward) => mutate((current) => {
     if (Array.isArray(current.rules)) {
       const rules = (current.rules ?? []).map((rule) => rule.rewards.some((reward) => reward.id === rewardId)
@@ -336,6 +337,7 @@ export function PromotionDesignPreviewScreen({
   const back = () => {
     if (mode === "edit" && draft && (JSON.stringify(draft) !== initial.current || description !== (draft.description ?? "")) && !window.confirm(operational ? promotionPreviewOwnerText(locale, "operationalDiscardConfirm") : m.discardConfirm)) return;
     setDraft(null);
+    onCampaignClosed?.();
     setScreen("campaigns");
     setNotice("");
     controller?.clearSaveError();
@@ -467,12 +469,13 @@ export function PromotionDesignPreviewScreen({
       void controller.saveCampaign({ ...draft, description }, description, openedEditToken.current).then((result) => {
         setBusy(false);
         if (!result.campaign) {
-          if (result.writeCommitted) { setDraft(null); setScreen("campaigns"); }
+          if (result.writeCommitted) { setDraft(null); onCampaignClosed?.(); setScreen("campaigns"); }
           setNotice(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : result.issues.includes("contract.stale") ? "operationalStale" : "operationalSaveFailed"));
           return;
         }
         if (result.issues.length > 0) { applyOpened(result.campaign, "view", result.issues); return; }
         setDraft(null);
+        onCampaignClosed?.();
         setScreen("campaigns");
         setNotice(promotionPreviewOwnerText(locale, "operationalSaved"));
       });
@@ -494,7 +497,7 @@ export function PromotionDesignPreviewScreen({
     }
     void controller.confirmCampaign({ ...draft, description }).then((result) => {
       if (!result.campaign) {
-        if (result.writeCommitted) { setDraft(null); setScreen("campaigns"); }
+        if (result.writeCommitted) { setDraft(null); onCampaignClosed?.(); setScreen("campaigns"); }
         setNotice(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : result.issues.includes("contract.stale") ? "operationalStale" : "operationalConfirmFailed"));
         return;
       }
@@ -556,11 +559,9 @@ export function PromotionDesignPreviewScreen({
   return (
     <div dir={registry.locale.direction} lang={registry.locale.culture} className="min-w-0 space-y-3" data-testid="promotion-design-preview">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">{m.pageTitle}</h1>
+        <h1 className="text-2xl font-bold">{operational ? m.navCampaigns : m.pageTitle}</h1>
       </header>
-      <p role="note" className="rounded-ds border border-border bg-secondary/50 px-3 py-2 text-xs text-muted" data-testid="promotion-preview-banner">
-        {promotionPreviewOwnerText(locale, operational ? "operationalWorkspaceBanner" : "designPreviewWithSampleDataNoStore")}
-      </p>
+      {!operational ? <p role="note" className="rounded-ds border border-border bg-secondary/50 px-3 py-2 text-xs text-muted" data-testid="promotion-preview-banner">{promotionPreviewOwnerText(locale, "designPreviewWithSampleDataNoStore")}</p> : null}
       {notice ? (
         <p role="status" className="text-sm text-foreground" data-testid="promotion-preview-notice">
           {notice}
@@ -573,16 +574,7 @@ export function PromotionDesignPreviewScreen({
       ) : null}
 
       {!workspace && screen === "campaigns" ? (
-        <>{ownerScopeControl}
-          {controller && controller.listStatus === "loading" && listCampaigns.length === 0 ? (
-            <p role="status" className="text-sm text-muted" data-testid="promotion-operational-list-loading">{promotionPreviewOwnerText(locale, "operationalListLoading")}</p>
-          ) : controller && controller.listStatus === "error" ? (
-            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-ds border border-border px-3 py-2 text-sm" data-testid="promotion-operational-list-error">
-              <span>{promotionPreviewOwnerText(locale, "operationalListError")}</span>
-              <Button type="button" tone="secondary" onClick={() => controller.reloadList()}>{promotionPreviewOwnerText(locale, "operationalRetry")}</Button>
-            </div>
-          ) : (
-            <>
+        <><fieldset disabled={busy} className="min-w-0">{ownerScopeControl}</fieldset>
               <PreviewCampaignList
                 campaigns={listCampaigns}
                 locale={locale}
@@ -596,19 +588,9 @@ export function PromotionDesignPreviewScreen({
                 onDelete={removeCampaign}
                 operational={operational}
                 readListPage={controller?.readListPage}
-                listVersion={controller?.listVersion} canCreate={controller?.canCreate}
+                listVersion={controller?.listVersion} canCreate={controller?.canCreate} scopeKey={listScopeKey} busy={busy}
               />
-              {controller && controller.listStatus === "ready" && controller.listWarning ? (
-                <div role="status" className="flex flex-wrap items-center gap-3 rounded-ds border border-border px-3 py-2 text-sm" data-testid="promotion-operational-list-warning">
-                  <span>{promotionPreviewOwnerText(locale, "operationalListWarning")}</span>
-                  <Button type="button" tone="secondary" onClick={() => controller.reloadList()}>{promotionPreviewOwnerText(locale, "operationalRetry")}</Button>
-                </div>
-              ) : null}
-              {controller && controller.listStatus === "ready" && listCampaigns.length === 0 ? (
-                <p className="text-sm text-muted" data-testid="promotion-operational-list-empty">{promotionPreviewOwnerText(locale, controller?.canCreate === false ? "operationalSellerListEmpty" : "operationalListEmpty")}</p>
-              ) : null}
-            </>
-          )}
+          {controller?.listStatus === "error" ? <div role="alert" className="flex items-center gap-2 text-sm" data-testid="promotion-operational-list-error"><span>{promotionPreviewOwnerText(locale, "operationalListError")}</span><Button type="button" tone="secondary" onClick={() => controller.reloadList()}>{promotionPreviewOwnerText(locale, "operationalRetry")}</Button></div> : null}
           {!operational ? (
             <div className="flex flex-wrap gap-2">
               <Button type="button" tone="ghost" onClick={() => setScreen("offer-discounts")}>{m.navOfferDiscounts}</Button>
@@ -641,14 +623,14 @@ export function PromotionDesignPreviewScreen({
               {mode === "view" ? <Badge tone="neutral">{m.readOnlyBadge}</Badge> : null}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" tone="secondary" onClick={back}>{promotionPreviewOwnerText(locale, "back")}</Button>
+              <Button type="button" tone="secondary" onClick={back} disabled={busy || Boolean(controller?.saving || controller?.confirming)}>{promotionPreviewOwnerText(locale, "back")}</Button>
               {mode === "edit" ? (
                 <>
-                  <Button type="button" onClick={save} disabled={busy || (controller?.saving ?? false)} data-testid="promotion-preview-save-draft">
+                  <Button type="button" onClick={save} disabled={!catalogReady || busy || (controller?.saving ?? false) || (controller?.confirming ?? false)} data-testid="promotion-preview-save-draft">
                     {promotionPreviewOwnerText(locale, operational ? (busy || controller?.saving ? "operationalSaving" : "operationalSaveButton") : "savePreviewDraft")}
                   </Button>
                   {operational
-                    ? <Button type="button" tone="secondary" onClick={confirm} disabled={busy || (controller?.confirming ?? false) || (controller?.saving ?? false)} data-testid="promotion-preview-confirm">
+                    ? <Button type="button" tone="secondary" onClick={confirm} disabled={!catalogReady || busy || (controller?.confirming ?? false) || (controller?.saving ?? false)} data-testid="promotion-preview-confirm">
                         {promotionPreviewOwnerText(locale, (controller?.confirming ?? false) ? "operationalConfirming" : "operationalConfirmButton")}
                       </Button>
                     : <Button type="button" tone="secondary" onClick={review} data-testid="promotion-preview-review">{m.reviewPublish}</Button>}
@@ -660,7 +642,7 @@ export function PromotionDesignPreviewScreen({
           {mode === "view" ? <PreviewReadOnly campaign={draft} locale={locale} messages={m} /> : null}
 
           {mode === "edit" ? (
-            <>
+            <fieldset disabled={busy || Boolean(controller?.saving || controller?.confirming) || !catalogReady} className="min-w-0 space-y-3">
               <div role="tablist" className="flex max-w-full flex-wrap gap-1" aria-label={m.screenNavLabel}>
                 {PROMOTION_PREVIEW_TABS.map((id) => (
                   <Button key={id} type="button" role="tab" aria-selected={screen === id} tone={screen === id ? "primary" : "ghost"} className="px-2 text-xs" onClick={() => setScreen(id)} data-testid={"promotion-preview-nav-" + id}>
@@ -669,7 +651,7 @@ export function PromotionDesignPreviewScreen({
                 ))}
               </div>
 
-              {!currencyReady && screen !== "basic" && screen !== "customers" ? (
+              {!catalogReady ? <p role="status" className="text-sm text-muted">{promotionPreviewOwnerText(locale, catalogFailed ? "operationalOpenError" : "operationalOpenLoading")}</p> : !currencyReady && screen !== "basic" && screen !== "customers" ? (
                 <p role="status" className="rounded-ds border border-dashed border-border px-3 py-3 text-sm text-muted" data-testid="promotion-currency-gate">
                   {currencyGateText}
                 </p>
@@ -786,7 +768,7 @@ export function PromotionDesignPreviewScreen({
                 )
               ) : null}
               </>)}
-            </>
+            </fieldset>
           ) : null}
         </section>
       ) : null}

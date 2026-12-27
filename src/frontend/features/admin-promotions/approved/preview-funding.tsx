@@ -9,6 +9,7 @@ import { previewGiftValuationInputs, previewParticipationConsequence, previewPar
 import { previewFundingAllowedModes, previewFundingContextOf, previewNewFundingPlanV2, previewValidateFundingPlan, type PreviewFundingMode } from "./preview-funding-model.ts";
 import type { PreviewCampaign } from "./preview-model.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
+import { useSellerDisplayNames } from "./preview-item-scope-resolution.ts";
 import { candidateLabel } from "./preview-funding-labels.ts";
 import { PlanEditor, BenefitFundingTable } from "./preview-funding-plans.tsx";
 import { GiftValuationBlock } from "./preview-funding-gift-valuation.tsx";
@@ -62,9 +63,10 @@ export function PreviewFunding({
   const fingerprint = materialFingerprint ?? "";
   const deadlineIssues = previewParticipationDeadlineIssues(campaign, edition);
   const sellerCandidates = consequence.candidates.filter((candidate) => candidate.roles.includes("selling"));
+  const sellerNames = useSellerDisplayNames(context.ownerSellerId ? [context.ownerSellerId] : sellerCandidates.map(candidate => candidate.sellerId), culture);
   const sellerOptions = context.ownerSellerId
-    ? [{ id: context.ownerSellerId, label: m.fundingPartyDerived }]
-    : sellerCandidates.map((candidate) => ({ id: candidate.sellerId, label: candidateLabel(candidate, {}, registry, m) }));
+    ? [{ id: context.ownerSellerId, label: sellerNames[context.ownerSellerId.toLowerCase()] ?? m.fundingPartyDerived }]
+    : sellerCandidates.map((candidate) => ({ id: candidate.sellerId, label: candidateLabel(candidate, sellerNames, registry, m) }));
 
   const moneyText = (minor: number | null): string => {
     if (minor === null || !Number.isFinite(minor)) return m.fundingUnavailable;

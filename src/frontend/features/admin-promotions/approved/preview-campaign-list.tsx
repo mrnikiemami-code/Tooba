@@ -12,7 +12,7 @@ import { useApprovedCatalog } from "./catalog-context.tsx";
 import type { ApprovedCatalogSnapshot } from "./catalog-snapshot.ts";
 import { legacyResourceLocaleForCulture } from "../../../lib/i18n/locale.ts";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useSellerDisplayNames } from "./preview-item-scope-resolution.ts";
 import { isItemScopeGuid } from "../api/item-scope-api.ts";
 import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
@@ -50,6 +50,9 @@ function scopeLabel(campaign: PreviewCampaignListRow, messages: PreviewMessages)
   return mode === "all" ? messages.scopeSummaryAll : mode === "filter" ? messages.scopeSummaryFilter : messages.scopeSummaryDirect;
 }
 
+const CAMPAIGN_DEFAULT_QUERY: GridServerQuery = { page: 1, pageSize: 20, sorts: [], filters: {} };
+const CAMPAIGN_PICKER_OPTIONS = { pageSize: 20, searchDebounceMs: 250 };
+
 export function PreviewCampaignList({
   campaigns,
   locale,
@@ -64,7 +67,7 @@ export function PreviewCampaignList({
   operational = false,
   readListPage,
   listVersion,
-  canCreate = true,
+  canCreate = true, scopeKey, busy = false,
 }: {
   campaigns: readonly PreviewCampaignListRow[];
   locale: PreviewLocale;
@@ -79,13 +82,14 @@ export function PreviewCampaignList({
   operational?: boolean;
   readListPage?: (page: number) => Promise<{ rows: PreviewCampaignListRow[]; total: number }>;
   listVersion?: number;
-  canCreate?: boolean;
+  canCreate?: boolean; scopeKey?: string; busy?: boolean;
 }) {
   const catalog = useApprovedCatalog();
   const lang = previewLocaleLanguageId(locale);
   const registry = useRegistryLocale();
-  const sellerIds = useMemo(() => operational ? [...new Set(campaigns.map(row => row.ownerSellerId)
-    .filter((id): id is string => isItemScopeGuid(id)))] : [], [campaigns, operational]);
+  const [pageRows, setPageRows] = useState<PreviewCampaignListRow[]>([]);
+  const sellerIds = useMemo(() => operational ? [...new Set(pageRows.map(row => row.ownerSellerId)
+    .filter((id): id is string => isItemScopeGuid(id)))] : [], [pageRows, operational]);
   const sellerNames = useSellerDisplayNames(sellerIds, locale);
 
   const columns = useMemo<GridColumnDef<PreviewCampaignListRow>[]>(() => {
@@ -125,8 +129,8 @@ export function PreviewCampaignList({
           row={row}
           compact
           actions={operational ? [
-            { id: "view", label: messages.actionView, icon: Eye, onClick: (target) => onView(target.id), testId: (target) => "promotion-preview-view-" + target.id },
-            { id: "edit", label: row.status === "draft" ? messages.edit : promotionPreviewOwnerText(locale, "onlyDraftsAreEditable"), icon: Pencil, disabled: (target) => target.status !== "draft", onClick: (target) => onEdit(target.id), testId: (target) => "promotion-preview-select-" + target.id },
+            { id: "view", label: messages.actionView, icon: Eye, disabled: () => busy, onClick: (target) => onView(target.id), testId: (target) => "promotion-preview-view-" + target.id },
+            { id: "edit", label: row.status === "draft" ? messages.edit : promotionPreviewOwnerText(locale, "onlyDraftsAreEditable"), icon: Pencil, disabled: (target) => busy || target.status !== "draft", onClick: (target) => onEdit(target.id), testId: (target) => "promotion-preview-select-" + target.id },
           ] : [
             { id: "view", label: messages.actionView, icon: Eye, onClick: (target) => onView(target.id), testId: (target) => "promotion-preview-view-" + target.id },
             { id: "edit", label: row.status === "draft" ? messages.edit : promotionPreviewOwnerText(locale, "onlyDraftsAreEditable"), icon: Pencil, disabled: (target) => target.status !== "draft", onClick: (target) => onEdit(target.id), testId: (target) => "promotion-preview-select-" + target.id },
@@ -149,7 +153,7 @@ export function PreviewCampaignList({
     // global search/sort/filter must not silently operate on one page.
     return operational ? definitions.filter(column => column.id !== "scope" && column.id !== "pattern")
       .map(column => ({ ...column, sortable: false, filterable: false })) : definitions;
-  }, [catalog, lang, locale, messages, registry.locale, registry.languages, onView, onEdit, onDuplicate, onLifecycle, onDelete, operational, sellerNames]);
+  }, [catalog, lang, locale, messages, registry.locale, registry.languages, onView, onEdit, onDuplicate, onLifecycle, onDelete, operational, sellerNames, busy]);
 
   const serverAdapter = useMemo(() => readListPage
     ? (query: GridServerQuery) => {
@@ -163,19 +167,19 @@ export function PreviewCampaignList({
   const props = useLegacyAdminGridDirectProps({ gridId: "grid.preview.promotion.campaigns", columns, queryAdapter, locale: legacyResourceLocaleForCulture(locale), direction: registry.locale.direction });
 
   return (
-    <section className="min-w-0 space-y-3" data-testid="promotion-preview-campaigns">
+    <section className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-border bg-surface-elevated p-2 shadow-sm md:p-4" data-testid="promotion-preview-campaigns">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{messages.navCampaigns}</h2>
+        {!operational ? <h2 className="text-base font-semibold">{messages.navCampaigns}</h2> : <div />}
         <div className="flex flex-wrap gap-2">
           {!operational ? <Button type="button" tone="secondary" onClick={onTemplates}>{promotionPreviewOwnerText(locale, "fromTemplate")}</Button> : null}
-          {canCreate ? <Button type="button" onClick={onNew} data-testid="promotion-preview-new">{promotionPreviewOwnerText(locale, operational ? "operationalNewCampaignName" : "newCampaign")}</Button> : null}
+          {canCreate ? <Button type="button" onClick={onNew} disabled={busy} data-testid="promotion-preview-new">{promotionPreviewOwnerText(locale, operational ? "operationalNewCampaignName" : "newCampaign")}</Button> : null}
         </div>
       </div>
       {!operational ? <p className="text-xs text-muted">{promotionPreviewOwnerText(locale, "boundedSampleDataPressEnterToApply")}</p> : null}
-      <AppDataGrid<PreviewCampaignListRow> {...props} pageSelectionOnly rowCountNoun={{ fa: "کمپین", en: "campaigns" }}
+      <AppDataGrid<PreviewCampaignListRow> {...props} dataScopeKey={scopeKey} onRowsChanged={setPageRows} pageSelectionOnly rowCountNoun={{ fa: "کمپین", en: "campaigns" }}
         {...(readListPage ? {
-          defaultQuery: { page: 1, pageSize: 20, sorts: [], filters: {} },
-          pickerOptions: { pageSize: 20, searchDebounceMs: 250 },
+          defaultQuery: CAMPAIGN_DEFAULT_QUERY,
+          pickerOptions: CAMPAIGN_PICKER_OPTIONS,
           refreshToken: listVersion,
           capabilities: { search: false, advancedFilter: false, savedViews: false, csvExport: false, excelExport: false, rowSelection: false },
         } : {})} />

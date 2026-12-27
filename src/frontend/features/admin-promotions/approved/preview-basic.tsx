@@ -24,13 +24,13 @@ function PreviewDateTime({label, value, jalali, onChange, id}: {label:string; va
   if(!jalali) return <Field id={id} label={label}><Input type="datetime-local" value={valid?date.format("YYYY-MM-DDTHH:mm"):""} onChange={e=>{const next=dayjs(e.target.value);onChange(e.target.value&&next.isValid()?next.toISOString():"");}} /></Field>;
   return <div className="min-w-0 space-y-1" data-testid={id}>
     <span className="block text-sm font-medium">{label}</span>
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,6.5rem)] gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(8.5rem,auto)] gap-2">
       <JalaliDatePicker value={valid?value:undefined} locale="fa" ariaLabel={label+" (شمسی)"} onChange={iso=>{
         if(!iso){onChange("");return;}
         const next=dayjs(iso).hour(valid?date.hour():0).minute(valid?date.minute():0).second(0).millisecond(0);
         onChange(next.isValid()?next.toISOString():"");
       }} />
-      <Input type="time" dir="ltr" aria-label={label+" — ساعت"} disabled={!valid} value={valid?date.format("HH:mm"):""} onChange={e=>{
+      <Input type="time" dir="ltr" className="min-w-[8.5rem]" aria-label={label+" — ساعت"} disabled={!valid} value={valid?date.format("HH:mm"):""} onChange={e=>{
         const [hour,minute]=e.target.value.split(":").map(Number);
         if(valid&&e.target.value&&Number.isFinite(hour)&&Number.isFinite(minute))onChange(date.hour(hour).minute(minute).second(0).millisecond(0).toISOString());
       }} />

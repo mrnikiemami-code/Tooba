@@ -107,6 +107,8 @@ export interface AppDataGridProps<T extends { id: string }> {
   onSelectionChanged?: (rows: T[]) => void;
   onRowsChanged?: (rows: T[]) => void;
   refreshToken?: number;
+  /** Authorization/list scope; old rows must vanish synchronously without remounting the grid. */
+  dataScopeKey?: string;
   /**
    * TB-266: ارتفاع ردیف برای گریدهایی که سلولشان بیش از یک عنصر تک‌خطی دارد. پیش‌فرض ۵۶ (و ۵۲ در موبایل) برای
    * یک برچسب کوتاه کافی است، اما ارتفاع ثابت باعث بریدگی عمودی محتوا می‌شود؛ این گزینه فقط همان گرید را
@@ -152,6 +154,7 @@ export function AppDataGrid<T extends { id: string }>({
   onSelectionChanged,
   onRowsChanged,
   refreshToken,
+  dataScopeKey,
   defaultQuery = DEFAULT_GRID_QUERY,
   externalFilterFields = [],
   statusFilterOptions = [],
@@ -165,12 +168,25 @@ export function AppDataGrid<T extends { id: string }>({
   );
   const localeText = useMemo(() => buildAgGridLocaleText(culture), [culture]);
   const [query, setQuery] = useState<GridServerQuery>(DEFAULT_GRID_QUERY);
-  const [rows, setRows] = useState<T[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | undefined>();
+  const [loadedRows, setRows] = useState<T[]>([]);
+  const [loadedTotal, setTotal] = useState(0);
+  const [resultScope, setResultScope] = useState(dataScopeKey);
+  const [pending, setLoading] = useState(true);
+  const [loadErrorText, setError] = useState<string | undefined>();
+  const scopeCurrent = resultScope === dataScopeKey;
+  const emptyRows = useMemo<T[]>(() => [], []);
+  const rows = scopeCurrent ? loadedRows : emptyRows;
+  const total = scopeCurrent ? loadedTotal : 0;
+  const loading = pending || !scopeCurrent;
+  const error = scopeCurrent ? loadErrorText : undefined;
+  const resultScopeRef = useRef(resultScope);
+  resultScopeRef.current = resultScope;
+  const scopeRef = useRef(dataScopeKey);
+  scopeRef.current = dataScopeKey;
   const [searchInput, setSearchInput] = useState("");
-  const [selected, setSelected] = useState<T[]>([]);
+  const [loadedSelection, setSelected] = useState<T[]>([]);
+  const selected = scopeCurrent ? loadedSelection : emptyRows;
+  useEffect(() => { setSelected(emptyRows); }, [dataScopeKey, emptyRows]);
   const [savedViews, setSavedViews] = useState<SavedGridView[]>([]);
   const [defaultViewId, setDefaultViewId] = useState<string | null>(null);
   const [activeViewId, setActiveViewId] = useState<string | null>(null);
@@ -326,7 +342,7 @@ export function AppDataGrid<T extends { id: string }>({
       setError(undefined);
       try {
         const page = assertGridServerPage<T>(await queryAdapter(nextQuery));
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || scopeRef.current !== dataScopeKey) return;
         const totalPages = Math.max(1, Math.ceil(page.total / Math.max(1, nextQuery.pageSize)));
         if (nextQuery.page > totalPages) {
           await load({ ...nextQuery, page: totalPages }, { force: true });
@@ -334,15 +350,18 @@ export function AppDataGrid<T extends { id: string }>({
         }
         setRows(page.rows);
         setTotal(page.total);
+        setResultScope(dataScopeKey);
         setQuery(nextQuery);
       } catch (loadError) {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || scopeRef.current !== dataScopeKey) return;
+        if (resultScopeRef.current !== dataScopeKey) { setRows(emptyRows); setTotal(0); }
+        setResultScope(dataScopeKey);
         setError(loadError instanceof Error ? loadError.message : messages.error);
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted && scopeRef.current === dataScopeKey) setLoading(false);
       }
     },
-    [messages.error, queryAdapter],
+    [messages.error, queryAdapter, dataScopeKey, emptyRows],
   );
 
   const onExternalFilterApply = useCallback(
