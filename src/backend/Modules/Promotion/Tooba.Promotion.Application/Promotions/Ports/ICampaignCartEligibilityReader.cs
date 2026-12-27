@@ -32,12 +32,15 @@ public sealed record CampaignCardEligibility(Guid OfferId, string? Reason,
 public sealed record CampaignCardEligibilityPreview(string Market, string Currency, string Channel,
     DateTimeOffset EvaluatedAt, IReadOnlyList<CampaignCardEligibility> Cards);
 
+/// <summary>انتخاب صریح جریان داخلی سرور برای همین نسخه و ارز سبد؛ انتخاب ذخیره‌شده یا مجوز پرداخت نیست.</summary>
+public sealed record CampaignSelectedPaymentMethod(Guid CartId, int CartVersion, string Currency, Guid MethodId);
+
 /// <summary>درز خواندن صلاحیت؛ هویت کاربر فقط از principal معتبر برنامه می‌آید.</summary>
 public interface ICampaignCartEligibilityReader
 {
     /// <summary>پیش‌نمایش داخلی سبد با احراز مالکیت از Cart.</summary>
     Task<CampaignCartEligibilityPreview> ReadAsync(Guid cartId, Guid? authenticatedUserId,
-        string? guestSecret, CancellationToken token);
+        string? guestSecret, CancellationToken token, CampaignSelectedPaymentMethod? selectedPayment = null);
 
     /// <summary>حداکثر ۴۰ Offer مستقل، از scope فروشگاه و مرجع واقعی Offer.</summary>
     Task<CampaignCardEligibilityPreview> ReadCardsAsync(IReadOnlyList<Guid> offerIds, Guid? authenticatedUserId,

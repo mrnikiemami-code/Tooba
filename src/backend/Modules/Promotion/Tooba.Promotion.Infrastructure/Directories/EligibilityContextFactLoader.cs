@@ -11,10 +11,13 @@ internal readonly record struct EligibilityRuleKey(Guid ContextId, Guid Revision
 internal readonly record struct EligibilityFactKey(EligibilityRuleKey Rule, Guid NodeId);
 internal sealed record EligibilityRuleWork(EligibilityRuleKey Key, Guid CampaignId, Guid? CampaignSellerId,
     Guid? BuyerUserId, string Channel, EligibilityFacts Facts, IReadOnlyList<PromotionConditionNode> Nodes);
+internal sealed record EligibilityCartSelection(
+    IReadOnlyDictionary<Guid, (Guid SellerId, string Currency)> Lines, Guid? PaymentMethodId);
 internal sealed record EligibilityFactRequest(EligibilityFactKey Key, Guid CampaignId, Guid? CampaignSellerId,
     Guid? BuyerUserId, CommerceContext Commerce, string Market, string Currency, string Channel, DateTimeOffset EvaluatedAt,
     bool HasCart, Guid? CartId, int? CartVersion, PromotionConditionNode Node,
-    IReadOnlySet<Guid> AuthorizedSellers, IReadOnlyList<EligibilityPurchase> Purchases);
+    IReadOnlySet<Guid> AuthorizedSellers, IReadOnlyList<EligibilityPurchase> Purchases,
+    EligibilityCartSelection? CartSelection = null);
 internal sealed record EligibilityFactValue(EligibilityHistory? History = null,
     IReadOnlySet<string>? Shipping = null, Guid? PaymentMethod = null, DateTimeOffset? LocalTime = null,
     IReadOnlyList<CampaignEligibilitySourceVersion>? Versions = null);
@@ -38,7 +41,8 @@ internal sealed class EligibilityContextFactLoader(IEnumerable<IEligibilityConte
     };
 
     internal static IReadOnlyList<EligibilityFactRequest> Requests(IReadOnlyList<EligibilityRuleWork> work,
-        CommerceContext commerce, DateTimeOffset at, IReadOnlyDictionary<Guid, (Guid? CartId, int? CartVersion)> carts)
+        CommerceContext commerce, DateTimeOffset at, IReadOnlyDictionary<Guid, (Guid? CartId, int? CartVersion)> carts,
+        IReadOnlyDictionary<Guid, EligibilityCartSelection?>? selections = null)
     {
         var output = new List<EligibilityFactRequest>();
         foreach (var rule in work)
@@ -58,7 +62,7 @@ internal sealed class EligibilityContextFactLoader(IEnumerable<IEligibilityConte
                 var lines = rule.Facts.Purchases.Where(x => scope.Contains(x.SellerId)).ToArray();
                 output.Add(new(new(rule.Key, node.NodeId), rule.CampaignId, rule.CampaignSellerId,
                     rule.BuyerUserId, commerce, rule.Facts.Market, rule.Facts.Currency, rule.Channel, at,
-                    rule.Facts.HasCart, cart.CartId, cart.CartVersion, node, scope, lines));
+                    rule.Facts.HasCart, cart.CartId, cart.CartVersion, node, scope, lines, selections?.GetValueOrDefault(rule.Key.ContextId)));
             }
         }
         return output;

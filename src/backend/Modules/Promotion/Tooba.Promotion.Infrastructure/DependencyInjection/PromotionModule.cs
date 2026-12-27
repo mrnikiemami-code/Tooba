@@ -61,6 +61,8 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<IPromotionCandidateSource, ScopedPromotionCandidateSource>();
         services.AddScoped<CampaignEligibilitySnapshotReader>();
         services.AddScoped<IEligibilityContextFactSource, CampaignHistoryFactSource>();
+        services.AddScoped<IEligibilityContextFactSource, CampaignSelectionFactSource>();
+        services.AddScoped<IEligibilityContextFactSource, CampaignTimeFactSource>();
         services.AddScoped<CampaignPurchaseFactReader>();
         services.AddScoped<CampaignBundlePurchaseFactReader>();
         services.AddScoped<ICampaignCartEligibilityReader, CampaignCartEligibilityReader>();

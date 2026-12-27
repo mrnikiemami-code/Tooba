@@ -13,9 +13,9 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 // identity per revision. This is deliberately not a checkout or HTTP contract.
 internal sealed record EligibilityInput(Guid RevisionId, string TermsFingerprint, string Channel,
     EligibilityFacts Facts, Guid? CustomerUserId, Guid ContextId = default, bool Discovered = false,
-    Guid? CartId = null, int? CartVersion = null);
+    Guid? CartId = null, int? CartVersion = null, EligibilityCartSelection? CartSelection = null);
 
-internal sealed record EligibilityContext(Guid Id, EligibilityFacts Facts, Guid? CartId = null, int? CartVersion = null);
+internal sealed record EligibilityContext(Guid Id, EligibilityFacts Facts, Guid? CartId = null, int? CartVersion = null, EligibilityCartSelection? CartSelection = null);
 
 internal sealed record EligibilityDecision(Guid ContextId, Guid CampaignId, Guid RevisionId, long CampaignRevision,
     Guid? PromotionId, Guid? VersionId, int? RuleVersion, string TermsFingerprint, bool? Eligible,
@@ -75,7 +75,7 @@ internal sealed class CampaignEligibilitySnapshotReader(
         var batch = nonempty.SelectMany(c => candidates.Where(x => x.SellerPartyId is null
                 || c.Facts.Purchases.Any(p => p.SellerId == x.SellerPartyId))
             .Select(x => new EligibilityInput(x.RevisionId, x.TermsFingerprint, channel, c.Facts,
-                customerUserId, c.Id, true, c.CartId, c.CartVersion))).ToArray();
+                customerUserId, c.Id, true, c.CartId, c.CartVersion, c.CartSelection))).ToArray();
         return await ReadCoreAsync(batch, now, token);
     }
 
@@ -260,7 +260,8 @@ internal sealed class CampaignEligibilitySnapshotReader(
         }
 
         var carts = batch.GroupBy(x => x.ContextId).ToDictionary(g => g.Key, g => (g.First().CartId, g.First().CartVersion));
-        var factRequests = EligibilityContextFactLoader.Requests(pending.Select(x => x.Work).ToArray(), context, now, carts);
+        var selections = batch.GroupBy(x => x.ContextId).ToDictionary(g => g.Key, g => g.First().CartSelection);
+        var factRequests = EligibilityContextFactLoader.Requests(pending.Select(x => x.Work).ToArray(), context, now, carts, selections);
         var loaded = await new EligibilityContextFactLoader(sources ?? []).ReadAsync(factRequests, token);
         foreach (var (revision, rule, work) in pending)
         {

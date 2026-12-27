@@ -128,6 +128,7 @@ public sealed class OrderModule : IToobaModule
         services.AddScoped<Tooba.Order.Application.Storefront.Ports.IOrderShippingGroupHistoryReader,
             Integrations.Storefront.OrderShippingGroupHistoryReader>();
         services.AddScoped<Tooba.Order.Contracts.Settlement.IOrderShippingGroupSettlementReader, Integrations.Settlement.OrderShippingGroupSettlementBridge>();
+        services.AddScoped<Tooba.Order.Contracts.Shipping.IPromotionShippingSelectionReader, Integrations.Shipping.PromotionShippingSelectionReader>();
         services.AddScoped<Tooba.Order.Contracts.Shipping.IOrderCommittedCarrierShipmentFactsReader, Integrations.Shipping.OrderCommittedCarrierShipmentFactsReader>();
         // TB-260: durable accepted dispatch plans for the operational due queue (Contracts-only read seam).
         services.AddScoped<Tooba.Order.Contracts.Shipping.IOrderDispatchPlanFactsReader, Integrations.DispatchPlan.OrderDispatchPlanFactsBridge>();

@@ -105,6 +105,7 @@ public sealed class PaymentModule : IToobaModule
         services.AddScoped<IPaymentHoldSettingsDirectory, PaymentHoldSettingsDirectory>();
         services.AddScoped<IPaymentMethodStore, PaymentMethodStore>();
         services.AddScoped<IPaymentMethodReferenceLookup, PaymentMethodReferenceLookup>();
+        services.AddScoped<IPromotionPaymentMethodSelectionReader, PromotionPaymentMethodSelectionReader>();
         services.AddScoped<IPaymentQueryDirectory, PaymentQueryDirectory>();
         services.AddScoped<IPendingPaymentReader, PendingPaymentBridge>();
         services.AddScoped<PaymentContractBridge>();

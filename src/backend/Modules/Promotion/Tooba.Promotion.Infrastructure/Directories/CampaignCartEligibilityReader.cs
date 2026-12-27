@@ -2,6 +2,9 @@ using Tooba.BuildingBlocks;
 using Tooba.Cart.Contracts;
 using Tooba.Cart.Contracts.Checkout;
 using Tooba.Cart.Contracts.Errors;
+using Tooba.Order.Contracts.Shipping;
+using Tooba.Payment.Contracts.Ports;
+using System.Globalization;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
@@ -16,11 +19,12 @@ internal sealed record AuthorizedPurchasePartition(IReadOnlyList<AuthorizedOffer
 internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotReader carts,
     CampaignPurchaseFactReader purchases, CampaignBundlePurchaseFactReader bundlePurchases,
     CampaignEligibilitySnapshotReader snapshots,
-    ICurrentCommerceContext commerce, ICurrentStoreCommerceContext storeCommerce, IClock clock)
+    ICurrentCommerceContext commerce, ICurrentStoreCommerceContext storeCommerce, IClock clock,
+    IPromotionShippingSelectionReader? shipping = null, IPromotionPaymentMethodSelectionReader? payment = null)
     : ICampaignCartEligibilityReader
 {
     public async Task<CampaignCartEligibilityPreview> ReadAsync(Guid cartId, Guid? authenticatedUserId,
-        string? guestSecret, CancellationToken token)
+        string? guestSecret, CancellationToken token, CampaignSelectedPaymentMethod? selectedPayment = null)
     {
         var context = EligibilityCommerceScope.Require(commerce);
         var store = storeCommerce.Current ?? throw new InvalidOperationException("Store commerce is unresolved.");
@@ -34,6 +38,13 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             throw new SemanticException(new SemanticError(CartErrorCodes.CommerceChannelUnconfigured));
 
         var partitions = Partition(cart);
+        if (selectedPayment is not null && (selectedPayment.CartId != cart.CartId || selectedPayment.CartVersion != cart.Version
+            || selectedPayment.MethodId == Guid.Empty || selectedPayment.Currency is null
+            || !partitions.ContainsKey(selectedPayment.Currency)))
+            throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
+        var authorizedLines = cart.Lines.Select(l => (l.LineId, l.SellerId, Currency: l.Currency!))
+            .Concat(cart.BundleLines.Select(l => (l.LineId, l.SellerId, Currency: l.Currency!)))
+            .ToDictionary(l => l.LineId, l => (l.SellerId, l.Currency));
         var now = clock.UtcNow;
         var results = new List<CampaignCartEligibilityDecision>();
         foreach (var (currency, lines) in partitions)
@@ -45,7 +56,8 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
                 : await bundlePurchases.ReadAsync(lines.Bundles, resolved.Market, resolved.Currency, resolved.Channel, now, token);
             var facts = CreateFacts(resolved.Market, resolved.Currency, true, [.. resolved.Lines, .. bundles]);
             var evaluated = await snapshots.DiscoverAndReadBatchAsync(
-                [new(cart.CartId, facts, cart.CartId, cart.Version)], resolved.Channel.ToString(),
+                [new(cart.CartId, facts, cart.CartId, cart.Version,
+                    new(authorizedLines, selectedPayment is { } choice && choice.Currency == currency ? choice.MethodId : null))], resolved.Channel.ToString(),
                 cart.CustomerUserId, token, now);
             results.AddRange(evaluated.Select(x => Map(currency, x)));
         }
@@ -54,9 +66,41 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
         var current = await carts.ReadAsync(cartId, access, token);
         if (!SameSnapshot(cart, current))
             throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
+        await VerifySelectionsAsync(cart, results, token);
         if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
             throw new InvalidOperationException("Commerce context changed during cart evaluation.");
         return new(cartId, cart.Version, now, cart.Market, cart.Channel.ToString(), results.ToArray());
+    }
+
+    // A selection can change without changing Cart.Version. Reread only owner facts actually consumed.
+    private async Task VerifySelectionsAsync(CartEligibilitySnapshot cart,
+        IReadOnlyList<CampaignCartEligibilityDecision> decisions, CancellationToken token)
+    {
+        var stamps = decisions.SelectMany(d => d.SourceVersions).ToArray();
+        var shippingStamps = stamps.Where(s => s.Authority == CampaignSelectionFactSource.ShippingAuthority).ToArray();
+        var paymentStamps = stamps.Where(s => s.Authority == CampaignSelectionFactSource.PaymentAuthority).ToArray();
+        try
+        {
+            if (shippingStamps.Length > 0)
+            {
+                var revision = shipping is null ? null : await shipping.ReadRevisionAsync(new(cart.CartId, cart.Version), token);
+                if (revision is null || shippingStamps.Any(s => s.Reference != cart.CartId.ToString("D")
+                    || s.Version != revision.Value.ToString(CultureInfo.InvariantCulture)))
+                    throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
+            }
+            if (paymentStamps.Length > 0)
+            {
+                var methods = paymentStamps.Select(s => Guid.TryParseExact(s.Reference, "D", out var id) ? id : Guid.Empty)
+                    .Distinct().ToArray();
+                if (payment is null || methods.Contains(Guid.Empty)
+                    || !(await payment.ResolveSelectableAsync(methods, token)).ToHashSet().SetEquals(methods))
+                    throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
+            }
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested && CampaignSelectionFactSource.Unavailable(ex))
+        {
+            throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
+        }
     }
 
     public async Task<CampaignCardEligibilityPreview> ReadCardsAsync(IReadOnlyList<Guid> offerIds,
