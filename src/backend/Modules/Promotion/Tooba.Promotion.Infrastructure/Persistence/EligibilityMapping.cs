@@ -8,6 +8,7 @@ internal sealed class EligibilityHeader
     public required Guid RevisionId { get; init; }
     public required string TermsFingerprint { get; init; }
     public required string Audience { get; init; }
+    public bool RequiresPurchaseKey { get; init; }
     public required int RuleCount { get; init; }
 }
 
@@ -39,6 +40,8 @@ internal static class EligibilityMapping
             b.Property(x => x.RevisionId).HasColumnName("revision_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
             b.Property(x => x.TermsFingerprint).HasColumnName("terms_fingerprint").HasColumnType("text").IsRequired();
             b.Property(x => x.Audience).HasColumnName("audience").HasColumnType("jsonb").IsRequired();
+            b.Property(x => x.RequiresPurchaseKey).HasColumnName("requires_purchase_key")
+                .HasColumnType("boolean").HasDefaultValue(false);
             b.Property(x => x.RuleCount).HasColumnName("rule_count").HasColumnType("integer").IsRequired();
             b.HasOne<CampaignContractRevision>().WithMany().HasForeignKey(x => x.RevisionId)
                 .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_eligibility_headers_revision");

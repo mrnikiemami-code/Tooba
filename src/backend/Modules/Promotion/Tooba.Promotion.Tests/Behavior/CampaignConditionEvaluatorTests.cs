@@ -144,7 +144,7 @@ public sealed class CampaignConditionEvaluatorTests
         {
             write.AddRange(revision, new EligibilityHeader
             {
-                RevisionId = revisionId, RuleCount = 1, TermsFingerprint = fingerprint,
+                RevisionId = revisionId, RuleCount = 1, RequiresPurchaseKey = true, TermsFingerprint = fingerprint,
                 Audience = JsonSerializer.Serialize(new { Format = 1, Definition = (string?)null, Sets = Array.Empty<object>() })
             }, new EligibilityRule
             {
@@ -168,10 +168,60 @@ public sealed class CampaignConditionEvaluatorTests
         var decision = Assert.Single(await reader.ReadBatchAsync([input], default));
         Assert.True(decision.Eligible);
         Assert.Equal(a.LineId, Assert.Single(decision.Lines));
+        var discovered = Assert.Single(await reader.DiscoverAndReadAsync(Facts(), "Marketplace", null, default));
+        Assert.Equal(decision.RevisionId, discovered.RevisionId);
+        Assert.Equal(decision.Eligible, discovered.Eligible);
+        Assert.Equal(a.LineId, Assert.Single(discovered.Lines));
+        var otherOffer = Facts() with { Purchases = [a with { OfferId = Guid.NewGuid() }] };
+        Assert.Empty(await reader.DiscoverAndReadAsync(otherOffer, "Marketplace", null, default));
+        Assert.Empty(await reader.DiscoverAndReadAsync(Facts() with { Currency = "USD" }, "Marketplace", null, default));
         var stale = Assert.Single(await reader.ReadBatchAsync([input with { TermsFingerprint = new string('b', 64) }], default));
         Assert.Null(stale.Eligible);
         Assert.Empty(stale.Lines);
+        // The same unmatched offer must reach evaluation when the snapshot
+        // predates routing metadata, and must then be rejected by the rule.
+        var header = await read.Set<EligibilityHeader>().SingleAsync();
+        read.Entry(header).Property(x => x.RequiresPurchaseKey).CurrentValue = false;
+        await read.SaveChangesAsync();
+        var fallback = Assert.Single(await reader.DiscoverAndReadAsync(otherOffer, "Marketplace", null, default));
+        Assert.False(fallback.Eligible);
         context.Current = null;
         await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ReadBatchAsync([input], default));
+    }
+
+    [Theory]
+    [InlineData("all", "in", true)]
+    [InlineData("any", "in", false)]
+    [InlineData("all", "not_in", false)]
+    public void Purchase_key_must_be_necessary_on_every_successful_path(string group, string op, bool expected)
+    {
+        var root = Root(group);
+        var target = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, root, 0,
+            "offer_id", op, false, Now);
+        target.ApplyMembershipDelta(1, 0);
+        var first = PromotionConditionNode.CreateScalar(Guid.NewGuid(), version, root, 1,
+            new PromotionScalarOperands("first_purchase", "exists"), Now);
+        Assert.Equal(expected, CampaignCandidateRouting.RequiresPurchaseKey([version], [root, target, first]));
+    }
+
+    [Fact]
+    public void Alternatives_may_use_distinct_keys_but_negation_and_unrestricted_rules_are_preserved()
+    {
+        var root = Root("any");
+        var left = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, root, 0,
+            "product_id", "in", false, Now);
+        var right = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, root, 1,
+            "variant_id", "eq", false, Now);
+        left.ApplyMembershipDelta(1, 0);
+        right.ApplyMembershipDelta(1, 0);
+        Assert.True(CampaignCandidateRouting.RequiresPurchaseKey([version], [root, left, right]));
+        var other = Guid.NewGuid();
+        var unrestricted = PromotionConditionNode.CreateGroup(Guid.NewGuid(), other, null, 0, "all", Now);
+        Assert.False(CampaignCandidateRouting.RequiresPurchaseKey([version, other], [root, left, right, unrestricted]));
+        var negation = Root("not");
+        var leaf = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, negation, 0,
+            "offer_id", "in", false, Now);
+        leaf.ApplyMembershipDelta(1, 0);
+        Assert.False(CampaignCandidateRouting.RequiresPurchaseKey([version], [negation, leaf]));
     }
 }

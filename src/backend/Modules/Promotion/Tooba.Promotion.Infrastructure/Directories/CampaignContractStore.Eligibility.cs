@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Infrastructure.Persistence;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
@@ -46,6 +47,7 @@ internal sealed partial class CampaignContractStore
         db.Add(new EligibilityHeader
         {
             RevisionId = id, TermsFingerprint = revision.TermsFingerprint, RuleCount = rules.Length,
+            RequiresPurchaseKey = CampaignCandidateRouting.RequiresPurchaseKey(versionIds, nodes),
             Audience = JsonSerializer.Serialize(new { Format = 1, Definition = tree, Sets = customers })
         });
         var byRule = versions.ToDictionary(v => v.PromotionId);

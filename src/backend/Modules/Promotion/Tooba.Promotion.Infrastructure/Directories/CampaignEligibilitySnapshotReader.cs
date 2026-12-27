@@ -19,16 +19,78 @@ internal sealed record EligibilityDecision(Guid RevisionId, Guid? PromotionId, G
 internal sealed class CampaignEligibilitySnapshotReader(
     PromotionDbContext db, ICurrentCommerceContext commerce, IClock clock, IAudienceMembershipBatch membership)
 {
-    internal async Task<IReadOnlyList<EligibilityDecision>> ReadBatchAsync(
-        IReadOnlyList<EligibilityInput> batch, CancellationToken token)
+    // One server-resolved shopping context. Caller supplies no campaign ids.
+    internal async Task<IReadOnlyList<EligibilityDecision>> DiscoverAndReadAsync(
+        EligibilityFacts facts, string channel, Guid? customerUserId, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (batch.Count == 0) return [];
+        var context = RequireContext();
+        if (string.IsNullOrWhiteSpace(channel) || string.IsNullOrWhiteSpace(facts.Market)
+            || string.IsNullOrWhiteSpace(facts.Currency) || customerUserId == Guid.Empty)
+            throw new ArgumentException("Incomplete eligibility context.", nameof(facts));
+        if (facts.Purchases.Count == 0) return [];
+        var now = clock.UtcNow;
+        var sellers = facts.Purchases.Select(x => x.SellerId).Distinct().ToArray();
+        var active = ActiveScope(now, facts.Market, facts.Currency, sellers);
+        var keys = new HashSet<Guid>();
+        foreach (var line in facts.Purchases)
+        {
+            keys.Add(line.OfferId);
+            keys.Add(line.VariantId);
+            keys.Add(line.ProductId);
+            keys.Add(line.SellerId);
+        }
+
+        if (!keys.Contains(Guid.Empty))
+        {
+            var lookup = keys.ToArray();
+            // A hit is only a candidate. The evaluator checks the exact kind,
+            // node and line. Unrelated equal GUIDs can only add work.
+            var matching = db.Set<EligibilityMember>().AsNoTracking()
+                .Where(m => m.Kind == "condition" && lookup.Contains(m.ReferenceId))
+                .Select(m => m.RevisionId);
+            var restricted = db.Set<EligibilityHeader>().AsNoTracking()
+                .Where(h => h.RequiresPurchaseKey && h.RuleCount > 0);
+            active = active.Where(r => matching.Contains(r.RevisionId)
+                || !restricted.Any(h => h.RevisionId == r.RevisionId && h.TermsFingerprint == r.TermsFingerprint));
+        }
+
+        var candidates = await active.Select(r => new { r.RevisionId, r.TermsFingerprint }).ToArrayAsync(token);
+        if (!ReferenceEquals(context, commerce.Current))
+            throw new InvalidOperationException("Commerce context changed during candidate discovery.");
+        var batch = candidates.Select(x => new EligibilityInput(x.RevisionId, x.TermsFingerprint,
+            channel, facts, customerUserId)).ToArray();
+        return await ReadCoreAsync(batch, now, token);
+    }
+
+    private CommerceContext RequireContext()
+    {
         var context = commerce.Current;
         if (context is null || string.IsNullOrWhiteSpace(context.Edition.DeploymentId)
             || string.IsNullOrWhiteSpace(context.DatabaseConnectionReference.Value)
             || !ValidOwner(context))
             throw new InvalidOperationException("Eligibility requires a resolved store context.");
+        return context;
+    }
+
+    private IQueryable<CampaignContractRevision> ActiveScope(DateTimeOffset instant, string market,
+        string currency, Guid[] sellers) =>
+        db.Set<CampaignContractRevision>().AsNoTracking().Where(r =>
+            r.Lifecycle == CampaignContractLifecycles.Active && r.EffectiveFrom <= instant
+            && (r.EffectiveTo == null || instant < r.EffectiveTo) && r.Currency == currency
+            && (r.Market == null || r.Market == market)
+            && (r.SellerPartyId == null || sellers.Contains(r.SellerPartyId.Value)));
+
+    internal Task<IReadOnlyList<EligibilityDecision>> ReadBatchAsync(
+        IReadOnlyList<EligibilityInput> batch, CancellationToken token) =>
+        ReadCoreAsync(batch, clock.UtcNow, token);
+
+    private async Task<IReadOnlyList<EligibilityDecision>> ReadCoreAsync(
+        IReadOnlyList<EligibilityInput> batch, DateTimeOffset now, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (batch.Count == 0) return [];
+        var context = RequireContext();
 
         var ids = batch.Select(x => x.RevisionId).Distinct().ToArray();
         if (ids.Length != batch.Count || ids.Contains(Guid.Empty)
@@ -36,18 +98,14 @@ internal sealed class CampaignEligibilitySnapshotReader(
                 || x.Facts.Currency != batch[0].Facts.Currency || x.CustomerUserId != batch[0].CustomerUserId))
             throw new ArgumentException("One eligibility batch requires a single buyer and commerce scope.", nameof(batch));
 
-        var now = clock.UtcNow;
         var market = batch[0].Facts.Market;
         var currency = batch[0].Facts.Currency;
-        var sellers = batch.SelectMany(x => x.Facts.Purchases).Select(x => x.SellerId).Distinct().ToArray();
+        var baskets = batch.Select(x => x.Facts.Purchases).Distinct<IReadOnlyList<EligibilityPurchase>>(ReferenceEqualityComparer.Instance).ToArray();
+        var sellers = baskets.SelectMany(x => x).Select(x => x.SellerId).Distinct().ToArray();
         var marketplace = context.Edition.Edition == ToobaEdition.Marketplace;
 
         IQueryable<CampaignContractRevision> Active(DateTimeOffset instant) =>
-            db.Set<CampaignContractRevision>().AsNoTracking().Where(r => ids.Contains(r.RevisionId)
-                && r.Lifecycle == CampaignContractLifecycles.Active && r.EffectiveFrom <= instant
-                && (r.EffectiveTo == null || instant < r.EffectiveTo) && r.Currency == currency
-                && (r.Market == null || r.Market == market)
-                && (r.SellerPartyId == null || sellers.Contains(r.SellerPartyId.Value)));
+            ActiveScope(instant, market, currency, sellers).Where(r => ids.Contains(r.RevisionId));
 
         var revisions = await Active(now).ToDictionaryAsync(x => x.RevisionId, token);
         if (revisions.Count == 0) return [];
@@ -58,9 +116,9 @@ internal sealed class CampaignEligibilitySnapshotReader(
             .OrderBy(x => x.PromotionId).ToArrayAsync(token);
         var grouped = rules.ToLookup(x => x.RevisionId);
         var keys = new HashSet<Guid>();
-        foreach (var input in batch)
+        foreach (var basket in baskets)
         {
-            foreach (var line in input.Facts.Purchases)
+            foreach (var line in basket)
             {
                 keys.Add(line.OfferId);
                 keys.Add(line.VariantId);

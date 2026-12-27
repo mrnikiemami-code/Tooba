@@ -4406,6 +4406,8 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("RevisionId").HasColumnType("uuid").HasColumnName("revision_id");
                     b.Property<string>("TermsFingerprint").IsRequired().HasColumnType("text").HasColumnName("terms_fingerprint");
                     b.Property<string>("Audience").IsRequired().HasColumnType("jsonb").HasColumnName("audience");
+                    b.Property<bool>("RequiresPurchaseKey").ValueGeneratedOnAdd().HasColumnType("boolean")
+                        .HasDefaultValue(false).HasColumnName("requires_purchase_key");
                     b.Property<int>("RuleCount").HasColumnType("integer").HasColumnName("rule_count");
                     b.HasKey("RevisionId").HasName("pk_eligibility_headers");
                     b.ToTable("eligibility_headers", "promotion");
