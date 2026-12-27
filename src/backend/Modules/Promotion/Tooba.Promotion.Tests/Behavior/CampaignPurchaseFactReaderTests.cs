@@ -65,4 +65,22 @@ public sealed class CampaignPurchaseFactReaderTests
         Assert.Null(promotional.MerchandiseAmount);
         Assert.Null(promotional.UnitGrams);
     }
+
+    [Fact]
+    public void Campaign_price_requires_exact_verified_campaign_and_scopes()
+    {
+        var campaign = Guid.NewGuid();
+        var promotional = line with { MerchandisingCampaignId = campaign };
+        var fact = CampaignPurchaseFactReader.BuildLine(promotional, Identity, Product, Quote, null,
+            "IR", "IRR", SalesChannel.Marketplace, campaign);
+        Assert.Equal(200m, fact.SalePrice);
+        Assert.Equal(250m, fact.MerchandiseAmount);
+
+        var wrong = CampaignPurchaseFactReader.BuildLine(promotional, Identity, Product, Quote, null,
+            "IR", "IRR", SalesChannel.Marketplace, Guid.NewGuid());
+        Assert.Null(wrong.SalePrice);
+        var missing = CampaignPurchaseFactReader.BuildLine(promotional, Identity, Product, null, null,
+            "IR", "IRR", SalesChannel.Marketplace, campaign);
+        Assert.Null(missing.MerchandiseAmount);
+    }
 }

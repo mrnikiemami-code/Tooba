@@ -1,5 +1,6 @@
 ﻿using Tooba.Promotion.Contracts.Merchandising;
 using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 using Tooba.BuildingBlocks;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Pricing.Contracts;
@@ -19,6 +20,7 @@ public sealed class CampaignCartPriceAuthority : ICampaignCartPriceAuthority
 {
     private readonly PromotionDbContext _db;
     private readonly IPriceLookupGateway _prices;
+    private readonly IMerchandisingPriceBatchLookup? _batchPrices;
     private readonly ICurrentCommerceContext _commerce;
     private readonly Tooba.Offer.Contracts.Ports.IOfferLookupGateway _offers;
 
@@ -29,12 +31,14 @@ public sealed class CampaignCartPriceAuthority : ICampaignCartPriceAuthority
         PromotionDbContext db,
         IPriceLookupGateway prices,
         ICurrentCommerceContext commerce,
-        Tooba.Offer.Contracts.Ports.IOfferLookupGateway offers)
+        Tooba.Offer.Contracts.Ports.IOfferLookupGateway offers,
+        IMerchandisingPriceBatchLookup? batchPrices = null)
     {
         _db = db;
         _prices = prices;
         _commerce = commerce;
         _offers = offers;
+        _batchPrices = batchPrices;
     }
 
     /// <inheritdoc />
@@ -52,29 +56,9 @@ public sealed class CampaignCartPriceAuthority : ICampaignCartPriceAuthority
             return null;
         }
 
-        var storeId = ResolveStoreId();
-        if (storeId is null)
-        {
+        var key = new MerchandisingPriceKey(merchandisingCampaignId, offerId);
+        if (!(await ReadEligibleMembersAsync([key], at, cancellationToken)).Contains(key))
             return null;
-        }
-
-        var campaign = await _db.MerchandisingCampaigns.AsNoTracking()
-            .SingleOrDefaultAsync(x => x.Id == merchandisingCampaignId, cancellationToken);
-        if (campaign is null
-            || campaign.StoreId != storeId.Value
-            || !campaign.IsRuntimeActive(at))
-        {
-            return null;
-        }
-
-        var isMember = await _db.MerchandisingCampaignOffers.AsNoTracking()
-            .AnyAsync(
-                x => x.CampaignId == merchandisingCampaignId && x.SellerOfferId == offerId,
-                cancellationToken);
-        if (!isMember)
-        {
-            return null;
-        }
 
         // TB-289: membership is historical and may reference a withdrawn/archived Offer. The Offer module is the
         // lifecycle authority. An Archived/not-found Offer must NEVER receive a campaign quote from membership alone
@@ -94,6 +78,64 @@ public sealed class CampaignCartPriceAuthority : ICampaignCartPriceAuthority
             at,
             cancellationToken);
         return batch.TryGetValue(offerId, out var quote) ? quote : null;
+    }
+
+    // Internal S12 path: the Offer facts were resolved by the Offer owner in the same scope.
+    internal async Task<IReadOnlyDictionary<MerchandisingPriceKey, PriceQuote>> ResolveEligibleBatchAsync(
+        IReadOnlyCollection<MerchandisingPriceKey> keys, IReadOnlyDictionary<Guid, OfferReference> offerFacts,
+        string market, SalesChannel channel, string currency, DateTimeOffset at, CancellationToken token)
+    {
+        var result = new Dictionary<MerchandisingPriceKey, PriceQuote>();
+        var eligible = await ReadEligibleMembersAsync(keys.Where(key =>
+            offerFacts.TryGetValue(key.OfferId, out var offer) && offer.OfferId == key.OfferId
+            && offer.Status == OfferStatus.Active && offer.Channel == channel).ToArray(), at, token);
+        if (eligible.Count == 0) return result;
+        var batchPrices = _batchPrices ?? throw new InvalidOperationException("Merchandising price batch authority is missing.");
+        var quotes = await batchPrices.ResolveMerchandisingPricesAsync(eligible, market, channel, currency, at, token);
+        foreach (var pair in eligible)
+            if (quotes.TryGetValue(pair, out var quote) && quote.OfferId == pair.OfferId)
+                result[pair] = quote;
+        return result;
+    }
+
+    private async Task<HashSet<MerchandisingPriceKey>> ReadEligibleMembersAsync(
+        IReadOnlyCollection<MerchandisingPriceKey> keys, DateTimeOffset at, CancellationToken token)
+    {
+        var result = new HashSet<MerchandisingPriceKey>();
+        var storeId = ResolveStoreId();
+        if (storeId is null) return result;
+        foreach (var batch in keys.Where(x => x.CampaignId != Guid.Empty && x.OfferId != Guid.Empty)
+                     .Distinct().Chunk(200))
+        {
+            var campaignIds = batch.Select(x => x.CampaignId).Distinct().ToArray();
+            var campaigns = await _db.MerchandisingCampaigns.AsNoTracking()
+                .Where(x => campaignIds.Contains(x.Id) && x.StoreId == storeId.Value).ToArrayAsync(token);
+            var active = campaigns.Where(x => x.IsRuntimeActive(at)).Select(x => x.Id).ToHashSet();
+            var pairs = batch.Where(x => active.Contains(x.CampaignId)).ToArray();
+            if (pairs.Length == 0) continue;
+            var members = await _db.MerchandisingCampaignOffers.AsNoTracking()
+                .Where(ExactMembershipPairs(pairs)).Select(x => new { x.CampaignId, x.SellerOfferId }).ToArrayAsync(token);
+            var wanted = pairs.ToHashSet();
+            result.UnionWith(members.Select(x => new MerchandisingPriceKey(x.CampaignId, x.SellerOfferId))
+                .Where(wanted.Contains));
+        }
+        return result;
+    }
+
+    private static Expression<Func<MerchandisingCampaignOffer, bool>> ExactMembershipPairs(
+        IEnumerable<MerchandisingPriceKey> keys)
+    {
+        var row = Expression.Parameter(typeof(MerchandisingCampaignOffer), "member");
+        Expression body = Expression.Constant(false);
+        foreach (var key in keys)
+        {
+            var campaign = Expression.Equal(Expression.Property(row, nameof(MerchandisingCampaignOffer.CampaignId)),
+                Expression.Constant(key.CampaignId));
+            var offer = Expression.Equal(Expression.Property(row, nameof(MerchandisingCampaignOffer.SellerOfferId)),
+                Expression.Constant(key.OfferId));
+            body = Expression.OrElse(body, Expression.AndAlso(campaign, offer));
+        }
+        return Expression.Lambda<Func<MerchandisingCampaignOffer, bool>>(body, row);
     }
 
     private Guid? ResolveStoreId()

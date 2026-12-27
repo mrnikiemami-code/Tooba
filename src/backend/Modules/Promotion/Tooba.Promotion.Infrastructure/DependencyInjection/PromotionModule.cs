@@ -71,7 +71,8 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<IMerchandisingCampaignDirectory, MerchandisingCampaignDirectory>();
         services.AddScoped<IMerchandisingCampaignQuery, MerchandisingCampaignQuery>();
         services.AddScoped<IMerchandisingCampaignAdminComposer, MerchandisingCampaignAdminComposer>();
-        services.AddScoped<ICampaignCartPriceAuthority, CampaignCartPriceAuthority>();
+        services.AddScoped<CampaignCartPriceAuthority>();
+        services.AddScoped<ICampaignCartPriceAuthority>(sp => sp.GetRequiredService<CampaignCartPriceAuthority>());
         services.AddScoped<IPromotionSchemaMigrator, Adapters.PromotionSchemaMigrator>();
         services.AddScoped<Tooba.Promotion.Contracts.Checkout.IOfferPromotionReferenceReader, Tooba.Promotion.Infrastructure.Adapters.OfferPromotionReferenceReader>();
         services.AddModuleSchemaMigrator("Promotion", ModuleSchemaMigrationOrder.Promotion, (sp, ct) => sp.GetRequiredService<IPromotionSchemaMigrator>().MigrateAsync(ct));

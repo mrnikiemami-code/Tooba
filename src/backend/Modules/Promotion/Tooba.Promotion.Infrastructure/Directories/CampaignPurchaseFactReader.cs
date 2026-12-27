@@ -5,6 +5,7 @@ using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Infrastructure.Adapters;
 using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
@@ -21,7 +22,7 @@ internal sealed class CampaignPurchaseFactReader(
     ICurrentCommerceContext commerce, ICurrentStoreCommerceContext storeCommerce,
     IClock clock, IOfferLookupGateway offers, IOfferGiftEligibilityLookup capabilities,
     ICatalogPromotionPurchaseFacts catalog, ICatalogCheckoutLookup checkout,
-    IQuantityNormalizer normalizer, IPriceLookupGateway pricing)
+    IQuantityNormalizer normalizer, IPriceLookupGateway pricing, CampaignCartPriceAuthority merchandising)
 {
     // Market and line currency come from the already-authorized basket, not the default currency.
     // A mixed-currency cart must be partitioned by its owner; silently dropping lines is forbidden.
@@ -70,6 +71,11 @@ internal sealed class CampaignPurchaseFactReader(
             var prices = priceIds.Length == 0 ? new Dictionary<Guid, PriceQuote>()
                 : await pricing.ResolvePricesBatchAsync(priceIds, market, channel, currency, now, token);
 
+            var campaignKeys = chunk.Where(x => x.MerchandisingCampaignId.HasValue)
+                .Select(x => new MerchandisingPriceKey(x.MerchandisingCampaignId!.Value, x.OfferId))
+                .Distinct().ToArray();
+            var campaignPrices = await merchandising.ResolveEligibleBatchAsync(campaignKeys, identities,
+                market, channel, currency, now, token);
             foreach (var line in chunk)
             {
                 var identity = identities[line.OfferId];
@@ -79,8 +85,12 @@ internal sealed class CampaignPurchaseFactReader(
                     || policy.ProductId != product.ProductId || policy.UnitOfMeasureId == Guid.Empty
                     || normalizer.Normalize(line.Quantity, policy) != line.Quantity)
                     throw new InvalidOperationException("Purchase catalog identity or effective quantity is invalid.");
-                result.Add(BuildLine(line, identity, product, prices.GetValueOrDefault(line.OfferId),
-                    weights.GetValueOrDefault(identity.CatalogVariantId), market, currency, channel));
+                var quote = line.MerchandisingCampaignId is Guid campaignId
+                    ? campaignPrices.GetValueOrDefault(new MerchandisingPriceKey(campaignId, line.OfferId))
+                    : prices.GetValueOrDefault(line.OfferId);
+                result.Add(BuildLine(line, identity, product, quote,
+                    weights.GetValueOrDefault(identity.CatalogVariantId), market, currency, channel,
+                    quote is not null ? line.MerchandisingCampaignId : null));
             }
         }
         if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
@@ -99,11 +109,10 @@ internal sealed class CampaignPurchaseFactReader(
 
     internal static EligibilityPurchase BuildLine(AuthorizedOfferPurchase line, OfferReference identity,
         CatalogPromotionPurchaseFact product, PriceQuote? quote, long? grams, string market, string currency,
-        SalesChannel channel)
+        SalesChannel channel, Guid? quotedCampaignId = null)
     {
-        // The effective merchandising quote is a separate authority; a base quote is not a
-        // substitute for it. Until the batch merchandising adapter is connected keep price unknown.
-        decimal? unit = line.MerchandisingCampaignId is null && quote is not null
+        // A base quote must never substitute for a missing or ineligible campaign quote.
+        decimal? unit = line.MerchandisingCampaignId == quotedCampaignId && quote is not null
             && quote.PriceId != Guid.Empty && quote.OfferId == identity.OfferId
             && quote.Market == market && quote.Currency == currency && quote.Channel == channel
             && quote.IsAuthored && quote.TaxExclusive && quote.Amount >= 0 ? quote.Amount : null;
