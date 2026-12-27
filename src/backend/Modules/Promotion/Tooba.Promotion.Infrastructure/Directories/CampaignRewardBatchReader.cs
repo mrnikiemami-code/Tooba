@@ -45,7 +45,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         }
         IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots = new Dictionary<Guid, RewardSnapshotRead>();
         RewardFactRead facts = new(new Dictionary<Guid, CampaignRewardCandidateFacts>());
-        IReadOnlySet<Guid> staleOwners = new HashSet<Guid>();
+        var staleOwners = new HashSet<Guid>();
         var goods = new Dictionary<Guid, IReadOnlyList<CampaignRewardGoodsProposal>>();
         var tiers = new Dictionary<Guid, IReadOnlyList<CampaignRewardTierProposal>>();
         var setPrices = new Dictionary<Guid, IReadOnlyList<CampaignRewardSetPriceProposal>>();
@@ -153,8 +153,8 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                             shipping[decision.RevisionId], credits[decision.RevisionId], loyalty[decision.RevisionId])));
                 }
             eligibility.RequirePreparedScope(prepared, token);
-            staleOwners = await factsReader.VerifyAsync(prepared, facts, token,
-                () => eligibility.RequirePreparedScope(prepared, token));
+            staleOwners.UnionWith(await factsReader.VerifyPartnersAsync(facts, token,
+                () => eligibility.RequirePreparedScope(prepared, token)));
             eligibility.RequirePreparedScope(prepared, token);
         }
         catch (CampaignRewardResourceLimitException)
@@ -175,8 +175,12 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             costs.Clear();
         }
         eligibility.RequirePreparedScope(prepared, token);
+        Func<CancellationToken, Task>? verifyGiftBindings = snapshots.Count > 0 && facts.GiftRead is not null
+            ? async ct => staleOwners.UnionWith(await factsReader.VerifyGiftAsync(prepared, facts, ct,
+                () => eligibility.RequirePreparedScope(prepared, ct)))
+            : null;
         var verified = await eligibility.FinalizeCartAsync(prepared, token,
-            snapshots.ToDictionary(x => x.Key, x => x.Value.PayloadHash));
+            snapshots.ToDictionary(x => x.Key, x => x.Value.PayloadHash), verifyGiftBindings);
         eligibility.RequirePreparedScope(prepared, token);
         var candidates = verified.Decisions.Select(d =>
         {

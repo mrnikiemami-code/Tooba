@@ -164,16 +164,29 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
         return gates;
     }
 
-    internal async Task<IReadOnlySet<Guid>> VerifyAsync(PreparedCartEligibility prepared, RewardFactRead read,
+    // Partner registry belongs to another owner; do not hold the Promotion DB
+    // read transaction across that call. It remains advisory until owner admission.
+    internal async Task<IReadOnlySet<Guid>> VerifyPartnersAsync(RewardFactRead read,
+        CancellationToken token, Action? verifyScope = null)
+    {
+        token.ThrowIfCancellationRequested();
+        verifyScope?.Invoke();
+        var changed = read.PartnerRead is null ? new HashSet<Guid>()
+            : (await partners.VerifyAsync(read.PartnerRead, token)).ToHashSet();
+        token.ThrowIfCancellationRequested();
+        verifyScope?.Invoke();
+        return changed;
+    }
+
+    // Called inside the SAME scoped PromotionDbContext snapshot as the active
+    // revision, selling consents and frozen reward identity fence.
+    internal async Task<IReadOnlySet<Guid>> VerifyGiftAsync(PreparedCartEligibility prepared, RewardFactRead read,
         CancellationToken token, Action? verifyScope = null)
     {
         token.ThrowIfCancellationRequested();
         verifyScope?.Invoke();
         var changed = read.GiftRead is null ? new HashSet<Guid>()
             : (await giftTerms.VerifyAsync(prepared, read.GiftRead, token)).ToHashSet();
-        token.ThrowIfCancellationRequested();
-        verifyScope?.Invoke();
-        if (read.PartnerRead is not null) changed.UnionWith(await partners.VerifyAsync(read.PartnerRead, token));
         token.ThrowIfCancellationRequested();
         verifyScope?.Invoke();
         return changed;

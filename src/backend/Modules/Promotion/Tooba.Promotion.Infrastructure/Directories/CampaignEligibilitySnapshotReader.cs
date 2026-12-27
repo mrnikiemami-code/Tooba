@@ -1,3 +1,4 @@
+using System.Data;
 using System.Data.Common;
 using Tooba.CustomerAudience.Contracts.Dtos;
 using Tooba.CustomerAudience.Contracts.Ports;
@@ -395,7 +396,51 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
     // leave earlier currencies stale while a later currency reads owner facts.
     internal async Task<IReadOnlyList<EligibilityPreparedBatch>> VerifyPreparedBatchesAsync(
         IReadOnlyList<EligibilityPreparedBatch> batches, CancellationToken token,
-        IReadOnlyDictionary<Guid, string>? rewardHashes = null)
+        IReadOnlyDictionary<Guid, string>? rewardHashes = null,
+        Func<CancellationToken, Task>? verifyPromotionOwnerFacts = null)
+    {
+        token.ThrowIfCancellationRequested();
+        if (rewardHashes is not { Count: > 0 })
+        {
+            if (verifyPromotionOwnerFacts is not null)
+                throw new InvalidOperationException("promotion.reward.final_fence_missing_identity");
+            return await VerifyPreparedBatchesCoreAsync(batches, token, rewardHashes);
+        }
+
+        // S13 only: all Promotion authorization and immutable identity reads observe
+        // one MVCC snapshot, after math/cart/selection/external partner reads. A scope
+        // unable to provide this observation must not return a positive reward.
+        if (!db.Database.IsRelational())
+            throw new InvalidOperationException("promotion.reward.final_fence_requires_relational_snapshot");
+        var context = EligibilityCommerceScope.Require(commerce);
+        RequireCurrentScope(context, token);
+
+        async Task<IReadOnlyList<EligibilityPreparedBatch>> VerifyAsync()
+        {
+            var verified = await VerifyPreparedBatchesCoreAsync(batches, token, rewardHashes);
+            RequireCurrentScope(context, token);
+            if (verifyPromotionOwnerFacts is not null) await verifyPromotionOwnerFacts(token);
+            RequireCurrentScope(context, token);
+            return verified;
+        }
+
+        if (db.Database.CurrentTransaction is not null)
+        {
+            // An existing transaction could have acquired its snapshot BEFORE math.
+            // Do not reuse even a stronger isolation level whose observation is too old.
+            throw new InvalidOperationException("promotion.reward.final_fence_existing_transaction");
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+        var result = await VerifyAsync();
+        await transaction.CommitAsync(token);
+        RequireCurrentScope(context, token);
+        return result;
+    }
+
+    private async Task<IReadOnlyList<EligibilityPreparedBatch>> VerifyPreparedBatchesCoreAsync(
+        IReadOnlyList<EligibilityPreparedBatch> batches, CancellationToken token,
+        IReadOnlyDictionary<Guid, string>? rewardHashes)
     {
         token.ThrowIfCancellationRequested();
         if (batches.Count == 0) return [];
@@ -441,31 +486,31 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
             {
                 RequireScope();
                 var keys = chunk.ToArray();
-                var rules = await (from h in db.Set<EligibilityHeader>().AsNoTracking()
-                                   join rule in db.Set<EligibilityRule>().AsNoTracking()
-                                       on h.RevisionId equals rule.RevisionId
-                                   where keys.Contains(h.RevisionId) && h.RuleCount == 1
-                                   select new { h.RevisionId, h.TermsFingerprint, rule.PromotionId,
-                                       rule.PromotionVersionId, rule.VersionNumber }).ToArrayAsync(token);
+                // Same frozen revision/header/rule/reward identity in one roundtrip.
+                // Group before validating the exact rule, so ambiguous rows cannot
+                // disappear because a filter selected only the favorable rule.
+                var rows = await (from h in db.Set<EligibilityHeader>().AsNoTracking()
+                                  join rule in db.Set<EligibilityRule>().AsNoTracking()
+                                      on h.RevisionId equals rule.RevisionId
+                                  join reward in db.Set<CampaignRewardSnapshot>().AsNoTracking()
+                                      on h.RevisionId equals reward.RevisionId
+                                  where keys.Contains(h.RevisionId) && h.RuleCount == 1
+                                      && reward.Format == CampaignRewardSnapshotCodec.Format
+                                      && reward.Algorithm == CampaignRewardSnapshotCodec.Algorithm
+                                  select new { h.RevisionId, h.TermsFingerprint, rule.PromotionId,
+                                      rule.PromotionVersionId, rule.VersionNumber, reward.CampaignId,
+                                      RewardFingerprint = reward.TermsFingerprint, reward.PayloadHash }).ToArrayAsync(token);
                 RequireScope();
-                keys = rules.GroupBy(r => r.RevisionId).Where(g => g.Count() == 1)
-                    .Select(g => g.Single()).Where(r =>
-                    {
-                        var d = eligible[r.RevisionId];
-                        return r.TermsFingerprint == d.TermsFingerprint && r.PromotionId == d.PromotionId
-                            && r.PromotionVersionId == d.VersionId && r.VersionNumber == d.RuleVersion;
-                    }).Select(r => r.RevisionId).ToArray();
-                if (keys.Length == 0) continue;
-                var reward = await db.Set<CampaignRewardSnapshot>().AsNoTracking()
-                    .Where(r => keys.Contains(r.RevisionId) && r.Format == CampaignRewardSnapshotCodec.Format
-                        && r.Algorithm == CampaignRewardSnapshotCodec.Algorithm)
-                    .Select(r => new { r.RevisionId, r.CampaignId, r.PayloadHash, r.TermsFingerprint }).ToArrayAsync(token);
-                RequireScope();
-                foreach (var row in reward)
-                    if (latest.TryGetValue(row.RevisionId, out var latestRevision)
+                foreach (var row in rows.GroupBy(r => r.RevisionId).Where(g => g.Count() == 1).Select(g => g.Single()))
+                {
+                    var d = eligible[row.RevisionId];
+                    if (row.TermsFingerprint == d.TermsFingerprint && row.PromotionId == d.PromotionId
+                        && row.PromotionVersionId == d.VersionId && row.VersionNumber == d.RuleVersion
+                        && latest.TryGetValue(row.RevisionId, out var latestRevision)
                         && latestRevision.CampaignId == row.CampaignId
-                        && latestRevision.TermsFingerprint == row.TermsFingerprint)
+                        && latestRevision.TermsFingerprint == row.RewardFingerprint)
                         loaded.Add(row.RevisionId, row.PayloadHash);
+                }
             }
             foreach (var pair in rewardHashes)
                 if (!loaded.TryGetValue(pair.Key, out var hash) || hash != pair.Value)

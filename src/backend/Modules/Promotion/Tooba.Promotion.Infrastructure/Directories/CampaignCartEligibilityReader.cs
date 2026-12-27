@@ -119,7 +119,8 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
 
     // Called once, after all reward/fact work for every currency. S12 still uses this exact path.
     internal async Task<CampaignCartEligibilityPreview> FinalizeCartAsync(PreparedCartEligibility prepared,
-        CancellationToken token, IReadOnlyDictionary<Guid, string>? rewardHashes = null)
+        CancellationToken token, IReadOnlyDictionary<Guid, string>? rewardHashes = null,
+        Func<CancellationToken, Task>? verifyPromotionOwnerFacts = null)
     {
         RequirePreparedScope(prepared, token);
         var cart = prepared.Cart;
@@ -129,7 +130,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
         await VerifySelectionsAsync(prepared, token);
         RequirePreparedScope(prepared, token);
-        var verified = await snapshots.VerifyPreparedBatchesAsync(prepared.Batches, token, rewardHashes);
+        var verified = await snapshots.VerifyPreparedBatchesAsync(prepared.Batches, token, rewardHashes, verifyPromotionOwnerFacts);
         RequirePreparedScope(prepared, token);
         return new(cart.CartId, cart.Version, prepared.At, cart.Market, cart.Channel.ToString(),
             verified.SelectMany(b => b.Decisions.Select(x => Map(b.Currency, x))).ToArray());

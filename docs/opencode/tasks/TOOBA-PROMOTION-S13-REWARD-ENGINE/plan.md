@@ -23,12 +23,14 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 | S13-R08 | P1 | OPEN |
 | S13-R09 | P1 | OPEN |
 | S13-R10 | P1 | OPEN |
-| S13-R11 | P0 | OPEN |
+| S13-R11 | P0 | DONE_SOURCE (NOT_RUN) |
 | S13-R12 | P1 | OPEN |
 | S13-R13 | P1 | OPEN |
 | S13-R14 | P2 | OPEN |
 
 ### تاریخچه اصلاح‌های سورس
+
+- R11 — پس از math و cart/selection/partner fences، active revision، selling consent، frozen header/rule/reward hash و gift supplier/approval stamp در تراکنش کوتاه RepeatableRead روی همان PromotionDbContext خوانده می‌شوند؛ header/rule/reward در یک join batch، بدون cross-owner atomicity یا retry. تراکنش موجود/غیررابطه‌ای برای reward مثبت fail-closed است. S12 مستقل unchanged؛ اجرا/DB concurrency NOT_RUN.
 
 - R07 — بودجه واحد قبل از آماده‌سازی cart ایجاد و پس از احراز هویت شارژ می‌شود؛ discovery و rule/member/consent projection دارای sentinel limit+1 و رد کامل قبل از fanout هستند؛ payload descriptor پیش از cache/DB materialization شارژ می‌شود؛ محدودیت در RequestStatus حتی با صفر candidate قابل مشاهده است؛ S12 مستقل بدون budget باقی است. fixture بودجه ثبت شد، اجرا NOT_RUN.
 
