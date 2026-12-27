@@ -9,7 +9,9 @@ export {
   type AdminPromotionRow,
 } from "./api/promotions-api.ts";
 
-export { loadPromotionReferencePage, mapPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE, type PromotionReferencePage, type PromotionPagedReferenceKind, type PromotionReferenceRequest } from "./api/condition-reference-api.ts";
+export { loadPromotionReferencePage, mapPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE, type PromotionReferencePage, type PromotionPagedReferenceKind, type PromotionReferenceRequest, type PromotionReferenceRow } from "./api/condition-reference-api.ts";
+export { CampaignCatalogReferencePicker, type CampaignCatalogReferencePickerProps } from "./components/campaign-catalog-reference-picker.tsx";
+export { giftSides, useReplacementTitles, type GiftTitle } from "./approved/use-replacement-titles.ts";
 
 export { CampaignCustomerMultiSelect, type CampaignCustomerMultiSelectProps } from "./components/campaign-customer-multi-select.tsx";
 export { CampaignCustomerSelectionReview } from "./components/campaign-customer-selection-review.tsx";

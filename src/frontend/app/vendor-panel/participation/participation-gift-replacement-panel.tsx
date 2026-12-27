@@ -1,10 +1,15 @@
 "use client";
 
-import { giftSides, useReplacementTitles, type GiftTitle } from "../../../features/admin-promotions/approved/use-replacement-titles.ts";
+import {
+  CampaignCatalogReferencePicker,
+  giftSides,
+  useReplacementTitles,
+  type GiftTitle,
+  type PromotionReferenceRequest,
+  type PromotionReferenceRow,
+} from "../../../features/admin-promotions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../../design-system";
-import { CampaignCatalogReferencePicker } from "../../../features/admin-promotions/components/campaign-catalog-reference-picker";
-import type { PromotionReferenceRequest, PromotionReferenceRow } from "../../../features/admin-promotions/api/condition-reference-api";
 import type { RegistryLocaleDefinition } from "../../../lib/i18n/registry-locale-model";
 import {
   formatSellerParticipationDate,
