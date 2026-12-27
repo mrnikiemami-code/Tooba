@@ -89,12 +89,16 @@ internal sealed class CampaignHistoryFactSource(ICurrentCommerceContext commerce
 
     private async Task LoadAsync(Scope scope, Dictionary<Measure, Accumulator> totals, CancellationToken token)
     {
-        var sellers = totals.Keys.Any(x => x.Seller is null) ? null
-            : totals.Keys.Select(x => x.Seller!.Value).Distinct().ToArray();
         PromotionPurchaseHistoryCursor? cursor = null;
         do
         {
             token.ThrowIfCancellationRequested();
+            // Once a measure is unknown it cannot become known again. Do not fetch the
+            // paid rows of its exclusive sellers on later pages.
+            var active = totals.Where(x => x.Value.Known).Select(x => x.Key).ToArray();
+            if (active.Length == 0) return;
+            var sellers = active.Any(x => x.Seller is null) ? null
+                : active.Select(x => x.Seller!.Value).Distinct().ToArray();
             var page = await orders.ReadPageAsync(new(scope.Buyer, scope.Market, scope.Cart, scope.At, sellers, cursor), token);
             if (!ValidPage(page, cursor, sellers))
             {
@@ -102,7 +106,7 @@ internal sealed class CampaignHistoryFactSource(ICurrentCommerceContext commerce
                 return;
             }
             if (page.Checkouts.Count == 0) return;
-            var ids = page.Checkouts.Select(x => x.CheckoutId).ToArray();
+            var ids = page.Checkouts.Select(x => x.CheckoutId).ToHashSet();
             var paid = await payments.ReadSuccessfulAsync(ids, token);
             if (paid.Any(x => !ids.Contains(x.CheckoutId))
                 || paid.Select(x => x.PaymentId).Distinct().Count() != paid.Count)
@@ -117,8 +121,17 @@ internal sealed class CampaignHistoryFactSource(ICurrentCommerceContext commerce
                 return ValidPayment(x, payment) ? new VerifiedPayment(payment!, payment!.Allocations.ToDictionary(a => a.SellerOrderId)) : null;
             });
 
+            // Partition each bounded checkout once, rather than scanning/materializing the
+            // same seller orders for every measure in both the refund and accumulation passes.
+            var scopedOrders = page.Checkouts.ToDictionary(x => x.CheckoutId, x => x.Orders
+                .GroupBy(o => o.SellerId).ToDictionary(g => g.Key, g => (IReadOnlyList<PromotionPurchaseHistoryOrder>)g.ToArray()));
+            IReadOnlyList<PromotionPurchaseHistoryOrder> InScope(PromotionPurchaseHistoryCheckout checkout, Measure measure) =>
+                measure.Seller is Guid owner
+                    ? scopedOrders[checkout.CheckoutId].GetValueOrDefault(owner) ?? []
+                    : checkout.Orders;
+
             // Only amount predicates need refund and FX facts. Count/first-purchase remain independent.
-            var amountMeasures = totals.Where(x => x.Value.Known && x.Key.Currency is not null).Select(x => x.Key).ToArray();
+            var amountMeasures = active.Where(x => x.Currency is not null).ToArray();
             var refundIds = new HashSet<Guid>();
             var fxKeys = new HashSet<HistoricalCurrencyRateKey>();
             foreach (var checkout in page.Checkouts)
@@ -128,8 +141,8 @@ internal sealed class CampaignHistoryFactSource(ICurrentCommerceContext commerce
                 foreach (var measure in amountMeasures)
                 {
                     if (!measure.Window.Includes(at)) continue;
-                    var scoped = checkout.Orders.Where(o => InScope(o, measure)).ToArray();
-                    if (scoped.Length == 0) continue;
+                    var scoped = InScope(checkout, measure);
+                    if (scoped.Count == 0) continue;
                     refundIds.UnionWith(scoped.Select(o => o.SellerOrderId));
                     if (checkout.Currency != measure.Currency)
                         fxKeys.Add(new(checkout.Currency, measure.Currency!, at));
@@ -145,8 +158,8 @@ internal sealed class CampaignHistoryFactSource(ICurrentCommerceContext commerce
                 foreach (var (measure, total) in totals)
                 {
                     if (!total.Known) continue;
-                    var scoped = checkout.Orders.Where(o => InScope(o, measure)).ToArray();
-                    if (scoped.Length == 0)
+                    var scoped = InScope(checkout, measure);
+                    if (scoped.Count == 0)
                     {
                         // The owner returned a checkout but its paid rows disappeared during its two reads.
                         if (checkout.Orders.Count == 0) total.Known = false;
@@ -167,7 +180,7 @@ internal sealed class CampaignHistoryFactSource(ICurrentCommerceContext commerce
                     {
                         if (measure.Currency is null)
                         {
-                            total.Count = checked(total.Count + (measure.Seller is null ? 1 : scoped.Length));
+                            total.Count = checked(total.Count + (measure.Seller is null ? 1 : scoped.Count));
                             continue;
                         }
                         decimal factor = 1;
@@ -298,9 +311,6 @@ internal sealed class CampaignHistoryFactSource(ICurrentCommerceContext commerce
     internal static bool ValidRate(HistoricalCurrencyRateKey key, HistoricalCurrencyRateQuote? value) =>
         value is not null && value.Key == key && value.RateId != Guid.Empty && value.Version > 0
         && value.Rate > 0 && value.ValidFrom <= key.At && (value.ValidTo is null || key.At < value.ValidTo);
-
-    private static bool InScope(PromotionPurchaseHistoryOrder order, Measure measure) =>
-        measure.Seller is null || measure.Seller == order.SellerId;
 
     private static bool IsCurrency(string? value) => value is not null && CurrencyCode.TryParse(value, out var code, out _) && code.Value == value;
     private static TimeZoneInfo? ResolveZone(string? id)

@@ -16,18 +16,21 @@ internal sealed class PromotionRefundHistoryReader(ReturnsDbContext db) : IPromo
             throw new ArgumentException("Invalid authorized seller order batch.", nameof(sellerOrderIds));
         var ids = sellerOrderIds.ToArray();
         var success = db.RefundAttempts.AsNoTracking().Where(x => x.Status == RefundAttemptStatus.Succeeded);
-        var cases = await db.ReturnRequests.AsNoTracking().Where(x => ids.Contains(x.SellerOrderId)
-            && (x.Status == ReturnRequestStatus.Completed || success.Any(a => a.ReturnRequestId == x.ReturnRequestId)))
-            .Select(x => new { x.ReturnRequestId, x.CheckoutId, x.SellerOrderId, x.SellerPartyId,
-                x.Status, x.PaymentId, x.Currency, x.RefundAmount, x.ApprovedAmount }).ToArrayAsync(token);
-        var caseIds = cases.Select(x => x.ReturnRequestId).ToArray();
-        var attempts = await success.Where(x => caseIds.Contains(x.ReturnRequestId))
-            .Select(x => new { x.RefundAttemptId, x.ReturnRequestId, x.PaymentId, x.Amount, x.Currency, x.CompletedAt }).ToArrayAsync(token);
-        var byCase = attempts.ToLookup(x => x.ReturnRequestId);
-        return cases.Select(r =>
+        // Keep completed cases without a succeeded attempt and non-completed cases with
+        // a succeeded attempt, so inconsistent history still fails closed. Read in one statement.
+        var caseRows = await (from request in db.ReturnRequests.AsNoTracking()
+                .Where(x => ids.Contains(x.SellerOrderId))
+            join attempt in success on request.ReturnRequestId equals attempt.ReturnRequestId into joined
+            from attempt in joined.DefaultIfEmpty()
+            where request.Status == ReturnRequestStatus.Completed || attempt != null
+            select new { Case = new { request.ReturnRequestId, request.CheckoutId, request.SellerOrderId,
+                request.SellerPartyId, request.Status, request.PaymentId, request.Currency,
+                request.RefundAmount, request.ApprovedAmount }, Attempt = attempt }).ToArrayAsync(token);
+        return caseRows.GroupBy(x => x.Case).Select(group =>
         {
-            var rows = byCase[r.ReturnRequestId];
-            var one = rows.Count() == 1 ? rows.Single() : null;
+            var r = group.Key;
+            var rows = group.Select(x => x.Attempt).Where(x => x is not null).Select(x => x!).ToArray();
+            var one = rows.Length == 1 ? rows[0] : null;
             var valid = r.Status == ReturnRequestStatus.Completed && one is not null && one.RefundAttemptId != Guid.Empty
                 && one.PaymentId != Guid.Empty && one.PaymentId == r.PaymentId && one.CompletedAt.HasValue
                 && one.Currency == r.Currency && one.Amount > 0 && one.Amount == (r.ApprovedAmount ?? r.RefundAmount);

@@ -25,6 +25,9 @@ public sealed record StoreCommerceContext(
 
     /// <summary>منطقه زمانی صریح control plane برای روزهای تجاری؛ null یعنی نامعلوم، نه ساعت ماشین.</summary>
     public string? TimeZoneId { get; init; }
+
+    /// <summary>Canonical merchandising StoreId assigned by the control plane, never by the caller.</summary>
+    public Guid? MerchandisingStoreId { get; init; }
 }
 
 /// <summary>

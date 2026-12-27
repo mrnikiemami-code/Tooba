@@ -83,8 +83,15 @@ public sealed partial class CampaignContractStoreTests
             Document(PercentageBenefit(Guid.NewGuid(), 1000)), default);
         await store.TransitionAsync(emptyScope.Campaign, 2, empty.RevisionId!.Value, "confirmed", null, null, default);
         await RemoveSnapshotForLegacyFixtureAsync(db, empty.RevisionId.Value);
-        Assert.Equal("RECONFIRM_REQUIRED", (await store.RecoverAsync(emptyScope, emptyGrant, empty.RevisionId.Value, 3, default)).Status);
+        var missingRule = await store.RecoverAsync(emptyScope, emptyGrant, empty.RevisionId.Value, 3, default);
+        Assert.Equal("RECONFIRM_REQUIRED", missingRule.Status);
+        Assert.Equal("RULE_AUTHORING_REQUIRED", missingRule.Reason);
         Assert.False(await db.Set<EligibilityHeader>().AnyAsync());
+        Assert.False(await db.Set<EligibilityRule>().AnyAsync());
+        Assert.False(await db.Set<EligibilityMember>().AnyAsync());
+        var unchanged = await store.GetAsync(emptyScope.Campaign, default);
+        Assert.Equal(3, unchanged.CampaignRevision);
+        Assert.Equal("confirmed", unchanged.Lifecycle);
     }
 
     private static CampaignContractStore RecoveryStore(PromotionDbContext db)

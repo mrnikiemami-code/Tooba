@@ -405,10 +405,13 @@ internal sealed class PlatformOptionsValidator : IValidateOptions<ToobaPlatformO
             catch (TimeZoneNotFoundException) { throw new InvalidOperationException("StoreCommerce:TimeZoneId is not recognized."); }
             catch (InvalidTimeZoneException) { throw new InvalidOperationException("StoreCommerce:TimeZoneId is invalid."); }
         }
+        if (raw?.MerchandisingStoreId == Guid.Empty)
+            throw new InvalidOperationException("StoreCommerce:MerchandisingStoreId must be a nonempty GUID when configured.");
         return new StoreCommerceContext(
             market,
             Normalize(raw?.DefaultCurrency),
-            Normalize(raw?.SalesChannel)) { AllowedMarkets = allowed, TimeZoneId = zone };
+            Normalize(raw?.SalesChannel)) { AllowedMarkets = allowed, TimeZoneId = zone,
+                MerchandisingStoreId = raw?.MerchandisingStoreId };
     }
 
     /// <summary>

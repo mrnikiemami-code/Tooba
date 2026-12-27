@@ -60,6 +60,21 @@ public sealed class CampaignHistoryFactSourceTests
     }
 
     [Fact]
+    public async Task Unknown_platform_amount_does_not_keep_widening_remaining_seller_history()
+    {
+        var owner = new Owners { MissingRate = true };
+        owner.ExpectedContinuationSeller = owner.SellerA;
+        var platformAmount = owner.Request("history_purchase_amount");
+        var sellerCount = owner.Request("history_order_count", owner.SellerA);
+        var results = await owner.Source.ReadAsync([platformAmount, sellerCount], default);
+        Assert.False(results.ContainsKey(platformAmount.Key));
+        Assert.Equal(2, results[sellerCount.Key].History!.OrderCount);
+        Assert.Equal(2, owner.OrderCalls);
+        Assert.Equal(2, owner.PaymentCalls);
+        Assert.Equal(1, owner.RefundCalls);
+    }
+
+    [Fact]
     public void Local_day_window_is_inclusive_by_date_and_exclusive_at_evaluation_instant()
     {
         var zone = TimeZoneInfo.CreateCustomTimeZone("test-owner-zone", TimeSpan.FromHours(3), "Test", "Test");
@@ -90,6 +105,7 @@ public sealed class CampaignHistoryFactSourceTests
         private Guid RefundId { get; } = Guid.NewGuid();
         public Guid RateId { get; } = Guid.NewGuid();
         public bool MissingRate, DuplicateRefund, Empty;
+        public Guid? ExpectedContinuationSeller;
         public int OrderCalls, PaymentCalls, RefundCalls, RateCalls;
         public CommerceContext? Current { get; } = new(new EditionContext(ToobaEdition.Marketplace, "test-market"),
             null, new ConnectionReference("market"), "test");
@@ -115,7 +131,10 @@ public sealed class CampaignHistoryFactSourceTests
             OrderCalls++;
             Assert.Equal(Buyer, query.BuyerUserId);
             Assert.Equal("IR", query.Market);
-            Assert.Null(query.SellerIds); // At least one platform-wide predicate, hence one shared scoped scan.
+            if (query.After is not null && ExpectedContinuationSeller is Guid seller)
+                Assert.Equal(seller, Assert.Single(query.SellerIds!));
+            else
+                Assert.Null(query.SellerIds); // A known platform-wide predicate requires one shared scan.
             if (Empty) return Task.FromResult(new PromotionPurchaseHistoryPage([], null));
             return Task.FromResult(query.After is null
                 ? new PromotionPurchaseHistoryPage([new(Checkout1, "USD", [new(OrderA, SellerA, "USD"), new(OrderB, SellerB, "USD")])], new(Checkout1))

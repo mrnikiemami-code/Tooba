@@ -10,6 +10,8 @@ using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Domain.Events;
 using Tooba.Promotion.Domain.Merchandising;
 using Tooba.Promotion.Infrastructure.Persistence;
+using Tooba.Promotion.Infrastructure.Merchandising;
+using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Adapters;
 
@@ -22,6 +24,7 @@ public sealed class CampaignCartPriceAuthority : ICampaignCartPriceAuthority
     private readonly IPriceLookupGateway _prices;
     private readonly IMerchandisingPriceBatchLookup? _batchPrices;
     private readonly ICurrentCommerceContext _commerce;
+    private readonly ICurrentStoreCommerceContext? _storeCommerce;
     private readonly Tooba.Offer.Contracts.Ports.IOfferLookupGateway _offers;
 
     /// <summary>
@@ -32,13 +35,15 @@ public sealed class CampaignCartPriceAuthority : ICampaignCartPriceAuthority
         IPriceLookupGateway prices,
         ICurrentCommerceContext commerce,
         Tooba.Offer.Contracts.Ports.IOfferLookupGateway offers,
-        IMerchandisingPriceBatchLookup? batchPrices = null)
+        IMerchandisingPriceBatchLookup? batchPrices = null,
+        ICurrentStoreCommerceContext? storeCommerce = null)
     {
         _db = db;
         _prices = prices;
         _commerce = commerce;
         _offers = offers;
         _batchPrices = batchPrices;
+        _storeCommerce = storeCommerce;
     }
 
     /// <inheritdoc />
@@ -138,21 +143,6 @@ public sealed class CampaignCartPriceAuthority : ICampaignCartPriceAuthority
         return Expression.Lambda<Func<MerchandisingCampaignOffer, bool>>(body, row);
     }
 
-    private Guid? ResolveStoreId()
-    {
-        var tenantId = _commerce.Current?.Tenant?.TenantId.Value;
-        if (string.IsNullOrWhiteSpace(tenantId))
-        {
-            return null;
-        }
-
-        // Dev SingleStore store-alpha → stable seed StoreId (same as StoreLandingPageComposer).
-        if (string.Equals(tenantId, "store-alpha", StringComparison.OrdinalIgnoreCase))
-        {
-            return Guid.Parse("aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaa1");
-        }
-
-        return Guid.TryParse(tenantId, out var parsed) && parsed != Guid.Empty ? parsed : null;
-    }
+    private Guid? ResolveStoreId() => MerchandisingStoreScope.Resolve(_commerce.Current, _storeCommerce?.Current);
 }
 

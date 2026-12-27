@@ -24,7 +24,8 @@ internal sealed partial class CampaignContractStore
         await guard.EnsureCanMutateAsync(token);
         var ownerCommerce = commerce ?? throw new InvalidOperationException("Commerce is unresolved.");
         var context = EligibilityCommerceScope.Require(ownerCommerce);
-        CampaignEligibilityRecoveryResult Result(string status) => new(scope.Campaign.CampaignId, revisionId, status);
+        CampaignEligibilityRecoveryResult Result(string status, string? reason = null) =>
+            new(scope.Campaign.CampaignId, revisionId, status) { Reason = reason };
         try
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
@@ -67,6 +68,10 @@ internal sealed partial class CampaignContractStore
                 if (await db.Promotions.AsNoTracking().AnyAsync(r => r.CampaignId == campaign.CampaignId
                     && r.RuleSchemaVersion != 1, token)) return Result("RECONFIRM_REQUIRED");
                 var material = await BuildEligibilityMaterialAsync(revision, token);
+                // A historical S11 campaign with zero authored rules has no canonical rule/version
+                // to freeze. Only a normally authored successor with an explicit rule can resolve it.
+                if (material.Rules.Length == 0 && material.Header.RuleCount == 0)
+                    return Result("RECONFIRM_REQUIRED", "RULE_AUTHORING_REQUIRED");
                 if (!ValidRecoveryMaterial(material, revision)
                     || !await ValidateRecoverySourceMembersAsync(material, token)
                     || !await VerifyRecoveryConsentAsync(campaign, revision, document, scopeMaterial, context.Edition.Edition, token))

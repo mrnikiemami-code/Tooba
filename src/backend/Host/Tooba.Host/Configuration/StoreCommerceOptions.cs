@@ -28,4 +28,7 @@ internal sealed class StoreCommerceOptions
 
     /// <summary>Explicit business time zone for calendar-based conditions; no machine or locale fallback.</summary>
     public string? TimeZoneId { get; set; }
+
+    /// <summary>Explicit merchandising StoreId of this Marketplace deployment; absent means unresolved.</summary>
+    public Guid? MerchandisingStoreId { get; set; }
 }

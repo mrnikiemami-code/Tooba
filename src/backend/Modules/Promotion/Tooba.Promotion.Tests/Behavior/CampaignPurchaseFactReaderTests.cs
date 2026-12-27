@@ -3,6 +3,8 @@ using Tooba.Catalog.Contracts.Ports;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Infrastructure.Directories;
+using Tooba.Promotion.Infrastructure.Merchandising;
+using Tooba.StoreContext.Contracts.Current;
 using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
@@ -81,6 +83,20 @@ public sealed class CampaignPurchaseFactReaderTests
         Assert.False(fact.HasValidIdentity);
         Assert.Equal(quote.PriceId, fact.PriceId);
         Assert.Null(fact.MerchandiseAmount);
+    }
+
+    [Fact]
+    public void Marketplace_merchandising_uses_explicit_deployment_store_without_alpha_fallback()
+    {
+        var commerce = new CommerceContext(new EditionContext(ToobaEdition.Marketplace, "market-test"),
+            null, new ConnectionReference("market-db"), "test");
+        var store = new StoreCommerceContext("IR", "IRR", "Marketplace");
+        var id = Guid.NewGuid();
+        Assert.Null(MerchandisingStoreScope.Resolve(null, store));
+        Assert.Null(MerchandisingStoreScope.Resolve(commerce, null));
+        Assert.Null(MerchandisingStoreScope.Resolve(commerce, store));
+        Assert.Null(MerchandisingStoreScope.Resolve(commerce, store with { MerchandisingStoreId = Guid.Empty }));
+        Assert.Equal(id, MerchandisingStoreScope.Resolve(commerce, store with { MerchandisingStoreId = id }));
     }
 
     [Fact]

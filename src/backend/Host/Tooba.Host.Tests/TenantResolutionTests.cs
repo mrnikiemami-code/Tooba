@@ -140,6 +140,18 @@ public sealed class PlatformOptionsValidatorTests
     }
 
     [Fact]
+    public void Marketplace_merchandising_binding_is_explicit_and_empty_is_invalid()
+    {
+        var options = SampleMarketplace();
+        Assert.Null(PlatformOptionsValidator.BuildRegistry(options).DeploymentStoreCommerce.MerchandisingStoreId);
+        var id = Guid.NewGuid();
+        options.StoreCommerce.MerchandisingStoreId = id;
+        Assert.Equal(id, PlatformOptionsValidator.BuildRegistry(options).DeploymentStoreCommerce.MerchandisingStoreId);
+        options.StoreCommerce.MerchandisingStoreId = Guid.Empty;
+        Assert.False(new PlatformOptionsValidator().Validate(null, options).Succeeded);
+    }
+
+    [Fact]
     public void Production_singlestore_rejects_active_tenant_missing_currency()
     {
         var options = SampleSingleStore();

@@ -12,6 +12,7 @@ using Tooba.Promotion.Contracts.Merchandising;
 using Tooba.Promotion.Application.Merchandising.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Merchandising;
+using Tooba.StoreContext.Contracts.Current;
 
 using Tooba.Promotion.Application.Merchandising.Models;
 
@@ -32,6 +33,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
     private readonly ICatalogVariantLookup _catalog;
     private readonly IPartyLookup _parties;
     private readonly ICurrentCommerceContext _commerce;
+    private readonly ICurrentStoreCommerceContext? _storeCommerce;
     private readonly IModuleCallTracer _tracer;
     private readonly IClock _clock;
 
@@ -46,7 +48,8 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
         IPartyLookup parties,
         ICurrentCommerceContext commerce,
         IModuleCallTracer tracer,
-        IClock clock)
+        IClock clock,
+        ICurrentStoreCommerceContext? storeCommerce = null)
     {
         _campaigns = campaigns;
         _prices = prices;
@@ -56,6 +59,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
         _catalog = catalog;
         _parties = parties;
         _commerce = commerce;
+        _storeCommerce = storeCommerce;
         ArgumentNullException.ThrowIfNull(tracer);
         _tracer = tracer;
         ArgumentNullException.ThrowIfNull(clock);
@@ -63,21 +67,9 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
     }
 
 /// <summary>Promotion infrastructure public member.</summary>
-    public Guid ResolveStoreId()
-    {
-        var tenantId = _commerce.Current?.Tenant?.TenantId.Value;
-        if (string.Equals(tenantId, "store-alpha", StringComparison.OrdinalIgnoreCase))
-        {
-            return MerchandisingDevelopmentIds.StoreAlphaId;
-        }
-
-        if (Guid.TryParse(tenantId, out var parsed) && parsed != Guid.Empty)
-        {
-            return parsed;
-        }
-
-        return MerchandisingDevelopmentIds.StoreAlphaId;
-    }
+    public Guid ResolveStoreId() =>
+        MerchandisingStoreScope.Resolve(_commerce.Current, _storeCommerce?.Current)
+        ?? throw new ContractOperationException(PromotionErrorCodes.CampaignStoreRequired);
 
 /// <summary>Promotion infrastructure public member.</summary>
     public async Task<AdminMerchCampaignListResponse> ListAsync(

@@ -16,15 +16,19 @@ internal sealed class PromotionPaymentHistoryReader(PaymentDbContext db) : IProm
             || checkoutIds.Distinct().Count() != checkoutIds.Count)
             throw new ArgumentException("Invalid authorized checkout batch.", nameof(checkoutIds));
         var keys = checkoutIds.ToArray();
-        var payments = await db.Payments.AsNoTracking().Where(x => keys.Contains(x.CheckoutId)
-            && x.Status == PaymentStatus.Succeeded)
-            .Select(x => new { x.CheckoutId, x.PaymentId, x.CompletedAt, x.Amount, x.Currency }).ToArrayAsync(token);
-        var paymentIds = payments.Select(x => x.PaymentId).ToArray();
-        var allocations = await db.Allocations.AsNoTracking().Where(x => paymentIds.Contains(x.PaymentId)).ToArrayAsync(token);
-        var byPayment = allocations.ToLookup(x => x.PaymentId);
-        return payments.Select(p =>
+        // One statement: a succeeded payment with no allocations must remain visible (invalid),
+        // and payment/allocation proof must be read from the same database image.
+        var selected = db.Payments.AsNoTracking().Where(x => keys.Contains(x.CheckoutId)
+            && x.Status == PaymentStatus.Succeeded);
+        var paymentRows = await (from payment in selected
+            join allocation in db.Allocations.AsNoTracking() on payment.PaymentId equals allocation.PaymentId into joined
+            from allocation in joined.DefaultIfEmpty()
+            select new { Payment = new { payment.CheckoutId, payment.PaymentId, payment.CompletedAt,
+                payment.Amount, payment.Currency }, Allocation = allocation }).ToArrayAsync(token);
+        return paymentRows.GroupBy(x => x.Payment).Select(group =>
         {
-            var rows = byPayment[p.PaymentId].ToArray();
+            var p = group.Key;
+            var rows = group.Select(x => x.Allocation).Where(x => x is not null).Select(x => x!).ToArray();
             var sellerRows = rows.Where(a => a.TargetKind == PaymentAllocationTargetKind.SellerOrder).ToArray();
             var valid = false;
             try
