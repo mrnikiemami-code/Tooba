@@ -1,4 +1,6 @@
 using Tooba.BuildingBlocks;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Xunit;
@@ -203,5 +205,57 @@ public sealed class CampaignRewardLoyaltyPolicyTests
             Assert.Equal(CampaignRewardDeferredStatus.Invalid, result.Status);
             Assert.Null(result.Calculation);
         }
+    }
+
+    [Fact]
+    public void Preview_fence_and_summary_keep_pending_points_and_reject_unadmitted_awards()
+    {
+        var b = Loyalty();
+        var terms = Terms(b);
+        var stamp = Stamp(1);
+        var paid = Paid(Purchase(3000000));
+        var preview = CampaignRewardLoyaltyPolicy.PrepareIndependent(terms, stamp, 0, paid);
+        var p = Assert.Single(preview);
+        Assert.Equal(CampaignRewardDeferredStatus.PendingNetBasis, p.Status);
+        Assert.Null(p.Calculation);
+        var decision = new CampaignCartEligibilityDecision("IRR", terms.CampaignId, terms.RevisionId, 1,
+            terms.PromotionId, terms.PromotionVersionId, 1, terms.TermsFingerprint, true, "ELIGIBLE",
+            [Id(1)], [], [], []);
+        bool Match(CampaignCartEligibilityDecision final, IReadOnlyList<CampaignRewardLoyaltyProposal> points,
+            int version = 2) => CampaignRewardDeferredPreviewFence.Matches(Id(999), version, final, terms, [], [], points);
+
+        Assert.True(Match(decision, preview));
+        Assert.False(Match(decision, preview, 3));
+        Assert.False(Match(decision with { Eligible = false }, preview));
+        Assert.False(Match(decision with { LineIds = [Id(2)] }, preview));
+        Assert.False(Match(decision with { RevisionId = Id(999) }, preview));
+        Assert.False(Match(decision with { TermsFingerprint = PlanFingerprint }, preview));
+        Assert.False(Match(decision with { Currency = "USD" }, preview));
+        Assert.False(Match(decision, []));
+        Assert.False(Match(decision, [p, p]));
+        Assert.False(Match(decision, [p with { Scope = stamp with { CurrencyScale = 2 } }]));
+        Assert.False(Match(decision, [p with { BenefitId = Id(999) }]));
+        Assert.False(Match(decision, [p with { ExecutionGates = [] }]));
+        Assert.False(Match(decision, [p with { Status = CampaignRewardDeferredStatus.Calculated }]));
+        var selected = CampaignRewardLoyaltyPolicy.Calculate(terms, b, stamp, 0, paid, Selected());
+        Assert.Equal(CampaignRewardDeferredStatus.Calculated, selected.Status);
+        Assert.False(Match(decision, [selected]));
+        Assert.False(Match(decision, [p with { Calculation = selected.Calculation }]));
+        Assert.Equal("LOYALTY_PENDING_NET_BASIS",
+            CampaignRewardBatchReader.ProposalStatus([], [], [], [], [], [], [], [], preview));
+        Assert.Equal("LOYALTY_PROPOSALS_BLOCKED", CampaignRewardBatchReader.ProposalStatus(
+            [], [], [], [], [], [], [], [], [p with { Status = CampaignRewardDeferredStatus.Blocked }]));
+
+        var credit = new CampaignRewardCreditProposal(stamp, Id(801), CampaignRewardDeferredStatus.PendingNetBasis,
+            "CREDIT_PENDING_NET_BASIS", null, ["GATE-CREDIT-REDEMPTION-RELEASE"]);
+        Assert.Equal("CREDIT_PENDING_NET_BASIS",
+            CampaignRewardBatchReader.ProposalStatus([], [], [], [], [], [], [], [credit], []));
+        Assert.Equal("REWARD_PENDING_NET_BASIS",
+            CampaignRewardBatchReader.ProposalStatus([], [], [], [], [], [], [], [credit], preview));
+        Assert.Equal("PREPARED_NOT_CALCULATED",
+            CampaignRewardBatchReader.ProposalStatus([], [], [], [], [], [], [], [], []));
+        var candidate = new CampaignRewardCandidatePreparation(decision, "LOYALTY_PENDING_NET_BASIS",
+            terms, "hash", LoyaltyProposals: preview);
+        Assert.Single(candidate.LoyaltyProposals!);
     }
 }

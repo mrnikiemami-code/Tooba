@@ -48,6 +48,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         var choices = new Dictionary<Guid, IReadOnlyList<CampaignRewardGiftChoiceProposal>>();
         var shipping = new Dictionary<Guid, IReadOnlyList<CampaignRewardShippingProposal>>();
         var credits = new Dictionary<Guid, IReadOnlyList<CampaignRewardCreditProposal>>();
+        var loyalty = new Dictionary<Guid, IReadOnlyList<CampaignRewardLoyaltyProposal>>();
         bool choiceTargetSeen = false;
         var limited = false;
         try
@@ -115,6 +116,10 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                     // credit calculation, even if direct goods proposals are present.
                     credits.Add(decision.RevisionId, CampaignRewardCreditPolicy.PrepareIndependent(
                         terms, stamp, ownerFacts.CurrencyScale, ownerFacts.PaidMoneyBasis));
+                    // Points are a separate, unvalued dimension; S13 has no accepted
+                    // selected net merchandise plan or admitted Loyalty program.
+                    loyalty.Add(decision.RevisionId, CampaignRewardLoyaltyPolicy.PrepareIndependent(
+                        terms, stamp, ownerFacts.CurrencyScale, ownerFacts.PaidMoneyBasis));
                 }
             staleOwners = await factsReader.VerifyAsync(prepared, facts, token);
         }
@@ -131,6 +136,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             choices.Clear();
             shipping.Clear();
             credits.Clear();
+            loyalty.Clear();
         }
         var verified = await eligibility.FinalizeCartAsync(prepared, token,
             snapshots.ToDictionary(x => x.Key, x => x.Value.PayloadHash));
@@ -167,24 +173,25 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 return new CampaignRewardCandidatePreparation(d, "GIFT_CHOICE_PROPOSALS_UNPROVED",
                     read.Terms, read.PayloadHash, ownerFacts);
             if (!shipping.TryGetValue(d.RevisionId, out var shippingProposals)
-                || !credits.TryGetValue(d.RevisionId, out var creditProposals))
+                || !credits.TryGetValue(d.RevisionId, out var creditProposals)
+                || !loyalty.TryGetValue(d.RevisionId, out var loyaltyProposals))
                 return new CampaignRewardCandidatePreparation(d, "DEFERRED_PROPOSALS_UNPROVED",
                     read.Terms, read.PayloadHash, ownerFacts);
             // Bind every calculated proposal to the exact verified S12 paid IDs and currency/scale.
             if (!ProposalsMatch(d, read.Terms.CurrencyScale, proposals, tierProposals, setPriceProposals, bundleProposals, giftProposals, choiceProposals)
                 || !ChoiceSelectionMatchesRequest(choiceProposals, request)
                 || !CampaignRewardDeferredPreviewFence.Matches(verified.CartId, verified.CartVersion, d,
-                    read.Terms, shippingProposals, creditProposals))
+                    read.Terms, shippingProposals, creditProposals, loyaltyProposals))
                 return new CampaignRewardCandidatePreparation(d, "STALE_REWARD_OWNER_FACTS", null, null);
 
             var status = ownerFacts.UnresolvedGates.Count > 0 ? "OWNER_FACTS_BLOCKED"
                 : ProposalStatus(proposals, tierProposals, setPriceProposals, bundleProposals, giftProposals,
-                    choiceProposals, shippingProposals, creditProposals);
+                    choiceProposals, shippingProposals, creditProposals, loyaltyProposals);
             // Every family/owner gate remains visible. No calculation authorizes a whole
             // campaign; even Calculated is a diagnostic that requires S14 admission.
             return new CampaignRewardCandidatePreparation(d, status,
                 read.Terms, read.PayloadHash, ownerFacts, proposals, tierProposals, setPriceProposals, bundleProposals,
-                giftProposals, choiceProposals, shippingProposals, creditProposals);
+                giftProposals, choiceProposals, shippingProposals, creditProposals, loyaltyProposals);
         }).ToArray();
         return new(verified, candidates, ResolveChoiceRequestStatus(request, candidates, limited, choiceTargetSeen));
     }
@@ -273,14 +280,15 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         return targetSeen ? CampaignRewardGiftChoiceStatus.GiftUnavailable : CampaignRewardGiftChoiceStatus.InvalidChoice;
     }
 
-    private static string ProposalStatus(IReadOnlyList<CampaignRewardGoodsProposal> goods,
+    internal static string ProposalStatus(IReadOnlyList<CampaignRewardGoodsProposal> goods,
         IReadOnlyList<CampaignRewardTierProposal> tiers, IReadOnlyList<CampaignRewardSetPriceProposal> setPrices,
         IReadOnlyList<CampaignRewardEconomicBundleProposal> bundles, IReadOnlyList<CampaignRewardGiftProposal> gifts,
         IReadOnlyList<CampaignRewardGiftChoiceProposal> choices,
-        IReadOnlyList<CampaignRewardShippingProposal> shipping, IReadOnlyList<CampaignRewardCreditProposal> credits)
+        IReadOnlyList<CampaignRewardShippingProposal> shipping, IReadOnlyList<CampaignRewardCreditProposal> credits,
+        IReadOnlyList<CampaignRewardLoyaltyProposal> loyalty)
     {
         if (goods.Count == 0 && tiers.Count == 0 && setPrices.Count == 0 && bundles.Count == 0 && gifts.Count == 0 && choices.Count == 0
-            && shipping.Count == 0 && credits.Count == 0) return "PREPARED_NOT_CALCULATED";
+            && shipping.Count == 0 && credits.Count == 0 && loyalty.Count == 0) return "PREPARED_NOT_CALCULATED";
         bool blocked = goods.Any(p => p.Status is CampaignRewardGoodsStatus.Blocked or CampaignRewardGoodsStatus.Invalid)
             || tiers.Any(p => p.Status is CampaignRewardGoodsStatus.Blocked or CampaignRewardGoodsStatus.Invalid)
             || setPrices.Any(p => p.Status is CampaignRewardGoodsStatus.Blocked or CampaignRewardGoodsStatus.Invalid)
@@ -288,18 +296,24 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             || gifts.Any(p => p.Status is CampaignRewardGoodsStatus.Blocked or CampaignRewardGoodsStatus.Invalid)
             || choices.Any(p => p.Status is CampaignRewardGiftChoiceStatus.InvalidChoice
                 or CampaignRewardGiftChoiceStatus.GiftUnavailable or CampaignRewardGiftChoiceStatus.Blocked);
-        if (shipping.Count > 0 || credits.Count > 0)
+        if (shipping.Count > 0 || credits.Count > 0 || loyalty.Count > 0)
         {
             blocked |= shipping.Any(p => p.Status is CampaignRewardDeferredStatus.Blocked or CampaignRewardDeferredStatus.Invalid)
-                || credits.Any(p => p.Status is CampaignRewardDeferredStatus.Blocked or CampaignRewardDeferredStatus.Invalid);
+                || credits.Any(p => p.Status is CampaignRewardDeferredStatus.Blocked or CampaignRewardDeferredStatus.Invalid)
+                || loyalty.Any(p => p.Status is CampaignRewardDeferredStatus.Blocked or CampaignRewardDeferredStatus.Invalid);
             bool deferredOnly = goods.Count == 0 && tiers.Count == 0 && setPrices.Count == 0
                 && bundles.Count == 0 && gifts.Count == 0 && choices.Count == 0;
+            bool onlyShipping = deferredOnly && credits.Count == 0 && loyalty.Count == 0;
+            bool onlyCredit = deferredOnly && shipping.Count == 0 && loyalty.Count == 0;
+            bool onlyLoyalty = deferredOnly && shipping.Count == 0 && credits.Count == 0;
             if (blocked)
-                return deferredOnly && shipping.Count == 0 ? "CREDIT_PROPOSALS_BLOCKED"
-                    : deferredOnly && credits.Count == 0 ? "SHIPPING_PROPOSALS_BLOCKED" : "REWARD_PROPOSALS_BLOCKED";
+                return onlyCredit ? "CREDIT_PROPOSALS_BLOCKED" : onlyShipping ? "SHIPPING_PROPOSALS_BLOCKED"
+                    : onlyLoyalty ? "LOYALTY_PROPOSALS_BLOCKED" : "REWARD_PROPOSALS_BLOCKED";
             if (choices.Any(p => p.Status == CampaignRewardGiftChoiceStatus.ChoiceRequired)) return "REWARD_CHOICE_REQUIRED";
-            if (credits.Any(p => p.Status == CampaignRewardDeferredStatus.PendingNetBasis))
-                return deferredOnly && shipping.Count == 0 ? "CREDIT_PENDING_NET_BASIS" : "REWARD_PENDING_NET_BASIS";
+            if (credits.Any(p => p.Status == CampaignRewardDeferredStatus.PendingNetBasis)
+                || loyalty.Any(p => p.Status == CampaignRewardDeferredStatus.PendingNetBasis))
+                return onlyCredit ? "CREDIT_PENDING_NET_BASIS" : onlyLoyalty ? "LOYALTY_PENDING_NET_BASIS"
+                    : "REWARD_PENDING_NET_BASIS";
             return "REWARD_PROPOSALS_NOT_ADMITTED";
         }
         if (choices.Count > 0)
