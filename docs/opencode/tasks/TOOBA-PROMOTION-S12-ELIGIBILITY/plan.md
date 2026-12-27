@@ -1,5 +1,15 @@
 # S12 | اجرای کامل تشخیص صلاحیت کمپین
 
+## نقطه ادامه ممیزی اصلاحی S12 — گام ۳ (هزینه خواندن و محاسبه تاریخچه)
+
+**مبنای کد:** `f6cc9536c048b6e88f99601b279588762c3e66d5`. **وضعیت: SOURCE_OPTIMIZED / NOT_RUN؛ S12 باز است.**
+
+- در `CampaignHistoryFactSource.LoadAsync` پرداخت هر Checkout یک‌بار و تخصیص‌ها با یک گذر اعتبارسنجی می‌شوند. تبدیل زمان محلی برای هر window متمایز در هر Checkout یک‌بار انجام می‌شود؛ پرداخت معتبر بیرون تمام windowها دیگر ساخت دیکشنری تخصیص، گروه‌بندی seller یا محاسبه مبالغ/FX/مرجوعی ندارد. پرداخت غایب/مبهم همچنان Unknown است، حتی در window محدود؛ شمار و قواعد برگشت/نرخ تاریخی عوض نشده‌اند.
+- کار amount فقط پس از proof هویت و تخصیص خطوط همان scope برنامه‌ریزی می‌شود. اگر هیچ amount قابل تعیین نماند، هیچ خواندن Refund یا FX انجام نمی‌شود؛ در صورت باقی بودن amount معتبر، مجموعه کامل Refund candidate همان صفحه برای کنترل تکرار attempt حفظ می‌شود. Count مستقل و بدون خواندن Refund/FX است. هیچ cache مشترک داده مشتری یا join schema خارجی اضافه نشد.
+- **مرز کارایی واقعی:** Order فقط SubmittedAt و Paid status دارد؛ Payment مرجع CompletedAt است و BuyerUserId در Payment موجود نیست. حذف checkoutهای قدیمی از روی SubmittedAt یا scan پرداخت همه مشتریان مجاز نیست. سفارش دیرپرداخت را باید حفظ کرد؛ بنابراین cursor تمام تاریخچه مجاز مشتری در بدترین حالت هنوز لازم است. در این گام loop/IO وابسته کم شد، نه اینکه اسکن DB کاملاً حذف شده باشد. در runner مجاز همان queryهای Order و Payment را با EXPLAIN بررسی کن؛ اگر مشکل اثبات شد، تصمیم مشخص: indexهای buyer/market/checkout در Order و checkout/status در Payment با migration رو به جلو و model parity؛ **اگر کاهش زمان کافی نبود**، read-model مالک با اتصال verified payment time به CheckoutId و scope buyer/market، به‌صورت projection نسخه‌دار و backfill قابل اثبات در نوبت مستقل، نه حدس از SubmittedAt. این دو تغییر schema در گام حاضر عمداً انجام نشده‌اند.
+- تست موجود HistoryFactSource توسعه یافت: days محدود، مرز پرداخت قدیمی، حذف I/O برای تخصیص ناقص و Unknown برای پرداخت غایب؛ سناریوهای قبلی حفظ شدند. Build/test/AQ/Graphify و SQL واقعی NOT_RUN؛ هیچ تغییر گارد، migration، UI یا تنظیم مالک.
+- **گام بعدی:** اصلاح سطح گارد LOC با دو کامیت کوچک و حفظ API/RTL: ابتدا `seller-participation-api.ts` (1246 → حداکثر 800؛ استخراج cohesive قراردادی/adapter در همان feature با re-export سازگار)، سپس `admin-api.ts` (1387 → حداکثر baseline 1002؛ نه افزایش baseline). بعد فقط اعتبارسنجی متمرکز محور ۷ و یک Fast Build، به همراه دو migration S12 در دو DEV مجاز. وابستگی S15 و داده‌های مالک همچنان باز هستند؛ S13/release ممنوع.
+
 ## نقطه ادامه ممیزی اصلاحی S12 — گام ۲ (مرجع فروشگاه مستقل در SingleStore)
 
 **مبنای کد:** `dd619c14a58efaf1060a99a23f63e426c15b21f9`. **وضعیت: SOURCE_CORRECTED / NOT_RUN؛ S12 باز است.** گام ۱ در والد مستقیم روی ریموت کامیت شده؛ از HEAD جاری ادامه بده.

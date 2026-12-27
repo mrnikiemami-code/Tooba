@@ -75,6 +75,46 @@ public sealed class CampaignHistoryFactSourceTests
     }
 
     [Fact]
+    public async Task Bounded_windows_only_load_refund_and_fx_for_verified_payments_inside_the_window()
+    {
+        var owner = new Owners();
+        var count = owner.Request("history_order_count", days: 2);
+        var amount = owner.Request("history_purchase_amount", days: 2);
+        var result = await owner.Source.ReadAsync([count, amount], default);
+        Assert.Equal(1, result[count.Key].History!.OrderCount);
+        Assert.Equal(20m, result[amount.Key].History!.NetSpend);
+        Assert.Equal(2, owner.OrderCalls); // Old submissions can have a later verified payment.
+        Assert.Equal(2, owner.PaymentCalls);
+        Assert.Equal(1, owner.RefundCalls);
+        Assert.Equal(0, owner.RateCalls);
+    }
+
+    [Fact]
+    public async Task Missing_scoped_allocation_does_not_trigger_refund_or_fx_queries()
+    {
+        var owner = new Owners { MissingSellerAllocation = true };
+        var amount = owner.Request("history_purchase_amount");
+        var result = await owner.Source.ReadAsync([amount], default);
+        Assert.False(result.ContainsKey(amount.Key));
+        Assert.Equal(1, owner.OrderCalls);
+        Assert.Equal(1, owner.PaymentCalls);
+        Assert.Equal(0, owner.RefundCalls);
+        Assert.Equal(0, owner.RateCalls);
+    }
+
+    [Fact]
+    public async Task Unproven_payment_is_unknown_even_for_a_bounded_window()
+    {
+        var owner = new Owners { MissingFirstPayment = true };
+        var count = owner.Request("history_order_count", days: 2);
+        var result = await owner.Source.ReadAsync([count], default);
+        Assert.False(result.ContainsKey(count.Key));
+        Assert.Equal(1, owner.OrderCalls);
+        Assert.Equal(0, owner.RefundCalls);
+        Assert.Equal(0, owner.RateCalls);
+    }
+
+    [Fact]
     public void Local_day_window_is_inclusive_by_date_and_exclusive_at_evaluation_instant()
     {
         var zone = TimeZoneInfo.CreateCustomTimeZone("test-owner-zone", TimeSpan.FromHours(3), "Test", "Test");
@@ -104,7 +144,7 @@ public sealed class CampaignHistoryFactSourceTests
         private Guid ReturnId { get; } = Guid.NewGuid();
         private Guid RefundId { get; } = Guid.NewGuid();
         public Guid RateId { get; } = Guid.NewGuid();
-        public bool MissingRate, DuplicateRefund, Empty;
+        public bool MissingRate, DuplicateRefund, Empty, MissingSellerAllocation, MissingFirstPayment;
         public Guid? ExpectedContinuationSeller;
         public int OrderCalls, PaymentCalls, RefundCalls, RateCalls;
         public CommerceContext? Current { get; } = new(new EditionContext(ToobaEdition.Marketplace, "test-market"),
@@ -112,14 +152,15 @@ public sealed class CampaignHistoryFactSourceTests
         StoreCommerceContext? ICurrentStoreCommerceContext.Current { get; } = new("IR", "IRR", "Marketplace") { TimeZoneId = "UTC" };
         public CampaignHistoryFactSource Source => new(this, this, this, this, this, this);
 
-        public EligibilityFactRequest Request(string fact, Guid? seller = null)
+        public EligibilityFactRequest Request(string fact, Guid? seller = null, int? days = null)
         {
             var version = Guid.NewGuid();
             var root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), version, null, 0, "all", Now);
             var operands = fact == "first_purchase"
                 ? new PromotionScalarOperands(fact, "exists", SellerId: seller)
                 : new PromotionScalarOperands(fact, "gte", SellerId: seller, Value: 1,
-                    Currency: fact == "history_purchase_amount" ? "IRR" : null, HistoryWindow: "all");
+                    Currency: fact == "history_purchase_amount" ? "IRR" : null, HistoryWindow: days.HasValue ? "days" : "all",
+                    WindowDays: days);
             var node = PromotionConditionNode.CreateScalar(Guid.NewGuid(), version, root, 0, operands, Now);
             return new(new(new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), version), node.NodeId),
                 Guid.NewGuid(), seller, Buyer, Current!, "IR", "IRR", "Marketplace", Now,
@@ -144,9 +185,12 @@ public sealed class CampaignHistoryFactSourceTests
         public Task<IReadOnlyList<PromotionPaymentHistoryRecord>> ReadSuccessfulAsync(IReadOnlyCollection<Guid> ids, CancellationToken token)
         {
             PaymentCalls++;
-            var payment = Assert.Single(ids) == Checkout1
+            var first = Assert.Single(ids) == Checkout1;
+            if (first && MissingFirstPayment) return Task.FromResult<IReadOnlyList<PromotionPaymentHistoryRecord>>([]);
+            var payment = first
                 ? new PromotionPaymentHistoryRecord(Checkout1, Payment1, Now.AddDays(-2), "USD", true,
-                    [new(Guid.NewGuid(), OrderA, 100, "USD"), new(Guid.NewGuid(), OrderB, 50, "USD")])
+                    MissingSellerAllocation ? [new(Guid.NewGuid(), OrderA, 100, "USD")]
+                        : [new(Guid.NewGuid(), OrderA, 100, "USD"), new(Guid.NewGuid(), OrderB, 50, "USD")])
                 : new PromotionPaymentHistoryRecord(Checkout2, Payment2, Now.AddDays(-1), "IRR", true,
                     [new(Guid.NewGuid(), OrderC, 20, "IRR")]);
             return Task.FromResult<IReadOnlyList<PromotionPaymentHistoryRecord>>([payment]);

@@ -115,103 +115,114 @@ internal sealed class CampaignHistoryFactSource(ICurrentCommerceContext commerce
                 return;
             }
             var byCheckout = paid.ToLookup(x => x.CheckoutId);
-            var verified = page.Checkouts.ToDictionary(x => x.CheckoutId, x =>
-            {
-                var payment = byCheckout[x.CheckoutId].Count() == 1 ? byCheckout[x.CheckoutId].Single() : null;
-                return ValidPayment(x, payment) ? new VerifiedPayment(payment!, payment!.Allocations.ToDictionary(a => a.SellerOrderId)) : null;
-            });
-
-            // Partition each bounded checkout once, rather than scanning/materializing the
-            // same seller orders for every measure in both the refund and accumulation passes.
-            var scopedOrders = page.Checkouts.ToDictionary(x => x.CheckoutId, x => x.Orders
-                .GroupBy(o => o.SellerId).ToDictionary(g => g.Key, g => (IReadOnlyList<PromotionPurchaseHistoryOrder>)g.ToArray()));
-            IReadOnlyList<PromotionPurchaseHistoryOrder> InScope(PromotionPurchaseHistoryCheckout checkout, Measure measure) =>
-                measure.Seller is Guid owner
-                    ? scopedOrders[checkout.CheckoutId].GetValueOrDefault(owner) ?? []
-                    : checkout.Orders;
-
-            // Only amount predicates need refund and FX facts. Count/first-purchase remain independent.
-            var amountMeasures = active.Where(x => x.Currency is not null).ToArray();
-            var refundIds = new HashSet<Guid>();
-            var fxKeys = new HashSet<HistoricalCurrencyRateKey>();
+            // Calendar conversion is done once per distinct window/paid instant, not for every
+            // rule referring to that window. Validate every payment even outside all windows:
+            // a missing/ambiguous payment is still Unknown rather than a known empty history.
+            var windows = active.Select(x => x.Window).Distinct().ToArray();
+            var amountWork = new List<(PromotionPurchaseHistoryCheckout Checkout, VerifiedPayment Payment,
+                Measure Measure, IReadOnlyList<PromotionPurchaseHistoryOrder> Orders)>();
+            var refundCandidates = new HashSet<Guid>();
             foreach (var checkout in page.Checkouts)
             {
-                var payment = verified[checkout.CheckoutId];
-                if (payment?.Payment.CompletedAt is not DateTimeOffset at) continue;
-                foreach (var measure in amountMeasures)
+                token.ThrowIfCancellationRequested();
+                var candidates = byCheckout[checkout.CheckoutId];
+                var payment = candidates.Count() == 1 ? candidates.Single() : null;
+                if (!ValidPayment(checkout, payment) || checkout.Orders.Count == 0)
                 {
-                    if (!measure.Window.Includes(at)) continue;
-                    var scoped = InScope(checkout, measure);
-                    if (scoped.Count == 0) continue;
-                    refundIds.UnionWith(scoped.Select(o => o.SellerOrderId));
-                    if (checkout.Currency != measure.Currency)
-                        fxKeys.Add(new(checkout.Currency, measure.Currency!, at));
+                    foreach (var measure in active)
+                        if (checkout.Orders.Count == 0 || measure.Seller is null
+                            || checkout.Orders.Any(o => o.SellerId == measure.Seller))
+                            totals[measure].Known = false;
+                    continue;
                 }
+
+                var confirmed = payment!;
+                var paidAt = confirmed.CompletedAt!.Value;
+                var matchedWindows = windows.Where(w => w.Includes(paidAt)).ToHashSet();
+                if (matchedWindows.Count == 0) continue; // No seller grouping, allocation map, refund or FX work.
+                var matched = active.Where(m => matchedWindows.Contains(m.Window)).ToArray();
+                if (matched.Length == 0) continue;
+
+                var bySeller = matched.Any(m => m.Seller.HasValue)
+                    ? checkout.Orders.GroupBy(o => o.SellerId).ToDictionary(g => g.Key,
+                        g => (IReadOnlyList<PromotionPurchaseHistoryOrder>)g.ToArray())
+                    : null;
+                var verified = new VerifiedPayment(confirmed, confirmed.Allocations.ToDictionary(a => a.SellerOrderId));
+                foreach (var measure in matched)
+                {
+                    var total = totals[measure];
+                    var scoped = measure.Seller is Guid seller
+                        ? bySeller!.GetValueOrDefault(seller) ?? []
+                        : checkout.Orders;
+                    if (scoped.Count == 0) continue;
+                    // Keep all in-window refund candidates for the page's duplicate-proof check
+                    // when another amount remains decidable, even if this measure becomes Unknown.
+                    if (measure.Currency is not null) refundCandidates.UnionWith(scoped.Select(o => o.SellerOrderId));
+                    if (!total.Known) continue;
+                    if (scoped.Any(o => o.Currency != checkout.Currency || !verified.ByOrder.ContainsKey(o.SellerOrderId)))
+                    {
+                        total.Known = false;
+                        continue;
+                    }
+                    if (measure.Currency is null)
+                    {
+                        try { total.Count = checked(total.Count + (measure.Seller is null ? 1 : scoped.Count)); }
+                        catch (OverflowException) { total.Known = false; }
+                    }
+                    else amountWork.Add((checkout, verified, measure, scoped));
+                }
+            }
+
+            // If no amount can still be decided, skip both owner reads. Otherwise preserve the
+            // full in-window refund candidate set for duplicate-attempt validation across measures.
+            var refundIds = amountWork.Any(w => totals[w.Measure].Known) ? refundCandidates : new HashSet<Guid>();
+            var fxKeys = new HashSet<HistoricalCurrencyRateKey>();
+            foreach (var (checkout, payment, measure, _) in amountWork)
+            {
+                if (!totals[measure].Known) continue;
+                if (checkout.Currency != measure.Currency)
+                    fxKeys.Add(new(checkout.Currency, measure.Currency!, payment.Payment.CompletedAt!.Value));
             }
             var (refundRows, refundUnknown) = await ReadRefundsAsync(refundIds, token);
             var returned = refundRows.ToLookup(x => x.SellerOrderId);
             var quotes = await ReadRatesAsync(fxKeys, token);
 
-            foreach (var checkout in page.Checkouts)
+            foreach (var (checkout, payment, measure, scoped) in amountWork)
             {
-                var payment = verified[checkout.CheckoutId];
-                foreach (var (measure, total) in totals)
+                token.ThrowIfCancellationRequested();
+                var total = totals[measure];
+                if (!total.Known) continue;
+                var paidAt = payment.Payment.CompletedAt!.Value;
+                try
                 {
-                    if (!total.Known) continue;
-                    var scoped = InScope(checkout, measure);
-                    if (scoped.Count == 0)
+                    decimal factor = 1;
+                    HistoricalCurrencyRateQuote? quote = null;
+                    if (checkout.Currency != measure.Currency)
                     {
-                        // The owner returned a checkout but its paid rows disappeared during its two reads.
-                        if (checkout.Orders.Count == 0) total.Known = false;
-                        continue;
-                    }
-                    if (payment?.Payment.CompletedAt is not DateTimeOffset paidAt)
-                    {
-                        total.Known = false;
-                        continue;
-                    }
-                    if (!measure.Window.Includes(paidAt)) continue;
-                    if (scoped.Any(o => o.Currency != checkout.Currency || !payment.ByOrder.ContainsKey(o.SellerOrderId)))
-                    {
-                        total.Known = false;
-                        continue;
-                    }
-                    try
-                    {
-                        if (measure.Currency is null)
+                        var key = new HistoricalCurrencyRateKey(checkout.Currency, measure.Currency!, paidAt);
+                        if (!quotes.TryGetValue(key, out quote) || !ValidRate(key, quote))
                         {
-                            total.Count = checked(total.Count + (measure.Seller is null ? 1 : scoped.Count));
+                            total.Known = false;
                             continue;
                         }
-                        decimal factor = 1;
-                        HistoricalCurrencyRateQuote? quote = null;
-                        if (checkout.Currency != measure.Currency)
-                        {
-                            var key = new HistoricalCurrencyRateKey(checkout.Currency, measure.Currency, paidAt);
-                            if (!quotes.TryGetValue(key, out quote) || !ValidRate(key, quote))
-                            {
-                                total.Known = false;
-                                continue;
-                            }
-                            factor = quote.Rate;
-                        }
-                        foreach (var order in scoped)
-                        {
-                            var allocation = payment.ByOrder[order.SellerOrderId];
-                            if (refundUnknown.Contains(order.SellerOrderId)
-                                || !TryRefundAmounts(returned[order.SellerOrderId], checkout.CheckoutId,
-                                    order, payment.Payment.PaymentId, paidAt, scope.At, out var refunded)
-                                || CampaignHistoryWindow.Net(allocation.Amount, refunded, factor) is not decimal net)
-                            {
-                                total.Known = false;
-                                break;
-                            }
-                            total.Amount += net;
-                        }
-                        if (total.Known && quote is not null) total.Rates.Add((quote.RateId, quote.Version));
+                        factor = quote.Rate;
                     }
-                    catch (OverflowException) { total.Known = false; }
+                    foreach (var order in scoped)
+                    {
+                        var allocation = payment.ByOrder[order.SellerOrderId];
+                        if (refundUnknown.Contains(order.SellerOrderId)
+                            || !TryRefundAmounts(returned[order.SellerOrderId], checkout.CheckoutId,
+                                order, payment.Payment.PaymentId, paidAt, scope.At, out var refunded)
+                            || CampaignHistoryWindow.Net(allocation.Amount, refunded, factor) is not decimal net)
+                        {
+                            total.Known = false;
+                            break;
+                        }
+                        total.Amount += net;
+                    }
+                    if (total.Known && quote is not null) total.Rates.Add((quote.RateId, quote.Version));
                 }
+                catch (OverflowException) { total.Known = false; }
             }
             cursor = page.Next;
         } while (cursor is not null && totals.Values.Any(x => x.Known));
@@ -299,14 +310,20 @@ internal sealed class CampaignHistoryFactSource(ICurrentCommerceContext commerce
         return true;
     }
 
-    private static bool ValidPayment(PromotionPurchaseHistoryCheckout checkout, PromotionPaymentHistoryRecord? payment) =>
-        payment is not null && payment.CheckoutId == checkout.CheckoutId && payment.PaymentId != Guid.Empty
-        && payment.CompletedAt is not null && payment.CompletedAt != default(DateTimeOffset)
-        && payment.Currency == checkout.Currency && payment.AllocationsComplete
-        && payment.Allocations.Select(x => x.SellerOrderId).Distinct().Count() == payment.Allocations.Count
-        && payment.Allocations.Select(x => x.AllocationId).Distinct().Count() == payment.Allocations.Count
-        && payment.Allocations.All(x => x.SellerOrderId != Guid.Empty && x.AllocationId != Guid.Empty
-            && x.Currency == checkout.Currency && x.Amount > 0);
+    private static bool ValidPayment(PromotionPurchaseHistoryCheckout checkout, PromotionPaymentHistoryRecord? payment)
+    {
+        if (payment is null || payment.CheckoutId != checkout.CheckoutId || payment.PaymentId == Guid.Empty
+            || payment.CompletedAt is null || payment.CompletedAt == default(DateTimeOffset)
+            || payment.Currency != checkout.Currency || !payment.AllocationsComplete) return false;
+        // One pass, including for older payments whose amount will not be materialized in a window.
+        var orders = new HashSet<Guid>();
+        var allocations = new HashSet<Guid>();
+        foreach (var allocation in payment.Allocations)
+            if (allocation.SellerOrderId == Guid.Empty || !orders.Add(allocation.SellerOrderId)
+                || allocation.AllocationId == Guid.Empty || !allocations.Add(allocation.AllocationId)
+                || allocation.Currency != checkout.Currency || allocation.Amount <= 0) return false;
+        return true;
+    }
 
     internal static bool ValidRate(HistoricalCurrencyRateKey key, HistoricalCurrencyRateQuote? value) =>
         value is not null && value.Key == key && value.RateId != Guid.Empty && value.Version > 0
