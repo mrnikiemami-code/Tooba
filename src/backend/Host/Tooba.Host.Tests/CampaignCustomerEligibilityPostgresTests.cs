@@ -362,6 +362,10 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
                 var rule = campaign.CreateRuleDraft(Guid.NewGuid(), name, from);
                 var version = PromotionVersion.CreateDraft(Guid.NewGuid(), rule.PromotionId, 1, from);
                 var root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), version.PromotionVersionId, null, 0, "all", from);
+                var leaf = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version.PromotionVersionId, root, 0,
+                    "offer_id", "in", false, from);
+                leaf.ApplyMembershipDelta(offers.Length, 0);
+                var selection = PromotionConditionSelectionSet.Create(Guid.NewGuid(), leaf, from);
                 var fingerprint = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(campaignId.ToByteArray())).ToLowerInvariant();
                 var revision = CampaignContractRevision.CreateDraft(revisionId, campaignId, 1, name, seller, market,
                     "IRR", from, null, null, fingerprint, from);
@@ -373,7 +377,8 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
                     new(includeRoot, null, "include", 0, "group", "all"),
                     new(Guid.NewGuid(), null, "exclude", 0, "group", "any"),
                     new(groupId, includeRoot, "include", 0, "customer_group", "in")]));
-                promotion.AddRange(campaign, rule, version, root, revision, target);
+                promotion.AddRange(campaign, rule, version, root, leaf, selection, revision, target);
+                promotion.AddRange(offers.Select(id => PromotionConditionMember.Create(selection, id)));
                 await promotion.SaveChangesAsync();
                 var frozenAudience = JsonSerializer.Serialize(new
                 {
@@ -382,19 +387,24 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
                 var frozenRule = JsonSerializer.Serialize(new
                 {
                     Format = 1, SellerPartyId = seller, Market = market, Currency = "IRR", SalesChannel = "Marketplace",
-                    EffectiveFrom = from, Nodes = new[] { root }, Sets = Array.Empty<object>(), Quantities = Array.Empty<object>()
+                    EffectiveFrom = from, Nodes = new[] { root, leaf }, Sets = new[] { selection }, Quantities = Array.Empty<object>()
                 });
                 // Snapshot rows are internal to Promotion, so the Host test seeds the fixture with
                 // parameterized inserts rather than adding an internal visibility or public API.
                 Assert.Equal(1, await promotion.Database.ExecuteSqlInterpolatedAsync($"""
                     INSERT INTO promotion.eligibility_headers
                         (revision_id, terms_fingerprint, audience, rule_count, requires_purchase_key)
-                    VALUES ({revisionId}, {fingerprint}, CAST({frozenAudience} AS jsonb), 1, false)
+                    VALUES ({revisionId}, {fingerprint}, CAST({frozenAudience} AS jsonb), 1, true)
                     """));
                 Assert.Equal(1, await promotion.Database.ExecuteSqlInterpolatedAsync($"""
                     INSERT INTO promotion.eligibility_rules
                         (revision_id, promotion_id, promotion_version_id, version_number, payload)
                     VALUES ({revisionId}, {rule.PromotionId}, {version.PromotionVersionId}, 1, CAST({frozenRule} AS jsonb))
+                    """));
+                Assert.Equal(offers.Length, await promotion.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO promotion.eligibility_members (revision_id, kind, selection_set_id, reference_id)
+                    SELECT {revisionId}, 'condition', selection_set_id, reference_id
+                    FROM promotion.promotion_condition_members WHERE selection_set_id = {selection.SelectionSetId}
                     """));
 
                 var read = provider.GetRequiredService<ICampaignCartEligibilityReader>();
