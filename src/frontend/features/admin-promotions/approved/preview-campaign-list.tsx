@@ -33,7 +33,7 @@ import {
   type PreviewCampaignStatus,
   type PreviewLocale,
 } from "./preview-model.ts";
-import { formatPreviewDateRange, formatPreviewMoney, previewOptionLabel, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
+import { formatPreviewDate, formatPreviewDateRange, formatPreviewMoney, previewOptionLabel, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 
 function ownerLabel(campaign: PreviewCampaignListRow, locale: PreviewLocale, messages: PreviewMessages,
   catalog: ApprovedCatalogSnapshot, operational: boolean, resolved: Readonly<Record<string, string>>): string {
@@ -67,6 +67,7 @@ export function PreviewCampaignList({
   onDelete,
   operational = false,
   readListPage,
+  readListQuery,
   listVersion,
   canCreate = true, scopeKey, busy = false, savedViewStore,
 }: {
@@ -82,6 +83,7 @@ export function PreviewCampaignList({
   onDelete: (id: string) => void;
   operational?: boolean;
   readListPage?: (page: number) => Promise<{ rows: PreviewCampaignListRow[]; total: number }>;
+  readListQuery?: (query: GridServerQuery) => Promise<{ rows: PreviewCampaignListRow[]; total: number }>;
   listVersion?: number;
   canCreate?: boolean; scopeKey?: string; busy?: boolean; savedViewStore?: SavedViewStore;
 }) {
@@ -95,7 +97,7 @@ export function PreviewCampaignList({
 
   const columns = useMemo<GridColumnDef<PreviewCampaignListRow>[]>(() => {
     const definitions: GridColumnDef<PreviewCampaignListRow>[] = [
-    { id: "name", header: promotionPreviewOwnerText(locale, "campaign"), accessor: (row) => previewRegistryCampaignName(row.names, registry.locale, registry.languages) || row.contractName || "", width: 210, minWidth: 150, filterKind: "text" },
+    { id: "name", header: promotionPreviewOwnerText(locale, "campaign"), accessor: (row) => row.listDisplayName ?? (previewRegistryCampaignName(row.names, registry.locale, registry.languages) || row.contractName || ""), width: 210, minWidth: 150, filterKind: "text" },
     { id: "owner", header: messages.ownerLabel, accessor: (row) => ownerLabel(row, locale, messages, catalog, operational, sellerNames), width: 160, minWidth: 120, filterKind: "text" },
     {
       id: "status",
@@ -105,7 +107,8 @@ export function PreviewCampaignList({
       width: 120,
       minWidth: 100,
       filterKind: "status",
-      enumOptions: PREVIEW_CAMPAIGN_STATUSES.map((value) => ({ value, label: previewStatusLabel(value, locale) })),
+      enumOptions: PREVIEW_CAMPAIGN_STATUSES.filter(value => !operational || ["draft", "scheduled", "active", "expired"].includes(value))
+        .map((value) => ({ value, label: previewStatusLabel(value, locale) })),
     },
     { id: "validity", header: messages.validity, accessor: (row) => row.validFrom, cell: (row) => (row.validFrom && row.validTo ? formatPreviewDateRange(row.validFrom, row.validTo, locale) : "—"), width: 200, minWidth: 140, filterable: false },
     { id: "scope", header: messages.listScopeColumn, accessor: (row) => scopeLabel(row, messages), cell: (row) => <span className="text-xs">{scopeLabel(row, messages)}</span>, width: 110, minWidth: 90, filterKind: "text" },
@@ -150,19 +153,32 @@ export function PreviewCampaignList({
       exportable: false,
     },
     ];
-    // Operational pages expose only authoritative scalar summary columns. Unsupported
-    // global search/sort/filter must not silently operate on one page.
-    return operational ? definitions.filter(column => column.id !== "scope" && column.id !== "pattern")
-      .map(column => ({ ...column, sortable: false, filterable: false })) : definitions;
-  }, [catalog, lang, locale, messages, registry.locale, registry.languages, onView, onEdit, onDuplicate, onLifecycle, onDelete, operational, sellerNames, busy]);
+    if (!operational) return definitions;
+    // Party display names are resolved on the bounded page through its owning directory.
+    // Owner scope is an authorized collection selector, not a local text filter.
+    const scalar = definitions.filter(column => column.id !== "scope" && column.id !== "pattern");
+    if (!readListQuery) return scalar.map(column => ({ ...column, sortable: false, filterable: false }));
+    return scalar.flatMap((column): GridColumnDef<PreviewCampaignListRow>[] => {
+      if (column.id === "validity") return [
+        { id: "validFrom", header: messages.startLabel, accessor: row => row.validFrom,
+          cell: row => row.validFrom ? formatPreviewDate(row.validFrom, locale) : "—",
+          width: 150, minWidth: 120, filterKind: "date", sortable: true, filterable: true },
+        { id: "validTo", header: messages.endLabel, accessor: row => row.validTo,
+          cell: row => row.validTo ? formatPreviewDate(row.validTo, locale) : "—",
+          width: 150, minWidth: 120, filterKind: "date", sortable: true, filterable: true },
+      ];
+      const supported = ["name", "status", "budget"].includes(column.id);
+      return [{ ...column, sortable: supported, filterable: supported }];
+    });
+  }, [catalog, lang, locale, messages, registry.locale, registry.languages, onView, onEdit, onDuplicate, onLifecycle, onDelete, operational, sellerNames, busy, readListQuery]);
 
-  const serverAdapter = useMemo(() => readListPage
+  const serverAdapter = useMemo(() => readListQuery ?? (readListPage
     ? (query: GridServerQuery) => {
-        if (query.pageSize !== 20 || query.search || query.sorts.length || Object.keys(query.filters).length || query.advancedFilter)
+        if (query.pageSize !== 20 || query.search || query.sorts.length || Object.keys(query.filters).length || query.advancedFilter?.conditions.length)
           return Promise.reject(new Error("unsupported-campaign-list-query"));
         return readListPage(query.page);
       }
-    : undefined, [readListPage]);
+    : undefined), [readListQuery, readListPage]);
   const clientAdapter = useMemo(() => createClientGridQueryAdapter(campaigns, columns), [campaigns, columns]);
   const queryAdapter = serverAdapter ?? clientAdapter;
   const props = useLegacyAdminGridDirectProps({ gridId: operational ? "grid.admin.campaigns.workspace" : "grid.preview.promotion.campaigns", columns, queryAdapter, savedViewStore, locale: legacyResourceLocaleForCulture(locale), direction: registry.locale.direction });
@@ -178,13 +194,13 @@ export function PreviewCampaignList({
       </div>
       {!operational ? <p className="text-xs text-muted">{promotionPreviewOwnerText(locale, "boundedSampleDataPressEnterToApply")}</p> : null}
       <AppDataGrid<PreviewCampaignListRow> {...props} dataScopeKey={scopeKey} onRowsChanged={setPageRows} pageSelectionOnly rowCountNoun={{ fa: "کمپین", en: "campaigns" }}
-        {...(readListPage ? {
+        {...(serverAdapter ? {
           exportHeaders: columns.filter(column => column.exportable !== false).map(column => column.header),
-          getExportRow: (row: PreviewCampaignListRow) => [previewRegistryCampaignName(row.names, registry.locale, registry.languages) || row.contractName || "", ownerLabel(row, locale, messages, catalog, operational, sellerNames), previewStatusLabel(row.status, locale), row.validFrom && row.validTo ? formatPreviewDateRange(row.validFrom, row.validTo, locale) : "—", row.limits.budgetMinor === null ? messages.noBudget : formatPreviewMoney(row.limits.budgetMinor, locale)],
+          getExportRow: (row: PreviewCampaignListRow) => [row.listDisplayName ?? (previewRegistryCampaignName(row.names, registry.locale, registry.languages) || row.contractName || ""), ownerLabel(row, locale, messages, catalog, operational, sellerNames), previewStatusLabel(row.status, locale), ...(readListQuery ? [row.validFrom ? formatPreviewDate(row.validFrom, locale) : "—", row.validTo ? formatPreviewDate(row.validTo, locale) : "—"] : [row.validFrom && row.validTo ? formatPreviewDateRange(row.validFrom, row.validTo, locale) : "—"]), row.limits.budgetMinor === null ? messages.noBudget : formatPreviewMoney(row.limits.budgetMinor, locale)],
           defaultQuery: CAMPAIGN_DEFAULT_QUERY,
           pickerOptions: CAMPAIGN_PICKER_OPTIONS,
           refreshToken: listVersion,
-          capabilities: { search: false, advancedFilter: false, savedViews: Boolean(savedViewStore), csvExport: true, excelExport: true, rowSelection: false },
+          capabilities: { search: Boolean(readListQuery), advancedFilter: Boolean(readListQuery), savedViews: Boolean(savedViewStore), csvExport: true, excelExport: true, rowSelection: false },
         } : {})} />
     </section>
   );

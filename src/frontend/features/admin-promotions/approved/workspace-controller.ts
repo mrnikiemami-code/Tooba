@@ -1,3 +1,4 @@
+import type { GridServerQuery } from "../../../design-system/data-grid/types.ts";
 /**
  * Injected operational transport contract for the approved campaign workspace.
  * The approved presentation stays transport-agnostic; the page supplies a controller
@@ -34,6 +35,7 @@ export interface PromotionWorkspaceController {
   campaigns: readonly PreviewCampaignListRow[];
   /** Authoritative list page; no contract-detail reads. */
   readListPage?(page: number): Promise<{ rows: PreviewCampaignListRow[]; total: number }>;
+  readListQuery?(query: GridServerQuery): Promise<{ rows: PreviewCampaignListRow[]; total: number }>;
   /** Creation requires a concrete authorized owner, chosen before a draft is persisted. */
   readonly canCreate?: boolean;
   reloadList(): void;

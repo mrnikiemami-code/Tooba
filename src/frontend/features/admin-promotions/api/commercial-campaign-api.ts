@@ -1,9 +1,12 @@
+import { toHostGridQuery } from "../../../design-system/app-data-grid/grid-query-mapper.ts";
+import type { GridServerQuery } from "../../../design-system/data-grid/types.ts";
 import { CampaignCustomerApiError, campaignCustomerTreePath, type CampaignCustomerOwner } from "./campaign-customer-selection-api.ts";
 
 export type CommercialCampaignListSummary = {
   lifecycle: "draft" | "confirmed" | "published" | "active" | "expired" | "withdrawn" | "superseded";
   name: string;
   localizedNames: Record<string, string> | null;
+  displayName?: string;
   effectiveFrom: string;
   effectiveTo: string | null;
   budgetMode: "limited" | "unlimited" | null;
@@ -88,7 +91,10 @@ export function createCommercialCampaignApi(owner: CampaignCustomerOwner, reques
     const cap = d.budgetCapMinor ?? null;
     if ((mode !== null && mode !== "limited" && mode !== "unlimited") || (cap !== null && !count(cap))
         || (mode !== "limited" && cap !== null)) return invalid();
+    const displayName = d.displayName ?? undefined;
+    if (displayName !== undefined && (typeof displayName !== "string" || !displayName.trim())) return invalid();
     return { lifecycle, name: d.name, localizedNames: names as Record<string, string> | null,
+      ...(displayName === undefined ? {} : { displayName }),
       effectiveFrom: d.effectiveFrom, effectiveTo: typeof d.effectiveTo === "string" ? d.effectiveTo : null,
       budgetMode: mode, budgetCapMinor: cap };
   }
@@ -105,21 +111,37 @@ export function createCommercialCampaignApi(owner: CampaignCustomerOwner, reques
     return data;
   }
   const get = (path: string) => send(path, { method: "GET", headers: { Accept: "application/json" } }, 200);
-  async function readPage(path: string, pageNumber: number, requireSummary: boolean, sellerOwned: boolean): Promise<CommercialCampaignPage> {
-    if (!Number.isSafeInteger(pageNumber) || pageNumber < 1 || pageNumber > 100000) throw new RangeError("invalid-campaign-page");
-    const d = record(await get(path));
-    if (d.page !== pageNumber || d.pageSize !== 20 || !count(d.totalCount) || !Array.isArray(d.rows)
-        || d.rows.length > 20 || d.rows.length > d.totalCount) return invalid();
-    if (requireSummary && d.rows.length !== Math.max(0, Math.min(20, d.totalCount - (pageNumber - 1) * 20))) return invalid();
+  function parsePage(rawPage: unknown, pageNumber: number, pageSize: number, requireSummary: boolean,
+    sellerOwned: boolean, requireDisplayName = false): CommercialCampaignPage {
+    const d = record(rawPage);
+    if (d.page !== pageNumber || d.pageSize !== pageSize || !count(d.totalCount) || !Array.isArray(d.rows)
+        || d.rows.length > pageSize || d.rows.length > d.totalCount) return invalid();
+    if (requireSummary && d.rows.length !== Math.max(0, Math.min(pageSize, d.totalCount - (pageNumber - 1) * pageSize))) return invalid();
     const rows = d.rows.map(raw => {
       const row = draft(raw, sellerOwned);
       const value = record(raw).summary;
-      return value != null || requireSummary ? { ...row, summary: summary(value) } : row;
+      const parsed = value != null || requireSummary ? summary(value) : undefined;
+      if (requireDisplayName && !parsed?.displayName) return invalid();
+      return parsed ? { ...row, summary: parsed } : row;
     });
     if (new Set(rows.map(x => x.campaignId)).size !== rows.length) return invalid();
-    return { rows, totalCount: d.totalCount, page: pageNumber, pageSize: 20 };
+    return { rows, totalCount: d.totalCount, page: pageNumber, pageSize };
+  }
+  async function readPage(path: string, pageNumber: number, requireSummary: boolean, sellerOwned: boolean) {
+    if (!Number.isSafeInteger(pageNumber) || pageNumber < 1 || pageNumber > 100000) throw new RangeError("invalid-campaign-page");
+    return parsePage(await get(path), pageNumber, 20, requireSummary, sellerOwned);
   }
   return {
+    async queryGrid(query: GridServerQuery, culture: string, sellerOwned = false): Promise<CommercialCampaignPage> {
+      if (sellerOwned && owner.kind !== "platform") throw new RangeError("invalid-seller-scope");
+      if (!Number.isSafeInteger(query.page) || query.page < 1 || query.page > 100000 ||
+          !Number.isSafeInteger(query.pageSize) || query.pageSize < 1 || query.pageSize > 20) throw new RangeError("invalid-campaign-page");
+      const data = await send(base + "/query" + (sellerOwned ? "?ownerScope=seller" : ""), {
+        method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ query: toHostGridQuery(query), culture }),
+      }, 200);
+      return parsePage(data, query.page, query.pageSize, true, sellerOwned, true);
+    },
     async list(page = 1, requireSummary = false): Promise<CommercialCampaignPage> {
       if (!Number.isSafeInteger(page) || page < 1 || page > 100000) throw new RangeError("invalid-campaign-page");
       return readPage(base + "?page=" + page + "&pageSize=20", page, requireSummary, false);
