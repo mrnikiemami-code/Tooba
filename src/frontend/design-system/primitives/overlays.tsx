@@ -4,6 +4,8 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { createPortal } from "react-dom";
 import { CircleAlert, TriangleAlert, Info } from "lucide-react";
 import { cn } from "../cn";
+import { useRegistryLocale } from "../../lib/i18n/locale-context.tsx";
+import { sharedUiMessagesFor } from "../../lib/i18n/messages.ts";
 import { Button } from "./core";
 
 const TOOLTIP_GAP = 8;
@@ -220,7 +222,7 @@ export function MessageBox({
   open,
   title,
   text,
-  closeLabel = "باشه",
+  closeLabel,
   tone = "info",
   testId,
   children,
@@ -238,6 +240,8 @@ export function MessageBox({
   onClose: () => void;
 }) {
   const textId = useId();
+  const culture = useRegistryLocale().locale.culture;
+  const resolvedCloseLabel = closeLabel ?? sharedUiMessagesFor(culture).okAction;
   // Nothing is rendered while closed: an always-present empty <dialog> would be a second modal surface
   // in the DOM and would break "one visible feedback surface" ownership on the page.
   if (!open) return null;
@@ -272,7 +276,7 @@ export function MessageBox({
               onClick={onClose}
               data-testid={testId ? `${testId}-ok` : undefined}
             >
-              {closeLabel}
+              {resolvedCloseLabel}
             </Button>
           )}
         </div>

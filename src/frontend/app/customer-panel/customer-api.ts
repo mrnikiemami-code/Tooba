@@ -3,6 +3,7 @@
  */
 
 import { bffFetchHeaders } from "../../lib/auth/browser-session.ts";
+import { customerDisplayName } from "../../lib/i18n/messages.ts";
 
 export const CUSTOMER_DEV_ACTOR_HEADER = "X-Tooba-Dev-Actor-User-Id";
 export const DEFAULT_CUSTOMER_DEV_ACTOR_ID = "aaaaaaaa-aaaa-4aaa-8aaa-000000000009";
@@ -183,7 +184,7 @@ export function mapCustomerOrder(value: unknown): CustomerOrderListItem | null {
 }
 
 /** داشبورد زنده را نگاشت می‌کند و شمارندهٔ ساختگی نمی‌سازد. */
-export function mapCustomerDashboard(value: unknown): CustomerDashboardPage | null {
+export function mapCustomerDashboard(value: unknown, culture?: string): CustomerDashboardPage | null {
   const item = recordOf(value);
   if (!item) return null;
   const actorUserId = text(prop(item, "actorUserId", "ActorUserId"));
@@ -191,7 +192,7 @@ export function mapCustomerDashboard(value: unknown): CustomerDashboardPage | nu
   const recentRaw = prop(item, "recentOrders", "RecentOrders");
   return {
     actorUserId,
-    displayName: text(prop(item, "displayName", "DisplayName"), "مشتری توبا"),
+    displayName: customerDisplayName(text(prop(item, "displayName", "DisplayName")), culture),
     totalOrders: number(prop(item, "totalOrders", "TotalOrders")),
     pendingOrders: number(prop(item, "pendingOrders", "PendingOrders")),
     paidOrders: number(prop(item, "paidOrders", "PaidOrders")),
@@ -206,14 +207,14 @@ export function mapCustomerDashboard(value: unknown): CustomerDashboardPage | nu
 }
 
 /** پروفایل مشتری را از Host نگاشت می‌کند. */
-export function mapCustomerProfile(value: unknown): CustomerProfilePage | null {
+export function mapCustomerProfile(value: unknown, culture?: string): CustomerProfilePage | null {
   const item = recordOf(value);
   if (!item) return null;
   const actorUserId = text(prop(item, "actorUserId", "ActorUserId"));
   if (!actorUserId) return null;
   return {
     actorUserId,
-    displayName: text(prop(item, "displayName", "DisplayName"), "مشتری توبا"),
+    displayName: customerDisplayName(text(prop(item, "displayName", "DisplayName")), culture),
     firstName: nullableText(prop(item, "firstName", "FirstName")),
     lastName: nullableText(prop(item, "lastName", "LastName")),
     email: nullableText(prop(item, "email", "Email")),
@@ -316,15 +317,15 @@ async function read(path: string): Promise<{ ok: boolean; status: number; payloa
 
 
 /** داشبورد مشتری را از BFF می‌خواند. */
-export async function loadCustomerDashboard(): Promise<CustomerDashboardPage | null> {
+export async function loadCustomerDashboard(culture?: string): Promise<CustomerDashboardPage | null> {
   const response = await read("/api/customer/dashboard");
-  return response.ok ? mapCustomerDashboard(response.payload) : null;
+  return response.ok ? mapCustomerDashboard(response.payload, culture) : null;
 }
 
 /** پروفایل مشتری را از Host می‌خواند. */
-export async function loadCustomerProfile(): Promise<CustomerProfilePage | null> {
+export async function loadCustomerProfile(culture?: string): Promise<CustomerProfilePage | null> {
   const response = await read("/api/customer/profile");
-  return response.ok ? mapCustomerProfile(response.payload) : null;
+  return response.ok ? mapCustomerProfile(response.payload, culture) : null;
 }
 
 /** سفارش‌های مشتری را از Host می‌خواند. */

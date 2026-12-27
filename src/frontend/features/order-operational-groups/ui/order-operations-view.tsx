@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
+import { customerDisplayName } from "../../../lib/i18n/messages.ts";
 
 /**
  * TB-260 — the finance-free shell of the shared operational order view.
@@ -176,6 +178,7 @@ export function OrderOperationsView({
   targetPackageNumber,
   children,
 }: OrderOperationsViewProps) {
+  const culture = useRegistryLocale().locale.culture;
   return (
     <main data-testid="admin-order-operations-view" dir="rtl" className="pb-6">
       <header className="mb-3 border-b border-border pb-2.5">
@@ -293,7 +296,7 @@ export function OrderOperationsView({
               >
                 <h2 className="text-sm font-bold text-gray-900">گیرنده و مقصد</h2>
                 <dl className="mt-2 grid gap-x-6 gap-y-2">
-                  <FactRow label="نام گیرنده" value={recipientName || "مشتری توبا"} />
+                  <FactRow label="نام گیرنده" value={customerDisplayName(recipientName, culture)} />
                   <FactRow label="موبایل" value={null} range={recipientMobile || null} empty="ثبت نشده" />
                   <div className="min-w-0">
                     <dt className="text-xs text-gray-500">نشانی</dt>

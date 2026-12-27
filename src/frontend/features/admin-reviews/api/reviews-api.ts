@@ -9,6 +9,7 @@ import {
   DEFAULT_ADMIN_ACTOR_ID,
   type AdminResult,
 } from "../../../lib/admin/admin-result.ts";
+import { customerDisplayName } from "../../../lib/i18n/messages.ts";
 
 function actorId(): string {
   if (typeof window === "undefined") return DEFAULT_ADMIN_ACTOR_ID;
@@ -57,7 +58,7 @@ export interface AdminReviewsPage {
 }
 
 /** پاسخ صفحه‌بندی‌شدهٔ تعدیل نظر را با casingهای Host نگاشت می‌کند. */
-export function mapAdminReviews(value: unknown): AdminReviewsPage | null {
+export function mapAdminReviews(value: unknown, culture?: string): AdminReviewsPage | null {
   const root = record(value);
   if (!root) return null;
   const rawRows = prop(root, "reviews", "Reviews") ?? prop(root, "items", "Items");
@@ -70,7 +71,11 @@ export function mapAdminReviews(value: unknown): AdminReviewsPage | null {
     const body = text(prop(item, "body", "Body") ?? prop(item, "excerpt", "Excerpt"));
     return [{
       id,
-      reviewerDisplayName: text(prop(item, "authorDisplayName", "AuthorDisplayName") ?? prop(item, "reviewerDisplayName", "ReviewerDisplayName"), "مشتری"),
+      reviewerDisplayName: customerDisplayName(
+        text(prop(item, "authorDisplayName", "AuthorDisplayName") ?? prop(item, "reviewerDisplayName", "ReviewerDisplayName")),
+        culture,
+        "short",
+      ),
       productTitle: text(prop(item, "productTitle", "ProductTitle"), "کالا"),
       rating: number(prop(item, "rating", "Rating")),
       excerpt: body.length > 120 ? `${body.slice(0, 120)}…` : body,
@@ -87,7 +92,7 @@ export function mapAdminReviews(value: unknown): AdminReviewsPage | null {
   };
 }
 
-function mapAdminReviewGridItem(value: unknown): AdminReviewRow | null {
+function mapAdminReviewGridItem(value: unknown, culture?: string): AdminReviewRow | null {
   const item = record(value);
   if (!item) return null;
   const id = text(prop(item, "reviewId", "ReviewId"));
@@ -95,7 +100,11 @@ function mapAdminReviewGridItem(value: unknown): AdminReviewRow | null {
   const body = text(prop(item, "body", "Body"));
   return {
     id,
-    reviewerDisplayName: text(prop(item, "authorDisplayName", "AuthorDisplayName"), "مشتری"),
+    reviewerDisplayName: customerDisplayName(
+      text(prop(item, "authorDisplayName", "AuthorDisplayName")),
+      culture,
+      "short",
+    ),
     productTitle: text(prop(item, "productTitle", "ProductTitle"), "کالا"),
     rating: number(prop(item, "rating", "Rating")),
     excerpt: body.length > 120 ? `${body.slice(0, 120)}…` : body,
@@ -131,8 +140,8 @@ async function mapped<T>(path: string, mapper: (value: unknown) => T | null): Pr
 }
 
 /** نظرهای در انتظار را از مرز مقتدر Admin می‌خواند. */
-export function loadAdminReviews(page = 1, pageSize = 20): Promise<AdminResult<AdminReviewsPage>> {
-  return mapped(`/v1/admin/reviews?status=Pending&page=${page}&pageSize=${pageSize}`, mapAdminReviews);
+export function loadAdminReviews(page = 1, pageSize = 20, culture?: string): Promise<AdminResult<AdminReviewsPage>> {
+  return mapped(`/v1/admin/reviews?status=Pending&page=${page}&pageSize=${pageSize}`, (value) => mapAdminReviews(value, culture));
 }
 
 /** فرمان تعدیل را به routeهای متمرکز Host می‌فرستد؛ UI هیچ مجوزی صادر نمی‌کند. */
@@ -151,6 +160,6 @@ export async function moderateAdminReview(reviewId: string, action: "publish" | 
 }
 
 /** Server GridQuery — نظرات Admin. */
-export function queryAdminReviewsGrid(query: GridServerQuery): Promise<AdminGridQueryResult<AdminReviewRow>> {
-  return postAdminGridQuery("/v1/admin/reviews/query", query, adminHeaders(), (item) => mapAdminReviewGridItem(item));
+export function queryAdminReviewsGrid(query: GridServerQuery, culture?: string): Promise<AdminGridQueryResult<AdminReviewRow>> {
+  return postAdminGridQuery("/v1/admin/reviews/query", query, adminHeaders(), (item) => mapAdminReviewGridItem(item, culture));
 }

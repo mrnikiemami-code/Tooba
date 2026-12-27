@@ -297,3 +297,39 @@ const promotionReferenceResources: Readonly<Record<string, typeof faPromotionRef
 export function promotionReferenceMessagesFor(culture: string) {
   return resolvePromotionResources(culture, "reference", promotionReferenceResources, enPromotionReferenceMessages);
 }
+
+/** Shared UI defaults. Active registry culture selects the resource; unknown cultures fall back to English. */
+const faSharedUiMessages = {
+  okAction: "باشه",
+  customerFallbackName: "مشتری توبا",
+  customerShortFallbackName: "مشتری",
+};
+const enSharedUiMessages: typeof faSharedUiMessages = {
+  okAction: "OK",
+  customerFallbackName: "Tooba customer",
+  customerShortFallbackName: "Customer",
+};
+const ruSharedUiMessages: typeof faSharedUiMessages = {
+  okAction: "ОК",
+  customerFallbackName: "Клиент Tooba",
+  customerShortFallbackName: "Клиент",
+};
+const sharedUiResources: Readonly<Record<string, typeof faSharedUiMessages>> = {
+  fa: faSharedUiMessages,
+  en: enSharedUiMessages,
+  ru: ruSharedUiMessages,
+};
+export type SharedUiMessages = typeof faSharedUiMessages;
+export function sharedUiMessagesFor(culture = "fa-IR"): SharedUiMessages {
+  return resolvePromotionResources(culture, "sharedUi", sharedUiResources, enSharedUiMessages);
+}
+export function customerDisplayName(
+  value: string | null | undefined,
+  culture = "fa-IR",
+  fallback: "full" | "short" = "full",
+): string {
+  const display = value?.trim();
+  if (display) return display;
+  const messages = sharedUiMessagesFor(culture);
+  return fallback === "short" ? messages.customerShortFallbackName : messages.customerFallbackName;
+}

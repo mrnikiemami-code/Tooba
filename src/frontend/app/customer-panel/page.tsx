@@ -21,16 +21,18 @@ import {
   formatCustomerOrderStatus,
   loadCustomerDashboard,
 } from "./customer-api";
+import { useRegistryLocale } from "../../lib/i18n/locale-context.tsx";
 
 /**
  * پیشخوان Shopeiva با دادهٔ زنده؛ نمودار بازدید/فروش و امتیاز جعلی حذف شده است.
  */
 export default function CustomerDashboard() {
+  const culture = useRegistryLocale().locale.culture;
   const [page, setPage] = useState<CustomerDashboardPage | null | undefined>(undefined);
 
   useEffect(() => {
-    void loadCustomerDashboard().then(setPage);
-  }, []);
+    void loadCustomerDashboard(culture).then(setPage);
+  }, [culture]);
 
   if (page === undefined) {
     return <CustomerPanelLoading />;

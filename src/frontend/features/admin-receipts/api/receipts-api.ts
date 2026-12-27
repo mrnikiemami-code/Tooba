@@ -12,6 +12,7 @@ import {
   emptyReservationSummary,
   type AdminReservationCycleSummary,
 } from "../../../app/admin/admin-reservation-cycle.ts";
+import { customerDisplayName } from "../../../lib/i18n/messages.ts";
 
 function actorId(): string {
   if (typeof window === "undefined") return DEFAULT_ADMIN_ACTOR_ID;
@@ -80,7 +81,7 @@ export interface AdminReceiptRow {
 }
 
 /** نگاشت ردیف دریافت از Host. */
-export function mapAdminReceipt(value: unknown): AdminReceiptRow | null {
+export function mapAdminReceipt(value: unknown, culture?: string): AdminReceiptRow | null {
   const item = record(value);
   if (!item) return null;
   const paymentId = text(prop(item, "paymentId", "PaymentId"));
@@ -91,7 +92,11 @@ export function mapAdminReceipt(value: unknown): AdminReceiptRow | null {
     paymentId,
     checkoutId,
     orderReference: text(prop(item, "orderReference", "OrderReference"), checkoutId.slice(0, 12)),
-    customerDisplayName: text(prop(item, "customerDisplayName", "CustomerDisplayName"), "مشتری"),
+    customerDisplayName: customerDisplayName(
+      text(prop(item, "customerDisplayName", "CustomerDisplayName")),
+      culture,
+      "short",
+    ),
     amount: number(prop(item, "amount", "Amount")),
     currency: text(prop(item, "currency", "Currency"), "IRR"),
     status: text(prop(item, "status", "Status")),
@@ -104,6 +109,6 @@ export function mapAdminReceipt(value: unknown): AdminReceiptRow | null {
 }
 
 /** Server GridQuery — دریافت‌های Admin. */
-export function queryAdminReceiptsGrid(query: GridServerQuery): Promise<AdminGridQueryResult<AdminReceiptRow>> {
-  return postAdminGridQuery("/v1/admin/payments/query", query, adminHeaders(), (item) => mapAdminReceipt(item));
+export function queryAdminReceiptsGrid(query: GridServerQuery, culture?: string): Promise<AdminGridQueryResult<AdminReceiptRow>> {
+  return postAdminGridQuery("/v1/admin/payments/query", query, adminHeaders(), (item) => mapAdminReceipt(item, culture));
 }

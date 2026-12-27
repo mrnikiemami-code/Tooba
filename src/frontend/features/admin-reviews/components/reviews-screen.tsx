@@ -18,6 +18,7 @@ import {
   queryAdminReviewsGrid,
   type AdminReviewRow,
 } from "../api/reviews-api.ts";
+import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 
 function Denied({ retry }: { retry: () => void }) {
   return (
@@ -115,6 +116,7 @@ const reviewColumns = (moderate: (id: string, action: "publish" | "reject") => v
 
 /** حداقل سطح تعدیل نظر با AppDataGrid canonical و server GridQuery. */
 export function AdminReviewsScreen() {
+  const culture = useRegistryLocale().locale.culture;
   const [reloadToken, setReloadToken] = useState(0);
   const moderate = useCallback(
     (id: string, action: "publish" | "reject") =>
@@ -127,9 +129,9 @@ export function AdminReviewsScreen() {
   const queryFn = useCallback(
     (query: GridServerQuery) => {
       void reloadToken;
-      return queryAdminReviewsGrid(query);
+      return queryAdminReviewsGrid(query, culture);
     },
-    [reloadToken],
+    [reloadToken, culture],
   );
   return (
     <ServerGridPage

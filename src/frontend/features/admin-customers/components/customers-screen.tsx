@@ -13,6 +13,7 @@ import type { AdminGridQueryResult } from "../../../design-system/app-data-grid/
 import { formatAdminDate, formatAdminStatus } from "../../../app/admin/admin-api.ts";
 import { createHostSavedViewStore, ADMIN_CUSTOMER_GRID_VIEW_KEY } from "../../../app/admin/saved-view-store.ts";
 import { queryAdminCustomersGrid, type AdminCustomerRow } from "../api/customers-api.ts";
+import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 
 function Denied({ retry }: { retry: () => void }) {
   return (
@@ -104,11 +105,16 @@ const customerColumns: GridColumnDef<AdminCustomerRow>[] = [
 
 /** فهرست صادقانهٔ خریداران شناخته‌شده؛ نه CRM. */
 export function AdminCustomersScreen() {
+  const culture = useRegistryLocale().locale.culture;
+  const queryFn = useCallback(
+    (query: GridServerQuery) => queryAdminCustomersGrid(query, culture),
+    [culture],
+  );
   return (
     <ServerGridPage
       title="مشتریان"
       description="خریداران شناخته‌شده از سفارش‌های زنده"
-      queryFn={queryAdminCustomersGrid}
+      queryFn={queryFn}
       columns={customerColumns}
       gridId={ADMIN_CUSTOMER_GRID_VIEW_KEY}
       testId="admin-customers"

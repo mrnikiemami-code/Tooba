@@ -20,6 +20,7 @@ import {
   OrderOperationsView,
   type OrderOperationsTargetFact,
 } from "../../../../../features/order-operational-groups";
+import { useRegistryLocale } from "../../../../../lib/i18n/locale-context.tsx";
 
 /**
  * TB-260 — the shared operational order view.
@@ -291,12 +292,13 @@ export function AdminOrderOperationsRouteScreen({
   backStage?: string | null;
   backScope?: string | null;
 }) {
+  const culture = useRegistryLocale().locale.culture;
   const [result, setResult] = useState<AdminResult<AdminOrderDetail>>({ state: "ok", data: null, status: 0 });
   const [reloadToken, setReloadToken] = useState(0);
 
   const refresh = useCallback(() => {
-    void loadAdminOrderDetail(checkoutId).then(setResult);
-  }, [checkoutId]);
+    void loadAdminOrderDetail(checkoutId, culture).then(setResult);
+  }, [checkoutId, culture]);
 
   useEffect(() => {
     void reloadToken;

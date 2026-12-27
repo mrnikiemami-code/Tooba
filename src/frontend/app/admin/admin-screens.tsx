@@ -19,6 +19,7 @@ import {
   type AdminResult,
 } from "./admin-api";
 import { adminSupplyBadgeClass, formatAdminSupplyStatus, supplyStatusEnumOptions } from "./admin-order-supply";
+import { useRegistryLocale } from "../../lib/i18n/locale-context.tsx";
 import { reservationBadgeClass, reservationStateEnumOptions } from "./admin-reservation-cycle";
 export { AdminOrderDetailScreen } from "./admin-order-detail-screen";
 export { AdminContentScreen } from "./content-list";
@@ -339,17 +340,22 @@ function Status({ value }: { value: string }) {
 
 /** فهرست زندهٔ سفارش‌ها. */
 export function AdminOrdersScreen() {
+  const culture = useRegistryLocale().locale.culture;
   const savedViewStore = useMemo(() => createHostSavedViewStore(ADMIN_ORDER_GRID_VIEW_KEY), []);
   const [reloadToken, setReloadToken] = useState(0);
   const columns = useMemo(
     () => createOrderColumns(() => setReloadToken((value) => value + 1)),
     [],
   );
+  const queryFn = useCallback(
+    (query: GridServerQuery) => queryAdminOrdersGrid(query, culture),
+    [culture],
+  );
   return (
     <ServerGridPage
       title="سفارش‌ها"
       description="پیگیری تسویه و سفارش‌های فروشندگان"
-      queryFn={queryAdminOrdersGrid}
+      queryFn={queryFn}
       columns={columns}
       gridId={ADMIN_ORDER_GRID_VIEW_KEY}
       savedViewStore={savedViewStore}

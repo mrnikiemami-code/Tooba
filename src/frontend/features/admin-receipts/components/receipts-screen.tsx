@@ -18,6 +18,7 @@ import { adminSupplyBadgeClass, formatAdminSupplyStatus, supplyStatusEnumOptions
 import { reservationBadgeClass, reservationStateEnumOptions } from "../../../app/admin/admin-reservation-cycle.ts";
 import { createHostSavedViewStore, ADMIN_RECEIPT_GRID_VIEW_KEY } from "../../../app/admin/saved-view-store.ts";
 import { queryAdminReceiptsGrid, type AdminReceiptRow } from "../api/receipts-api.ts";
+import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 
 function Denied({ retry }: { retry: () => void }) {
   return (
@@ -235,11 +236,16 @@ const receiptColumns: GridColumnDef<AdminReceiptRow>[] = [
 
 /** فهرست دریافت‌های مشتری (پرداخت) برای Admin. */
 export function AdminReceiptsScreen() {
+  const culture = useRegistryLocale().locale.culture;
+  const queryFn = useCallback(
+    (query: GridServerQuery) => queryAdminReceiptsGrid(query, culture),
+    [culture],
+  );
   return (
     <ServerGridPage
       title="دریافت‌ها"
       description="پرداخت‌های واقعی مشتریان با enrich سفارش از Host"
-      queryFn={queryAdminReceiptsGrid}
+      queryFn={queryFn}
       columns={receiptColumns}
       gridId={ADMIN_RECEIPT_GRID_VIEW_KEY}
       testId="admin-receipts"

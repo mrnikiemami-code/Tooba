@@ -20,6 +20,7 @@ import {
   type AdminResult,
 } from "../../lib/admin/admin-result.ts";
 import { parseAdminProblemErrorCode } from "./admin-error-map.ts";
+import { customerDisplayName } from "../../lib/i18n/messages.ts";
 export {
   ADMIN_DEV_ACTOR_HEADER,
   ADMIN_ACTOR_STORAGE_KEY,
@@ -499,6 +500,7 @@ function synthesizeSellerFinancials(sellerOrders: AdminSellerOrder[]): AdminSell
 
 function synthesizeFinancialEvents(
   detail: AdminOrderDetail,
+  culture?: string,
 ): AdminFinancialEvent[] {
   const payment = detail.payment;
   if (!payment || !isSuccessfulPaymentStatus(payment.status)) return [];
@@ -507,7 +509,7 @@ function synthesizeFinancialEvents(
     eventType: "CustomerReceipt",
     amount: payment.amount,
     currency: payment.currency,
-    partyDisplayName: detail.recipientName || "مشتری توبا",
+    partyDisplayName: customerDisplayName(detail.recipientName, culture),
     reference: formatAdminPaymentReference(payment),
     paymentMethod: formatAdminPaymentProvider(payment.providerCode),
     status: payment.status,
@@ -548,7 +550,7 @@ function synthesizeFinancialSummary(detail: AdminOrderDetail): AdminFinancialSum
 }
 
 /** پس از نگاشت خام، شمارنده‌ها و برش مالی را از Order/Payment تکمیل می‌کند. */
-export function enrichAdminOrderDetail(detail: AdminOrderDetail): AdminOrderDetail {
+export function enrichAdminOrderDetail(detail: AdminOrderDetail, culture?: string): AdminOrderDetail {
   const sellerOrders = detail.sellerOrders;
   let lineCount = detail.lineCount;
   let sellerCount = detail.sellerCount;
@@ -569,7 +571,7 @@ export function enrichAdminOrderDetail(detail: AdminOrderDetail): AdminOrderDeta
     paymentMethod: formatAdminPaymentProvider(event.paymentMethod),
   }));
   if (financialEvents.length === 0) {
-    financialEvents = synthesizeFinancialEvents(detail);
+    financialEvents = synthesizeFinancialEvents(detail, culture);
   }
 
   let financialSummary = detail.financialSummary;
@@ -696,7 +698,7 @@ export function formatOrderSellerLabel(row: Pick<AdminOrderRow, "sellerCount" | 
 }
 
 /** یک ردیف سفارش Admin را نگاشت می‌کند. */
-export function mapAdminOrder(value: unknown): AdminOrderRow | null {
+export function mapAdminOrder(value: unknown, culture?: string): AdminOrderRow | null {
   const item = record(value);
   if (!item) return null;
   const checkoutId = text(prop(item, "checkoutId", "CheckoutId"));
@@ -705,9 +707,10 @@ export function mapAdminOrder(value: unknown): AdminOrderRow | null {
     id: checkoutId,
     checkoutId,
     reference: text(prop(item, "reference", "Reference"), text(prop(item, "orderReference", "OrderReference"), "سفارش")),
-    customerDisplayName: text(
-      prop(item, "customerDisplayName", "CustomerDisplayName"),
-      text(prop(item, "recipientName", "RecipientName"), "مشتری"),
+    customerDisplayName: customerDisplayName(
+      text(prop(item, "customerDisplayName", "CustomerDisplayName"), text(prop(item, "recipientName", "RecipientName"))),
+      culture,
+      "short",
     ),
     sellerCount: number(prop(item, "sellerCount", "SellerCount")),
     sellerDisplayNames: text(
@@ -726,7 +729,7 @@ export function mapAdminOrder(value: unknown): AdminOrderRow | null {
 }
 
 /** جزئیات checkout و برش‌های فروشندگان را نگاشت می‌کند. */
-export function mapAdminOrderDetail(value: unknown): AdminOrderDetail | null {
+export function mapAdminOrderDetail(value: unknown, culture?: string): AdminOrderDetail | null {
   const item = record(value);
   if (!item) return null;
   const checkoutId = text(prop(item, "checkoutId", "CheckoutId"));
@@ -1109,7 +1112,7 @@ export function mapAdminOrderDetail(value: unknown): AdminOrderDetail | null {
       },
     ),
   };
-  return enrichAdminOrderDetail(mapped);
+  return enrichAdminOrderDetail(mapped, culture);
 }
 
 function mapAdminFinancialSummary(value: unknown): AdminFinancialSummary {
@@ -1297,13 +1300,13 @@ async function mapped<T>(path: string, mapper: (value: unknown) => T | null): Pr
 
 
 /** فهرست سفارش‌های همهٔ فروشندگان را از Host می‌خواند. */
-export function loadAdminOrders(): Promise<AdminResult<AdminOrderRow[]>> {
-  return mapped("/v1/admin/orders", (value) => Array.isArray(value) ? value.map(mapAdminOrder).filter((row): row is AdminOrderRow => row !== null) : null);
+export function loadAdminOrders(culture?: string): Promise<AdminResult<AdminOrderRow[]>> {
+  return mapped("/v1/admin/orders", (value) => Array.isArray(value) ? value.map((row) => mapAdminOrder(row, culture)).filter((row): row is AdminOrderRow => row !== null) : null);
 }
 
 /** جزئیات checkout را از مرز مجاز Admin می‌خواند. */
-export function loadAdminOrderDetail(checkoutId: string): Promise<AdminResult<AdminOrderDetail>> {
-  return mapped(`/v1/admin/orders/${encodeURIComponent(checkoutId)}`, mapAdminOrderDetail);
+export function loadAdminOrderDetail(checkoutId: string, culture?: string): Promise<AdminResult<AdminOrderDetail>> {
+  return mapped(`/v1/admin/orders/${encodeURIComponent(checkoutId)}`, (value) => mapAdminOrderDetail(value, culture));
 }
 
 
@@ -1369,8 +1372,8 @@ export async function loadAdminOrderSupply(checkoutId: string): Promise<AdminRes
 }
 
 /** Server GridQuery — سفارش‌های Admin. */
-export function queryAdminOrdersGrid(query: GridServerQuery): Promise<AdminGridQueryResult<AdminOrderRow>> {
-  return postAdminGridQuery("/v1/admin/orders/query", query, adminHeaders(), (item) => mapAdminOrder(item));
+export function queryAdminOrdersGrid(query: GridServerQuery, culture?: string): Promise<AdminGridQueryResult<AdminOrderRow>> {
+  return postAdminGridQuery("/v1/admin/orders/query", query, adminHeaders(), (item) => mapAdminOrder(item, culture));
 }
 
 

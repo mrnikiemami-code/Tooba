@@ -9,6 +9,7 @@ import {
   DEFAULT_ADMIN_ACTOR_ID,
   type AdminResult,
 } from "../../../lib/admin/admin-result.ts";
+import { customerDisplayName } from "../../../lib/i18n/messages.ts";
 
 function actorId(): string {
   if (typeof window === "undefined") return DEFAULT_ADMIN_ACTOR_ID;
@@ -52,7 +53,7 @@ export interface AdminCustomerRow {
 }
 
 /** فهرست خریداران شناخته‌شده از سفارش‌ها را نگاشت می‌کند؛ این مدل CRM نیست. */
-export function mapAdminCustomers(value: unknown): AdminCustomerRow[] {
+export function mapAdminCustomers(value: unknown, culture?: string): AdminCustomerRow[] {
   return array(value).flatMap((raw): AdminCustomerRow[] => {
     const item = record(raw);
     if (!item) return [];
@@ -66,7 +67,11 @@ export function mapAdminCustomers(value: unknown): AdminCustomerRow[] {
     return [{
       id: actorUserId,
       actorUserId,
-      displayName: text(prop(item, "displayName", "DisplayName"), text(prop(item, "customerDisplayName", "CustomerDisplayName"), "مشتری")),
+      displayName: customerDisplayName(
+        text(prop(item, "displayName", "DisplayName"), text(prop(item, "customerDisplayName", "CustomerDisplayName"))),
+        culture,
+        "short",
+      ),
       contact: text(prop(item, "contact", "Contact"), text(prop(item, "contactMobile", "ContactMobile"), "—")),
       orderCount: number(prop(item, "orderCount", "OrderCount")),
       lastActivityAt: text(prop(item, "lastActivityAt", "LastActivityAt"), text(prop(item, "lastOrderAt", "LastOrderAt"))) || null,
@@ -101,14 +106,14 @@ async function mapped<T>(path: string, mapper: (value: unknown) => T | null): Pr
 }
 
 /** خریداران شناخته‌شده را از read composition زنده می‌خواند. */
-export function loadAdminCustomers(): Promise<AdminResult<AdminCustomerRow[]>> {
-  return mapped("/v1/admin/customers", (value) => Array.isArray(value) ? mapAdminCustomers(value) : null);
+export function loadAdminCustomers(culture?: string): Promise<AdminResult<AdminCustomerRow[]>> {
+  return mapped("/v1/admin/customers", (value) => Array.isArray(value) ? mapAdminCustomers(value, culture) : null);
 }
 
 /** Server GridQuery — مشتریان Admin. */
-export function queryAdminCustomersGrid(query: GridServerQuery): Promise<AdminGridQueryResult<AdminCustomerRow>> {
+export function queryAdminCustomersGrid(query: GridServerQuery, culture?: string): Promise<AdminGridQueryResult<AdminCustomerRow>> {
   return postAdminGridQuery("/v1/admin/customers/query", query, adminHeaders(), (item) => {
-    const rows = mapAdminCustomers([item]);
+    const rows = mapAdminCustomers([item], culture);
     return rows[0] ?? null;
   });
 }

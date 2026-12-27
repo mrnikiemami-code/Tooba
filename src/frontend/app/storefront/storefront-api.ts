@@ -35,6 +35,7 @@ import {
   industryDemoMediaUrl,
   type IndustryCatalogTemplateKey,
 } from "../../lib/storefront-composition/industry-demo-media.ts";
+import { customerDisplayName } from "../../lib/i18n/messages.ts";
 
 function readProp(record: Record<string, unknown>, camel: string, pascal: string): unknown {
   return record[camel] ?? record[pascal];
@@ -186,7 +187,7 @@ function mapOffer(value: unknown): StorefrontOfferCandidate | null {
 }
 
 /** پاسخ عمومی نظرها را بدون پذیرش داده‌های هویتی یا یادداشت تعدیل نگاشت می‌کند. */
-export function mapStorefrontReviews(payload: unknown): StorefrontReviewsPage | null {
+export function mapStorefrontReviews(payload: unknown, culture?: string): StorefrontReviewsPage | null {
   const item = asRecord(payload);
   if (!item) return null;
   const averageRaw = readProp(item, "averageRating", "AverageRating");
@@ -202,7 +203,7 @@ export function mapStorefrontReviews(payload: unknown): StorefrontReviewsPage | 
     const titleRaw = readProp(review, "title", "Title");
     return [{
       publicId,
-      authorDisplayName: asString(readProp(review, "authorDisplayName", "AuthorDisplayName"), "مشتری توبا"),
+      authorDisplayName: customerDisplayName(asString(readProp(review, "authorDisplayName", "AuthorDisplayName")), culture),
       rating: Math.trunc(rating),
       title: titleRaw == null || !asString(titleRaw).trim() ? null : asString(titleRaw).trim(),
       body,
@@ -246,9 +247,9 @@ export class StorefrontReviewApiError extends Error {
 }
 
 /** نظرهای منتشرشدهٔ یک slug را فقط از endpoint عمومی می‌خواند. */
-export async function loadStorefrontReviews(slug: string, page = 1, pageSize = 10): Promise<StorefrontReviewsPage | null> {
+export async function loadStorefrontReviews(slug: string, page = 1, pageSize = 10, culture?: string): Promise<StorefrontReviewsPage | null> {
   const payload = await readJson(`/v1/storefront/products/${encodeURIComponent(slug)}/reviews?page=${page}&pageSize=${pageSize}`);
-  return mapStorefrontReviews(payload);
+  return mapStorefrontReviews(payload, culture);
 }
 
 /** نظر مشتری را از مرز BFF/cookie موجود ارسال می‌کند و انتشار فوری را فرض نمی‌کند. */
@@ -290,7 +291,7 @@ export interface StorefrontQaPage {
 }
 
 /** پرسش‌های منتشرشدهٔ محصول را از Host می‌خواند. */
-export async function loadStorefrontQuestions(slug: string, page = 1, pageSize = 20): Promise<StorefrontQaPage | null> {
+export async function loadStorefrontQuestions(slug: string, page = 1, pageSize = 20, culture?: string): Promise<StorefrontQaPage | null> {
   const payload = await readJson(`/v1/storefront/products/${encodeURIComponent(slug)}/questions?page=${page}&pageSize=${pageSize}`);
   const record = asRecord(payload);
   if (!record) return null;
@@ -300,7 +301,7 @@ export async function loadStorefrontQuestions(slug: string, page = 1, pageSize =
         const item = asRecord(row) ?? {};
         return {
           questionId: asString(readProp(item, "questionId", "QuestionId")),
-          authorDisplayName: asString(readProp(item, "authorDisplayName", "AuthorDisplayName"), "مشتری"),
+          authorDisplayName: customerDisplayName(asString(readProp(item, "authorDisplayName", "AuthorDisplayName")), culture, "short"),
           body: asString(readProp(item, "body", "Body")),
           createdAt: asString(readProp(item, "createdAt", "CreatedAt")),
           answerBody: readProp(item, "answerBody", "AnswerBody") == null ? null : asString(readProp(item, "answerBody", "AnswerBody")),
@@ -400,7 +401,7 @@ function mapBrand(value: unknown): StorefrontBrandItem | null {
   } : null;
 }
 
-function mapFeaturedReview(value: unknown): StorefrontFeaturedReviewItem | null {
+function mapFeaturedReview(value: unknown, culture?: string): StorefrontFeaturedReviewItem | null {
   const item = asRecord(value);
   if (!item) return null;
   const publicId = asString(readProp(item, "publicId", "PublicId"));
@@ -410,7 +411,7 @@ function mapFeaturedReview(value: unknown): StorefrontFeaturedReviewItem | null 
   const titleRaw = readProp(item, "title", "Title");
   return {
     publicId,
-    authorDisplayName: asString(readProp(item, "authorDisplayName", "AuthorDisplayName"), "مشتری"),
+    authorDisplayName: customerDisplayName(asString(readProp(item, "authorDisplayName", "AuthorDisplayName")), culture, "short"),
     rating: Math.trunc(rating),
     title: titleRaw == null || !asString(titleRaw).trim() ? null : asString(titleRaw).trim(),
     body,
@@ -456,9 +457,9 @@ export function mapStorefrontBrandList(raw: unknown): StorefrontBrandItem[] {
 export function mapStorefrontArticleList(raw: unknown): StorefrontArticleItem[] {
   return Array.isArray(raw) ? raw.map(mapArticle).filter((row): row is StorefrontArticleItem => row !== null) : [];
 }
-export function mapStorefrontFeaturedReviewList(raw: unknown): StorefrontFeaturedReviewItem[] {
+export function mapStorefrontFeaturedReviewList(raw: unknown, culture?: string): StorefrontFeaturedReviewItem[] {
   return Array.isArray(raw)
-    ? raw.map(mapFeaturedReview).filter((row): row is StorefrontFeaturedReviewItem => row !== null)
+    ? raw.map((row) => mapFeaturedReview(row, culture)).filter((row): row is StorefrontFeaturedReviewItem => row !== null)
     : [];
 }
 
@@ -496,7 +497,7 @@ export function mapStorefrontPublicSeller(payload: unknown): StorefrontPublicSel
 /**
  * JSON خانه را به مدل UI تبدیل می‌کند. فیلد price روی محصول پذیرفته نمی‌شود.
  */
-export function mapStorefrontHome(payload: unknown): StorefrontHomePage | null {
+export function mapStorefrontHome(payload: unknown, culture?: string): StorefrontHomePage | null {
   const item = asRecord(payload);
   if (!item) {
     return null;
@@ -549,7 +550,7 @@ export function mapStorefrontHome(payload: unknown): StorefrontHomePage | null {
       ? mostViewedRaw.map(mapCard).filter((row): row is StorefrontProductCard => row !== null)
       : [],
     featuredReviews: Array.isArray(featuredReviewsRaw)
-      ? featuredReviewsRaw.map(mapFeaturedReview).filter((row): row is StorefrontFeaturedReviewItem => row !== null)
+      ? featuredReviewsRaw.map((row) => mapFeaturedReview(row, culture)).filter((row): row is StorefrontFeaturedReviewItem => row !== null)
       : [],
     latestArticles: Array.isArray(latestArticlesRaw)
       ? latestArticlesRaw.map(mapArticle).filter((row): row is StorefrontArticleItem => row !== null)
@@ -731,7 +732,7 @@ export async function loadStorefrontHome(
   options?: StorefrontReadCacheOptions,
 ): Promise<StorefrontHomePage | null> {
   const suffix = locale ? `?locale=${encodeURIComponent(locale)}` : "";
-  return mapStorefrontHome(await readJson(`/v1/storefront/home${suffix}`, options));
+  return mapStorefrontHome(await readJson(`/v1/storefront/home${suffix}`, options), locale);
 }
 
 /**

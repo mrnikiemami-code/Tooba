@@ -5,6 +5,7 @@
 
 import type { GridServerPage, GridServerQuery } from "../../design-system/data-grid";
 import { toHostGridQuery } from "../../design-system/app-data-grid/grid-query-mapper.ts";
+import { customerDisplayName } from "../../lib/i18n/messages.ts";
 
 export type HostReadSource = "host" | "error";
 
@@ -792,7 +793,7 @@ export async function loadSellerOrderDetail(
 /**
  * نگاشت پاسخ فهرست نظرات فروشنده از Host.
  */
-export function mapSellerReviewsPage(payload: unknown): SellerReviewsPage | null {
+export function mapSellerReviewsPage(payload: unknown, culture?: string): SellerReviewsPage | null {
   if (!payload || typeof payload !== "object") {
     return null;
   }
@@ -809,7 +810,7 @@ export function mapSellerReviewsPage(payload: unknown): SellerReviewsPage | null
         id: reviewId,
         reviewId,
         productTitle: asString(readProp(item, "productTitle", "ProductTitle"), "محصول"),
-        authorDisplayName: asString(readProp(item, "authorDisplayName", "AuthorDisplayName"), "مشتری"),
+        authorDisplayName: customerDisplayName(asString(readProp(item, "authorDisplayName", "AuthorDisplayName")), culture, "short"),
         rating: asNumber(readProp(item, "rating", "Rating")),
         title: asNullableString(readProp(item, "title", "Title")),
         body: asString(readProp(item, "body", "Body")),
@@ -837,7 +838,7 @@ export function mapSellerReviewsPage(payload: unknown): SellerReviewsPage | null
  */
 export async function loadSellerReviews(
   sellerPartyId: string,
-  options?: { status?: string; page?: number; pageSize?: number },
+  options?: { status?: string; page?: number; pageSize?: number; culture?: string },
 ): Promise<{ source: HostReadSource; page: SellerReviewsPage | null; message?: string; denied?: boolean }> {
   try {
     const params = new URLSearchParams();
@@ -855,7 +856,7 @@ export async function loadSellerReviews(
     if (!response.ok) {
       return { source: "error", page: null, message: "seller-reviews-http-" + String(response.status) };
     }
-    const page = mapSellerReviewsPage(await readJson(response));
+    const page = mapSellerReviewsPage(await readJson(response), options?.culture);
     return page
       ? { source: "host", page }
       : { source: "error", page: null, message: "seller-reviews-invalid" };
