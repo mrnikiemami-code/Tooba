@@ -1,5 +1,15 @@
 # S12 | اجرای کامل تشخیص صلاحیت کمپین
 
+## نقطه ادامه ممیزی اصلاحی S12 — گام ۲ (مرجع فروشگاه مستقل در SingleStore)
+
+**مبنای کد:** `dd619c14a58efaf1060a99a23f63e426c15b21f9`. **وضعیت: SOURCE_CORRECTED / NOT_RUN؛ S12 باز است.** گام ۱ در والد مستقیم روی ریموت کامیت شده؛ از HEAD جاری ادامه بده.
+
+- نقص: control plane از قبل StoreCommerce هر Tenant را جداگانه حمل می‌کرد، اما resolver مرچندایزینگ فقط GUID TenantId یا seed توسعه را مصرف می‌کرد؛ TenantId معتبر غیرGUID حتی با StoreId صریح بی‌اثر بود.
+- اصلاح: همان `MerchandisingStoreScope.Resolve` ابتدا Edition/active TenantId/nonempty identity و تطابق ConnectionReference را بررسی می‌کند، سپس StoreId صریح رکورد Tenant را می‌پذیرد؛ GUID تهی fail-closed است. فقط در نبود تنظیم، هویت legacy GUID یا store-alpha محفوظ است. Marketplace همچنان فقط DeploymentStoreCommerce و Tenant=null. Admin/Cart/Landing از همان policy واحد استفاده می‌کنند. نه اتصال جدید، نه DB مشترک، نه fallback بین فروشگاه‌ها، نه تغییر API/UI یا schema.
+- عملیات مالک: برای هر فروشگاه، `Tooba:SingleStore:Tenants:<index>:StoreCommerce:MerchandisingStoreId` را فقط از مرجع واقعی provisioning همان دیتابیس تنظیم کن. پیکربندی سطح deployment جایگزین Tenant نمی‌شود. StoreId می‌تواند در دو دیتابیس مستقل یکسان باشد؛ اتصال و Tenant هویت مستقل دارند. هیچ تنظیم واقعی مالک از راه دور تغییر نکرده است.
+- پذیرش هدفمند در تست‌های موجود: TenantId غیرGUID، alias همان tenant، StoreId صریح مقدم بر legacy، Guid.Empty، اتصال نامنطبق، Tenant معلق/نامعتبر/غایب، و config دو Tenant مستقل. Build/تست/AQ/Graphify اجرایی هنوز NOT_RUN؛ فقط در نوبت validation نهایی اجرا شود. هیچ guard یا baseline تغییر نکرد.
+- **ادامه:** ۱) بهینه‌سازی تاریخچه خرید برای پنجره محدود بدون حذف پرداخت دیرتر از ثبت سفارش؛ از قرارداد مالک Payment و Order استفاده کن، نه join schema خارجی؛ اول query/service loop واقعی را محدود کن و سپس plan واقعی را در runner بگیر. ۲) رفع دو تخلف LOC با کوچک‌ترین استخراج منسجم، بدون baseline جدید و بدون تغییر طرح/RTL. ۳) یک Fast Build + مایگریشن دو DEV موجود + کنترل‌های الزامی در محور ۷. وابستگی‌های S15 و config واقعی را BLOCKED نگه دار تا آماده شوند؛ S13/release یا ACCEPT ممنوع.
+
 ## نقطه ادامه ممیزی اصلاحی S12 — گام ۱ (مرجع مشترک ویترین)
 
 **مبنای کد:** `f4b675e8275db4005d7f11389934b89d0475f987`. **وضعیت: SOURCE_CORRECTED / NOT_RUN؛ S12 باز است.** ادامه از HEAD ریموت معمار، نه SHAهای تاریخی.

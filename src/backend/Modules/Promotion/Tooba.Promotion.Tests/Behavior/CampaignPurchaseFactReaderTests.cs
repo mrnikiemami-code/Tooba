@@ -105,6 +105,37 @@ public sealed class CampaignPurchaseFactReaderTests
         Assert.Null(storefront.ResolveStoreId());
     }
 
+    [Fact]
+    public void SingleStore_merchandising_uses_the_active_tenants_explicit_binding_and_preserves_legacy_identity()
+    {
+        var reference = new ConnectionReference("shop-a-db");
+        var tenant = new TenantContext(new TenantId("shop-a"), TenantStatus.Active, reference,
+            null, null, "IR", "a.example", "a.example");
+        var commerce = new CommerceContext(new EditionContext(ToobaEdition.SingleStore, "stores-test"),
+            tenant, reference, "test");
+        var store = new StoreCommerceContext("IR", "IRR", "Direct");
+        var id = Guid.NewGuid();
+        var configured = store with { MerchandisingStoreId = id };
+        Assert.Equal(id, MerchandisingStoreScope.Resolve(commerce, configured));
+        Assert.Equal(id, MerchandisingStoreScope.Resolve(commerce with
+            { Tenant = tenant with { ResolvedHost = "a-alias.example" } }, configured));
+        Assert.Null(MerchandisingStoreScope.Resolve(commerce, store));
+        Assert.Null(MerchandisingStoreScope.Resolve(commerce, configured with { MerchandisingStoreId = Guid.Empty }));
+        Assert.Null(MerchandisingStoreScope.Resolve(commerce with { DatabaseConnectionReference = new("other-db") }, configured));
+        Assert.Null(MerchandisingStoreScope.Resolve(commerce with { Tenant = tenant with { Status = TenantStatus.Suspended } }, configured));
+        Assert.Null(MerchandisingStoreScope.Resolve(commerce with { Tenant = tenant with { TenantId = new("") } }, configured));
+        Assert.Null(MerchandisingStoreScope.Resolve(commerce with { Tenant = null }, configured));
+
+        var legacy = Guid.NewGuid();
+        var legacyCommerce = commerce with { Tenant = tenant with { TenantId = new(legacy.ToString("D")) } };
+        Assert.Equal(legacy, MerchandisingStoreScope.Resolve(legacyCommerce, store));
+        Assert.Equal(id, MerchandisingStoreScope.Resolve(legacyCommerce, configured));
+        Assert.Null(MerchandisingStoreScope.Resolve(legacyCommerce, store with { MerchandisingStoreId = Guid.Empty }));
+        var alpha = commerce with { Tenant = tenant with { TenantId = new("store-alpha") } };
+        Assert.Equal(MerchandisingDevelopmentIds.StoreAlphaId, MerchandisingStoreScope.Resolve(alpha, store));
+        Assert.Equal(id, MerchandisingStoreScope.Resolve(alpha, configured));
+    }
+
     private sealed record FixedCommerce(CommerceContext? Current) : ICurrentCommerceContext;
     private sealed record FixedStoreCommerce(StoreCommerceContext? Current) : ICurrentStoreCommerceContext;
 

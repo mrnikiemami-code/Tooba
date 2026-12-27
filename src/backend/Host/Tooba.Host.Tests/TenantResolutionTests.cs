@@ -152,6 +152,33 @@ public sealed class PlatformOptionsValidatorTests
     }
 
     [Fact]
+    public void SingleStore_merchandising_bindings_are_per_tenant_and_aliases_share_the_same_record()
+    {
+        var options = SampleSingleStore();
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        options.StoreCommerce = new StoreCommerceOptions { MerchandisingStoreId = Guid.NewGuid() };
+        options.SingleStore.Tenants[0].StoreCommerce = new StoreCommerceOptions { MerchandisingStoreId = first };
+        options.SingleStore.Tenants[0].Hosts.Add("alias.localhost");
+        options.SingleStore.Tenants.Add(new TenantRecordOptions
+        {
+            TenantId = "store-beta",
+            ConnectionReference = "Tenant:beta",
+            Hosts = ["beta.localhost"],
+            StoreCommerce = new StoreCommerceOptions { MerchandisingStoreId = second },
+        });
+        options.PostgreSQL.ConnectionReferences["Tenant:beta"] = "Host=127.0.0.1;Database=tooba_beta";
+
+        var registry = PlatformOptionsValidator.BuildRegistry(options);
+        Assert.Equal(first, registry.Hosts["alpha.localhost"].StoreCommerce.MerchandisingStoreId);
+        Assert.Equal(first, registry.Hosts["alias.localhost"].StoreCommerce.MerchandisingStoreId);
+        Assert.Equal(second, registry.Hosts["beta.localhost"].StoreCommerce.MerchandisingStoreId);
+        Assert.NotEqual(registry.Hosts["alpha.localhost"].ConnectionReference, registry.Hosts["beta.localhost"].ConnectionReference);
+        options.SingleStore.Tenants[1].StoreCommerce!.MerchandisingStoreId = Guid.Empty;
+        Assert.False(new PlatformOptionsValidator().Validate(null, options).Succeeded);
+    }
+
+    [Fact]
     public void Production_singlestore_rejects_active_tenant_missing_currency()
     {
         var options = SampleSingleStore();

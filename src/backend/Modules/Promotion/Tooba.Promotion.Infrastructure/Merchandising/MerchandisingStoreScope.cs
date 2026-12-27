@@ -19,9 +19,15 @@ internal sealed class MerchandisingStoreScope(ICurrentCommerceContext commerce, 
         if (commerce.Edition.Edition == ToobaEdition.Marketplace)
             return commerce.Tenant is null && store?.MerchandisingStoreId is Guid id && id != Guid.Empty ? id : null;
         if (commerce.Edition.Edition != ToobaEdition.SingleStore || commerce.Tenant is not { Status: TenantStatus.Active } tenant
-            || tenant.ConnectionReference != commerce.DatabaseConnectionReference)
+            || tenant.ConnectionReference != commerce.DatabaseConnectionReference || string.IsNullOrWhiteSpace(tenant.TenantId.Value))
             return null;
 
+        // The host resolves StoreCommerce from this tenant's own control-plane record,
+        // never the deployment defaults or the request host. Explicit binding wins.
+        if (store?.MerchandisingStoreId is Guid configured)
+            return configured != Guid.Empty ? configured : null;
+
+        // Preserve already provisioned legacy SingleStore identities only when no binding was supplied.
         var tenantId = tenant.TenantId.Value;
         if (string.Equals(tenantId, "store-alpha", StringComparison.OrdinalIgnoreCase))
             return MerchandisingDevelopmentIds.StoreAlphaId;
