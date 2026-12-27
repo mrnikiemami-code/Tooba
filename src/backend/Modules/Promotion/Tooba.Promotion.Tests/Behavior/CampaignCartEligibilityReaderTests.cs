@@ -4,6 +4,8 @@ using Tooba.Cart.Contracts.Errors;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Application.Promotions.Queries;
+using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Domain.Aggregates;
 using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
@@ -63,6 +65,41 @@ public sealed class CampaignCartEligibilityReaderTests
         var ex = Assert.Throws<SemanticException>(() =>
             CampaignCartEligibilityReader.Partition(Cart(Line("IRR"), Line(currency))));
         Assert.Equal(CartErrorCodes.LineCurrencyMissing, ex.Error.Code);
+    }
+
+    [Fact]
+    public void Reward_candidate_must_match_exact_cart_and_authoritative_paid_line()
+    {
+        var cart = Guid.NewGuid();
+        var line = new EligibilityPurchase(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), 2m, 10m, 20m, null, PriceId: Guid.NewGuid());
+        var decision = new EligibilityDecision(cart, Guid.NewGuid(), Guid.NewGuid(), 1, Guid.NewGuid(),
+            Guid.NewGuid(), 1, new string('a', 64), true, "MATCH", [line.LineId], [line], [], [],
+            CampaignSellerId: line.SellerId, RuleCount: 1);
+        var paid = new Dictionary<Guid, EligibilityPurchase> { [line.LineId] = line };
+        Assert.True(CampaignRewardSnapshotReader.MatchesPaidCart(cart, decision, paid));
+        Assert.False(CampaignRewardSnapshotReader.MatchesPaidCart(Guid.NewGuid(), decision, paid));
+        Assert.False(CampaignRewardSnapshotReader.MatchesPaidCart(cart, decision, new Dictionary<Guid, EligibilityPurchase>()));
+        Assert.False(CampaignRewardSnapshotReader.MatchesPaidCart(cart,
+            decision with { Purchases = [line with { SalePrice = 1m, MerchandiseAmount = 2m }] }, paid));
+        Assert.False(CampaignRewardSnapshotReader.MatchesPaidCart(cart,
+            decision with { Purchases = [line with { PriceId = Guid.NewGuid() }] }, paid));
+        Assert.False(CampaignRewardSnapshotReader.MatchesPaidCart(cart,
+            decision with { Purchases = [line with { SellerId = Guid.NewGuid() }] }, paid));
+        Assert.False(CampaignRewardSnapshotReader.MatchesPaidCart(cart,
+            decision with { Lines = [line.LineId, line.LineId], Purchases = [line, line] }, paid));
+    }
+
+    [Fact]
+    public void Selling_consent_requires_actual_response_before_deadline_and_exact_role()
+    {
+        var deadline = DateTimeOffset.UnixEpoch.AddDays(1);
+        var selling = PromotionParticipationRoles.Selling;
+        Assert.True(CampaignEligibilitySnapshotReader.IsTimelySellingConsent(selling, deadline.AddTicks(-1), deadline));
+        Assert.False(CampaignEligibilitySnapshotReader.IsTimelySellingConsent(selling, null, deadline));
+        Assert.False(CampaignEligibilitySnapshotReader.IsTimelySellingConsent(selling, deadline, deadline));
+        Assert.False(CampaignEligibilitySnapshotReader.IsTimelySellingConsent(selling, deadline.AddTicks(1), deadline));
+        Assert.False(CampaignEligibilitySnapshotReader.IsTimelySellingConsent(PromotionParticipationRoles.GiftSupplier, deadline.AddTicks(-1), deadline));
     }
 
     [Fact]

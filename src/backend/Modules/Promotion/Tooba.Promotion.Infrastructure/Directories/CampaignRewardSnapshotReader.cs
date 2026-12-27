@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Infrastructure.Persistence;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
@@ -31,18 +32,23 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
         if (!ReferenceEquals(context, prepared.Context) || prepared.Batches.Any(b => !ReferenceEquals(context, b.Context)
             || b.Market != prepared.Cart.Market))
             throw new InvalidOperationException("promotion.reward.snapshot_context_unresolved");
+        RequireScope(context, token);
+        var paid = IndexPaidCart(prepared);
         var channel = prepared.Cart.Channel.ToString();
         var enabled = cache is not null && keys is not null && settings is { Enabled: true };
-        var requests = prepared.Batches.SelectMany(b => b.Decisions.Where(IsRewardCandidate)
-                .Select(d => new Request(d, b.Currency, enabled
-                    ? CampaignEligibilitySnapshotReader.TryImmutableKey(
-                        new(d.RevisionId, d.PromotionId!.Value, d.VersionId!.Value, d.RuleVersion!.Value),
-                        d.CampaignId, d.CampaignSellerId, d.TermsFingerprint, context, b.Market, b.Currency, channel,
-                        keys!, "promotion-reward", "snapshot", CampaignRewardSnapshotCodec.Format,
-                        CampaignRewardSnapshotCodec.Algorithm) : null)))
+        var requests = prepared.Batches.SelectMany(b => b.Decisions.Where(d => d.Eligible == true)
+                .Select(d => (Decision: d, Batch: b)))
             .GroupBy(x => x.Decision.RevisionId)
-            // Each revision must correspond to one exact candidate in one currency of this cart.
-            .Where(g => g.Count() == 1).Select(g => g.Single()).ToArray();
+            // Even an invalid duplicate positive decision makes this revision ambiguous.
+            .Where(g => g.Count() == 1).Select(g => g.Single())
+            .Where(x => paid.TryGetValue(x.Batch.Currency, out var lines)
+                && MatchesPaidCart(prepared.Cart.CartId, x.Decision, lines))
+            .Select(x => new Request(x.Decision, x.Batch.Currency, enabled
+                ? CampaignEligibilitySnapshotReader.TryImmutableKey(
+                    new(x.Decision.RevisionId, x.Decision.PromotionId!.Value, x.Decision.VersionId!.Value, x.Decision.RuleVersion!.Value),
+                    x.Decision.CampaignId, x.Decision.CampaignSellerId, x.Decision.TermsFingerprint, context,
+                    x.Batch.Market, x.Batch.Currency, channel, keys!, "promotion-reward", "snapshot",
+                    CampaignRewardSnapshotCodec.Format, CampaignRewardSnapshotCodec.Algorithm) : null)).ToArray();
         var output = new Dictionary<Guid, RewardSnapshotRead>();
         for (var start = 0; start < requests.Length;)
         {
@@ -53,15 +59,60 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
             start += chunk.Length;
             if (!enabled)
             {
-                foreach (var item in await ReadDbAsync(chunk, token)) output.Add(item.Key, item.Value.Read);
+                foreach (var item in await ReadDbAsync(chunk, context, token)) output.Add(item.Key, item.Value.Read);
             }
-            else await ReadCachedAsync(chunk, output, token);
+            else await ReadCachedAsync(chunk, output, context, token);
             foreach (var request in chunk)
                 if (output.TryGetValue(request.Decision.RevisionId, out var read)) budget.ChargePayload(read.PayloadBytes);
         }
-        if (!ReferenceEquals(context, commerce.Current))
-            throw new InvalidOperationException("promotion.reward.snapshot_context_changed");
+        RequireScope(context, token);
         return output;
+    }
+
+    private void RequireScope(CommerceContext context, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!ReferenceEquals(context, EligibilityCommerceScope.Require(commerce)))
+            throw new InvalidOperationException("promotion.reward.snapshot_context_changed");
+    }
+
+    // These records are passed unchanged by S12 from the authorized owner-derived
+    // paid partition into its matched-line decision. No caller-supplied price,
+    // seller, foreign line or other currency can substitute for that exact record.
+    internal static bool MatchesPaidCart(Guid cartId, EligibilityDecision decision,
+        IReadOnlyDictionary<Guid, EligibilityPurchase> paid) =>
+        IsRewardCandidate(decision) && decision.ContextId == cartId
+        && decision.Purchases.All(p => paid.TryGetValue(p.LineId, out var line) && line == p);
+
+    private static Dictionary<string, Dictionary<Guid, EligibilityPurchase>> IndexPaidCart(PreparedCartEligibility prepared)
+    {
+        var result = new Dictionary<string, Dictionary<Guid, EligibilityPurchase>>(StringComparer.Ordinal);
+        if (prepared.PaidPurchases is null) return result;
+        var authorized = CampaignCartEligibilityReader.Partition(prepared.Cart);
+        if (authorized.Count != prepared.PaidPurchases.Count) return result;
+        foreach (var (currency, partition) in authorized)
+        {
+            if (!prepared.PaidPurchases.TryGetValue(currency, out var lines)
+                || lines.Count != partition.Offers.Count + partition.Bundles.Count) return [];
+            var indexed = new Dictionary<Guid, EligibilityPurchase>();
+            foreach (var line in lines)
+                if (!line.HasValidIdentity || !indexed.TryAdd(line.LineId, line)) return [];
+            foreach (var offer in partition.Offers)
+                if (!indexed.TryGetValue(offer.LineId, out var offerLine) || offerLine.OfferId != offer.OfferId
+                    || offerLine.SellerId != offer.SellerId || offerLine.VariantId != offer.VariantId
+                    || offerLine.Quantity != offer.Quantity
+                    || (offerLine.MerchandisingCampaignId != offer.MerchandisingCampaignId
+                        && (offerLine.MerchandisingCampaignId is not null || offerLine.SalePrice is not null || offerLine.PriceId is not null)))
+                    return [];
+            foreach (var bundle in partition.Bundles)
+                if (!indexed.TryGetValue(bundle.LineId, out var bundleLine) || bundleLine.Bundle?.BundleId != bundle.Key.BundleId
+                    || bundleLine.Bundle?.BundleRevision != bundle.Key.BundleRevision
+                    || bundleLine.SellerId != bundle.SellerId || bundleLine.Quantity != bundle.Quantity
+                    || bundleLine.BundleCompositionFingerprint != bundle.CompositionFingerprint)
+                    return [];
+            result.Add(currency, indexed);
+        }
+        return result;
     }
 
     internal static bool IsRewardCandidate(EligibilityDecision d) =>
@@ -73,11 +124,13 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
         && d.Purchases.All(p => p.HasValidIdentity && (d.CampaignSellerId is null || p.SellerId == d.CampaignSellerId));
 
     private async Task ReadCachedAsync(Request[] requests, Dictionary<Guid, RewardSnapshotRead> output,
-        CancellationToken token)
+        CommerceContext context, CancellationToken token)
     {
+        RequireScope(context, token);
         var cacheKeys = requests.Where(r => r.Key.HasValue).Select(r => r.Key!.Value).ToArray();
         var hits = cacheKeys.Length == 0 ? new Dictionary<CacheKey, RewardCachePayload?>()
             : await cache!.GetManyAsync<RewardCachePayload>(cacheKeys, token);
+        RequireScope(context, token);
         var misses = new List<Request>();
         foreach (var request in requests)
         {
@@ -104,7 +157,9 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
                     (long)(settings!.AbsoluteExpiration.Ticks * (1.0 - Random.Shared.NextDouble() * 0.1))))));
             var fences = policies.Count == 0 ? new Dictionary<CacheKey, CacheWriteFence>()
                 : await cache!.CaptureWriteFencesAsync(policies.Select(p => new CacheWriteIntent(p.Key, p.Value)).ToArray(), token);
-            var loaded = await ReadDbAsync(owners.Select(o => o.Request).ToArray(), token);
+            RequireScope(context, token);
+            var loaded = await ReadDbAsync(owners.Select(o => o.Request).ToArray(), context, token);
+            RequireScope(context, token);
             var writes = new List<CacheBatchWrite<RewardCachePayload>>();
             foreach (var owner in owners)
             {
@@ -118,7 +173,9 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
                 if (read?.Payload is { } payload && owner.Request.Key is CacheKey key && fences.TryGetValue(key, out var fence))
                     writes.Add(new(key, payload, policies[key], fence));
             }
+            RequireScope(context, token);
             if (writes.Count > 0) await cache!.SetManyAsync(writes, token);
+            RequireScope(context, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -141,7 +198,9 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
         {
             try
             {
+                RequireScope(context, token);
                 var payload = await waiter.Slot!.Task.WaitAsync(token);
+                RequireScope(context, token);
                 if (payload is null) continue;
                 if (Decode(waiter.Request, payload) is { } read) output.Add(waiter.Request.Decision.RevisionId, read);
                 else reload.Add(waiter.Request with { Key = null });
@@ -151,17 +210,19 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
                 reload.Add(waiter.Request with { Key = null });
             }
         }
-        foreach (var read in await ReadDbAsync(reload, token)) output.Add(read.Key, read.Value.Read);
+        foreach (var read in await ReadDbAsync(reload, context, token)) output.Add(read.Key, read.Value.Read);
     }
 
-    private async Task<Dictionary<Guid, Loaded>> ReadDbAsync(IReadOnlyCollection<Request> requests, CancellationToken token)
+    private async Task<Dictionary<Guid, Loaded>> ReadDbAsync(IReadOnlyCollection<Request> requests, CommerceContext context, CancellationToken token)
     {
+        RequireScope(context, token);
         if (requests.Count == 0) return [];
         var byId = requests.ToDictionary(r => r.Decision.RevisionId);
         var ids = byId.Keys.ToArray();
         var rows = await db.Set<CampaignRewardSnapshot>().AsNoTracking()
             .Where(r => ids.Contains(r.RevisionId) && r.Payload.Length <= CampaignRewardSnapshotCodec.MaxPayloadBytes)
             .ToArrayAsync(token);
+        RequireScope(context, token);
         var result = new Dictionary<Guid, Loaded>();
         foreach (var row in rows)
         {
@@ -175,6 +236,7 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
                     row.Format, row.Algorithm, row.PayloadHash, row.Payload);
             result.Add(row.RevisionId, new(new(terms, row.PayloadHash, Encoding.UTF8.GetByteCount(row.Payload)), payload));
         }
+        RequireScope(context, token);
         return result;
     }
 
