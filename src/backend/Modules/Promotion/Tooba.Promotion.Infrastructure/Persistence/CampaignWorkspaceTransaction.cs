@@ -47,22 +47,54 @@ internal sealed class CampaignWorkspaceTransaction(PromotionDbContext db) : ICam
 }
 
 /// <summary>Standalone store calls retain their original transaction. Only a registered workspace
-/// transaction may be borrowed; a borrowed store call cannot commit or dispose the outer boundary.</summary>
-internal sealed class CampaignWorkspaceStoreTransaction(IDbContextTransaction? owned) : IAsyncDisposable
+/// transaction may be borrowed; a borrowed store call cannot commit or dispose the outer boundary.
+/// Operations that can return a normal rejection after writes may protect that work with a savepoint.</summary>
+internal sealed class CampaignWorkspaceStoreTransaction(
+    IDbContextTransaction? owned, IDbContextTransaction? borrowed = null, string? savepoint = null) : IAsyncDisposable
 {
+    private bool completed;
+
     internal static async Task<CampaignWorkspaceStoreTransaction> BeginAsync(
-        PromotionDbContext db, IsolationLevel isolation, CancellationToken token)
+        PromotionDbContext db, IsolationLevel isolation, CancellationToken token, bool protectBorrowedWrites = false)
     {
         if (db.ActiveCampaignWorkspaceTransaction is { } workspace)
         {
             if (!ReferenceEquals(workspace, db.Database.CurrentTransaction))
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
-            return new(null);
+            if (!protectBorrowedWrites) return new(null);
+
+            // A registered outer transaction must be at least the exact isolation promised by
+            // these lifecycle/recovery operations. Do not silently downgrade it or skip rollback.
+            if (!db.Database.IsRelational() || !workspace.SupportsSavepoints
+                || workspace.GetDbTransaction().IsolationLevel != isolation)
+                throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+            var name = "campaign_store_" + Guid.NewGuid().ToString("N");
+            await workspace.CreateSavepointAsync(name, token);
+            return new(null, workspace, name);
         }
         return new(await db.Database.BeginTransactionAsync(isolation, token));
     }
 
-    internal Task CommitAsync(CancellationToken token) => owned?.CommitAsync(token) ?? Task.CompletedTask;
+    internal async Task CommitAsync(CancellationToken token)
+    {
+        if (owned is not null) await owned.CommitAsync(token);
+        else if (borrowed is not null && savepoint is not null)
+            await borrowed.ReleaseSavepointAsync(savepoint, token);
+        completed = true;
+    }
 
-    public ValueTask DisposeAsync() => owned?.DisposeAsync() ?? ValueTask.CompletedTask;
+    public async ValueTask DisposeAsync()
+    {
+        if (owned is not null)
+        {
+            await owned.DisposeAsync();
+            return;
+        }
+        if (completed || borrowed is null || savepoint is null) return;
+
+        // Cancellation of the operation is not permission to retain partial writes.
+        // If rollback itself fails, propagate the failure to the owning transaction.
+        await borrowed.RollbackToSavepointAsync(savepoint, CancellationToken.None);
+        await borrowed.ReleaseSavepointAsync(savepoint, CancellationToken.None);
+    }
 }

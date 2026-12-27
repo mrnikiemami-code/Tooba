@@ -28,7 +28,8 @@ internal sealed partial class CampaignContractStore
             new(scope.Campaign.CampaignId, revisionId, status) { Reason = reason };
         try
         {
-            await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.Serializable, token);
+            await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.Serializable, token,
+                protectBorrowedWrites: true);
             var campaign = await RequireCampaignAsync(scope.Campaign, false, token);
             CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
             if (campaign.Revision != expectedCampaignRevision)
@@ -103,7 +104,8 @@ internal sealed partial class CampaignContractStore
             }
             catch (Exception ex) when (ex is ContractOperationException or JsonException or ArgumentException or OverflowException)
             {
-                // Dispose the uncommitted transaction even if the copy had already begun.
+                // Disposing rolls back the owned transaction or the borrowed operation's savepoint,
+                // even if the copy had already begun.
                 return Result("RECONFIRM_REQUIRED");
             }
         }

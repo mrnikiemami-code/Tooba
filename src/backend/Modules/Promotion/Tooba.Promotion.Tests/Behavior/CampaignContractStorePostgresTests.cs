@@ -7,6 +7,7 @@ using Tooba.BuildingBlocks;
 using Tooba.CustomerAudience.Contracts.Ports;
 using Tooba.Persistence;
 using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
@@ -127,6 +128,7 @@ public sealed partial class CampaignContractStoreTests
     private sealed class S12FreezeFault : DbCommandInterceptor
     {
         public bool Armed { get; set; }
+        public bool RecoveryRejection { get; set; }
         public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command,
             CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
@@ -134,6 +136,7 @@ public sealed partial class CampaignContractStoreTests
             if (Armed && command.CommandText.Contains("INSERT INTO promotion.eligibility_members", StringComparison.OrdinalIgnoreCase))
             {
                 Armed = false;
+                if (RecoveryRejection) throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
                 throw new S12FreezeFaultException();
             }
             return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
@@ -154,21 +157,10 @@ public sealed partial class CampaignContractStoreTests
         var revisionId = draft.RevisionId!.Value;
         if (freezeFault is not null)
         {
-            if (outer is not null) await db.Database.ExecuteSqlRawAsync("SAVEPOINT s12_freeze_fault");
+            // The store, not the test, must restore its borrowed transaction on failure.
             freezeFault.Armed = true;
-            try
-            {
-                await Assert.ThrowsAsync<S12FreezeFaultException>(() =>
-                    store.TransitionAsync(scope, 2, revisionId, "confirmed", "injected fixture fault", null, default));
-            }
-            finally
-            {
-                if (outer is not null)
-                {
-                    await db.Database.ExecuteSqlRawAsync("ROLLBACK TO SAVEPOINT s12_freeze_fault");
-                    await db.Database.ExecuteSqlRawAsync("RELEASE SAVEPOINT s12_freeze_fault");
-                }
-            }
+            await Assert.ThrowsAsync<S12FreezeFaultException>(() =>
+                store.TransitionAsync(scope, 2, revisionId, "confirmed", "injected fixture fault", null, default));
             Assert.False(freezeFault.Armed);
             await using var rolledBack = await OpenLifecycleContextAsync(options, outer);
             Assert.Equal("draft", (await rolledBack.Set<CampaignContractRevision>().AsNoTracking()
@@ -197,6 +189,21 @@ public sealed partial class CampaignContractStoreTests
             var grant = new CampaignCustomerDirectoryGrant(actor, campaignId, seller, "IR");
             // Only the generated fixture is changed to reproduce a historical missing snapshot.
             await RemoveSnapshotForLegacyFixtureAsync(db, revisionId);
+            // This rejection is deliberately a normal result, not an exception that forces the
+            // outer owner to abort. The product must roll back its partial snapshot itself.
+            freezeFault.RecoveryRejection = true;
+            freezeFault.Armed = true;
+            Assert.Equal("RECONFIRM_REQUIRED", (await store.RecoverAsync(edit, grant, revisionId, 3, default)).Status);
+            Assert.False(freezeFault.Armed);
+            freezeFault.RecoveryRejection = false;
+            await using (var rejected = await OpenLifecycleContextAsync(options, outer))
+            {
+                Assert.False(await rejected.Set<EligibilityHeader>().AnyAsync(x => x.RevisionId == revisionId));
+                Assert.False(await rejected.Set<EligibilityRule>().AnyAsync(x => x.RevisionId == revisionId));
+                Assert.False(await rejected.Set<EligibilityMember>().AnyAsync(x => x.RevisionId == revisionId));
+                Assert.Equal("confirmed", (await rejected.Set<CampaignContractRevision>().AsNoTracking()
+                    .SingleAsync(x => x.RevisionId == revisionId)).Lifecycle);
+            }
             Assert.Equal("RECOVERED", (await store.RecoverAsync(edit, grant, revisionId, 3, default)).Status);
             Assert.Equal("ALREADY_PRESENT", (await store.RecoverAsync(edit, grant, revisionId, 3, default)).Status);
             var recovered = await db.Set<EligibilityRule>().AsNoTracking().SingleAsync(x => x.RevisionId == revisionId);
