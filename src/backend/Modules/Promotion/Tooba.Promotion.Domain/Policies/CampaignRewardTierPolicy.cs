@@ -51,8 +51,8 @@ public static class CampaignRewardTierPolicy
                 c.RoundedMinor, c.ComponentCapMinor, c.AfterComponentMinor, c.AfterTierMinor,
                 shares[c.Id])).ToArray()),
             Array.AsReadOnly(t.Bound.Tier.Gifts.OrderBy(g => g.RowId).Select(g =>
-                new CampaignRewardTierGiftIntent(g.RowId, g.Quantity, g.RowKind,
-                    t.Bound.Tier.Caps.SingleOrDefault(c => c.TargetKind == "gift_row" && c.TierGiftId == g.RowId)?.CapAmount))
+                PrepareGift(g, t.Bound.Tier.Caps.SingleOrDefault(c =>
+                    c.TargetKind == "gift_row" && c.TierGiftId == g.RowId)?.CapAmount))
                 .ToArray()))).ToArray();
         if (!CampaignRewardMath.TrySumMinor(tiers.SelectMany(t => t.Components).Select(c => c.ActualMinor),
             out var verified) || verified != total) return false;
@@ -61,6 +61,17 @@ public static class CampaignRewardTierPolicy
             // Weighted-average quantity is a candidate only. No historical marginal semantics.
             RequiresQuantityAllocationPolicy: quantity && benefit.TierMode == "cumulative");
         return true;
+    }
+
+    private static CampaignRewardTierGiftIntent PrepareGift(GiftRowInput gift, long? countCap)
+    {
+        // Count can clamp whole authored gift units. Never interpret a count cap
+        // as an amount of a fractional owner UOM or split one bundle's components.
+        if (countCap == 0) return new(gift.RowId, gift.Quantity, gift.RowKind, countCap, 0);
+        if (countCap is null) return new(gift.RowId, gift.Quantity, gift.RowKind, null, gift.Quantity);
+        if (decimal.Truncate(gift.Quantity) != gift.Quantity)
+            return new(gift.RowId, gift.Quantity, gift.RowKind, countCap, null, "TIER_GIFT_COUNT_UNIT_UNPROVED");
+        return new(gift.RowId, gift.Quantity, gift.RowKind, countCap, Math.Min(gift.Quantity, countCap.Value));
     }
 
     private static bool TryCompile(BenefitInput benefit, out Bound[] bounds, out long? moneyCap)

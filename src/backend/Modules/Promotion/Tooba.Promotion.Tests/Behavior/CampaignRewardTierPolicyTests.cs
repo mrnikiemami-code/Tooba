@@ -1,3 +1,6 @@
+using Tooba.BuildingBlocks;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Xunit;
@@ -110,6 +113,7 @@ public sealed class CampaignRewardTierPolicyTests
         Assert.Equal(150L, percentage.ActualMinor);
         Assert.Equal(100L, actual.Components.Single(c => c.Kind == "fixed").ActualMinor);
         Assert.Equal(1L, Assert.Single(actual.GiftIntents).CountCap!.Value); // intent, not supply
+        Assert.Equal(1m, Assert.Single(actual.GiftIntents).ProposedQuantity!.Value);
         Assert.Equal(0L, Calculate(Terms("final", [tier], cap: 0), 1000, 5).ProposedMoneyMinor);
         Assert.Equal(100L, Calculate(Terms("final", [Tier(10, 1, 10, 10000, 400)]), 100, 5).ProposedMoneyMinor);
     }
@@ -135,5 +139,142 @@ public sealed class CampaignRewardTierPolicyTests
         }
         Assert.False(CampaignRewardTierPolicy.TryCalculate(Terms("final", [first]), 1000, null, out _));
         Assert.False(CampaignRewardTierPolicy.TryCalculate(Terms("final", [first]), 1000, -1, out _));
+    }
+
+    private static readonly DateTimeOffset At = new(2026, 12, 27, 0, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Seller = Id(700);
+    private static readonly Guid Unit = Id(701);
+
+    private static EligibilityPurchase Purchase(int line, int product, decimal quantity, decimal price,
+        int precision = 0, Guid? unit = null, Guid? seller = null)
+    {
+        var offerId = Id(1000 + product);
+        var priceId = Id(2000 + product);
+        var variantId = Id(3000 + product);
+        var owner = seller ?? Seller;
+        return new EligibilityPurchase(Id(line), offerId, owner, variantId, Id(4000 + product),
+            quantity, price, price * quantity, null, PriceId: priceId)
+        {
+            RewardFacts = new(Id(line), new(unit ?? Unit, precision, null, QuantityRoundingMode.Nearest),
+                new(offerId, variantId, owner, true, false, null), null,
+                new(priceId, "Base", "v1", At, null, "IRR", null, null, false))
+        };
+    }
+
+    private static CampaignRewardPaidMoneyBasis Paid(params EligibilityPurchase[] lines)
+    {
+        Assert.True(CampaignRewardCurrency.TryCreate("IRR", 0, out var currency));
+        Assert.True(CampaignRewardPaidBasisCompiler.TryCompile(currency, QuantityRoundingMode.Nearest,
+            QuantityRoundingMode.Nearest, At, lines, out var result, out var blocker), blocker);
+        return result!;
+    }
+
+    private static CampaignRewardTierProposal Scoped(BenefitInput benefit, CampaignRewardPaidMoneyBasis paid,
+        Guid[]? matched = null, Guid? seller = null) =>
+        Assert.Single(CampaignRewardTierScopedPolicy.CalculateIndependent([benefit], paid,
+            matched ?? paid.Groups.SelectMany(g => g.Lines).Select(l => l.LineId).ToArray(), seller ?? Seller));
+
+    [Fact]
+    public void Scoped_math_conserves_component_and_line_amounts_and_does_not_imply_admission()
+    {
+        TierInput[] tiers = [Tier(10, 1, 10, 500, 100000, 1),
+            Tier(20, 11, 20, 1000, 200000, 2), Tier(30, 21, 30, 2000, 300000, 1)];
+        var benefit = Terms("cumulative", tiers);
+        var paid = Paid(Purchase(50, 1, 8, 100000), Purchase(51, 1, 7, 100000), Purchase(52, 2, 10, 100000));
+        var proposal = Scoped(benefit, paid);
+        Assert.Equal(CampaignRewardGoodsStatus.Calculated, proposal.Status);
+        Assert.True(proposal.RequiresComposition);
+        Assert.Contains("GATE-TIER-QUANTITY-SCOPE-PROOF", proposal.ExecutionGates);
+        Assert.Contains("GATE-MARGINAL-TIER", proposal.ExecutionGates);
+        Assert.Contains("GATE-GIFT-SUPPLY-VALUATION-CONTRACT", proposal.ExecutionGates);
+        var result = Assert.IsType<CampaignRewardTierScopedCalculation>(proposal.Calculation);
+        Assert.Equal(850000L, result.Tier.ProposedMoneyMinor);
+        Assert.Equal(1650000L, result.PostBenefitMinor);
+        Assert.Equal(result.Tier.ProposedMoneyMinor, result.Lines.Sum(l => l.DiscountMinor));
+        Assert.Equal(result.Tier.ProposedMoneyMinor, result.ComponentLines.Sum(l => l.Minor));
+        Assert.All(result.Lines, l =>
+        {
+            Assert.Equal(l.DiscountMinor, result.ComponentLines.Where(s => s.LineId == l.LineId).Sum(s => s.Minor));
+            Assert.Equal(l.BasisMinor - l.DiscountMinor, l.PostBenefitMinor);
+            Assert.InRange(l.DiscountMinor, 0L, l.BasisMinor);
+        });
+        foreach (var tier in result.Tier.ReachedTiers)
+            Assert.All(tier.Components, c => Assert.Equal(c.ActualMinor, result.ComponentLines
+                .Where(s => s.TierId == tier.TierId && s.ComponentId == c.ComponentId).Sum(s => s.Minor)));
+        var reversed = Scoped(benefit, Paid(Purchase(52, 2, 10, 100000),
+            Purchase(51, 1, 7, 100000), Purchase(50, 1, 8, 100000))).Calculation!;
+        Assert.Equal(result.Lines.ToArray(), reversed.Lines.ToArray());
+        Assert.Equal(result.ComponentLines.ToArray(), reversed.ComponentLines.ToArray());
+        var merged = Scoped(benefit, Paid(Purchase(53, 1, 15, 100000),
+            Purchase(52, 2, 10, 100000))).Calculation!;
+        Assert.Equal(result.Tier.ProposedMoneyMinor, merged.Tier.ProposedMoneyMinor);
+        Assert.Equal(result.Lines.Where(l => l.ProductId == Id(4001)).Sum(l => l.DiscountMinor),
+            merged.Lines.Where(l => l.ProductId == Id(4001)).Sum(l => l.DiscountMinor));
+    }
+
+    [Fact]
+    public void Quantity_context_mismatch_cannot_reward_but_spend_has_no_uom_dependency()
+    {
+        var benefit = Terms("final", [Tier(10, 1, 10, 1000)]);
+        var paid = Paid(Purchase(50, 1, 1, 100), Purchase(51, 2, 1, 100, unit: Id(702)));
+        // Campaign matches must cover the exact already-approved paid money facts.
+        var missing = Scoped(benefit, paid, [Id(50)]);
+        Assert.Equal("TIER_PAID_SCOPE_UNPROVED", missing.Reason);
+        Assert.Null(missing.Calculation);
+        Assert.Null(Scoped(benefit, paid, seller: Id(999)).Calculation);
+        var mixed = Scoped(benefit, paid);
+        Assert.Equal(CampaignRewardGoodsStatus.Blocked, mixed.Status);
+        Assert.Equal("TIER_QUANTITY_CONTEXT_UNPROVED", mixed.Reason);
+        Assert.Null(mixed.Calculation);
+        var precisionMismatch = Scoped(benefit, Paid(Purchase(50, 1, 1.5m, 100, precision: 1)));
+        Assert.Null(precisionMismatch.Calculation);
+        var fractional = Scoped(Terms("final", [Tier(10, 0.01m, 0.25m, 1000)], precision: 2),
+            Paid(Purchase(50, 1, 0.25m, 10000, precision: 2)));
+        Assert.Equal(250L, fractional.Calculation!.Tier.ProposedMoneyMinor);
+        Assert.Equal(25L, fractional.Calculation.Tier.ValueScaled);
+        var spend = Tier(10, 1, 10, 1000) with
+        { Basis = "spend", QuantityFrom = null, QuantityTo = null, SpendFromMinor = 1, SpendToMinor = 500 };
+        var spendResult = Scoped(Terms("final", [spend], "spend"), paid);
+        Assert.Equal(20L, spendResult.Calculation!.Tier.ProposedMoneyMinor);
+        Assert.DoesNotContain("GATE-TIER-QUANTITY-SCOPE-PROOF", spendResult.ExecutionGates);
+        Assert.DoesNotContain("GATE-MARGINAL-TIER", spendResult.ExecutionGates);
+    }
+
+    [Fact]
+    public void Gift_count_caps_do_not_convert_fractional_uom_or_split_whole_gifts()
+    {
+        var tier = Tier(10, 1, 10, 1000, gift: 2);
+        var gift = tier.Gifts[0] with { Quantity = 0.5m };
+        var cap = new TierCapInput(Id(900), "gift_row", null, gift.RowId, "count", 1);
+        var fractional = tier with { Gifts = [gift], Caps = [cap] };
+        var paid = Paid(Purchase(50, 1, 1, 100));
+        var blocked = Scoped(Terms("final", [fractional]), paid);
+        Assert.Equal(CampaignRewardGoodsStatus.Blocked, blocked.Status);
+        Assert.Equal("TIER_GIFT_COUNT_UNIT_UNPROVED", blocked.Reason);
+        Assert.Null(blocked.Calculation);
+        var zero = Scoped(Terms("final", [fractional with { Caps = [cap with { CapAmount = 0 }] }]), paid);
+        Assert.Equal(0m, Assert.Single(Assert.Single(zero.Calculation!.Tier.ReachedTiers).GiftIntents)
+            .ProposedQuantity!.Value);
+        Assert.DoesNotContain("GATE-GIFT-SUPPLY-VALUATION-CONTRACT", zero.ExecutionGates);
+        var whole = Scoped(Terms("final", [tier with { Caps = [cap] }]), paid);
+        Assert.Equal(1m, Assert.Single(Assert.Single(whole.Calculation!.Tier.ReachedTiers).GiftIntents)
+            .ProposedQuantity!.Value);
+    }
+
+    [Fact]
+    public void Final_proposal_invariant_rejects_changed_paid_ids_duplicate_currency_or_scale()
+    {
+        var benefit = Terms("final", [Tier(10, 1, 10, 1000)]);
+        var proposal = Scoped(benefit, Paid(Purchase(50, 1, 1, 100), Purchase(51, 2, 1, 300)));
+        var decision = new CampaignCartEligibilityDecision("IRR", Id(800), Id(801), 1, Id(802), Id(803),
+            1, "fingerprint", true, "ELIGIBLE", [Id(50), Id(51)], [], [], []);
+        Assert.True(CampaignRewardBatchReader.ProposalsMatch(decision, 0, [], [proposal]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision with { LineIds = [Id(50), Id(52)] },
+            0, [], [proposal]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision with { LineIds = [Id(50), Id(50)] },
+            0, [], [proposal]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision with { Currency = "USD" },
+            0, [], [proposal]));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision, 2, [], [proposal]));
     }
 }
