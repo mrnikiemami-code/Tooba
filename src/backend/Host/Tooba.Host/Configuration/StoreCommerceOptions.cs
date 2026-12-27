@@ -25,4 +25,7 @@ internal sealed class StoreCommerceOptions
     /// نام پایدار کانال فروش؛ تهی یعنی resolve نشده.
     /// </summary>
     public string? SalesChannel { get; set; }
+
+    /// <summary>Explicit business time zone for calendar-based conditions; no machine or locale fallback.</summary>
+    public string? TimeZoneId { get; set; }
 }

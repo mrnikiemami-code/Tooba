@@ -1,5 +1,18 @@
 # S12 | اجرای کامل تشخیص صلاحیت کمپین
 
+## وضعیت اجرایی محور ۳ — ۲۰۲۶/۱۲/۲۷
+
+**پیاده‌سازی سورس شروط تاریخچه ۸–۱۰ تکمیل شد؛ پذیرش اجرا در runner مجاز باقی است.** مبنا `cec080e711dd41cbc6c5a250e369dc233cd03a0a`. فقط ریموت شاخه معمار؛ شاخه اجرایی جدا است.
+
+- `IPromotionPurchaseHistoryReader` در Order.Contracts/Infrastructure فقط Checkoutهای آنلاین همان PlacedByUserId و بازار، سفارش Paid و scope فروشنده مجاز را با cursor پایدار و صفحه ۱۰۰ checkout کامل (نه خطوط) می‌خواند؛ سبد جاری و سفارش لغوشده حذف‌اند. انتخاب و join محدود در یک query است. `IPromotionPaymentHistoryReader` پرداخت‌های Succeeded واقعی، CompletedAt و allocationهای SellerOrder را دسته‌ای می‌دهد؛ sum کامل تخصیص‌ها در مالک بررسی می‌شود ولی هزینه ارسال به تاریخچه کالا منتقل نمی‌شود. پرداخت مبهم یا تخصیص نامعتبر به سابقه صفر بدل نمی‌شود.
+- `IPromotionRefundHistoryReader` در Returns.Contracts/Infrastructure از داده واقعی RefundAttempt + ReturnRequest استفاده می‌کند؛ برخلاف timeline محدود به ۲۰۰ رکورد نیست. فقط case تکمیل‌شده با یک success یکتا، همان payment/seller order/seller/currency، شناسه attempt و مبلغ تأییدشده پذیرفته می‌شود. برگشت بعد از instant وارد مبلغ نمی‌شود؛ برگشت کامل شمارش خرید را حذف نمی‌کند. خرابی proof یا اضافه‌کسر Unknown است.
+- `CampaignHistoryWindow` بازه all/days/dates با لحظه پرداخت و پایان انحصاری، days تقویمی و dates شامل هر دو روز را اعمال می‌کند. `StoreCommerce:TimeZoneId` اختیاری و صریح از control plane همان deployment/tenant به StoreContext اضافه شد؛ نبود آن فقط شروط تاریخ‌دار را Unknown می‌کند. ساعت محلی ماشین و locale مجاز نیستند.
+- `IHistoricalCurrencyRateReader` در Pricing با `Pricing:HistoricalRates` (RateId, Version, SourceCurrency, TargetCurrency, Rate, ValidFrom, ValidTo, Active) ثبت شد؛ نرخ مثبت جهت‌دار و بازه بدون هم‌پوشانی لازم است. هیچ نرخ واقعی یا پیش‌فرض در ریپو تعریف نشد؛ مالک باید مرجع را پر کند. پرداخت و برگشت با نرخ همان instant تبدیل می‌شوند. نبود نرخ فقط مبلغ وابسته را Unknown می‌کند.
+- `CampaignHistoryFactSource` به loader و DI وصل است؛ تاریخچه یک buyer/market/cart/instant در صفحات مشترک و برای measureهای متمایز محاسبه می‌شود. پلتفرم: CheckoutId متمایز در بازار؛ فروشنده: SellerOrderId همان seller مجاز. درخواست مهمان/کامرس خارجی خروجی ندارد؛ نرخ/مرجوعی فقط برای شرط مبلغ خوانده می‌شوند. هیچ PII یا شناسه مشتری در DTO نتیجه درج نمی‌شود؛ فقط نسخه واقعی نرخ مصرف‌شده در صورت وجود.
+- دو کلاس هدفمند `CampaignHistoryFactSourceTests` و `HistoricalCurrencyRateReaderTests` اضافه شد. اجرای تست، compile، EF translation و وضعیت واقعی داده/کارایی PostgreSQL هنوز انجام نشده است؛ نیاز به index جدید فقط پس از بررسی plan واقعی در runner تعیین شود. هیچ migration، reset، Checkout اقتصادی، تغییر گارد یا تکرار S11 انجام نشد. گام بعد محور ۴: اتصال ارسال، روش پرداخت انتخابی و ساعت محلی با همین TimeZoneId.
+
+---
+
 ## وضعیت اجرایی محور ۲ — ۲۰۲۶/۱۲/۲۷
 
 **پیاده‌سازی خواننده و قرارداد Bundle در S12 تکمیل شد؛ تولید خط واقعی بسته از مدل Cart، وابستگی مرحله مالک (S15) است.** مبنا `6aa16ef2671f7a0c8300a259a97a29d62201096a`. هنوز اجرای واقعی خرید بسته ادعا نمی‌شود.

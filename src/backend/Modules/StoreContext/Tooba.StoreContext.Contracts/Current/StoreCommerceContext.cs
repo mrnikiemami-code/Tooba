@@ -22,6 +22,9 @@ public sealed record StoreCommerceContext(
 {
     /// <summary>بازارهای مجاز همین زمینه، تعیین‌شده توسط کنترل‌پلین؛ null یعنی فقط بازار مؤثر قدیمی.</summary>
     public IReadOnlyList<string>? AllowedMarkets { get; init; }
+
+    /// <summary>منطقه زمانی صریح control plane برای روزهای تجاری؛ null یعنی نامعلوم، نه ساعت ماشین.</summary>
+    public string? TimeZoneId { get; init; }
 }
 
 /// <summary>

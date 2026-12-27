@@ -41,6 +41,7 @@ public sealed class PricingModule : IToobaModule
         services.AddScoped<IPricingUseCaseGuard, OpenPricingUseCaseGuard>();
         services.Configure<PricingCurrenciesOptions>(configuration.GetSection(PricingCurrenciesOptions.SectionName));
         services.AddSingleton<ICurrencyReferenceReader, SystemCurrencyReference>();
+        services.AddSingleton<IHistoricalCurrencyRateReader, HistoricalCurrencyRateReader>();
         services.AddScoped<IPriceDirectory, PriceDirectory>();
         services.AddScoped<IPricingDevelopmentSeedGateway, PricingDevelopmentSeedGateway>();
         services.AddScoped<IPriceLookupGateway>(sp => (PriceDirectory)sp.GetRequiredService<IPriceDirectory>());

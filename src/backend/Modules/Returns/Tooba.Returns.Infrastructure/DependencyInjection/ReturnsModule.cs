@@ -42,6 +42,7 @@ public sealed class ReturnsModule : IToobaModule
         services.AddScoped<ReturnDirectory>();
         services.AddScoped<IReturnDirectory>(sp => sp.GetRequiredService<ReturnDirectory>());
         services.AddScoped<Contracts.History.IReturnHistoryReader, Adapters.ReturnHistoryReader>();
+        services.AddScoped<Contracts.History.IPromotionRefundHistoryReader, Adapters.PromotionRefundHistoryReader>();
         services.AddScoped<Contracts.Operations.IReturnAdminOperations, Adapters.ReturnAdminOperationsAdapter>();
         services.AddScoped<IAdminReturnGridQuery, AdminReturnGridQueryEngine>();
         services.AddScoped<IAdminReturnDetailQuery, AdminReturnDetailQueryEngine>();

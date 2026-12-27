@@ -113,6 +113,7 @@ public sealed class OrderModule : IToobaModule
         services.Configure<ReservationCycleOptions>(
             configuration.GetSection(ReservationCycleOptions.SectionName));
         services.AddScoped<IOrderPurchaseVerificationGateway, OrderPurchaseVerificationGateway>();
+        services.AddScoped<Tooba.Order.Contracts.PurchaseVerification.IPromotionPurchaseHistoryReader, PromotionPurchaseHistoryReader>();
         services.AddScoped<IPayableCheckoutReader, OrderPaymentBridge>();
         services.AddScoped<IOrderPaymentProjection, OrderPaymentBridge>();
         services.AddScoped<IOrderPaymentProjectionPort, OrderPaymentBridge>();

@@ -94,6 +94,7 @@ public sealed class PaymentModule : IToobaModule
             sp.GetRequiredService<IIdGenerator>(),
             sp.GetRequiredService<ICommerceHoldPolicy>()));
         services.AddScoped<IPaymentSettlementReader, PaymentSettlementBridge>();
+        services.AddScoped<IPromotionPaymentHistoryReader, PromotionPaymentHistoryReader>();
         services.AddScoped<IPaymentWebhookHandler, PaymentWebhookHandler>();
         services.AddScoped<IPaymentWebhookSignatureVerifier, PaymentWebhookSignatureVerifierAdapter>();
         services.AddScoped<IPaymentGatewayCatalogPort, PaymentGatewayCatalogAdapter>();

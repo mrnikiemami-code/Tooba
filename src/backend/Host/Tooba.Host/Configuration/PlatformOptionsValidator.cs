@@ -398,10 +398,17 @@ internal sealed class PlatformOptionsValidator : IValidateOptions<ToobaPlatformO
             allowed = Array.AsReadOnly(values.Select(x => x!).OrderBy(x => x, StringComparer.Ordinal).ToArray());
         }
 
+        var zone = Normalize(raw?.TimeZoneId);
+        if (zone is not null)
+        {
+            try { _ = TimeZoneInfo.FindSystemTimeZoneById(zone); }
+            catch (TimeZoneNotFoundException) { throw new InvalidOperationException("StoreCommerce:TimeZoneId is not recognized."); }
+            catch (InvalidTimeZoneException) { throw new InvalidOperationException("StoreCommerce:TimeZoneId is invalid."); }
+        }
         return new StoreCommerceContext(
             market,
             Normalize(raw?.DefaultCurrency),
-            Normalize(raw?.SalesChannel)) { AllowedMarkets = allowed };
+            Normalize(raw?.SalesChannel)) { AllowedMarkets = allowed, TimeZoneId = zone };
     }
 
     /// <summary>
