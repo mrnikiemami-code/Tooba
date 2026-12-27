@@ -42,7 +42,8 @@ public sealed record CampaignRewardSelectedNetLine(Guid LineId, Guid PriceId, lo
 /// <summary>Future S14 server-only handoff after selection. No client-supplied amount,
 /// candidate gross total, or independent proposed discount is a selected-plan proof.
 /// RemainingCampaignOrderCapMinor is the selected plan's allowance for this benefit
-/// after other campaign monetary awards; null is permitted only for an unlimited order cap.</summary>
+/// after other campaign monetary awards. For credit, null is permitted only for an unlimited order cap.
+/// Loyalty is a separate integer dimension and never consumes this monetary allowance.</summary>
 public sealed record CampaignRewardSelectedNetBasis(CampaignRewardScopeStamp Scope, Guid BenefitId,
     Guid SelectedPlanId, string SelectedPlanFingerprint, IReadOnlyList<CampaignRewardSelectedNetLine> Lines,
     long? RemainingCampaignOrderCapMinor);
