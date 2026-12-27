@@ -20,7 +20,7 @@ internal sealed partial class CampaignContractStore
     {
         CampaignCustomerDirectoryGrantPolicy.Require(scope, grant);
         if (revisionId == Guid.Empty || expectedCampaignRevision < 1 || db.ChangeTracker.HasChanges()
-            || db.Database.CurrentTransaction is not null) Invalid();
+            || (db.ActiveCampaignWorkspaceTransaction is null && db.Database.CurrentTransaction is not null)) Invalid();
         await guard.EnsureCanMutateAsync(token);
         var ownerCommerce = commerce ?? throw new InvalidOperationException("promotion.recovery.commerce_unresolved");
         var context = EligibilityCommerceScope.Require(ownerCommerce);
@@ -28,7 +28,7 @@ internal sealed partial class CampaignContractStore
             new(scope.Campaign.CampaignId, revisionId, status) { Reason = reason };
         try
         {
-            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
+            await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.Serializable, token);
             var campaign = await RequireCampaignAsync(scope.Campaign, false, token);
             CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
             if (campaign.Revision != expectedCampaignRevision)

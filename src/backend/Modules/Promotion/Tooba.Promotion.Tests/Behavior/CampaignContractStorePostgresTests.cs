@@ -1,5 +1,5 @@
+using System.Data;
 using System.Data.Common;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
@@ -22,7 +22,7 @@ public sealed class S12LifecyclePostgresTheoryAttribute : TheoryAttribute
     public S12LifecyclePostgresTheoryAttribute()
     {
         if (Environment.GetEnvironmentVariable("TOOBA_S12_LIFECYCLE_OPT_IN") != "CONFIRMED_DEV_FIXTURE")
-            Skip = "Requires explicit owner approval for an isolated committed DEV fixture and exact cleanup.";
+            Skip = "Requires explicit owner approval for an isolated DEV fixture transaction that is rolled back.";
     }
 }
 
@@ -30,8 +30,8 @@ public sealed partial class CampaignContractStoreTests
 {
     // Reuses the existing lifecycle assertions against real PostgreSQL; foreign reference
     // facts remain controlled as in the original test. Host owner-provider coverage is separate.
-    // The store owns/commits its transactions, so this narrowly scoped fixture uses fresh
-    // synthetic IDs and a crash-recovery journal instead of suppressing a real commit.
+    // The store borrows this registered workspace transaction, so every lifecycle write stays
+    // uncommitted and the fixture is removed by rollback without touching immutability guards.
     [S12LifecyclePostgresTheory]
     [InlineData("tooba_alpha")]
     [InlineData("tooba_marketplace")]
@@ -39,59 +39,50 @@ public sealed partial class CampaignContractStoreTests
     {
         Assert.Equal("1", Environment.GetEnvironmentVariable("TOOBA_SKIP_DEVELOPMENT_BOOTSTRAP"));
         Assert.NotEqual("1", Environment.GetEnvironmentVariable("TOOBA_DUAL_EDITION_SWITCH"));
-        var connection = await VerifyS12LifecycleTargetAsync(database);
+        var connectionString = await VerifyS12LifecycleTargetAsync(database);
         var fault = new S12FreezeFault();
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
         var builder = new DbContextOptionsBuilder<PromotionDbContext>();
-        ToobaNpgsql.ConfigureModuleContext(builder, connection, PromotionDbContext.Schema, typeof(PromotionDbContext));
+        builder.UseNpgsql(connection, contextOwnsConnection: false, npgsql =>
+        {
+            npgsql.MigrationsHistoryTable("__ef_migrations_history", PromotionDbContext.Schema);
+            npgsql.MigrationsAssembly(typeof(PromotionDbContext).Assembly.GetName().Name);
+        });
+        builder.UseSnakeCaseNamingConvention();
+        builder.EnableSensitiveDataLogging(false);
+        builder.EnableDetailedErrors(false);
         builder.AddInterceptors(fault);
-        var options = builder.Options;
         var campaign = Guid.NewGuid();
         var seller = Guid.NewGuid();
         var offer = Guid.NewGuid();
-        var journal = Path.Combine(Path.GetTempPath(), $"tooba-s12-lifecycle-{database}.json");
-        // Do not overwrite an unresolved journal from an interrupted previous execution.
-        await using (var recovery = new FileStream(journal, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
-        {
-            await JsonSerializer.SerializeAsync(recovery, new { database, campaign, seller, offer });
-            await recovery.FlushAsync();
-            recovery.Flush(flushToDisk: true);
-        }
+        await using var tx = await connection.BeginTransactionAsync(IsolationLevel.Serializable);
         try
         {
-            await CheckLifecycleAsync(options, campaign, seller, offer, new S12LifecycleCommerce(database), fault);
+            await CheckLifecycleAsync(builder.Options, campaign, seller, offer,
+                new S12LifecycleCommerce(database), fault, tx);
         }
         finally
         {
             fault.Armed = false;
-            await using var db = new PromotionDbContext(options);
-            await using (var tx = await db.Database.BeginTransactionAsync())
-            {
-                var owner = await db.Set<CommercialCampaign>().AsNoTracking()
-                    .SingleOrDefaultAsync(x => x.CampaignId == campaign);
-                if (owner is not null) Assert.Equal(seller, owner.SellerPartyId);
-                var ruleIds = await db.Promotions.Where(x => x.CampaignId == campaign)
-                    .Select(x => x.PromotionId).ToArrayAsync();
-                var versionIds = await db.Set<PromotionVersion>().Where(x => ruleIds.Contains(x.PromotionId))
-                    .Select(x => x.PromotionVersionId).ToArrayAsync();
-                // All deletes are rooted in the single generated campaign ID. FK cascades
-                // remove only its own contract children, frozen rules and memberships.
-                await db.Set<CampaignContractRevision>().Where(x => x.CampaignId == campaign).ExecuteDeleteAsync();
-                // The parent-node FK is restrictive: remove child depths first.
-                var depths = await db.Set<PromotionConditionNode>().Where(x => versionIds.Contains(x.PromotionVersionId))
-                    .Select(x => x.Depth).Distinct().OrderByDescending(x => x).ToArrayAsync();
-                foreach (var depth in depths)
-                    await db.Set<PromotionConditionNode>().Where(x => versionIds.Contains(x.PromotionVersionId) && x.Depth == depth)
-                        .ExecuteDeleteAsync();
-                await db.Set<PromotionVersion>().Where(x => versionIds.Contains(x.PromotionVersionId)).ExecuteDeleteAsync();
-                await db.Promotions.Where(x => x.CampaignId == campaign).ExecuteDeleteAsync();
-                await db.Set<CommercialCampaign>().Where(x => x.CampaignId == campaign && x.SellerPartyId == seller).ExecuteDeleteAsync();
-                await tx.CommitAsync();
-            }
-            Assert.False(await db.Set<CommercialCampaign>().AnyAsync(x => x.CampaignId == campaign));
-            Assert.False(await db.Set<CampaignContractRevision>().AnyAsync(x => x.CampaignId == campaign));
-            Assert.False(await db.Promotions.AnyAsync(x => x.CampaignId == campaign));
-            File.Delete(journal); // Only after exact cleanup succeeds; retained on interruption/failure.
+            await tx.RollbackAsync();
         }
+        await using var verify = new PromotionDbContext(builder.Options);
+        Assert.False(await verify.Set<CommercialCampaign>().AnyAsync(x => x.CampaignId == campaign));
+        Assert.False(await verify.Set<CampaignContractRevision>().AnyAsync(x => x.CampaignId == campaign));
+        Assert.False(await verify.Promotions.AnyAsync(x => x.CampaignId == campaign));
+    }
+
+    private static async Task<PromotionDbContext> OpenLifecycleContextAsync(
+        DbContextOptions<PromotionDbContext> options, DbTransaction? outer)
+    {
+        var context = new PromotionDbContext(options);
+        if (outer is not null)
+        {
+            await context.Database.UseTransactionAsync(outer);
+            context.ActiveCampaignWorkspaceTransaction = context.Database.CurrentTransaction;
+        }
+        return context;
     }
 
     private static async Task<string> VerifyS12LifecycleTargetAsync(string database)
@@ -151,9 +142,9 @@ public sealed partial class CampaignContractStoreTests
 
     private static async Task CheckLifecycleAsync(DbContextOptions<PromotionDbContext> options,
         Guid campaignId, Guid seller, Guid offer, ICurrentCommerceContext commerce,
-        S12FreezeFault? freezeFault = null)
+        S12FreezeFault? freezeFault = null, DbTransaction? outer = null)
     {
-        await using var db = new PromotionDbContext(options);
+        await using var db = await OpenLifecycleContextAsync(options, outer);
         var version = await SeedRecoveryRuleAsync(db, campaignId, seller, offer);
         var store = Store(db, new Facts(), commerce: commerce);
         var scope = new PromotionCampaignScope(campaignId, seller);
@@ -163,11 +154,23 @@ public sealed partial class CampaignContractStoreTests
         var revisionId = draft.RevisionId!.Value;
         if (freezeFault is not null)
         {
+            if (outer is not null) await db.Database.ExecuteSqlRawAsync("SAVEPOINT s12_freeze_fault");
             freezeFault.Armed = true;
-            await Assert.ThrowsAsync<S12FreezeFaultException>(() =>
-                store.TransitionAsync(scope, 2, revisionId, "confirmed", "injected fixture fault", null, default));
+            try
+            {
+                await Assert.ThrowsAsync<S12FreezeFaultException>(() =>
+                    store.TransitionAsync(scope, 2, revisionId, "confirmed", "injected fixture fault", null, default));
+            }
+            finally
+            {
+                if (outer is not null)
+                {
+                    await db.Database.ExecuteSqlRawAsync("ROLLBACK TO SAVEPOINT s12_freeze_fault");
+                    await db.Database.ExecuteSqlRawAsync("RELEASE SAVEPOINT s12_freeze_fault");
+                }
+            }
             Assert.False(freezeFault.Armed);
-            await using var rolledBack = new PromotionDbContext(options);
+            await using var rolledBack = await OpenLifecycleContextAsync(options, outer);
             Assert.Equal("draft", (await rolledBack.Set<CampaignContractRevision>().AsNoTracking()
                 .SingleAsync(x => x.RevisionId == revisionId)).Lifecycle);
             Assert.Equal(2, (await rolledBack.Set<CommercialCampaign>().AsNoTracking()
@@ -217,7 +220,7 @@ public sealed partial class CampaignContractStoreTests
             new Dictionary<Guid, EligibilityHistory>(), new Dictionary<Guid, IReadOnlySet<string>>(), null);
         async Task<IReadOnlyList<EligibilityDecision>> ReadFreshAsync()
         {
-            await using var independent = new PromotionDbContext(options);
+            await using var independent = await OpenLifecycleContextAsync(options, outer);
             var reader = new CampaignEligibilitySnapshotReader(independent, commerce, new FixedClock(),
                 new LifecycleNoAudience());
             return independent.Database.IsRelational()

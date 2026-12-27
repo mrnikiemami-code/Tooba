@@ -409,7 +409,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
 
         try
         {
-            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
+            await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.Serializable, token);
             var campaign = await RequireCampaignAsync(scope, true, token);
             if (campaign.Revision != expectedRevision)
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);

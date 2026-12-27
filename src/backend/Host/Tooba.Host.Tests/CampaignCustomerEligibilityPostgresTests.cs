@@ -318,6 +318,7 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
 
         var promotion = provider.GetRequiredService<PromotionDbContext>();
         var audience = provider.GetRequiredService<CustomerAudienceDbContext>();
+        using var observed = new S12SqlCapture(promotion, audience);
         // Same verified physical DEV connection and transaction for these two fixture owners.
         // No product registration or cross-schema query is changed; all runtime reads use their own DbContexts.
         audience.Database.SetDbConnection(promotion.Database.GetDbConnection(), contextOwnsConnection: false);
@@ -369,9 +370,6 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
                 var fingerprint = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(campaignId.ToByteArray())).ToLowerInvariant();
                 var revision = CampaignContractRevision.CreateDraft(revisionId, campaignId, 1, name, seller, market,
                     "IRR", from, null, null, fingerprint, from);
-                revision.TransitionTo("confirmed", from);
-                revision.TransitionTo("published", from);
-                revision.TransitionTo("active", from);
                 var includeRoot = Guid.NewGuid();
                 var target = CampaignCustomerTargetTree.Create(campaignId, new CampaignCustomerTreeDefinition("selected", [
                     new(includeRoot, null, "include", 0, "group", "all"),
@@ -379,6 +377,12 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
                     new(groupId, includeRoot, "include", 0, "customer_group", "in")]));
                 promotion.AddRange(campaign, rule, version, root, leaf, selection, revision, target);
                 promotion.AddRange(offers.Select(id => PromotionConditionMember.Create(selection, id)));
+                await promotion.SaveChangesAsync();
+                revision.TransitionTo("confirmed", from);
+                await promotion.SaveChangesAsync();
+                revision.TransitionTo("published", from);
+                await promotion.SaveChangesAsync();
+                revision.TransitionTo("active", from);
                 await promotion.SaveChangesAsync();
                 var frozenAudience = JsonSerializer.Serialize(new
                 {
@@ -408,7 +412,6 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
                     """));
 
                 var read = provider.GetRequiredService<ICampaignCartEligibilityReader>();
-                using var observed = new S12SqlCapture(promotion, audience);
                 async Task<(int Promotion, int Audience)> Check(Guid customer, bool? expected, Guid[] requested)
                 {
                     observed.Reset();
@@ -498,7 +501,7 @@ public sealed class CampaignCustomerEligibilityPostgresTests(ITestOutputHelper o
         public void OnNext(DiagnosticListener listener)
         {
             if (listener.Name == "Microsoft.EntityFrameworkCore")
-                listeners.Add(listener.Subscribe(this, name => name == RelationalEventId.CommandExecuted.Name));
+                listeners.Add(listener.Subscribe(this));
         }
 
         public void OnNext(KeyValuePair<string, object?> value)
