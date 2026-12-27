@@ -22,7 +22,7 @@ internal sealed record EligibilityDecision(Guid ContextId, Guid CampaignId, Guid
     Guid? PromotionId, Guid? VersionId, int? RuleVersion, string TermsFingerprint, bool? Eligible,
     string Reason, IReadOnlyList<Guid> Lines, IReadOnlyList<EligibilityPurchase> Purchases,
     IReadOnlyList<EligibilityQuantityMeasure> Quantities, IReadOnlyList<CampaignEligibilitySourceVersion> SourceVersions,
-    DateTimeOffset? RuleEffectiveTo = null);
+    DateTimeOffset? RuleEffectiveTo = null, Guid? CampaignSellerId = null, int RuleCount = 0);
 
 // A prepared batch is request-local only. Its decisions are not consumable until
 // the shared lifecycle/participation fence has verified every currency.
@@ -314,7 +314,8 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
                 match.Eligible, match.Eligible switch { true => "MATCH", false => "CONDITIONS", null => "UNKNOWN" },
                 hits.Order().ToArray(), facts.Purchases.Where(x => hits.Contains(x.LineId)).OrderBy(x => x.LineId).ToArray(),
                 match.Eligible == true && facts.HasCart ? match.Quantities ?? [] : [], versions,
-                decoded.GetValueOrDefault((revision.RevisionId, rule.PromotionId))?.EffectiveTo));
+                decoded.GetValueOrDefault((revision.RevisionId, rule.PromotionId))?.EffectiveTo,
+                revision.SellerPartyId, grouped[revision.RevisionId].Count()));
         }
 
         if (!ReferenceEquals(context, commerce.Current))
@@ -342,7 +343,8 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
     // One final fence for the entire request, not a series of fences that can
     // leave earlier currencies stale while a later currency reads owner facts.
     internal async Task<IReadOnlyList<EligibilityPreparedBatch>> VerifyPreparedBatchesAsync(
-        IReadOnlyList<EligibilityPreparedBatch> batches, CancellationToken token)
+        IReadOnlyList<EligibilityPreparedBatch> batches, CancellationToken token,
+        IReadOnlyDictionary<Guid, string>? rewardHashes = null)
     {
         token.ThrowIfCancellationRequested();
         if (batches.Count == 0) return [];
@@ -362,6 +364,26 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
             .ToDictionaryAsync(r => r.RevisionId, token);
         HashSet<(Guid Revision, Guid Seller)> refreshed = marketplace && latest.Values.Any(r => r.SellerPartyId is null)
             ? await ReadConsentsAsync(active, sellers, token) : [];
+        var invalidRewards = new HashSet<Guid>();
+        if (rewardHashes is { Count: > 0 })
+        {
+            var loaded = new Dictionary<Guid, string>();
+            foreach (var chunk in rewardHashes.Keys.Chunk(200))
+            {
+                var keys = chunk.ToArray();
+                var reward = await db.Set<CampaignRewardSnapshot>().AsNoTracking()
+                    .Where(r => keys.Contains(r.RevisionId) && r.Format == CampaignRewardSnapshotCodec.Format
+                        && r.Algorithm == CampaignRewardSnapshotCodec.Algorithm)
+                    .Select(r => new { r.RevisionId, r.PayloadHash, r.TermsFingerprint }).ToArrayAsync(token);
+                foreach (var row in reward)
+                    if (latest.TryGetValue(row.RevisionId, out var latestRevision)
+                        && latestRevision.TermsFingerprint == row.TermsFingerprint)
+                        loaded.Add(row.RevisionId, row.PayloadHash);
+            }
+            foreach (var pair in rewardHashes)
+                if (!loaded.TryGetValue(pair.Key, out var hash) || hash != pair.Value)
+                    invalidRewards.Add(pair.Key);
+        }
         if (!ReferenceEquals(context, commerce.Current))
             throw new InvalidOperationException("Commerce context changed during eligibility verification.");
 
@@ -376,7 +398,8 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
                     !latest.TryGetValue(x.RevisionId, out var revision) || revision.TermsFingerprint != x.TermsFingerprint
                     || revision.Currency != batch.Currency
                     || (revision.SellerPartyId is Guid seller && !batchSellers.Contains(seller))
-                    || changed.Contains(x.RevisionId) || (x.Eligible == true && x.RuleEffectiveTo <= checkedAt)
+                    || changed.Contains(x.RevisionId) || invalidRewards.Contains(x.RevisionId)
+                    || (x.Eligible == true && (x.RuleEffectiveTo <= checkedAt || revision.SellerPartyId != x.CampaignSellerId))
                     ? x with { Eligible = null, Lines = [], Purchases = [], Quantities = [], SourceVersions = [], Reason = "STALE_REVISION" } : x)
                 .OrderBy(x => x.ContextId).ThenBy(x => x.CampaignId).ThenBy(x => x.RevisionId)
                 .ThenBy(x => x.PromotionId).ThenBy(x => x.VersionId).ToArray();

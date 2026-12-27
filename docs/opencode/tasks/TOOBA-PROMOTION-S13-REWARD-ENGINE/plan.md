@@ -6,6 +6,12 @@ S12 integration/delta audit: `3f1e077f4c390c862eefc28cdca4b8486346a81f` (35 inte
 Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدون فعال‌سازی اقتصادی؛ پذیرش runtime صادر نشده؛ این سند برای اجرای پس از اتمام و تحویل S12 است.**
 مجری: Claude. این فایل TASK و plan یکپارچه است؛ طرح موازی، گزارش میانی و Evidence جدید نساز. روی HEAD فعلی پس از دریافت تکمیل S12 کار کن. ابتدا اختلاف HEAD با baseline را در مسیرهای مشخص‌شده بررسی کن، کد جدید S12 و اصلاحات معمار را حفظ کن. اگر تغییر هم‌زمان وجود دارد، merge غیرمخرب؛ نه force push، reset یا branch جدید. هیچ دسترسی به لوکال مالک برای این ممیزی انجام نشده است.
 
+## نقطه بازیابی معمار — checkpoint B (خواندن دسته‌ای و اتصال S12)
+
+- والد source checkpoint A: `25162b20857e8d636a09caeab9b852510db140ec`. **DONE_SOURCE**: `CampaignCartEligibilityReader.PrepareCartAsync/FinalizeCartAsync` همان مسیر S12 را مشترک کرده؛ خواندن سبد/quote/eligibility یک بار، سپس callback خواندن مزایا و در پایان کنترل Cart/Selections/S12 lifecycle+consents و reward payload hash از DB به صورت دسته‌ای. `CampaignRewardSnapshotReader` فقط rule یکتای True با identity و purchases دقیق را می‌خواند؛ cross-context، rule مبهم و hash ناسازگار رد؛ 200 revision/chunk و batch miss، cache key canonical مشترک S12 با namespace مستقل promotion-reward، TTL/fences و single-flight مشترک، بدون cache result/stock/consent/PII. `EvaluateCampaignRewardBatchQuery` و `ICampaignRewardBatchReader`/DI متصل‌اند؛ خروجی صرفاً PREPARED_NOT_CALCULATED، نه award یا قیمت checkout. هیچ endpoint.
+- **مانده در محور ۱/۲ (checkpoint C):** sidecar کامل quantity/UOM/price authority و component facts، readiness واقعی چندفروشنده در owner Catalog به‌جای حلقه seller، loader fact های gift availability/approved overlay/shipping/funding و کنترل نسخه‌های لازم، بودجه منابع. اینها نباید با داده فرضی یا مجوز ساختگی جایگزین شوند. سپس محور ۳ math را قبل از FinalizeCartAsync و با pure policy متصل کن. S12 نباید دوباره اجرا شود. این checkpoint هنوز ACCEPT نیست؛ build/PG/cache runtime/گاردها NOT_RUN.
+- برای ادامه از آخرین HEAD همین شاخه و diff checkpoint B استفاده کن. شواهد اضافی نساز؛ خطاهای واقعی compile/DI/EF را فقط در محدوده S13 رفع کن. وضعیت مرحله C را بعد از هر commit در همین فایل به‌روز کن.
+
 ## نقطه بازیابی معمار — checkpoint A (محور ۱/۲، ۲۰۲۶/۱۲/۲۷)
 
 - شاخه `architect/s11-f04-f09-parallel` با fast-forward فقط کامیت برنامه S13 `0946198711c313cefaf0d372de96f68f1e311301` از شاخه اجرا همگام شد. هیچ commit اجرایی Claude تغییر نکرد.

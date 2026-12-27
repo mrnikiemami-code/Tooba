@@ -216,9 +216,18 @@ internal sealed partial class CampaignEligibilitySnapshotReader
     internal static CacheKey? TryKey(EligibilityRuleIdentity rule, CampaignContractRevision revision,
         CommerceContext context, string market, string currency, string channel, ICacheKeyBuilder builder)
     {
-        if (rule.RevisionId != revision.RevisionId || rule.PromotionId == Guid.Empty || rule.PromotionVersionId == Guid.Empty
-            || revision.CampaignId == Guid.Empty || revision.SellerPartyId == Guid.Empty || rule.VersionNumber < 1
-            || revision.TermsFingerprint.Length != 64 || revision.TermsFingerprint.Any(c => c is not (>= '0' and <= '9' or >= 'a' and <= 'f'))
+        if (rule.RevisionId != revision.RevisionId) return null;
+        return TryImmutableKey(rule, revision.CampaignId, revision.SellerPartyId, revision.TermsFingerprint,
+            context, market, currency, channel, builder, "promotion-eligibility", "rule", PayloadFormat, EvaluatorVersion);
+    }
+
+    internal static CacheKey? TryImmutableKey(EligibilityRuleIdentity rule, Guid campaignId, Guid? sellerId,
+        string fingerprint, CommerceContext context, string market, string currency, string channel,
+        ICacheKeyBuilder builder, string cacheNamespace, string resourceType, int format, int evaluator)
+    {
+        if (rule.RevisionId == Guid.Empty || rule.PromotionId == Guid.Empty || rule.PromotionVersionId == Guid.Empty
+            || campaignId == Guid.Empty || sellerId == Guid.Empty || rule.VersionNumber < 1
+            || fingerprint.Length != 64 || fingerprint.Any(c => c is not (>= '0' and <= '9' or >= 'a' and <= 'f'))
             || string.IsNullOrWhiteSpace(context.Edition.DeploymentId) || string.IsNullOrWhiteSpace(context.DatabaseConnectionReference.Value)
             || string.IsNullOrWhiteSpace(market) || currency is not { Length: 3 } || currency.Any(c => c is < 'A' or > 'Z') || string.IsNullOrWhiteSpace(channel)) return null;
         var single = context.Edition.Edition == ToobaEdition.SingleStore;
@@ -234,13 +243,13 @@ internal sealed partial class CampaignEligibilitySnapshotReader
         {
             return builder.Build(new CacheKeyParts
             {
-                Namespace = "promotion-eligibility", ResourceType = "rule",
-                ResourceId = $"{revision.CampaignId:N}/{rule.RevisionId:N}/{rule.PromotionId:N}/{rule.PromotionVersionId:N}",
+                Namespace = cacheNamespace, ResourceType = resourceType,
+                ResourceId = $"{campaignId:N}/{rule.RevisionId:N}/{rule.PromotionId:N}/{rule.PromotionVersionId:N}",
                 Edition = context.Edition.Edition, DeploymentId = context.Edition.DeploymentId,
                 TenantScoped = single, TenantId = single ? context.Tenant!.TenantId.Value : null,
                 Market = market, Currency = currency,
-                AuthorizationScope = $"{(revision.SellerPartyId is Guid seller ? seller.ToString("N") : "platform")}/{channel}/{boundary}",
-                Version = $"{revision.TermsFingerprint}/r{rule.VersionNumber}/f{PayloadFormat}/e{EvaluatorVersion}"
+                AuthorizationScope = $"{(sellerId is Guid seller ? seller.ToString("N") : "platform")}/{channel}/{boundary}",
+                Version = $"{fingerprint}/r{rule.VersionNumber}/f{format}/e{evaluator}"
             });
         }
         catch (InvalidOperationException) { return null; }

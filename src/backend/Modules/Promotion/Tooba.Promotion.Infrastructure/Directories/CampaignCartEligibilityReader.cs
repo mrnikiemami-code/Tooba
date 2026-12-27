@@ -15,6 +15,10 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed record AuthorizedPurchasePartition(IReadOnlyList<AuthorizedOfferPurchase> Offers,
     IReadOnlyList<CartEligibilityBundleLine> Bundles);
 
+// Request-local state, never cached or returned outside the protected internal pipeline.
+internal sealed record PreparedCartEligibility(CommerceContext Context, StoreCommerceContext Store, CartAccess Access,
+    CartEligibilitySnapshot Cart, DateTimeOffset At, IReadOnlyList<EligibilityPreparedBatch> Batches);
+
 // Read-only application adapter. Scope, identity and amounts must come from owner contracts.
 internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotReader carts,
     CampaignPurchaseFactReader purchases, CampaignBundlePurchaseFactReader bundlePurchases,
@@ -25,6 +29,13 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
 {
     public async Task<CampaignCartEligibilityPreview> ReadAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CancellationToken token, CampaignSelectedPaymentMethod? selectedPayment = null)
+    {
+        var prepared = await PrepareCartAsync(cartId, authenticatedUserId, guestSecret, token, selectedPayment);
+        return await FinalizeCartAsync(prepared, token);
+    }
+
+    internal async Task<PreparedCartEligibility> PrepareCartAsync(Guid cartId, Guid? authenticatedUserId,
+        string? guestSecret, CancellationToken token, CampaignSelectedPaymentMethod? selectedPayment)
     {
         var context = EligibilityCommerceScope.Require(commerce);
         var store = storeCommerce.Current ?? throw new InvalidOperationException("Store commerce is unresolved.");
@@ -62,17 +73,24 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             if (batch is not null) prepared.Add(batch);
         }
 
-        // Reread from Cart without re-quoting; no positive result survives a change of cart or owner.
-        var current = await carts.ReadAsync(cartId, access, token);
+        return new(context, store, access, cart, now, prepared);
+    }
+
+    // Called once, after all reward/fact work for every currency. S12 still uses this exact path.
+    internal async Task<CampaignCartEligibilityPreview> FinalizeCartAsync(PreparedCartEligibility prepared,
+        CancellationToken token, IReadOnlyDictionary<Guid, string>? rewardHashes = null)
+    {
+        var cart = prepared.Cart;
+        var current = await carts.ReadAsync(cart.CartId, prepared.Access, token);
         if (!SameSnapshot(cart, current))
             throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
-        await VerifySelectionsAsync(cart, prepared.SelectMany(b => b.Decisions), token);
-        if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
+        await VerifySelectionsAsync(cart, prepared.Batches.SelectMany(b => b.Decisions), token);
+        if (!ReferenceEquals(prepared.Context, commerce.Current) || !ReferenceEquals(prepared.Store, storeCommerce.Current))
             throw new InvalidOperationException("Commerce context changed during cart evaluation.");
-        var verified = await snapshots.VerifyPreparedBatchesAsync(prepared, token);
-        if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
+        var verified = await snapshots.VerifyPreparedBatchesAsync(prepared.Batches, token, rewardHashes);
+        if (!ReferenceEquals(prepared.Context, commerce.Current) || !ReferenceEquals(prepared.Store, storeCommerce.Current))
             throw new InvalidOperationException("Commerce context changed during cart verification.");
-        return new(cartId, cart.Version, now, cart.Market, cart.Channel.ToString(),
+        return new(cart.CartId, cart.Version, prepared.At, cart.Market, cart.Channel.ToString(),
             verified.SelectMany(b => b.Decisions.Select(x => Map(b.Currency, x))).ToArray());
     }
 
