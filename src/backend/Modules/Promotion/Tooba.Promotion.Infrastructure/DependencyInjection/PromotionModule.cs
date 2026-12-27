@@ -43,6 +43,7 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<IPromotionDirectory, PromotionDirectory>();
         services.AddScoped<IPromotionAuthoringDraftStore, PromotionAuthoringDraftStore>();
         services.AddScoped<IPromotionCampaignDraftStore, PromotionCampaignDraftStore>();
+        services.AddScoped<IPromotionCampaignGridReader, PromotionCampaignGridReader>();
         services.AddScoped<ICampaignParticipationStore, CampaignParticipationStore>();
         services.AddScoped<ICampaignParticipationRosterDirectory, CampaignParticipationRosterDirectory>();
         services.AddScoped<ICampaignContractStore, CampaignContractStore>();

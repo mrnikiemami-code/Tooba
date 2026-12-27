@@ -212,7 +212,7 @@ internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock 
         return new(summaries, total, page, pageSize);
     }
 
-    private static IReadOnlyDictionary<string, string>? ReadListNames(string? json)
+    internal static IReadOnlyDictionary<string, string>? ReadListNames(string? json)
     {
         if (string.IsNullOrWhiteSpace(json)) return null;
         try

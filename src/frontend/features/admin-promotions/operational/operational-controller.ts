@@ -1,3 +1,4 @@
+import type { GridServerQuery } from "../../../design-system/data-grid/types.ts";
 import { bundleCompositionLabel, componentNamesFromOffers, referenceOfferEligible, supportedGiftBundle } from "../api/campaign-reference-admission.ts";
 import { bundleReferenceIdentity } from "../api/condition-reference-api.ts";
 /**
@@ -328,14 +329,15 @@ export async function loadOperationalCampaign(
   }
 }
 
-export async function listOperationalCampaigns(runtime: OperationalRuntime, page = 1): Promise<{
+export async function listOperationalCampaigns(runtime: OperationalRuntime, page = 1, query?: GridServerQuery): Promise<{
   campaigns: PreviewCampaignListRow[]; totalCount: number; issues: string[];
 }> {
   const sellerOwned = runtime.owner.kind === "platform" && runtime.listScope === "seller-owned";
   if (runtime.listScope === "seller-owned" && runtime.owner.kind !== "platform")
     throw new OperationalMappingError(["campaign.owner-required"]);
   const commercialApi = createCommercialCampaignApi(runtime.owner, runtime.request, runtime.authenticatedSellerPartyId);
-  const result = sellerOwned ? await commercialApi.listSellerOwned(page, true) : await commercialApi.list(page, true);
+  const result = query ? await commercialApi.queryGrid(query, runtime.locale, sellerOwned)
+    : sellerOwned ? await commercialApi.listSellerOwned(page, true) : await commercialApi.list(page, true);
   const campaigns = result.rows.map(row => {
     const summary = row.summary;
     if (!summary) throw new OperationalMappingError(["admin.invalid-response"]);
@@ -343,6 +345,7 @@ export async function listOperationalCampaigns(runtime: OperationalRuntime, page
     return {
       id: row.campaignId, names: localizedNames ?? {},
       ...(localizedNames ? {} : { contractName: summary.name }),
+      ...(summary.displayName ? { listDisplayName: summary.displayName } : {}),
       ownerSellerId: row.sellerPartyId, status: previewStatusOfLifecycle(summary.lifecycle),
       validFrom: summary.effectiveFrom, validTo: summary.effectiveTo ?? "",
       limits: { budgetMinor: summary.budgetCapMinor },

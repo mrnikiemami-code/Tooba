@@ -92,7 +92,7 @@ export function PromotionDesignPreviewScreen({
   const partnerRuntime = usePromotionPartnerRuntime();
   const lane = operationalLane(partnerRuntime), referenceRequest = partnerReferenceRequest(partnerRuntime);
   useEffect(()=>{const root=document.documentElement;const previous=root.style.scrollbarGutter;root.style.scrollbarGutter="stable";return()=>{root.style.scrollbarGutter=previous;};},[]);
-  useEffect(()=>{ controller?.reloadList(); }, [controller]);
+  useEffect(()=>{ if (!controller?.readListQuery) controller?.reloadList(); }, [controller]);
   const [currencies,setCurrencies]=useState<AdminOfferCurrencyOption[]>([]);
   const [currencyStatus,setCurrencyStatus]=useState<"loading"|"ready"|"unavailable">("loading");
   const [currencyAttempt,setCurrencyAttempt]=useState(0);
@@ -595,10 +595,10 @@ export function PromotionDesignPreviewScreen({
                 onLifecycle={lifecycle}
                 onDelete={removeCampaign}
                 operational={operational}
-                readListPage={controller?.readListPage}
+                readListPage={controller?.readListPage} readListQuery={controller?.readListQuery}
                 listVersion={controller?.listVersion} canCreate={controller?.canCreate} scopeKey={listScopeKey} busy={busy} savedViewStore={savedViewStore}
               />
-          {controller?.listStatus === "error" ? <div role="alert" className="flex items-center gap-2 text-sm" data-testid="promotion-operational-list-error"><span>{promotionPreviewOwnerText(locale, "operationalListError")}</span><Button type="button" tone="secondary" onClick={() => controller.reloadList()}>{promotionPreviewOwnerText(locale, "operationalRetry")}</Button></div> : null}
+          {!controller?.readListQuery && controller?.listStatus === "error" ? <div role="alert" className="flex items-center gap-2 text-sm" data-testid="promotion-operational-list-error"><span>{promotionPreviewOwnerText(locale, "operationalListError")}</span><Button type="button" tone="secondary" onClick={() => controller.reloadList()}>{promotionPreviewOwnerText(locale, "operationalRetry")}</Button></div> : null}
           {!operational ? (
             <div className="flex flex-wrap gap-2">
               <Button type="button" tone="ghost" onClick={() => setScreen("offer-discounts")}>{m.navOfferDiscounts}</Button>

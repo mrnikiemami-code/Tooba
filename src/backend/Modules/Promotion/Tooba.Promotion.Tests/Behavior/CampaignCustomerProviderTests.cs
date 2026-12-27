@@ -8,6 +8,8 @@ using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Grid;
 using Tooba.Order.Contracts.Admin;
+using Tooba.Localization.Contracts.Ports;
+using Tooba.Promotion.Infrastructure.Queries;
 using Tooba.Persistence;
 using Tooba.Promotion.Application.Promotions.Commands;
 using Tooba.Promotion.Application.Promotions.Ports;
@@ -42,6 +44,74 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
     private static readonly CancellationToken Ct = CancellationToken.None;
     private static readonly string Fingerprint = new('A', 64);
     private static Guid Id(int n) => new(n, 0, 0, new byte[8]);
+
+    [CampaignCustomerProviderFact]
+    [Trait("Evidence", "PromotionPostgres")]
+    public async Task Campaign_grid_filters_latest_localized_summary_before_paging_and_keeps_owner_scope()
+    {
+        await using var f = await Fixture.CreateAsync(0);
+        var seller = Assert.IsType<Guid>(f.Grant.SellerPartyId);
+        var extra = Guid.NewGuid();
+        var foreign = Guid.NewGuid();
+        var prefix = "grid-" + f.CampaignId.ToString("N");
+        var from = new DateTimeOffset(2026, 12, 7, 0, 0, 0, TimeSpan.Zero);
+        try
+        {
+            await using (var writer = f.Open())
+            {
+                writer.Add(CommercialCampaign.CreateDraft(extra, seller, prefix + " B", from, null, from));
+                writer.Add(CommercialCampaign.CreateDraft(foreign, Guid.NewGuid(), prefix + " C", from, null, from));
+                await writer.SaveChangesAsync(Ct);
+                writer.ChangeTracker.Clear();
+                var contract = CampaignContractStoreTests.WorkspaceContractStore(writer);
+                await contract.SaveDraftAsync(new PromotionCampaignScope(f.CampaignId, seller), 1,
+                    "Canonical title", from, null, "IR", CampaignContractStoreTests.WorkspaceDocument(), Ct,
+                    new CampaignContractProfile(new Dictionary<string, string>
+                    {
+                        ["fa-IR"] = prefix + " فارسی",
+                        ["en-US"] = prefix + " English"
+                    }, null, false));
+            }
+            await using var reader = f.Open();
+            var grid = new PromotionCampaignGridReader(reader, new GridLanguages());
+            var query = new GridQueryRequest(1, 1, prefix, [new GridSortRequest("name", "asc")], []);
+            var first = await grid.QueryAsync(seller, false, query, "fa-IR", Ct);
+            var second = await grid.QueryAsync(seller, false, query with { Page = 2 }, "fa-IR", Ct);
+            Assert.Equal(2, first.TotalCount);
+            Assert.Equal(2, second.TotalCount);
+            Assert.Equal(new[] { f.CampaignId, extra }.Order(), first.Rows.Concat(second.Rows).Select(row => row.CampaignId).Order());
+            var advanced = new GridAdvancedFilterExpression(
+                [new("1", "budget", "greaterThan", "0", null, null),
+                 new("2", "name", "contains", "فارسی", null, null),
+                 new("3", "status", "equals", "active", null, null)],
+                ["and", "or"]);
+            var result = await grid.QueryAsync(seller, false, query with { AdvancedFilter = advanced }, "fa-IR", Ct);
+            var row = Assert.Single(result.Rows);
+            Assert.Equal(1, result.TotalCount);
+            Assert.Equal(f.CampaignId, row.CampaignId);
+            Assert.Equal(prefix + " فارسی", row.Summary!.DisplayName);
+            Assert.Equal(1_000_000L, row.Summary.BudgetCapMinor);
+            var en = await grid.QueryAsync(seller, false, query with { Search = "English" }, "en-US", Ct);
+            Assert.Equal(prefix + " English", Assert.Single(en.Rows).Summary!.DisplayName);
+            var platform = await grid.QueryAsync(null, false, query, "fa-IR", Ct);
+            Assert.Empty(platform.Rows);
+            Assert.Equal(0, platform.TotalCount);
+        }
+        finally
+        {
+            await using var cleanup = f.Open();
+            await cleanup.Set<CommercialCampaign>().Where(row => row.CampaignId == extra || row.CampaignId == foreign)
+                .ExecuteDeleteAsync(Ct);
+        }
+    }
+
+    private sealed class GridLanguages : ILanguageLookup
+    {
+        public Task<IReadOnlyList<LanguageLookupSnapshot>> ListAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<LanguageLookupSnapshot>>(
+                [new(Guid.NewGuid(), "fa-IR", "fa-IR", "fa", true) { IsActive = true, SortOrder = 1 },
+                 new(Guid.NewGuid(), "en-US", "en-US", "en", false) { IsActive = true, SortOrder = 2 }]);
+    }
 
     [CampaignCustomerProviderFact]
     [Trait("Evidence", "PromotionPostgres")]

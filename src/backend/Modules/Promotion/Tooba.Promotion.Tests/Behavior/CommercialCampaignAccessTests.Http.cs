@@ -11,6 +11,7 @@ using Tooba.BuildingBlocks.DependencyInjection;
 using Tooba.BuildingBlocks.Presentation;
 using Tooba.BuildingBlocks.Presentation.Errors;
 using Tooba.BuildingBlocks.Security;
+using Tooba.BuildingBlocks.Grid;
 using Tooba.Promotion.Application.Promotions.Commands;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Application.Promotions.Queries;
@@ -47,15 +48,17 @@ public sealed partial class CampaignCustomerAccessTests
         builder.Services.AddSingleton<ICurrentTenant>(h.Tenant);
         builder.Services.AddSingleton<ICurrentStoreCommerceContext>(h.Commerce);
         builder.Services.AddSingleton(store);
+        var grid = new RecordingCampaignGridReader();
+        builder.Services.AddSingleton<IPromotionCampaignGridReader>(grid);
         await using var app = builder.Build();
         CommercialCampaignEndpoints.Map(app);
         var routes = ((IEndpointRouteBuilder)app).DataSources.SelectMany(x => x.Endpoints).OfType<RouteEndpoint>().ToArray();
-        Assert.Equal(28, routes.Length);
-        Assert.Equal(12, routes.Count(r =>
+        Assert.Equal(31, routes.Length);
+        Assert.Equal(13, routes.Count(r =>
             r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == CampaignCustomerRouteOwner.Platform));
-        Assert.Equal(11, routes.Count(r =>
+        Assert.Equal(12, routes.Count(r =>
             r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == CampaignCustomerRouteOwner.AdminSeller));
-        Assert.Equal(5, routes.Count(r =>
+        Assert.Equal(6, routes.Count(r =>
             r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == CampaignCustomerRouteOwner.Seller));
         RouteEndpoint Find(CampaignCustomerRouteOwner owner, string method, bool item) => routes.Single(r =>
         {
@@ -75,7 +78,7 @@ public sealed partial class CampaignCustomerAccessTests
                 && r.RoutePattern.RawText!.Trim('/') == expected;
         });
         using var scope = app.Services.CreateScope();
-        foreach (var request in new[] { typeof(CreatePromotionCampaignDraftCommand), typeof(GetPromotionCampaignDraftQuery), typeof(ListPromotionCampaignDraftsQuery) })
+        foreach (var request in new[] { typeof(CreatePromotionCampaignDraftCommand), typeof(GetPromotionCampaignDraftQuery), typeof(ListPromotionCampaignDraftsQuery), typeof(QueryPromotionCampaignGrid) })
             Assert.Single(scope.ServiceProvider.GetServices(typeof(IValidator<>).MakeGenericType(request)));
 
         var body = new CreateCommercialCampaignBody("  Real draft  ", DateTimeOffset.UnixEpoch.AddDays(1), null, h.Campaign);
@@ -128,12 +131,54 @@ public sealed partial class CampaignCustomerAccessTests
         Assert.Equal(400, await InvokeAsync(app, Find(CampaignCustomerRouteOwner.Platform, "GET", false), h.Campaign,
             null, query: "?ownerScope="));
         Assert.Equal(calls, recording.Calls);
+        RouteEndpoint GridRoute(CampaignCustomerRouteOwner owner) => routes.Single(r =>
+            r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == owner
+            && r.RoutePattern.RawText!.EndsWith("/query", StringComparison.Ordinal));
+        var gridBody = new CampaignGridBody(new GridQueryRequest(2, 20, " real ", [],
+            [new GridFilterRequest("status", "equals", "draft", null, null)]), "fa-IR");
+        Assert.Equal(200, await InvokeAsync(app, GridRoute(CampaignCustomerRouteOwner.Platform), h.Campaign,
+            gridBody, query: "?ownerScope=seller"));
+        Assert.True(grid.SellerOwned);
+        Assert.Null(grid.Owner);
+        Assert.Equal("real", grid.Query!.Search);
+        Assert.Equal(2, grid.Query.Page);
+        Assert.Equal(200, await InvokeAsync(app, GridRoute(CampaignCustomerRouteOwner.AdminSeller), h.Campaign,
+            gridBody, h.Seller.Seller));
+        Assert.Equal(h.Seller.Seller, grid.Owner);
+        Assert.False(grid.SellerOwned);
+        var gridCalls = grid.Calls;
+        Assert.Equal(404, await InvokeAsync(app, GridRoute(CampaignCustomerRouteOwner.AdminSeller), h.Campaign,
+            gridBody, h.Seller.Seller, "?ownerScope=seller"));
+        Assert.Equal(400, await InvokeAsync(app, GridRoute(CampaignCustomerRouteOwner.Platform), h.Campaign,
+            gridBody with { Query = gridBody.Query with { Filters = [new GridFilterRequest("sellerPartyId", "equals", "x", null, null)] } }));
+        Assert.Equal(gridCalls, grid.Calls);
         h.Edition.Current = new EditionContext(ToobaEdition.SingleStore, "test");
         h.Tenant.Current = new TenantContext(new TenantId("test-store"), TenantStatus.Active,
             new ConnectionReference("test-db"), "Test", null, null, "test.local", null);
         Assert.Equal(404, await InvokeAsync(app, Find(CampaignCustomerRouteOwner.Platform, "GET", false), h.Campaign,
             null, query: "?ownerScope=seller"));
         Assert.Equal(calls, recording.Calls);
+        Assert.Equal(404, await InvokeAsync(app, GridRoute(CampaignCustomerRouteOwner.Platform), h.Campaign,
+            gridBody, query: "?ownerScope=seller"));
+        Assert.Equal(gridCalls, grid.Calls);
+    }
+
+    private sealed class RecordingCampaignGridReader : IPromotionCampaignGridReader
+    {
+        public Guid? Owner { get; private set; }
+        public bool SellerOwned { get; private set; }
+        public GridQueryRequest? Query { get; private set; }
+        public int Calls { get; private set; }
+
+        public Task<PromotionCampaignDraftPage> QueryAsync(Guid? authorizedOwnerSellerId, bool sellerOwnedOnly,
+            GridQueryRequest query, string culture, CancellationToken token)
+        {
+            Calls++;
+            Owner = authorizedOwnerSellerId;
+            SellerOwned = sellerOwnedOnly;
+            Query = query;
+            return Task.FromResult(new PromotionCampaignDraftPage([], 0, query.Page, query.PageSize));
+        }
     }
 
     // Controlled route persistence seam; no live DB or physical authorization outage claim.

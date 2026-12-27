@@ -119,6 +119,11 @@ export function createPromotionWorkspaceController(
     get listVersion() { return state.listVersion; },
     get campaigns() { return state.campaigns; },
     reloadList() { void refreshList(); },
+    async readListQuery(query) {
+      const result = await listOperationalCampaigns(runtime, query.page, query);
+      rememberRows(result.campaigns);
+      return { rows: result.campaigns, total: result.totalCount };
+    },
     async readListPage(page) {
       if (page === 1 && state.listStatus === "ready")
         return { rows: [...state.campaigns], total: state.totalCount };

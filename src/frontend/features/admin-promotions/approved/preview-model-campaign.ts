@@ -201,6 +201,8 @@ export type PreviewCampaignListRow = Pick<PreviewCampaign, "id" | "names" | "own
   "status" | "validFrom" | "validTo" | "qualifyingScope"> & {
   patternId?: string;
   contractName?: string;
+  /** Same localized scalar the server searched, filtered and sorted. */
+  listDisplayName?: string;
   limits: Pick<PreviewLimits, "budgetMinor">;
 };
 
