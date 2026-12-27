@@ -297,7 +297,8 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
     private static AdminCustomerListItem ToListItem(CustomerAgg agg) =>
         new(
             agg.UserId,
-            StorefrontRecipientNames.DisplayOrFallback(null, null, agg.Name),
+            // Keep missing names empty on the wire; each presentation localizes its own fallback.
+            StorefrontRecipientNames.Display(null, null, agg.Name),
             string.IsNullOrWhiteSpace(agg.ContactMobile) ? null : agg.ContactMobile,
             agg.OrderCount,
             agg.LastOrderAt,
