@@ -8,8 +8,19 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed partial class CampaignContractStore
 {
-    // Called only after the S11 terms check and inside its serializable transaction.
+    private sealed record EligibilitySnapshotMaterial(EligibilityHeader Header, EligibilityRule[] Rules,
+        PromotionConditionSelectionSet[] ConditionSets, CampaignCustomerSelectionSet[] CustomerSets);
+
+    // Confirmation and legacy recovery share the identical serialization and SQL copy path.
+    // Callers must first verify the S11 terms inside their serializable transaction.
     private async Task FreezeEligibilityAsync(CampaignContractRevision revision, CancellationToken token)
+    {
+        var material = await BuildEligibilityMaterialAsync(revision, token);
+        await PersistEligibilityMaterialAsync(material, token);
+    }
+
+    private async Task<EligibilitySnapshotMaterial> BuildEligibilityMaterialAsync(CampaignContractRevision revision,
+        CancellationToken token)
     {
         var id = revision.RevisionId;
         var campaign = revision.CampaignId;
@@ -44,12 +55,13 @@ internal sealed partial class CampaignContractStore
                 throw ScopeRejected();
         }
 
-        db.Add(new EligibilityHeader
+        var header = new EligibilityHeader
         {
             RevisionId = id, TermsFingerprint = revision.TermsFingerprint, RuleCount = rules.Length,
             RequiresPurchaseKey = CampaignCandidateRouting.RequiresPurchaseKey(versionIds, nodes),
             Audience = JsonSerializer.Serialize(new { Format = 1, Definition = tree, Sets = customers })
-        });
+        };
+        var frozen = new List<EligibilityRule>();
         var byRule = versions.ToDictionary(v => v.PromotionId);
         var byVersion = nodes.ToLookup(n => n.PromotionVersionId);
         var byProductNode = quantities.ToLookup(q => q.NodeId);
@@ -58,7 +70,7 @@ internal sealed partial class CampaignContractStore
         {
             var version = byRule[rule.PromotionId];
             var key = version.PromotionVersionId;
-            db.Add(new EligibilityRule
+            frozen.Add(new EligibilityRule
             {
                 RevisionId = id, PromotionId = rule.PromotionId, PromotionVersionId = key,
                 VersionNumber = version.VersionNumber,
@@ -71,6 +83,17 @@ internal sealed partial class CampaignContractStore
                 })
             });
         }
+        return new(header, frozen.ToArray(), sets, customers);
+    }
+
+    private async Task PersistEligibilityMaterialAsync(EligibilitySnapshotMaterial material, CancellationToken token)
+    {
+        if (db.Database.IsRelational() && db.Database.CurrentTransaction is null) throw ScopeRejected();
+        var id = material.Header.RevisionId;
+        var sets = material.ConditionSets;
+        var customers = material.CustomerSets;
+        db.Add(material.Header);
+        db.AddRange(material.Rules);
         await db.SaveChangesAsync(token);
         var expected = sets.Select(x => (Kind: "condition", x.SelectionSetId, x.MemberCount))
             .Concat(customers.Select(x => (Kind: "customer", x.SelectionSetId, x.MemberCount))).ToArray();

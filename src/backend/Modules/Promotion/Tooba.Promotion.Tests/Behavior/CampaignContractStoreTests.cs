@@ -22,7 +22,7 @@ namespace Tooba.Promotion.Tests.Behavior;
 /// in-place draft rewrite, revision conflict, lifecycle transitions, supersession and the
 /// frozen publish/activation gates with authoritative partner/offer facts.
 /// </summary>
-public sealed class CampaignContractStoreTests
+public sealed partial class CampaignContractStoreTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 21, 10, 0, 0, TimeSpan.Zero);
     private static readonly Guid Seller = Guid.Parse("01a030d1-40cb-7000-8abe-6d3173995701");

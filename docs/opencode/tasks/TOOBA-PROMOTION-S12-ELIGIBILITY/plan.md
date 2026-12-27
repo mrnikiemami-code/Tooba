@@ -1,5 +1,13 @@
 # S12 | اجرای کامل تشخیص صلاحیت کمپین
 
+## وضعیت اجرایی محور ۵ — ۲۰۲۶/۱۲/۲۷
+
+- **سورس پیاده‌سازی شد؛ پذیرش runtime باقی است.** فرمان داخلی `RecoverCampaignEligibilitySnapshotCommand` فقط یک revision جاری confirmed/published/active را با principal، grant مالک/بازار، نسخه هم‌زمانی و commerce scope می‌پذیرد؛ endpoint، job خودکار، بازیابی دسته‌ای یا تغییر وضعیت ندارد.
+- در تراکنش Serializable و با قفل ردیف کمپین در PostgreSQL، هویت نسخه/transition تأیید، lifecycle، scope، `BuildScopeMaterialAsync` و `ReadDocumentAsync(verifyFingerprint: true)` بررسی می‌شوند. مسیر مشترک تأیید جدید و recovery یکسان است. نسخه/درخت typed و شمارش اعضا اعتبارسنجی شده، عضویت‌ها با INSERT SELECT منتقل و با anti-join دوطرفه کنترل می‌شوند. تکرار دقیق `ALREADY_PRESENT` است؛ تعارض یا عدم اثبات `RECONFIRM_REQUIRED` و بدون overwrite. خطای هم‌زمانی به conflict برمی‌گردد.
+- در Marketplace پلتفرمی، snapshot رضایت S11، هویت و scope، اعضای منجمد و digestهای معنایی موجود (شرط/مشتری/تعهد اصلی هدیه) نیز تطبیق داده می‌شوند. قیمت/مقیاس/توافق جایگزینی جدید خوانده یا محاسبه نمی‌شود. در نسخه‌های قدیمی فاقد digest مستقل، هویت و revision/count ثبت‌شده S11 و invariant تغییر اعضای مالک ملاک است؛ امکان اثبات تغییر مستقیم خارج از مسیر مالک بدون digest تاریخی وجود ندارد. هر mismatch قابل اثبات رد می‌شود.
+- S11 در `BuildPersistedScopeAsync` یک root صریح و خالی all را all-items می‌داند؛ evaluator همین حالت با شناسه واقعی rule/version را می‌پذیرد. RuleCount صفر یا snapshot مفقود هرگز به قانون عمومی مصنوعی تبدیل نمی‌شود: `RECONFIRM_REQUIRED`. شرط‌های مالک، رضایت، audience و پنجره فعال حفظ شدند.
+- تست‌های هدفمند recovery/replay/mismatch/zero rule و root خالی اضافه شدند؛ build/test/PostgreSQL اجرا نشده‌اند. هیچ migration، بازتأیید، تغییر داده DEV، گارد، Checkout اقتصادی، شاخه اجرا یا S13 انجام نشد. ادامه: محور ۶ کش نسخه ثابت و بارگذاری دسته‌ای.
+
 ## وضعیت اجرایی محور ۴ — ۲۰۲۶/۱۲/۲۷
 
 - **سورس پیاده‌سازی شد، پذیرش runtime باقی است.** Order از گروه و عضویت واقعی `CartShippingDraft` با CartVersion و SelectionRevision می‌خواند؛ بدون projection تک‌گروهی، بازقیمت‌گذاری یا اطلاعات شخصی. Promotion کل membership را با snapshot احرازشده Cart، ارز و مالک تطبیق می‌دهد و فقط روش‌های خطوط مجاز گره را اعمال می‌کند. عضویت ناقص/تکراری/خارج از scope و نسخه نامعتبر Unknown هستند. پس از ارزیابی نسخه انتخاب مجدداً بررسی می‌شود.

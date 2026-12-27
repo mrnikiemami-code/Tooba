@@ -29,6 +29,17 @@ public sealed class CampaignConditionEvaluatorTests
         new Dictionary<Guid, EligibilityHistory>(), new Dictionary<Guid, IReadOnlySet<string>>(), null);
 
     [Fact]
+    public void Explicit_single_all_root_is_unconditional_but_missing_rule_or_empty_any_is_unknown()
+    {
+        var facts = Facts();
+        var result = CampaignConditionEvaluator.Evaluate(version, [Root()], facts);
+        Assert.True(result.Eligible);
+        Assert.True(result.LineIds.ToHashSet().SetEquals(facts.Purchases.Select(p => p.LineId)));
+        Assert.Null(CampaignConditionEvaluator.Evaluate(version, [], facts).Eligible);
+        Assert.Null(CampaignConditionEvaluator.Evaluate(version, [Root("any")], facts).Eligible);
+    }
+
+    [Fact]
     public void Brand_and_price_must_match_the_same_line()
     {
         var root = Root();

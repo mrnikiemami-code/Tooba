@@ -46,7 +46,9 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<IPromotionCampaignGridReader, PromotionCampaignGridReader>();
         services.AddScoped<ICampaignParticipationStore, CampaignParticipationStore>();
         services.AddScoped<ICampaignParticipationRosterDirectory, CampaignParticipationRosterDirectory>();
-        services.AddScoped<ICampaignContractStore, CampaignContractStore>();
+        services.AddScoped<CampaignContractStore>();
+        services.AddScoped<ICampaignContractStore>(sp => sp.GetRequiredService<CampaignContractStore>());
+        services.AddScoped<ICampaignEligibilityRecovery>(sp => sp.GetRequiredService<CampaignContractStore>());
         services.AddScoped<ICampaignWorkspaceTransaction, CampaignWorkspaceTransaction>();
         services.AddScoped<ICampaignCustomerEditStore, CampaignCustomerEditStore>();
         services.AddScoped<ICampaignCustomerMatchingSource, CampaignCustomerMatchingSource>();

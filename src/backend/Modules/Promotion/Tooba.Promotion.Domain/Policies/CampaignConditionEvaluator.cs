@@ -102,7 +102,11 @@ public static class CampaignConditionEvaluator
                 return true;
             }
             if (n.NodeKind != "group" || n.GroupOperator is not ("all" or "any" or "not")) return false;
-            if (group.Length == 0) return envelope && n.ParentNodeId == root.NodeId && n.GroupOperator == "all";
+            if (group.Length == 0)
+                // S11 explicitly recognizes a single authored all-root as all-items.
+                // An absent rule or any other empty group is not equivalent to that contract.
+                return n.GroupOperator == "all" && (nodes.Count == 1 && n.NodeId == root.NodeId
+                    || envelope && n.ParentNodeId == root.NodeId);
             if (n.GroupOperator == "not" && group.Length != 1) return false;
             return group.All(child => child.Depth == n.Depth + 1 && Prepare(child));
         }

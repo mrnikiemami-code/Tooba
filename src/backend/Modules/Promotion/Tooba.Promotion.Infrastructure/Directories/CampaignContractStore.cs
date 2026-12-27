@@ -26,7 +26,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
     IOfferGiftEligibilityLookup giftEligibility, IOfferLookupGateway offers,
     IOfferBundleLookup bundles, IPriceLookupGateway prices, IPromotionItemScopeResolver scopeResolver,
     ILanguageLookup languages, ICurrentEdition? edition = null, ICatalogCartQuantityPolicyGateway? giftQuantityPolicies = null,
-    ICurrencyReferenceReader? currencyReferences = null) : ICampaignContractStore
+    ICurrencyReferenceReader? currencyReferences = null, ICurrentCommerceContext? commerce = null)
+    : ICampaignContractStore, ICampaignEligibilityRecovery
 {
     private const string ZeroFingerprint = "0000000000000000000000000000000000000000000000000000000000000000";
 
