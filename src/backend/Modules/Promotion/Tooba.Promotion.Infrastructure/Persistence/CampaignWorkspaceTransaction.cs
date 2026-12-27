@@ -55,20 +55,20 @@ internal sealed class CampaignWorkspaceStoreTransaction(
     private bool completed;
 
     internal static async Task<CampaignWorkspaceStoreTransaction> BeginAsync(
-        PromotionDbContext db, IsolationLevel isolation, CancellationToken token, bool protectBorrowedWrites = false)
+        PromotionDbContext db, IsolationLevel isolation, CancellationToken token, IIdGenerator? protectBorrowedWritesWith = null)
     {
         if (db.ActiveCampaignWorkspaceTransaction is { } workspace)
         {
             if (!ReferenceEquals(workspace, db.Database.CurrentTransaction))
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
-            if (!protectBorrowedWrites) return new(null);
+            if (protectBorrowedWritesWith is null) return new(null);
 
             // A registered outer transaction must be at least the exact isolation promised by
             // these lifecycle/recovery operations. Do not silently downgrade it or skip rollback.
             if (!db.Database.IsRelational() || !workspace.SupportsSavepoints
                 || workspace.GetDbTransaction().IsolationLevel != isolation)
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
-            var name = "campaign_store_" + Guid.NewGuid().ToString("N");
+            var name = "campaign_store_" + protectBorrowedWritesWith.NewId().ToString("N");
             await workspace.CreateSavepointAsync(name, token);
             return new(null, workspace, name);
         }
