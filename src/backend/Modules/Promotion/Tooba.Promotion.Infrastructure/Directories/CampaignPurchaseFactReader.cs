@@ -26,8 +26,35 @@ internal sealed class CampaignPurchaseFactReader(
 {
     // Market and line currency come from the already-authorized basket, not the default currency.
     // A mixed-currency cart must be partitioned by its owner; silently dropping lines is forbidden.
-    internal async Task<ResolvedOfferPurchases> ReadAsync(IReadOnlyList<AuthorizedOfferPurchase> lines,
-        string market, string currency, CancellationToken token, DateTimeOffset? evaluatedAt = null)
+    internal Task<ResolvedOfferPurchases> ReadAsync(IReadOnlyList<AuthorizedOfferPurchase> lines,
+        string market, string currency, CancellationToken token, DateTimeOffset? evaluatedAt = null) =>
+        ReadCoreAsync(lines, market, currency, token, evaluatedAt, null);
+
+    internal async Task<ResolvedOfferPurchases> ReadCardsAsync(IReadOnlyList<Guid> offerIds,
+        CancellationToken token, DateTimeOffset evaluatedAt)
+    {
+        var context = EligibilityCommerceScope.Require(commerce);
+        var store = storeCommerce.Current ?? throw new InvalidOperationException("Store commerce is unresolved.");
+        if (offerIds.Count is < 1 or > 40 || offerIds.Contains(Guid.Empty)
+            || offerIds.Distinct().Count() != offerIds.Count)
+            throw new ArgumentException("Invalid card batch.", nameof(offerIds));
+        // This is the display currency of a storefront context, never a cart-line currency.
+        var market = store.Market ?? throw new InvalidOperationException("Store market is unresolved.");
+        var currency = store.DefaultCurrency ?? throw new InvalidOperationException("Display currency is unresolved.");
+        var identities = await offers.FindOffersBatchAsync(offerIds, token);
+        var candidates = offerIds.Where(id => identities.TryGetValue(id, out var identity)
+                && identity.OfferId == id && identity.SellerPartyId != Guid.Empty && identity.CatalogVariantId != Guid.Empty)
+            .Select(id => new AuthorizedOfferPurchase(id, id, identities[id].SellerPartyId,
+                identities[id].CatalogVariantId, 0, currency)).ToArray();
+        var resolved = await ReadCoreAsync(candidates, market, currency, token, evaluatedAt, identities);
+        if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
+            throw new InvalidOperationException("Commerce context changed during card reads.");
+        return resolved;
+    }
+
+    private async Task<ResolvedOfferPurchases> ReadCoreAsync(IReadOnlyList<AuthorizedOfferPurchase> lines,
+        string market, string currency, CancellationToken token, DateTimeOffset? evaluatedAt,
+        IReadOnlyDictionary<Guid, OfferReference>? cardIdentities)
     {
         token.ThrowIfCancellationRequested();
         var context = EligibilityCommerceScope.Require(commerce);
@@ -41,7 +68,7 @@ internal sealed class CampaignPurchaseFactReader(
             throw new InvalidOperationException("Invalid purchase commerce scope.");
         lines = lines.ToArray();
         if (lines.Any(x => x.LineId == Guid.Empty || x.OfferId == Guid.Empty || x.SellerId == Guid.Empty
-                || x.VariantId == Guid.Empty || x.Quantity <= 0 || x.Currency != currency
+                || x.VariantId == Guid.Empty || (cardIdentities is null ? x.Quantity <= 0 : x.Quantity != 0) || x.Currency != currency
                 || x.MerchandisingCampaignId == Guid.Empty)
             || lines.Select(x => x.LineId).Distinct().Count() != lines.Count)
             throw new ArgumentException("Invalid authorized purchase lines.", nameof(lines));
@@ -53,43 +80,46 @@ internal sealed class CampaignPurchaseFactReader(
         foreach (var chunk in lines.Chunk(2000))
         {
             var ids = chunk.Select(x => x.OfferId).Distinct().ToArray();
-            var identities = await offers.FindOffersBatchAsync(ids, token);
+            var identities = cardIdentities ?? await offers.FindOffersBatchAsync(ids, token);
             var sale = await capabilities.GetOfferGiftEligibilityBatchAsync(ids, token);
-            foreach (var line in chunk)
-            {
-                if (!identities.TryGetValue(line.OfferId, out var identity)
-                    || !sale.TryGetValue(line.OfferId, out var capability)
-                    || !HasSaleIdentity(line, identity, capability, channel))
-                    throw new InvalidOperationException("Purchase offer identity or sale capability is invalid.");
-            }
+            var valid = chunk.Where(line => identities.TryGetValue(line.OfferId, out var identity)
+                && sale.TryGetValue(line.OfferId, out var capability)
+                && HasSaleIdentity(line, identity, capability, channel, cardIdentities is not null)).ToArray();
+            if (cardIdentities is null && valid.Length != chunk.Length)
+                throw new InvalidOperationException("Purchase offer identity or sale capability is invalid.");
+            if (valid.Length == 0) continue;
 
-            var variants = chunk.Select(x => identities[x.OfferId].CatalogVariantId).Distinct().ToArray();
+            var variants = valid.Select(x => identities[x.OfferId].CatalogVariantId).Distinct().ToArray();
             var products = await catalog.ReadAsync(variants, token);
-            var policies = await checkout.GetEffectiveQuantityPoliciesForVariantIdsAsync(variants, token);
-            var weights = await checkout.GetShippingWeightGramsByVariantIdsAsync(variants, token);
-            var priceIds = chunk.Where(x => x.MerchandisingCampaignId is null).Select(x => x.OfferId).Distinct().ToArray();
+            var policies = cardIdentities is null ? await checkout.GetEffectiveQuantityPoliciesForVariantIdsAsync(variants, token) : null;
+            var weights = cardIdentities is null ? await checkout.GetShippingWeightGramsByVariantIdsAsync(variants, token) : null;
+            var priceIds = valid.Where(x => x.MerchandisingCampaignId is null).Select(x => x.OfferId).Distinct().ToArray();
             var prices = priceIds.Length == 0 ? new Dictionary<Guid, PriceQuote>()
                 : await pricing.ResolvePricesBatchAsync(priceIds, market, channel, currency, now, token);
 
-            var campaignKeys = chunk.Where(x => x.MerchandisingCampaignId.HasValue)
+            var campaignKeys = valid.Where(x => x.MerchandisingCampaignId.HasValue)
                 .Select(x => new MerchandisingPriceKey(x.MerchandisingCampaignId!.Value, x.OfferId))
                 .Distinct().ToArray();
             var campaignPrices = await merchandising.ResolveEligibleBatchAsync(campaignKeys, identities,
                 market, channel, currency, now, token);
-            foreach (var line in chunk)
+            foreach (var line in valid)
             {
                 var identity = identities[line.OfferId];
                 if (!products.TryGetValue(identity.CatalogVariantId, out var product)
-                    || !policies.TryGetValue(identity.CatalogVariantId, out var policy)
-                    || product.VariantId != identity.CatalogVariantId || product.ProductId == Guid.Empty
+                    || product.VariantId != identity.CatalogVariantId || product.ProductId == Guid.Empty)
+                {
+                    if (cardIdentities is not null) continue;
+                    throw new InvalidOperationException("Purchase catalog identity is invalid.");
+                }
+                if (cardIdentities is null && (!policies!.TryGetValue(identity.CatalogVariantId, out var policy)
                     || policy.ProductId != product.ProductId || policy.UnitOfMeasureId == Guid.Empty
-                    || normalizer.Normalize(line.Quantity, policy) != line.Quantity)
-                    throw new InvalidOperationException("Purchase catalog identity or effective quantity is invalid.");
+                    || normalizer.Normalize(line.Quantity, policy) != line.Quantity))
+                    throw new InvalidOperationException("Purchase effective quantity is invalid.");
                 var quote = line.MerchandisingCampaignId is Guid campaignId
                     ? campaignPrices.GetValueOrDefault(new MerchandisingPriceKey(campaignId, line.OfferId))
                     : prices.GetValueOrDefault(line.OfferId);
                 result.Add(BuildLine(line, identity, product, quote,
-                    weights.GetValueOrDefault(identity.CatalogVariantId), market, currency, channel,
+                    weights?.GetValueOrDefault(identity.CatalogVariantId), market, currency, channel,
                     quote is not null ? line.MerchandisingCampaignId : null));
             }
         }
@@ -99,13 +129,13 @@ internal sealed class CampaignPurchaseFactReader(
     }
 
     internal static bool HasSaleIdentity(AuthorizedOfferPurchase line, OfferReference identity,
-        OfferGiftEligibilityFact capability, SalesChannel channel) =>
+        OfferGiftEligibilityFact capability, SalesChannel channel, bool card = false) =>
         identity.OfferId == line.OfferId && identity.SellerPartyId == line.SellerId
         && identity.CatalogVariantId == line.VariantId && identity.Channel == channel
         && identity.Status == OfferStatus.Active && capability.OfferId == line.OfferId
         && capability.Exists && capability.SaleCapable
-        && (identity.MinimumOrderQuantity is null || line.Quantity >= identity.MinimumOrderQuantity.Value)
-        && (identity.MaximumOrderQuantity is null || line.Quantity <= identity.MaximumOrderQuantity.Value);
+        && (card || ((identity.MinimumOrderQuantity is null || line.Quantity >= identity.MinimumOrderQuantity.Value)
+        && (identity.MaximumOrderQuantity is null || line.Quantity <= identity.MaximumOrderQuantity.Value)));
 
     internal static EligibilityPurchase BuildLine(AuthorizedOfferPurchase line, OfferReference identity,
         CatalogPromotionPurchaseFact product, PriceQuote? quote, long? grams, string market, string currency,
@@ -117,10 +147,12 @@ internal sealed class CampaignPurchaseFactReader(
             && quote.Market == market && quote.Currency == currency && quote.Channel == channel
             && quote.IsAuthored && quote.TaxExclusive && quote.Amount >= 0 ? quote.Amount : null;
         decimal? subtotal = null;
-        try { subtotal = unit * line.Quantity; }
+        try { if (line.Quantity > 0) subtotal = unit * line.Quantity; }
         catch (OverflowException) { /* Amount remains unknown, never a zero or wrapped total. */ }
         return new(line.LineId, identity.OfferId, identity.SellerPartyId, identity.CatalogVariantId,
             product.ProductId, line.Quantity, unit, subtotal, grams is > 0 ? (decimal?)grams : null,
-            product.BrandId, product.Categories, product.CategoriesWithAncestors);
+            product.BrandId, product.Categories, product.CategoriesWithAncestors,
+            PriceId: unit.HasValue ? quote!.PriceId : null,
+            MerchandisingCampaignId: unit.HasValue ? line.MerchandisingCampaignId : null);
     }
 }

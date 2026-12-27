@@ -1,4 +1,5 @@
 using Tooba.CustomerAudience.Contracts.Ports;
+using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
@@ -55,7 +56,14 @@ public sealed class CampaignConditionEvaluatorTests
             Purchases = [a with { Quantity = 4 }, a with { LineId = Guid.NewGuid(), Quantity = 6 }, b],
             Minimums = new Dictionary<Guid, PromotionProductQuantityOperands> { [node.NodeId] = required }
         };
-        Assert.Equal<bool?>(expected, CampaignConditionEvaluator.Evaluate(version, [root, node], facts).Eligible);
+        var match = CampaignConditionEvaluator.Evaluate(version, [root, node], facts);
+        Assert.Equal<bool?>(expected, match.Eligible);
+        if (expected)
+        {
+            Assert.Equal(2, match.Quantities!.Count);
+            Assert.Contains(match.Quantities, q => q.ProductId == a.ProductId && q.Actual == 10 && q.Required == first && q.Passed);
+            Assert.Contains(match.Quantities, q => q.ProductId == b.ProductId && q.Actual == 20 && q.Required == second && q.Passed);
+        }
     }
 
     [Fact]
@@ -171,6 +179,76 @@ public sealed class CampaignConditionEvaluatorTests
         Assert.Null(EligibilityRuleDecoder.Decode(Stored(version, 2)));
     }
 
+    [Fact]
+    public void Card_without_cart_never_treats_missing_quantity_as_zero_even_under_not()
+    {
+        var card = a with { LineId = a.OfferId!.Value, Quantity = 0, MerchandiseAmount = null };
+        var facts = Facts() with { HasCart = false, Purchases = [card] };
+        var negation = Root("not");
+        var quantity = PromotionConditionNode.CreateScalar(Guid.NewGuid(), version, negation, 0,
+            new PromotionScalarOperands("cart_quantity", "gte", Value: 1), Now);
+        Assert.Null(CampaignConditionEvaluator.Evaluate(version, [negation, quantity], facts).Eligible);
+
+        var root = Root();
+        var brand = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, root, 0, "brand_id", "eq", false, Now);
+        brand.ApplyMembershipDelta(1, 0);
+        facts = facts with { Members = new Dictionary<Guid, IReadOnlySet<Guid>>
+            { [brand.NodeId] = new HashSet<Guid> { a.BrandId!.Value } } };
+        var match = CampaignConditionEvaluator.Evaluate(version, [root, brand], facts);
+        Assert.True(match.Eligible);
+        Assert.Empty(match.Quantities!);
+    }
+
+    private sealed class HistorySource : IEligibilityContextFactSource
+    {
+        public IReadOnlySet<string> Facts { get; } = new HashSet<string> { "first_purchase" };
+        public int Calls { get; private set; }
+        public Task<IReadOnlyDictionary<EligibilityFactKey, EligibilityFactValue>> ReadAsync(
+            IReadOnlyList<EligibilityFactRequest> requests, CancellationToken token)
+        {
+            Calls++;
+            return Task.FromResult<IReadOnlyDictionary<EligibilityFactKey, EligibilityFactValue>>(
+                requests.ToDictionary(x => x.Key, x => new EligibilityFactValue(
+                    History: new(x.Purchases.Single().OfferId == firstOffer ? 0 : 1, null),
+                    Versions: [new(x.Node.NodeId, "orders", "authorized-snapshot", "1")])));
+        }
+        private readonly Guid firstOffer;
+        public HistorySource(Guid firstOffer) => this.firstOffer = firstOffer;
+    }
+
+    [Fact]
+    public async Task External_fact_requests_are_batched_and_isolated_by_context_and_node()
+    {
+        var root = Root();
+        var first = PromotionConditionNode.CreateScalar(Guid.NewGuid(), version, root, 0,
+            new PromotionScalarOperands("first_purchase", "exists"), Now);
+        var buyer = Guid.NewGuid();
+        var campaign = Guid.NewGuid();
+        var revision = Guid.NewGuid();
+        var promotion = Guid.NewGuid();
+        EligibilityRuleWork Work(EligibilityPurchase purchase, Guid? user) =>
+            new(new(purchase.LineId, revision, promotion, version), campaign, null, user, "Marketplace",
+                Facts() with { Purchases = [purchase], AuthorizedSellers = new HashSet<Guid> { purchase.SellerId } },
+                [root, first]);
+        var firstWork = Work(a, buyer);
+        var secondWork = Work(b, buyer);
+        var guest = Work(a with { LineId = Guid.NewGuid() }, null);
+        var requests = EligibilityContextFactLoader.Requests([firstWork, secondWork, guest], new RequestContext().Current!, Now,
+            new Dictionary<Guid, (Guid?, int?)>());
+        Assert.Equal(2, requests.Count);
+        Assert.All(requests, x => Assert.Equal(x.Purchases.Single().SellerId, Assert.Single(x.AuthorizedSellers)));
+        var source = new HistorySource(a.OfferId!.Value);
+        var replies = await new EligibilityContextFactLoader([source]).ReadAsync(requests, default);
+        Assert.Equal(1, source.Calls);
+        var (firstFacts, stamps) = EligibilityContextFactLoader.Apply(firstWork, replies);
+        Assert.Equal(first.NodeId, Assert.Single(stamps).NodeId);
+        Assert.True(CampaignConditionEvaluator.Evaluate(version, firstWork.Nodes, firstFacts).Eligible);
+        Assert.False(CampaignConditionEvaluator.Evaluate(version, secondWork.Nodes,
+            EligibilityContextFactLoader.Apply(secondWork, replies).Facts).Eligible);
+        Assert.Null(CampaignConditionEvaluator.Evaluate(version, guest.Nodes,
+            EligibilityContextFactLoader.Apply(guest, replies).Facts).Eligible);
+    }
+
     private sealed class NoTypedLeaves : IAudienceMembershipBatch
     {
         public Task<IReadOnlyDictionary<AudienceProbe, bool?>> ProbeBatchAsync(
@@ -233,16 +311,34 @@ public sealed class CampaignConditionEvaluatorTests
         var decision = Assert.Single(await reader.ReadBatchAsync([input], default));
         Assert.True(decision.Eligible);
         Assert.Equal(a.LineId, Assert.Single(decision.Lines));
+        Assert.Equal(revision.CampaignId, decision.CampaignId);
+        Assert.Equal(revision.RevisionNumber, decision.CampaignRevision);
+        Assert.Equal(1, decision.RuleVersion);
+        Assert.Equal(a.Quantity, Assert.Single(decision.Purchases).Quantity);
         var discovered = Assert.Single(await reader.DiscoverAndReadAsync(Facts(), "Marketplace", null, default));
         Assert.Equal(decision.RevisionId, discovered.RevisionId);
         Assert.Equal(decision.Eligible, discovered.Eligible);
         Assert.Equal(a.LineId, Assert.Single(discovered.Lines));
+        var card = a with { LineId = a.OfferId!.Value, Quantity = 0, MerchandiseAmount = null };
+        var otherCardId = Guid.NewGuid();
+        var otherCard = card with { LineId = otherCardId, OfferId = otherCardId };
+        var cards = await reader.DiscoverAndReadBatchAsync(
+            [new(card.LineId, Facts() with { HasCart = false, Purchases = [card] }),
+             new(otherCardId, Facts() with { HasCart = false, Purchases = [otherCard] })],
+            "Marketplace", null, default);
+        var cardDecision = Assert.Single(cards);
+        Assert.Equal(card.LineId, cardDecision.ContextId);
+        Assert.True(cardDecision.Eligible);
+        Assert.Empty(cardDecision.Lines);
+        Assert.Empty(cardDecision.Purchases);
         var otherOffer = Facts() with { Purchases = [a with { OfferId = Guid.NewGuid() }] };
         Assert.Empty(await reader.DiscoverAndReadAsync(otherOffer, "Marketplace", null, default));
         Assert.Empty(await reader.DiscoverAndReadAsync(Facts() with { Currency = "USD" }, "Marketplace", null, default));
         var stale = Assert.Single(await reader.ReadBatchAsync([input with { TermsFingerprint = new string('b', 64) }], default));
         Assert.Null(stale.Eligible);
         Assert.Empty(stale.Lines);
+        Assert.Empty(stale.Purchases);
+        Assert.Empty(stale.Quantities);
         // The same unmatched offer must reach evaluation when the snapshot
         // predates routing metadata, and must then be rejected by the rule.
         var header = await read.Set<EligibilityHeader>().SingleAsync();

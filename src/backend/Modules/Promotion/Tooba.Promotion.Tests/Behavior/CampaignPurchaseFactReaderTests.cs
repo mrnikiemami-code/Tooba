@@ -35,13 +35,15 @@ public sealed class CampaignPurchaseFactReaderTests
     public void Batch_fact_uses_authoritative_unit_price_and_preserves_fractional_quantity()
     {
         var product = Product;
-        var fact = CampaignPurchaseFactReader.BuildLine(line, Identity, product, Quote, 100, "IR", "IRR", SalesChannel.Marketplace);
+        var quote = Quote;
+        var fact = CampaignPurchaseFactReader.BuildLine(line, Identity, product, quote, 100, "IR", "IRR", SalesChannel.Marketplace);
         Assert.Equal(1.25m, fact.Quantity);
         Assert.Equal(200m, fact.SalePrice);
         Assert.Equal(250m, fact.MerchandiseAmount);
         Assert.Equal(100m, fact.UnitGrams);
         Assert.Equal(product.ProductId, fact.ProductId);
         Assert.Equal(line.SellerId, fact.SellerId);
+        Assert.Equal(quote.PriceId, fact.PriceId);
     }
 
     [Fact]
@@ -57,6 +59,7 @@ public sealed class CampaignPurchaseFactReaderTests
             Assert.Null(fact.SalePrice);
             Assert.Null(fact.MerchandiseAmount);
             Assert.Null(fact.UnitGrams);
+            Assert.Null(fact.PriceId);
         }
 
         var promotional = CampaignPurchaseFactReader.BuildLine(line with { MerchandisingCampaignId = Guid.NewGuid() },
@@ -64,6 +67,20 @@ public sealed class CampaignPurchaseFactReaderTests
         Assert.Null(promotional.SalePrice);
         Assert.Null(promotional.MerchandiseAmount);
         Assert.Null(promotional.UnitGrams);
+    }
+
+    [Fact]
+    public void Card_reference_has_verified_price_but_never_has_purchased_quantity_or_subtotal()
+    {
+        var card = line with { LineId = line.OfferId, Quantity = 0 };
+        var identity = Identity with { MinimumOrderQuantity = 2 };
+        Assert.True(CampaignPurchaseFactReader.HasSaleIdentity(card, identity, Capability, SalesChannel.Marketplace, card: true));
+        var quote = Quote;
+        var fact = CampaignPurchaseFactReader.BuildLine(card, identity, Product, quote, null, "IR", "IRR", SalesChannel.Marketplace);
+        Assert.True(fact.IsCardReference);
+        Assert.False(fact.HasValidIdentity);
+        Assert.Equal(quote.PriceId, fact.PriceId);
+        Assert.Null(fact.MerchandiseAmount);
     }
 
     [Fact]
@@ -75,6 +92,7 @@ public sealed class CampaignPurchaseFactReaderTests
             "IR", "IRR", SalesChannel.Marketplace, campaign);
         Assert.Equal(200m, fact.SalePrice);
         Assert.Equal(250m, fact.MerchandiseAmount);
+        Assert.Equal(campaign, fact.MerchandisingCampaignId);
 
         var wrong = CampaignPurchaseFactReader.BuildLine(promotional, Identity, Product, Quote, null,
             "IR", "IRR", SalesChannel.Marketplace, Guid.NewGuid());

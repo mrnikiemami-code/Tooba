@@ -3,6 +3,7 @@ using Tooba.CustomerAudience.Contracts.Ports;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Infrastructure.Persistence;
 
@@ -11,37 +12,53 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 // Internal stage only. The upstream owner adapters supply authorized lines and buyer
 // identity per revision. This is deliberately not a checkout or HTTP contract.
 internal sealed record EligibilityInput(Guid RevisionId, string TermsFingerprint, string Channel,
-    EligibilityFacts Facts, Guid? CustomerUserId);
+    EligibilityFacts Facts, Guid? CustomerUserId, Guid ContextId = default, bool Discovered = false,
+    Guid? CartId = null, int? CartVersion = null);
 
-internal sealed record EligibilityDecision(Guid RevisionId, Guid? PromotionId, Guid? VersionId,
-    string TermsFingerprint, bool? Eligible, string Reason, IReadOnlyList<Guid> Lines);
+internal sealed record EligibilityContext(Guid Id, EligibilityFacts Facts, Guid? CartId = null, int? CartVersion = null);
+
+internal sealed record EligibilityDecision(Guid ContextId, Guid CampaignId, Guid RevisionId, long CampaignRevision,
+    Guid? PromotionId, Guid? VersionId, int? RuleVersion, string TermsFingerprint, bool? Eligible,
+    string Reason, IReadOnlyList<Guid> Lines, IReadOnlyList<EligibilityPurchase> Purchases,
+    IReadOnlyList<EligibilityQuantityMeasure> Quantities, IReadOnlyList<CampaignEligibilitySourceVersion> SourceVersions);
 
 internal sealed class CampaignEligibilitySnapshotReader(
-    PromotionDbContext db, ICurrentCommerceContext commerce, IClock clock, IAudienceMembershipBatch membership)
+    PromotionDbContext db, ICurrentCommerceContext commerce, IClock clock, IAudienceMembershipBatch membership,
+    IEnumerable<IEligibilityContextFactSource>? sources = null)
 {
-    // One server-resolved shopping context. Caller supplies no campaign ids.
-    internal async Task<IReadOnlyList<EligibilityDecision>> DiscoverAndReadAsync(
-        EligibilityFacts facts, string channel, Guid? customerUserId, CancellationToken token, DateTimeOffset? evaluatedAt = null)
+    // Each context has its own lines, even when several cards share an Offer seller.
+    // Discovery and frozen-data loading remain batched across all contexts of one currency.
+    internal Task<IReadOnlyList<EligibilityDecision>> DiscoverAndReadAsync(
+        EligibilityFacts facts, string channel, Guid? customerUserId, CancellationToken token, DateTimeOffset? evaluatedAt = null) =>
+        DiscoverAndReadBatchAsync([new(Guid.Empty, facts)], channel, customerUserId, token, evaluatedAt);
+
+    internal async Task<IReadOnlyList<EligibilityDecision>> DiscoverAndReadBatchAsync(
+        IReadOnlyList<EligibilityContext> contexts, string channel, Guid? customerUserId,
+        CancellationToken token, DateTimeOffset? evaluatedAt = null)
     {
         token.ThrowIfCancellationRequested();
+        if (contexts.Count == 0) return [];
         var context = EligibilityCommerceScope.Require(commerce);
-        if (string.IsNullOrWhiteSpace(channel) || string.IsNullOrWhiteSpace(facts.Market)
-            || string.IsNullOrWhiteSpace(facts.Currency) || customerUserId == Guid.Empty)
-            throw new ArgumentException("Incomplete eligibility context.", nameof(facts));
-        if (facts.Purchases.Count == 0) return [];
+        var facts = contexts[0].Facts;
+        if (contexts.Count > 40 || contexts.Select(x => x.Id).Distinct().Count() != contexts.Count
+            || string.IsNullOrWhiteSpace(channel) || string.IsNullOrWhiteSpace(facts.Market)
+            || string.IsNullOrWhiteSpace(facts.Currency) || customerUserId == Guid.Empty
+            || contexts.Any(x => x.Facts.Market != facts.Market || x.Facts.Currency != facts.Currency
+                || x.Facts.HasCart != facts.HasCart))
+            throw new ArgumentException("Incomplete or mixed eligibility context.", nameof(contexts));
+        var nonempty = contexts.Where(x => x.Facts.Purchases.Count > 0).ToArray();
+        if (nonempty.Length == 0) return [];
         var now = evaluatedAt ?? clock.UtcNow;
-        var sellers = facts.Purchases.Select(x => x.SellerId).Distinct().ToArray();
+        var lines = nonempty.SelectMany(x => x.Facts.Purchases).ToArray();
+        var sellers = lines.Select(x => x.SellerId).Distinct().ToArray();
         var active = ActiveScope(now, facts.Market, facts.Currency, sellers);
         var keys = new HashSet<Guid>();
-        foreach (var line in facts.Purchases)
-        {
-            AddPurchaseKeys(keys, line);
-        }
+        foreach (var line in lines) AddPurchaseKeys(keys, line);
 
-        if (facts.Purchases.All(x => x.HasValidIdentity))
+        if (lines.All(x => facts.HasCart ? x.HasValidIdentity : x.IsCardReference))
         {
             var lookup = keys.ToArray();
-            // A hit is only a candidate. The evaluator checks the exact kind,
+            // A hit is only a candidate; the evaluator checks the exact kind,
             // node and line. Unrelated equal GUIDs can only add work.
             var matching = db.Set<EligibilityMember>().AsNoTracking()
                 .Where(m => m.Kind == "condition" && lookup.Contains(m.ReferenceId))
@@ -52,11 +69,13 @@ internal sealed class CampaignEligibilitySnapshotReader(
                 || !restricted.Any(h => h.RevisionId == r.RevisionId && h.TermsFingerprint == r.TermsFingerprint));
         }
 
-        var candidates = await active.Select(r => new { r.RevisionId, r.TermsFingerprint }).ToArrayAsync(token);
+        var candidates = await active.Select(r => new { r.RevisionId, r.TermsFingerprint, r.SellerPartyId }).ToArrayAsync(token);
         if (!ReferenceEquals(context, commerce.Current))
             throw new InvalidOperationException("Commerce context changed during candidate discovery.");
-        var batch = candidates.Select(x => new EligibilityInput(x.RevisionId, x.TermsFingerprint,
-            channel, facts, customerUserId)).ToArray();
+        var batch = nonempty.SelectMany(c => candidates.Where(x => x.SellerPartyId is null
+                || c.Facts.Purchases.Any(p => p.SellerId == x.SellerPartyId))
+            .Select(x => new EligibilityInput(x.RevisionId, x.TermsFingerprint, channel, c.Facts,
+                customerUserId, c.Id, true, c.CartId, c.CartVersion))).ToArray();
         return await ReadCoreAsync(batch, now, token);
     }
 
@@ -88,7 +107,7 @@ internal sealed class CampaignEligibilitySnapshotReader(
         var context = EligibilityCommerceScope.Require(commerce);
 
         var ids = batch.Select(x => x.RevisionId).Distinct().ToArray();
-        if (ids.Length != batch.Count || ids.Contains(Guid.Empty)
+        if (batch.Select(x => (x.ContextId, x.RevisionId)).Distinct().Count() != batch.Count || ids.Contains(Guid.Empty)
             || batch.Any(x => x.Facts.Market != batch[0].Facts.Market || x.Channel != batch[0].Channel
                 || x.Facts.Currency != batch[0].Facts.Currency || x.CustomerUserId != batch[0].CustomerUserId))
             throw new ArgumentException("One eligibility batch requires a single buyer and commerce scope.", nameof(batch));
@@ -110,6 +129,7 @@ internal sealed class CampaignEligibilitySnapshotReader(
         var rules = await db.Set<EligibilityRule>().AsNoTracking().Where(x => activeIds.Contains(x.RevisionId))
             .OrderBy(x => x.PromotionId).ToArrayAsync(token);
         var grouped = rules.ToLookup(x => x.RevisionId);
+        var decoded = rules.ToDictionary(x => (x.RevisionId, x.PromotionId), EligibilityRuleDecoder.Decode);
         var keys = new HashSet<Guid>();
         foreach (var basket in baskets)
         {
@@ -128,6 +148,7 @@ internal sealed class CampaignEligibilitySnapshotReader(
                 ((x.Kind == "condition" && references.Contains(x.ReferenceId))
                 || (x.Kind == "customer" && x.ReferenceId == buyer))).ToArrayAsync(token);
         var matches = members.ToLookup(x => (x.RevisionId, x.Kind, x.SelectionSetId), x => x.ReferenceId);
+        var routingMembers = members.Where(x => x.Kind == "condition").ToLookup(x => x.RevisionId, x => x.ReferenceId);
 
         async Task<HashSet<(Guid Revision, Guid Seller)>> Consents()
         {
@@ -163,7 +184,10 @@ internal sealed class CampaignEligibilitySnapshotReader(
         }
         var consent = await Consents();
         var output = new List<EligibilityDecision>();
-        foreach (var input in batch.OrderBy(x => x.RevisionId))
+        var pending = new List<(CampaignContractRevision Revision, EligibilityRule Rule, EligibilityRuleWork Work)>();
+        var audienceByRevision = new Dictionary<Guid, bool?>();
+        var contextKeys = new Dictionary<Guid, HashSet<Guid>>();
+        foreach (var input in batch.OrderBy(x => x.ContextId).ThenBy(x => x.RevisionId))
         {
             token.ThrowIfCancellationRequested();
             var id = input.RevisionId;
@@ -172,23 +196,50 @@ internal sealed class CampaignEligibilitySnapshotReader(
             if (!headers.TryGetValue(id, out var header) || header.TermsFingerprint != fingerprint
                 || fingerprint != input.TermsFingerprint || header.RuleCount == 0 || grouped[id].Count() != header.RuleCount)
             {
-                output.Add(new(id, null, null, fingerprint, null, "RECONFIRM_REQUIRED", []));
+                output.Add(new(input.ContextId, revision.CampaignId, id, revision.RevisionNumber,
+                    null, null, null, fingerprint, null, "RECONFIRM_REQUIRED", [], [], [], []));
                 continue;
             }
-            var audience = await FrozenAudience.MatchAsync(revision.CampaignId, header, input,
-                requests.GetValueOrDefault(id), answers, matches);
+            if (!contextKeys.TryGetValue(input.ContextId, out var purchaseKeys))
+            {
+                purchaseKeys = [];
+                foreach (var line in input.Facts.Purchases) AddPurchaseKeys(purchaseKeys, line);
+                contextKeys.Add(input.ContextId, purchaseKeys);
+            }
+            if (input.Discovered && header.RequiresPurchaseKey
+                && input.Facts.Purchases.All(x => input.Facts.HasCart ? x.HasValidIdentity : x.IsCardReference)
+                && !routingMembers[id].Any(purchaseKeys.Contains))
+                continue;
+
+            if (!audienceByRevision.TryGetValue(id, out var audience))
+            {
+                audience = await FrozenAudience.MatchAsync(revision.CampaignId, header, input,
+                    requests.GetValueOrDefault(id), answers, matches);
+                audienceByRevision.Add(id, audience);
+            }
             var lines = input.Facts.Purchases.Where(x => revision.SellerPartyId is { } seller
                 ? seller == x.SellerId : !marketplace || consent.Contains((id, x.SellerId))).ToArray();
+            // Only the authorized lines of THIS context can contribute membership facts.
+            var permittedReferences = new HashSet<Guid>();
+            foreach (var line in lines)
+            {
+                AddPurchaseKeys(permittedReferences, line);
+                if (line.BrandId is Guid brand) permittedReferences.Add(brand);
+                if (line.Categories is not null) permittedReferences.UnionWith(line.Categories);
+                if (line.CategoriesWithAncestors is not null) permittedReferences.UnionWith(line.CategoriesWithAncestors);
+            }
             foreach (var rule in grouped[id])
             {
-                EligibilityDecision Result(bool? value, string reason, IReadOnlyList<Guid>? hits = null) =>
-                    new(id, rule.PromotionId, rule.PromotionVersionId, fingerprint, value, reason, hits ?? []);
+                EligibilityDecision Result(bool? value, string reason) =>
+                    new(input.ContextId, revision.CampaignId, id, revision.RevisionNumber,
+                        rule.PromotionId, rule.PromotionVersionId, rule.VersionNumber, fingerprint,
+                        value, reason, [], [], [], []);
                 if (audience != true || lines.Length == 0)
                 {
                     output.Add(Result(audience == true ? false : audience, audience == true ? "SELLER" : "AUDIENCE"));
                     continue;
                 }
-                var frozen = EligibilityRuleDecoder.Decode(rule);
+                var frozen = decoded[(id, rule.PromotionId)];
                 if (frozen is null || frozen.SellerPartyId != revision.SellerPartyId
                     || (frozen.Market != null && frozen.Market != market)
                     || (frozen.Currency != null && frozen.Currency != currency)
@@ -199,23 +250,42 @@ internal sealed class CampaignEligibilitySnapshotReader(
                     continue;
                 }
                 var conditionMembers = frozen.Sets.ToDictionary(x => x.NodeId,
-                    x => (IReadOnlySet<Guid>)matches[(id, "condition", x.SelectionSetId)].ToHashSet());
-                var facts = input.Facts with { Purchases = lines, Members = conditionMembers, Minimums = frozen.Minimums };
-                var match = CampaignConditionEvaluator.Evaluate(rule.PromotionVersionId, frozen.Nodes, facts);
-                output.Add(Result(match.Eligible, match.Eligible switch
-                {
-                    true => "MATCH", false => "CONDITIONS", null => "UNKNOWN"
-                }, match.LineIds));
+                    x => (IReadOnlySet<Guid>)matches[(id, "condition", x.SelectionSetId)]
+                        .Where(permittedReferences.Contains).ToHashSet());
+                var facts = input.Facts with { Purchases = lines, Members = conditionMembers, Minimums = frozen.Minimums,
+                    AuthorizedSellers = lines.Select(x => x.SellerId).ToHashSet() };
+                pending.Add((revision, rule, new(new(input.ContextId, id, rule.PromotionId, rule.PromotionVersionId),
+                    revision.CampaignId, revision.SellerPartyId, buyer, input.Channel, facts, frozen.Nodes)));
             }
+        }
+
+        var carts = batch.GroupBy(x => x.ContextId).ToDictionary(g => g.Key, g => (g.First().CartId, g.First().CartVersion));
+        var factRequests = EligibilityContextFactLoader.Requests(pending.Select(x => x.Work).ToArray(), context, now, carts);
+        var loaded = await new EligibilityContextFactLoader(sources ?? []).ReadAsync(factRequests, token);
+        foreach (var (revision, rule, work) in pending)
+        {
+            token.ThrowIfCancellationRequested();
+            var (facts, versions) = EligibilityContextFactLoader.Apply(work, loaded);
+            var match = CampaignConditionEvaluator.Evaluate(rule.PromotionVersionId, work.Nodes, facts);
+            var hits = match.Eligible == true && facts.HasCart ? match.LineIds.ToHashSet() : new HashSet<Guid>();
+            output.Add(new(work.Key.ContextId, revision.CampaignId, revision.RevisionId, revision.RevisionNumber,
+                rule.PromotionId, rule.PromotionVersionId, rule.VersionNumber, revision.TermsFingerprint,
+                match.Eligible, match.Eligible switch { true => "MATCH", false => "CONDITIONS", null => "UNKNOWN" },
+                hits.Order().ToArray(), facts.Purchases.Where(x => hits.Contains(x.LineId)).OrderBy(x => x.LineId).ToArray(),
+                match.Eligible == true && facts.HasCart ? match.Quantities ?? [] : [], versions));
         }
 
         if (!ReferenceEquals(context, commerce.Current))
             throw new InvalidOperationException("Commerce context changed during eligibility evaluation.");
         var latest = await Active(clock.UtcNow).ToDictionaryAsync(x => x.RevisionId, x => x.TermsFingerprint, token);
         var refreshed = await Consents();
+        if (!ReferenceEquals(context, commerce.Current))
+            throw new InvalidOperationException("Commerce context changed during eligibility verification.");
         var changed = consent.Except(refreshed).Concat(refreshed.Except(consent)).Select(x => x.Revision).ToHashSet();
         return output.Select(x => latest.GetValueOrDefault(x.RevisionId) != x.TermsFingerprint || changed.Contains(x.RevisionId)
-            ? x with { Eligible = null, Lines = Array.Empty<Guid>(), Reason = "STALE_REVISION" } : x).ToArray();
+            ? x with { Eligible = null, Lines = [], Purchases = [], Quantities = [], SourceVersions = [], Reason = "STALE_REVISION" } : x)
+            .OrderBy(x => x.ContextId).ThenBy(x => x.CampaignId).ThenBy(x => x.RevisionId)
+            .ThenBy(x => x.PromotionId).ThenBy(x => x.VersionId).ToArray();
     }
 
 }
