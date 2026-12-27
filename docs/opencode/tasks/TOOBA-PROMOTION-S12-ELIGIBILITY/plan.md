@@ -1,5 +1,12 @@
 # S12 | اجرای کامل تشخیص صلاحیت کمپین
 
+## نقطه ادامه ممیزی اصلاحی S12 — گام ۴ الف (گارد حجم کلاینت مشارکت فروشنده)
+
+**مبنای کد:** `23a1013b472b29e427720b8a6867c2dcea27becb`. **وضعیت: SOURCE_CORRECTED / NOT_RUN؛ S12 باز است.**
+
+- `seller-participation-api.ts` از 1246 به 318 خط رسید. مدل‌های DTO در `seller-participation-types.ts` (268)، تبدیل و اعتبارسنجی پاسخ Host در `seller-participation-mappers.ts` (718)، و transport در کلاینت اصلی باقی ماندند. قرارداد import عمومی و تمام بدنه توابع حفظ شد؛ import نوع bundle از DTO مستقل و benefit-types، بدون چرخه runtime. نه API/مالکیت/RTL تغییر کرد نه baseline/guard.
+- **ادامه:** تنها تخلف LOC باقی‌مانده مشخص‌شده در گام ۳، `admin-api.ts` (1387 → حداکثر baseline 1002). سپس محور ۷؛ build/test/AQ/Graphify/DB هنوز NOT_RUN، نه ACCEPT و نه S13.
+
 ## نقطه ادامه ممیزی اصلاحی S12 — گام ۳ (هزینه خواندن و محاسبه تاریخچه)
 
 **مبنای کد:** `f6cc9536c048b6e88f99601b279588762c3e66d5`. **وضعیت: SOURCE_OPTIMIZED / NOT_RUN؛ S12 باز است.**

@@ -1,7 +1,8 @@
 import { asNumber, asString, readProp } from "./seller-api.ts";
-import type { SellerParticipationBenefit, SellerParticipationConditionNode, SellerParticipationSetPriceTarget } from "./seller-participation-api.ts";
+import type { SellerParticipationBenefit, SellerParticipationSetPriceTarget } from "./seller-participation-benefit-types.ts";
+import type { SellerParticipationBundleKey, SellerParticipationConditionNode } from "./seller-participation-types.ts";
 
-export type SellerParticipationBundleKey = { bundleId: string; bundleRevision: number };
+export type { SellerParticipationBundleKey } from "./seller-participation-types.ts";
 const guid = (v: unknown): v is string => typeof v === "string"
   && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
   && v !== "00000000-0000-0000-0000-000000000000";
