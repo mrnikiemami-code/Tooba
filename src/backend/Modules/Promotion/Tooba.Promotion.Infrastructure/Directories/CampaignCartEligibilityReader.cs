@@ -17,7 +17,8 @@ internal sealed record AuthorizedPurchasePartition(IReadOnlyList<AuthorizedOffer
 
 // Request-local state, never cached or returned outside the protected internal pipeline.
 internal sealed record PreparedCartEligibility(CommerceContext Context, StoreCommerceContext Store, CartAccess Access,
-    CartEligibilitySnapshot Cart, DateTimeOffset At, IReadOnlyList<EligibilityPreparedBatch> Batches);
+    CartEligibilitySnapshot Cart, DateTimeOffset At, IReadOnlyList<EligibilityPreparedBatch> Batches,
+    IReadOnlyDictionary<string, IReadOnlyList<EligibilityPurchase>>? PaidPurchases = null);
 
 // Read-only application adapter. Scope, identity and amounts must come from owner contracts.
 internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotReader carts,
@@ -58,6 +59,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             .ToDictionary(l => l.LineId, l => (l.SellerId, l.Currency));
         var now = clock.UtcNow;
         var prepared = new List<EligibilityPreparedBatch>();
+        var paid = new Dictionary<string, IReadOnlyList<EligibilityPurchase>>(StringComparer.Ordinal);
         foreach (var (currency, lines) in partitions)
         {
             var resolved = await purchases.ReadAsync(lines.Offers, cart.Market, currency, token, now);
@@ -65,7 +67,9 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
                 throw new SemanticException(new SemanticError(CartErrorCodes.CommerceChannelUnconfigured));
             var bundles = lines.Bundles.Count == 0 ? Array.Empty<EligibilityPurchase>()
                 : await bundlePurchases.ReadAsync(lines.Bundles, resolved.Market, resolved.Currency, resolved.Channel, now, token);
-            var facts = CreateFacts(resolved.Market, resolved.Currency, true, [.. resolved.Lines, .. bundles]);
+            EligibilityPurchase[] partitionPurchases = [.. resolved.Lines, .. bundles];
+            paid.Add(currency, partitionPurchases);
+            var facts = CreateFacts(resolved.Market, resolved.Currency, true, partitionPurchases);
             var batch = await snapshots.PrepareDiscoveryBatchAsync(
                 [new(cart.CartId, facts, cart.CartId, cart.Version,
                     new(authorizedLines, selectedPayment is { } choice && choice.Currency == currency ? choice.MethodId : null))], resolved.Channel.ToString(),
@@ -73,7 +77,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             if (batch is not null) prepared.Add(batch);
         }
 
-        return new(context, store, access, cart, now, prepared);
+        return new(context, store, access, cart, now, prepared, paid);
     }
 
     // Called once, after all reward/fact work for every currency. S12 still uses this exact path.

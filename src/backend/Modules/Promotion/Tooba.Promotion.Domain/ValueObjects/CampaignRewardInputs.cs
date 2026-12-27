@@ -22,7 +22,18 @@ public sealed record CampaignRewardEffectiveGift(CampaignRewardGiftCommitment Or
     CampaignRewardGiftCommitment Effective, Guid? SupplierRequestId, Guid? AgreementId,
     string? AgreementFingerprint, int? ProposalVersion);
 
+/// <summary>Exact owner component facts for one gift unit or complete pack, not a paid line.</summary>
+public sealed record CampaignRewardSupplyComponent(CampaignRewardOfferFact Offer, decimal UnitsPerGift,
+    CampaignRewardQuantityFact Quantity);
+
+/// <summary>Read-only gift supply; no allocation, reservation, or repeat calculation.</summary>
+public sealed record CampaignRewardGiftSupply(Guid EffectiveCommitmentId, string? CompositionFingerprint,
+    IReadOnlyList<CampaignRewardSupplyComponent> Components, string? Blocker);
+
 /// <summary>Request-local metadata. Currency/rounding unavailable stays null; never cached.</summary>
 public sealed record CampaignRewardCandidateFacts(int? CurrencyScale, QuantityRoundingMode? RoundingMode,
     IReadOnlyList<CampaignRewardPaidLineFacts> PaidLines, IReadOnlyList<string> UnresolvedGates,
-    IReadOnlyList<CampaignRewardEffectiveGift>? Gifts = null);
+    IReadOnlyList<CampaignRewardEffectiveGift>? Gifts = null,
+    IReadOnlyList<CampaignRewardGiftSupply>? GiftSupply = null,
+    IReadOnlyDictionary<Guid, decimal>? PaidOfferDemand = null,
+    IReadOnlyList<string>? ExecutionGates = null);

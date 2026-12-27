@@ -9,7 +9,7 @@ internal sealed record RewardFactRead(IReadOnlyDictionary<Guid, CampaignRewardCa
 
 // Owner facts are request-local and intentionally not part of the immutable snapshot cache.
 internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currencies, ICatalogCheckoutLookup catalog,
-    CampaignRewardGiftTermsReader giftTerms)
+    CampaignRewardGiftTermsReader giftTerms, CampaignRewardSupplyReader supplyReader)
 {
     internal const long MaxWorkItems = 100_000;
     internal const string ResourceLimit = "EVALUATION_RESOURCE_LIMIT";
@@ -44,12 +44,17 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             .ToDictionary(g => g.Key, g => g.Single().DecimalPlaces, StringComparer.Ordinal);
 
         var giftRead = await giftTerms.ReadAsync(prepared, snapshots, token);
+        var supply = await supplyReader.ReadAsync(prepared, giftRead, rounding, token);
+        if (supply.ResourceLimit)
+            return new(candidates.ToDictionary(d => d.RevisionId, _ => new CampaignRewardCandidateFacts(null, null, [],
+                [ResourceLimit])));
         var result = new Dictionary<Guid, CampaignRewardCandidateFacts>(candidates.Length);
         foreach (var candidate in candidates)
         {
             token.ThrowIfCancellationRequested();
             var terms = snapshots[candidate.RevisionId].Terms;
             var gates = new HashSet<string>(StringComparer.Ordinal);
+            var executionGates = new HashSet<string>(StringComparer.Ordinal);
             int? scale = scales.TryGetValue(terms.Document.Currency, out var configured)
                 && configured == terms.CurrencyScale ? configured : null;
             if (!scale.HasValue) gates.Add("CURRENCY_SCALE_UNPROVED");
@@ -78,16 +83,18 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
                     gates.Add("PAID_PRICE_UNPROVED");
                 lines.Add(facts);
             }
-            // These are intentionally unresolved, not live facts invented from the authoring document.
-            // The next reader slice must bind these to authoritative owner contracts.
             var gifts = giftRead.Gifts.GetValueOrDefault(candidate.RevisionId) ?? [];
             if (gifts.Count != terms.Gifts.Count) gates.Add("GIFT_SUPPLIER_OR_AGREEMENT_UNPROVED");
-            if (gifts.Count > 0) gates.Add("GIFT_OWNER_FACTS_PENDING");
+            var giftSupply = supply.Rows.GetValueOrDefault(candidate.RevisionId) ?? [];
+            if (gifts.Count != giftSupply.Count || giftSupply.Any(s => s.Blocker is not null))
+                gates.Add("GIFT_SUPPLY_FACTS_UNPROVED");
+            if (terms.Gifts.Count > 0) executionGates.Add("GATE-GIFT-SUPPLY-VALUATION-CONTRACT");
             if (terms.Document.FundingPlans.Any(p => p.Allocations.Any(a => a.PartyType == "partner")))
                 gates.Add("PARTNER_OWNER_FACTS_PENDING");
             if (terms.Document.Benefits.Any(b => b.Family == "shipping_discount"))
                 gates.Add("GATE-SHIPPING-QUOTE-SCOPE");
-            result.Add(candidate.RevisionId, new(scale, rounding, lines.AsReadOnly(), gates.Order(StringComparer.Ordinal).ToArray(), gifts));
+            result.Add(candidate.RevisionId, new(scale, rounding, lines.AsReadOnly(), gates.Order(StringComparer.Ordinal).ToArray(), gifts,
+                giftSupply, gifts.Count > 0 ? supply.PaidDemand : null, executionGates.Order(StringComparer.Ordinal).ToArray()));
         }
         return new(result, giftRead);
     }
