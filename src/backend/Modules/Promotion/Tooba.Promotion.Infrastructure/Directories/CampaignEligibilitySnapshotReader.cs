@@ -21,7 +21,7 @@ internal sealed class CampaignEligibilitySnapshotReader(
 {
     // One server-resolved shopping context. Caller supplies no campaign ids.
     internal async Task<IReadOnlyList<EligibilityDecision>> DiscoverAndReadAsync(
-        EligibilityFacts facts, string channel, Guid? customerUserId, CancellationToken token)
+        EligibilityFacts facts, string channel, Guid? customerUserId, CancellationToken token, DateTimeOffset? evaluatedAt = null)
     {
         token.ThrowIfCancellationRequested();
         var context = EligibilityCommerceScope.Require(commerce);
@@ -29,7 +29,7 @@ internal sealed class CampaignEligibilitySnapshotReader(
             || string.IsNullOrWhiteSpace(facts.Currency) || customerUserId == Guid.Empty)
             throw new ArgumentException("Incomplete eligibility context.", nameof(facts));
         if (facts.Purchases.Count == 0) return [];
-        var now = clock.UtcNow;
+        var now = evaluatedAt ?? clock.UtcNow;
         var sellers = facts.Purchases.Select(x => x.SellerId).Distinct().ToArray();
         var active = ActiveScope(now, facts.Market, facts.Currency, sellers);
         var keys = new HashSet<Guid>();

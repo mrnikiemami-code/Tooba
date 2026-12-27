@@ -26,7 +26,7 @@ internal sealed class CampaignPurchaseFactReader(
     // Market and line currency come from the already-authorized basket, not the default currency.
     // A mixed-currency cart must be partitioned by its owner; silently dropping lines is forbidden.
     internal async Task<ResolvedOfferPurchases> ReadAsync(IReadOnlyList<AuthorizedOfferPurchase> lines,
-        string market, string currency, CancellationToken token)
+        string market, string currency, CancellationToken token, DateTimeOffset? evaluatedAt = null)
     {
         token.ThrowIfCancellationRequested();
         var context = EligibilityCommerceScope.Require(commerce);
@@ -45,7 +45,7 @@ internal sealed class CampaignPurchaseFactReader(
             || lines.Select(x => x.LineId).Distinct().Count() != lines.Count)
             throw new ArgumentException("Invalid authorized purchase lines.", nameof(lines));
 
-        var now = clock.UtcNow;
+        var now = evaluatedAt ?? clock.UtcNow;
         if (lines.Count == 0) return new(market, currency, channel, now, []);
         var result = new List<EligibilityPurchase>(lines.Count);
         // Fixed-size chunks; only distinct requested references, no per-line foreign queries.

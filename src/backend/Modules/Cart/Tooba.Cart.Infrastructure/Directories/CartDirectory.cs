@@ -98,7 +98,7 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
             return null;
         }
 
-        EnsureAccess(cart, access);
+        CartAccessGuard.EnsureAccess(cart, access);
         await RevalidateCampaignQuotesAsync(cart, cancellationToken);
         return await ToSnapshotAsync(cart, cancellationToken);
     }
@@ -156,7 +156,7 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
     {
         await _guard.EnsureCanMutateAsync(cancellationToken);
         var cart = await LoadRequiredAsync(cartId, cancellationToken);
-        EnsureAccess(cart, access);
+        CartAccessGuard.EnsureAccess(cart, access);
         cart.EnsureVersion(expectedVersion);
         var existing = cart.FindLineByOffer(offerId);
         if (existing is not null)
@@ -216,7 +216,7 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
     {
         await _guard.EnsureCanMutateAsync(cancellationToken);
         var cart = await LoadRequiredAsync(cartId, cancellationToken);
-        EnsureAccess(cart, access);
+        CartAccessGuard.EnsureAccess(cart, access);
         cart.EnsureVersion(expectedVersion);
         var line = cart.RequireLine(lineId);
         if (quantity == 0)
@@ -237,7 +237,7 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
     {
         await _guard.EnsureCanMutateAsync(cancellationToken);
         var cart = await LoadRequiredAsync(cartId, cancellationToken);
-        EnsureAccess(cart, access);
+        CartAccessGuard.EnsureAccess(cart, access);
         cart.EnsureVersion(expectedVersion);
         return await RemoveLineCoreAsync(cart, cart.RequireLine(lineId), cancellationToken);
     }
@@ -247,7 +247,7 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
     {
         await _guard.EnsureCanMutateAsync(cancellationToken);
         var cart = await LoadRequiredAsync(cartId, cancellationToken);
-        EnsureAccess(cart, access);
+        CartAccessGuard.EnsureAccess(cart, access);
         cart.EnsureVersion(expectedVersion);
         await ReleaseAllAsync(cart, cancellationToken);
         cart.Abandon(_clock.UtcNow);
@@ -290,7 +290,7 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
                 return new CartMergeResult(await ToSnapshotAsync(guest, cancellationToken), false, (await ToSnapshotAsync(guest, cancellationToken)).Lines);
             }
 
-            EnsureAccess(guest, new CartContract.CartAccess(null, guestSecret));
+            CartAccessGuard.EnsureAccess(guest, new CartContract.CartAccess(null, guestSecret));
         }
 
         var authenticated = await _db.Carts
@@ -368,7 +368,7 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
     {
         await _guard.EnsureCanMutateAsync(cancellationToken);
         var cart = await LoadRequiredAsync(cartId, cancellationToken);
-        EnsureAccess(cart, access);
+        CartAccessGuard.EnsureAccess(cart, access);
         if (cart.Status == CartStatus.Converted)
         {
             return await ToSnapshotAsync(cart, cancellationToken);
@@ -571,26 +571,6 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
     private async Task<ShoppingCart> LoadRequiredAsync(Guid cartId, CancellationToken cancellationToken) =>
         await LoadAsync(cartId, cancellationToken)
             ?? throw new SemanticException(new SemanticError(CartErrorCodes.Missing));
-
-    private static void EnsureAccess(ShoppingCart cart, CartContract.CartAccess access)
-    {
-        if (cart.AccessKind == CartAccessKind.Authenticated)
-        {
-            if (access.UserId is null || access.UserId != cart.OwnerUserId)
-            {
-                throw new SemanticException(new SemanticError(CartErrorCodes.AccessDenied));
-            }
-
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(access.GuestSecret)
-            || string.IsNullOrWhiteSpace(cart.GuestCredentialHash)
-            || !CartCredentialHasher.Matches(access.GuestSecret, cart.GuestCredentialHash))
-        {
-            throw new SemanticException(new SemanticError(CartErrorCodes.GuestInvalid));
-        }
-    }
 
     private async Task SaveCartAsync(CancellationToken cancellationToken)
     {
