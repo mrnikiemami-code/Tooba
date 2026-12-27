@@ -7,7 +7,7 @@ using Tooba.Promotion.Domain.Policies;
 namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed record RewardFactRead(IReadOnlyDictionary<Guid, CampaignRewardCandidateFacts> Candidates, RewardGiftRead? GiftRead = null,
-    RewardPartnerRead? PartnerRead = null);
+    RewardPartnerRead? PartnerRead = null, RewardSupplyRead? Supply = null);
 
 // Owner facts are request-local and intentionally not part of the immutable snapshot cache.
 internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currencies, ICatalogCheckoutLookup catalog,
@@ -39,7 +39,8 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             .ToDictionary(g => g.Key, g => g.Single().DecimalPlaces, StringComparer.Ordinal);
 
         var giftRead = await giftTerms.ReadAsync(prepared, snapshots, budget, token);
-        var supply = await supplyReader.ReadAsync(prepared, giftRead, rounding, budget, token);
+        var hasEconomicBundle = snapshots.Values.Any(s => s.Terms.Document.Benefits.Any(CampaignRewardEconomicBundlePolicy.Supports));
+        var supply = await supplyReader.ReadAsync(prepared, giftRead, rounding, budget, token, hasEconomicBundle);
         var partnerRead = await partners.ReadAsync(snapshots, budget, token);
         var result = new Dictionary<Guid, CampaignRewardCandidateFacts>(candidates.Length);
         foreach (var candidate in candidates)
@@ -118,9 +119,10 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             if (terms.Document.Benefits.Any(b => b.Family == "shipping_discount"))
                 gates.Add("GATE-SHIPPING-QUOTE-SCOPE");
             result.Add(candidate.RevisionId, new(scale, rounding, lines.AsReadOnly(), gates.Order(StringComparer.Ordinal).ToArray(), gifts,
-                giftSupply, gifts.Count > 0 ? supply.PaidDemand : null, executionGates.Order(StringComparer.Ordinal).ToArray(), eligiblePartners, paidMoney));
+                giftSupply, gifts.Count > 0 || terms.Document.Benefits.Any(CampaignRewardEconomicBundlePolicy.Supports)
+                    ? supply.PaidDemand : null, executionGates.Order(StringComparer.Ordinal).ToArray(), eligiblePartners, paidMoney));
         }
-        return new(result, giftRead, partnerRead);
+        return new(result, giftRead, partnerRead, supply);
     }
 
     internal async Task<IReadOnlySet<Guid>> VerifyAsync(PreparedCartEligibility prepared, RewardFactRead read,

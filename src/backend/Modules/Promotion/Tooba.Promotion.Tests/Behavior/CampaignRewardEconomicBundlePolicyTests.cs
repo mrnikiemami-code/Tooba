@@ -1,4 +1,8 @@
 using Tooba.BuildingBlocks;
+using Tooba.Catalog.Contracts.Checkout;
+using Tooba.Offer.Contracts.Dtos;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Xunit;
@@ -202,5 +206,74 @@ public sealed class CampaignRewardEconomicBundlePolicyTests
             Proof(large, Component(1, 1, 1_000_000), Component(2, 2, 2_000_000))).Calculation!;
         Assert.Equal(1_000_000L, result.SelectedCompleteUnits);
         Assert.Equal(10_000_000L, result.DiscountMinor);
+    }
+
+    [Fact]
+    public void Owner_proof_requires_same_explicit_fulfillment_physical_facts_and_complete_paid_demand()
+    {
+        var target = new BundleSaleProofTarget(new(Id(5001), 1), Seller);
+        var channel = SalesChannel.Marketplace;
+        var definition = new BundleDefinitionReference(target.Key.BundleId, target.Key.BundleRevision,
+            BundleCompositionMode.FixedAllOf, Seller, "IRR", new string('a', 64),
+            [new(Id(1001), 1, Seller), new(Id(1002), 2, Seller)], true);
+        BundleSaleComponentProof ComponentFact(int n) => new(Id(1000 + n),
+            new(Id(1000 + n), Id(2000 + n), Seller, channel, OfferStatus.Active, null,
+                FulfillmentResponsibility: OfferFulfillmentResponsibility.Seller, FulfillmentShippingTypeId: Id(999)),
+            new(Id(1000 + n), true, true, false, false), 10m);
+        var owner = new BundleSaleProof(definition, new(target.Key, true, true, 5m, definition.CompositionFingerprint),
+            [ComponentFact(1), ComponentFact(2)]);
+        Assert.True(CampaignRewardEconomicBundleProofReader.ValidOwnerProof(target, owner, "IRR", channel));
+        Assert.False(CampaignRewardEconomicBundleProofReader.ValidOwnerProof(target, owner with
+        {
+            Components = [owner.Components[0], owner.Components[1] with
+            { Identity = owner.Components[1].Identity! with { FulfillmentShippingTypeId = Id(998) } }]
+        }, "IRR", channel));
+        Assert.False(CampaignRewardEconomicBundleProofReader.ValidOwnerProof(target, owner with
+        { Definition = definition with { BundleRevision = 2 } }, "IRR", channel));
+        var q = new CampaignRewardQuantityFact(Unit, 0, null, QuantityRoundingMode.Nearest);
+        var quantities = new Dictionary<Guid, CampaignRewardQuantityFact> { [Id(2001)] = q, [Id(2002)] = q };
+        var physical = new Dictionary<Guid, CatalogPhysicalSpecificationFacts>
+        { [Id(2001)] = new(100, null, null, null), [Id(2002)] = new(200, null, null, null) };
+        var supply = new RewardSupplyRead(new Dictionary<Guid, IReadOnlyList<CampaignRewardGiftSupply>>(),
+            new Dictionary<Guid, decimal> { [Id(1001)] = 2, [Id(9999)] = 1 });
+        var proof = CampaignRewardEconomicBundleProofReader.BuildProof(owner, "IR", "IRR",
+            QuantityRoundingMode.Nearest, quantities, physical, supply);
+        Assert.NotNull(proof);
+        Assert.Equal(2m, proof!.FullPaidOfferDemand![Id(1001)]);
+        Assert.Equal(0m, proof.FullPaidOfferDemand[Id(1002)]);
+        Assert.False(proof.FullPaidOfferDemand.ContainsKey(Id(9999)));
+        Assert.Null(CampaignRewardEconomicBundleProofReader.BuildProof(owner, "IR", "IRR",
+            QuantityRoundingMode.Nearest, quantities, physical, supply with { PaidDemand = null }));
+        physical.Remove(Id(2002));
+        Assert.Null(CampaignRewardEconomicBundleProofReader.BuildProof(owner, "IR", "IRR",
+            QuantityRoundingMode.Nearest, quantities, physical, supply));
+    }
+
+    [Fact]
+    public void Independent_overlap_is_gated_and_final_fence_drops_stale_line_or_money_context()
+    {
+        var paid = Paid(Purchase(50, 1, 2, 100_000), Purchase(51, 2, 2, 50_000),
+            Purchase(52, 3, 2, 80_000));
+        var proof = Proof(paid, Component(1, 1, 100), Component(2, 1, 100), Component(3, 1, 100));
+        var one = Terms(repeat: false);
+        var two = Terms(repeat: false) with { BenefitId = Id(2) };
+        var proposed = CampaignRewardEconomicBundlePolicy.CalculateIndependent([two, one], paid,
+            [Id(50), Id(51), Id(52)], Seller, "IR", "IRR",
+            new Dictionary<Guid, CampaignRewardEconomicBundleProof> { [one.BenefitId] = proof, [two.BenefitId] = proof });
+        Assert.Equal(2, proposed.Count);
+        Assert.All(proposed, p =>
+        {
+            Assert.Equal(50_000L, p.Calculation!.DiscountMinor);
+            Assert.Contains("GATE-COMPOSITION-CONFLICT", p.ExecutionGates);
+            Assert.True(p.RequiresComposition);
+        });
+        var decision = new CampaignCartEligibilityDecision("IRR", Id(800), Id(801), 1, Id(802), Id(803),
+            1, "fingerprint", true, "ELIGIBLE", [Id(50), Id(51), Id(52)], [], [], []);
+        Assert.True(CampaignRewardBatchReader.ProposalsMatch(decision, 0, [], [], [], proposed));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision with { LineIds = [Id(50), Id(51), Id(53)] },
+            0, [], [], [], proposed));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision with { Currency = "USD" },
+            0, [], [], [], proposed));
+        Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision, 2, [], [], [], proposed));
     }
 }

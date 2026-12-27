@@ -9,7 +9,11 @@ using Tooba.Promotion.Domain.Policies;
 namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed record RewardSupplyRead(IReadOnlyDictionary<Guid, IReadOnlyList<CampaignRewardGiftSupply>> Rows,
-    IReadOnlyDictionary<Guid, decimal>? PaidDemand);
+    IReadOnlyDictionary<Guid, decimal>? PaidDemand,
+    IReadOnlyDictionary<Guid, CampaignRewardQuantityFact>? QuantityFacts = null,
+    IReadOnlySet<Guid>? ConflictedQuantities = null,
+    IReadOnlyDictionary<Guid, CampaignRewardOfferFact>? OfferFacts = null,
+    IReadOnlySet<Guid>? ConflictedOffers = null);
 
 // Collect the whole cart's paid demand exactly once. Stock read is only for actual gift demand;
 // paid demand on those same identities is supplied separately for the later pure feasibility policy.
@@ -20,10 +24,11 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
         string? Fingerprint, IReadOnlyList<BundleComponent>? Components);
 
     internal async Task<RewardSupplyRead> ReadAsync(PreparedCartEligibility prepared, RewardGiftRead gifts,
-        QuantityRoundingMode? rounding, CampaignRewardWorkBudget budget, CancellationToken token)
+        QuantityRoundingMode? rounding, CampaignRewardWorkBudget budget, CancellationToken token,
+        bool requirePaidDemand = false)
     {
         var effective = gifts.Gifts.SelectMany(p => p.Value.Select(g => (Revision: p.Key, Gift: g.Effective))).ToArray();
-        if (effective.Length == 0) return new(new Dictionary<Guid, IReadOnlyList<CampaignRewardGiftSupply>>(), null);
+        if (effective.Length == 0 && !requirePaidDemand) return new(new Dictionary<Guid, IReadOnlyList<CampaignRewardGiftSupply>>(), null);
         var paid = new Dictionary<Guid, decimal>();
         var knownOffers = new Dictionary<Guid, CampaignRewardOfferFact>();
         var knownQuantities = new Dictionary<Guid, CampaignRewardQuantityFact>();
@@ -44,7 +49,7 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
             {
                 token.ThrowIfCancellationRequested();
                 budget.ChargeWork(1);
-                if (!line.HasValidIdentity || line.RewardFacts is not { } facts || facts.LineId != line.LineId)
+                if (!line.HasValidIdentity || line.Quantity <= 0 || line.RewardFacts is not { } facts || facts.LineId != line.LineId)
                 { paidComplete = false; continue; }
                 try
                 {
@@ -59,7 +64,7 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
                     }
                     else
                     {
-                        if (facts.Components is not { Count: > 0 } || line.BundleCompositionFingerprint is not { Length: 64 }
+                        if (line.Quantity != decimal.Truncate(line.Quantity) || facts.Components is not { Count: > 0 } || line.BundleCompositionFingerprint is not { Length: 64 }
                             || facts.Components.Select(c => c.OfferId).Distinct().Count() != facts.Components.Count)
                         { paidComplete = false; continue; }
                         budget.ChargeWork(facts.Components.Count);
@@ -157,7 +162,10 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
                 list.AsReadOnly(), valid ? null : "GIFT_SUPPLY_FACTS_UNPROVED"));
         }).GroupBy(x => x.RevisionId).ToDictionary(g => g.Key,
             g => (IReadOnlyList<CampaignRewardGiftSupply>)g.Select(x => x.Row).ToArray());
-        return new(rowsByRevision, paidComplete ? new System.Collections.ObjectModel.ReadOnlyDictionary<Guid, decimal>(paid) : null);
+        return new(rowsByRevision, paidComplete ? new System.Collections.ObjectModel.ReadOnlyDictionary<Guid, decimal>(paid) : null,
+            new System.Collections.ObjectModel.ReadOnlyDictionary<Guid, CampaignRewardQuantityFact>(knownQuantities),
+            conflictedQuantities, new System.Collections.ObjectModel.ReadOnlyDictionary<Guid, CampaignRewardOfferFact>(knownOffers),
+            conflictedOffers);
 
         void AddDemand(Guid id, decimal quantity) => paid[id] = checked(paid.GetValueOrDefault(id) + quantity);
         void MergeOffer(CampaignRewardOfferFact fact)

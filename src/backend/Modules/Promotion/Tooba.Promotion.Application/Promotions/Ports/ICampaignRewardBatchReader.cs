@@ -8,7 +8,8 @@ public sealed record CampaignRewardCandidatePreparation(CampaignCartEligibilityD
     CampaignRewardCandidateFacts? Facts = null,
     IReadOnlyList<CampaignRewardGoodsProposal>? GoodsProposals = null,
     IReadOnlyList<CampaignRewardTierProposal>? TierProposals = null,
-    IReadOnlyList<CampaignRewardSetPriceProposal>? SetPriceProposals = null);
+    IReadOnlyList<CampaignRewardSetPriceProposal>? SetPriceProposals = null,
+    IReadOnlyList<CampaignRewardEconomicBundleProposal>? EconomicBundleProposals = null);
 
 /// <summary>Non-economic reward inputs and independent diagnostic proposals from one verified cart version.</summary>
 public sealed record CampaignRewardBatchPreparation(CampaignCartEligibilityPreview Eligibility,
