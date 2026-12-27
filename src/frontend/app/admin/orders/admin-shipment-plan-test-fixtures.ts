@@ -1,0 +1,230 @@
+import assert from "node:assert/strict";
+import { mapAdminOrderDetail } from "../admin-api.ts";
+import type { AdminOrderDetail } from "./admin-order-model.ts";
+import type { AdminShipmentDispatchPlanOption, AdminShipmentDispatchPlanPreview } from "../admin-order-operations.ts";
+
+export const CHECKOUT = "checkout-270r2";
+export const SHIPMENT = "sh-plan-1";
+
+export function option(date: string, opens: string, closes: string): AdminShipmentDispatchPlanOption {
+  return {
+    receivingDate: date,
+    receivingOpensAt: opens,
+    receivingClosesAt: closes,
+    receivingTimeZone: "Asia/Tehran",
+    handoffDate: date,
+    handoffOpensAt: "08:00",
+    handoffClosesAt: "20:00",
+    handoffTimeZone: "Asia/Tehran",
+    preparationStartUtc: `${date}T03:00:00Z`,
+    transferDepartureUtc: `${date}T06:00:00Z`,
+    handoffDeadlineUtc: `${date}T16:30:00Z`,
+  };
+}
+
+export function preview(overrides: Partial<AdminShipmentDispatchPlanPreview> = {}): AdminShipmentDispatchPlanPreview {
+  return {
+    checkoutId: CHECKOUT,
+    sellerOrderId: "so1",
+    fulfillmentId: "f1",
+    shipmentId: SHIPMENT,
+    shippingGroupId: "g1",
+    attemptKind: "resend",
+    sourceShipmentId: "sh-origin",
+    damagedResolutionId: null,
+    replacementReservationId: null,
+    sourceFingerprint: "tb270r2-line=1",
+    readinessSource: "return_receipt",
+    readinessAtUtc: "2026-11-14T09:00:00Z",
+    methodCode: "store_courier",
+    methodLabel: "پیشتاز",
+    snapshotId: "snap-1",
+    draftId: "draft-1",
+    sourceRevision: 7,
+    formatVersion: 4,
+    areaGroupId: "area-1",
+    rateRowId: "rate-1",
+    servedAtUtc: "2026-11-15T06:00:00Z",
+    reviewFingerprint: "fingerprint-1",
+    options: [option("2026-11-16", "09:00", "10:00"), option("2026-11-16", "11:00", "12:00"), option("2026-11-17", "09:00", "10:00")],
+    confirmedPlan: null,
+    blockerCode: null,
+    blockerFa: null,
+    missingCapturedInputs: null,
+    schedulingReasonCode: "shipping.scheduling.ok",
+    ...overrides,
+  };
+}
+
+export function ok<T>(data: T) {
+  return { state: "ok" as const, data, status: 200 };
+}
+
+/** Minimal detail: one marketplace group covering two sellers, each with one linked attempt parcel. */
+export function detailWithLinkedAttempts(): AdminOrderDetail {
+  const mapped = mapAdminOrderDetail({
+    checkoutId: "plan-c1",
+    reference: "PLAN-R2",
+    currency: "IRR",
+    sellerOrders: [
+      {
+        sellerOrderId: "so1",
+        orderNumber: "SO-1",
+        sellerDisplayName: "آرمان",
+        lines: [{
+          orderLineId: "ol1",
+          offerId: "o1",
+          productTitle: "شال آرمان",
+          quantity: 2,
+          quantityPacked: 2,
+          quantityAllocated: 0,
+          unitAmount: 1000,
+          linePayable: 2000,
+          currency: "IRR",
+        }],
+        shipments: [{
+          shipmentId: "sh1",
+          status: "Created",
+          carrierDisplayName: "پست",
+          shippingGroupId: "g1",
+          shippingMethodCode: "post",
+          itemCount: 1,
+          lines: [{ orderLineId: "ol1", quantity: 1 }],
+          trackingReference: null,
+          activePackageNumber: null,
+          packageLockedReasonFa: null,
+          resendOfShipmentId: "sh0",
+        }],
+      },
+      {
+        sellerOrderId: "so2",
+        orderNumber: "SO-2",
+        sellerDisplayName: "نیلوا",
+        lines: [{
+          orderLineId: "ol2",
+          offerId: "o2",
+          productTitle: "پیراهن نیلوا",
+          quantity: 1,
+          quantityPacked: 1,
+          quantityAllocated: 0,
+          unitAmount: 3000,
+          linePayable: 3000,
+          currency: "IRR",
+        }],
+        shipments: [{
+          shipmentId: "sh2",
+          status: "Created",
+          carrierDisplayName: "پست",
+          shippingGroupId: "g2",
+          shippingMethodCode: "post",
+          itemCount: 1,
+          lines: [{ orderLineId: "ol2", quantity: 1 }],
+          trackingReference: null,
+          activePackageNumber: null,
+          packageLockedReasonFa: null,
+        }],
+      },
+    ],
+    shippingGroups: [
+      {
+        shippingGroupId: "g1",
+        sellerOrderId: "so1",
+        sellerPartyId: "sp1",
+        methodCode: "post",
+        methodLabel: "پیشتاز",
+        serviceCode: null,
+        optionCode: null,
+        shippingChargeSnapshot: 125000,
+        currency: "IRR",
+        deliveryDate: "2026-11-10",
+        deliveryTimeWindow: "14:00–15:00",
+        deliveryTimeZone: "Asia/Tehran",
+        ownerKind: "Marketplace",
+        ownerTenantKey: null,
+        ownerSellerPartyId: null,
+        orderLineIds: ["ol1"],
+        createParcelEligible: true,
+        createParcelBlockReasonFa: null,
+        payableAtCheckoutAmount: 125000,
+        carrierCollectAmount: 0,
+        transportMode: "Manual",
+      },
+      {
+        shippingGroupId: "g2",
+        sellerOrderId: "so2",
+        sellerPartyId: "sp2",
+        methodCode: "post",
+        methodLabel: "پیشتاز",
+        serviceCode: null,
+        optionCode: null,
+        shippingChargeSnapshot: 125000,
+        currency: "IRR",
+        deliveryDate: "2026-11-10",
+        deliveryTimeWindow: "14:00–15:00",
+        deliveryTimeZone: "Asia/Tehran",
+        ownerKind: "Marketplace",
+        ownerTenantKey: null,
+        ownerSellerPartyId: null,
+        orderLineIds: ["ol2"],
+        createParcelEligible: true,
+        createParcelBlockReasonFa: null,
+        payableAtCheckoutAmount: 125000,
+        carrierCollectAmount: 0,
+        transportMode: "Manual",
+      },
+    ],
+    operationalDeliveryGroups: [
+      {
+        operationalGroupKey: "plan-group",
+        methodLabel: "پیشتاز",
+        methodCode: "post",
+        serviceCode: null,
+        optionCode: null,
+        deliveryDate: "2026-11-10",
+        deliveryTimeWindow: "14:00–15:00",
+        responsibilityLabelFa: "ارسال توسط مارکت‌پلیس",
+        isCrossSellerMarketplace: true,
+        separateReasonFa: null,
+        consolidateEligible: true,
+        consolidateBlockReasonFa: null,
+        combinedFeeTotal: 250000,
+        currency: "IRR",
+        members: [
+          {
+            shippingGroupId: "g1",
+            sellerOrderId: "so1",
+            sellerPartyId: "sp1",
+            sellerDisplayName: "آرمان",
+            orderLineIds: ["ol1"],
+            createParcelEligible: true,
+            createParcelBlockReasonFa: null,
+            transportMode: "Manual",
+            feeAmount: 125000,
+            currency: "IRR",
+            lines: [{ orderLineId: "ol1", title: "شال آرمان", remainingPackedQuantity: 2, packedQuantity: 2 }],
+          },
+          {
+            shippingGroupId: "g2",
+            sellerOrderId: "so2",
+            sellerPartyId: "sp2",
+            sellerDisplayName: "نیلوا",
+            orderLineIds: ["ol2"],
+            createParcelEligible: true,
+            createParcelBlockReasonFa: null,
+            transportMode: "Manual",
+            feeAmount: 125000,
+            currency: "IRR",
+            lines: [{ orderLineId: "ol2", title: "پیراهن نیلوا", remainingPackedQuantity: 1, packedQuantity: 1 }],
+          },
+        ],
+        feeBreakdown: [
+          { shippingGroupId: "g1", sellerDisplayName: "آرمان", feeAmount: 125000, currency: "IRR" },
+          { shippingGroupId: "g2", sellerDisplayName: "نیلوا", feeAmount: 125000, currency: "IRR" },
+        ],
+        actorMayManageOperations: true,
+      },
+    ],
+  });
+  assert.ok(mapped);
+  return mapped!;
+}
