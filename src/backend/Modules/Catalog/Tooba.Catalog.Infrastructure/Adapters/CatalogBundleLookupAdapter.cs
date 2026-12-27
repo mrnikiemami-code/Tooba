@@ -138,6 +138,53 @@ public sealed class CatalogBundleLookupAdapter(
         return result;
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<BundleRevisionKey, BundleSaleProof>> GetSaleProofBatchAsync(
+        BundleSaleProofRequest request, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<BundleRevisionKey, BundleSaleProof>();
+        if (request is null || request.Targets is not { Count: >= 1 and <= 60 }
+            || request.Currency is not { Length: 3 } || !request.Currency.All(c => c is >= 'A' and <= 'Z')
+            || !Enum.IsDefined(request.Channel) || request.Targets.Any(t => t is null || t.Key is null
+                || t.Key.BundleId == Guid.Empty || t.Key.BundleRevision < 1 || t.SellerPartyId == Guid.Empty)
+            || request.Targets.Select(t => t.Key).Distinct().Count() != request.Targets.Count) return result;
+
+        var definitions = await FindBundlesBatchAsync(request.Targets.Select(t => t.Key).ToArray(), cancellationToken);
+        // No data for a mismatched seller/currency; input identity does not confer access.
+        var matched = request.Targets.Where(t => definitions.TryGetValue(t.Key, out var d)
+            && d.SellerPartyId == t.SellerPartyId && d.Currency == request.Currency).ToArray();
+        var ids = matched.Select(t => definitions[t.Key]).Where(d => d.IsPublishable
+            && d.Components.All(c => c.SellerPartyId == d.SellerPartyId))
+            .SelectMany(d => d.Components).Select(c => c.OfferId).Distinct().ToArray();
+        var offerFacts = await ReadOwnerFactsAsync(ids, offers.FindOffersBatchAsync, cancellationToken);
+        var capabilityFacts = capabilities is null ? new Dictionary<Guid, OfferGiftEligibilityFact>()
+            : await ReadOwnerFactsAsync(ids, capabilities.GetOfferGiftEligibilityBatchAsync, cancellationToken);
+        var stockFacts = await ReadOwnerFactsAsync(ids, inventory.GetAvailabilityBatchAsync, cancellationToken);
+
+        foreach (var target in matched)
+        {
+            var d = definitions[target.Key];
+            var readiness = BundleSaleReadinessPolicy.Evaluate(
+                new([target.Key], target.SellerPartyId, request.Currency, request.Channel), target.Key,
+                d, offerFacts, capabilityFacts, stockFacts);
+            var components = d.Components.Select(component =>
+            {
+                var identity = offerFacts.GetValueOrDefault(component.OfferId);
+                var capability = capabilityFacts.GetValueOrDefault(component.OfferId);
+                var stock = stockFacts.GetValueOrDefault(component.OfferId);
+                var authorized = identity is not null && identity.OfferId == component.OfferId
+                    && identity.SellerPartyId == target.SellerPartyId && identity.Channel == request.Channel
+                    && identity.CatalogVariantId != Guid.Empty;
+                return new BundleSaleComponentProof(component.OfferId, authorized ? identity : null,
+                    authorized && capability?.OfferId == component.OfferId ? capability : null,
+                    authorized && stock is not null && stock.OfferId == component.OfferId && stock.CatalogVariantId == identity!.CatalogVariantId
+                        && stock.Available >= 0 ? stock.Available : null);
+            }).ToArray();
+            result.Add(target.Key, new(d, readiness, components));
+        }
+        return result;
+    }
+
     private static async Task<Dictionary<Guid, T>> ReadOwnerFactsAsync<T>(
         IReadOnlyCollection<Guid> identities,
         Func<IReadOnlyCollection<Guid>, CancellationToken, Task<IReadOnlyDictionary<Guid, T>>> read,

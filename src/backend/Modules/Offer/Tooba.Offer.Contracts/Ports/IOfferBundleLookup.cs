@@ -37,6 +37,15 @@ public interface IOfferBundleLookup
             new Dictionary<BundleRevisionKey, BundleSaleReadinessFact>());
 
     /// <summary>
+    /// Resolves 1–60 exact owner-bound definitions and component sale facts in one logical batch.
+    /// Implementations without owner proof must fail closed; never loop over individual sellers.
+    /// </summary>
+    Task<IReadOnlyDictionary<BundleRevisionKey, BundleSaleProof>> GetSaleProofBatchAsync(
+        BundleSaleProofRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<BundleRevisionKey, BundleSaleProof>>(
+            new Dictionary<BundleRevisionKey, BundleSaleProof>());
+
+    /// <summary>
     /// Authoritative availability fact for a fixed all-of bundle revision. Missing or gated
     /// definitions return null; unavailable stock returns a non-available fact with a reason code.
     /// </summary>

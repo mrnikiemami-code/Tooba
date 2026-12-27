@@ -15,7 +15,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 // used exclusively to resolve weight, never as independent purchase lines or prices.
 internal sealed class CampaignBundlePurchaseFactReader(ICurrentCommerceContext commerce,
     ICurrentStoreCommerceContext storeCommerce, IOfferBundleLookup bundles,
-    IBundlePriceLookupGateway prices, IOfferLookupGateway offers, ICatalogCheckoutLookup catalog)
+    IBundlePriceLookupGateway prices, ICatalogCheckoutLookup catalog)
 {
     internal async Task<IReadOnlyList<EligibilityPurchase>> ReadAsync(
         IReadOnlyList<CartEligibilityBundleLine> lines, string market, string currency,
@@ -41,7 +41,10 @@ internal sealed class CampaignBundlePurchaseFactReader(ICurrentCommerceContext c
         {
             token.ThrowIfCancellationRequested();
             var keys = batch.Select(g => g.Key).ToArray();
-            var definitions = await bundles.FindBundlesBatchAsync(keys, token);
+            if (batch.Any(g => g.Select(l => l.SellerId).Distinct().Count() != 1)) throw InvalidBundle();
+            var proofs = await bundles.GetSaleProofBatchAsync(new(batch.Select(g =>
+                new BundleSaleProofTarget(g.Key, g.First().SellerId)).ToArray(), currency, channel), token);
+            var definitions = proofs.ToDictionary(x => x.Key, x => x.Value.Definition);
             var targets = new List<BundlePriceTarget>(keys.Length);
             var quantities = new Dictionary<BundleRevisionKey, decimal>();
             foreach (var group in batch)
@@ -54,26 +57,23 @@ internal sealed class CampaignBundlePurchaseFactReader(ICurrentCommerceContext c
                 try { quantities.Add(group.Key, group.Sum(x => x.Quantity)); }
                 catch (OverflowException) { throw InvalidBundle(); }
             }
-            foreach (var owner in targets.GroupBy(x => x.SellerPartyId))
+            foreach (var target in targets)
             {
-                var readiness = await bundles.GetSaleReadinessBatchAsync(
-                    new(owner.Select(x => x.Key).ToArray(), owner.Key, currency, channel), token);
-                foreach (var target in owner)
-                {
-                    if (!readiness.TryGetValue(target.Key, out var fact)
-                        || !MatchesReadiness(target, fact, quantities[target.Key]))
-                        // Do not drop an unavailable or unproved line: that could change
-                        // the meaning of basket thresholds and negated conditions.
-                        throw new SemanticException(new SemanticError(CartErrorCodes.OfferUnavailable));
-                }
+                if (!proofs.TryGetValue(target.Key, out var proof)
+                    || !MatchesReadiness(target, proof.Readiness, quantities[target.Key]))
+                    // Do not drop an unavailable or unproved line: that could change negated conditions.
+                    throw new SemanticException(new SemanticError(CartErrorCodes.OfferUnavailable));
             }
 
             IReadOnlyDictionary<BundleRevisionKey, BundleBasePriceQuote> quotes = new Dictionary<BundleRevisionKey, BundleBasePriceQuote>();
             try { quotes = await prices.ResolveBundlePricesBatchAsync(new(targets, market, channel, currency, at), token); }
             catch (ContractOperationException) { /* A missing price is Unknown, not a component sum. */ }
             catch (TimeoutException) { /* Non-price conditions remain evaluable. */ }
-            var scopedDefinitions = keys.Select(key => definitions[key]).ToArray();
-            var (identities, grams) = await ReadWeightFactsAsync(scopedDefinitions, token);
+            var componentFacts = keys.SelectMany(key => proofs[key].Components).ToArray();
+            var identities = componentFacts.Where(c => c.Identity is not null && c.Identity.OfferId == c.OfferId)
+                .GroupBy(c => c.OfferId).Where(g => g.Select(c => c.Identity).Distinct().Count() == 1)
+                .ToDictionary(g => g.Key, g => g.First().Identity!);
+            var grams = await ReadWeightFactsAsync(identities, token);
             foreach (var group in batch)
             {
                 var definition = definitions[group.Key];
@@ -88,25 +88,10 @@ internal sealed class CampaignBundlePurchaseFactReader(ICurrentCommerceContext c
         return output.OrderBy(x => x.LineId).ToArray();
     }
 
-    private async Task<(IReadOnlyDictionary<Guid, OfferReference> Identities, IReadOnlyDictionary<Guid, long?> Grams)>
-        ReadWeightFactsAsync(IReadOnlyList<BundleDefinitionReference> definitions, CancellationToken token)
+    private async Task<IReadOnlyDictionary<Guid, long?>> ReadWeightFactsAsync(
+        IReadOnlyDictionary<Guid, OfferReference> identities, CancellationToken token)
     {
-        var identities = new Dictionary<Guid, OfferReference>();
         var grams = new Dictionary<Guid, long?>();
-        var ids = definitions.SelectMany(x => x.Components).Select(x => x.OfferId).Distinct().ToArray();
-        foreach (var chunk in ids.Chunk(200))
-        {
-            token.ThrowIfCancellationRequested();
-            try
-            {
-                var facts = await offers.FindOffersBatchAsync(chunk, token);
-                foreach (var id in chunk)
-                    if (facts.TryGetValue(id, out var fact) && fact is not null && fact.OfferId == id
-                        && fact.CatalogVariantId != Guid.Empty) identities.Add(id, fact);
-            }
-            catch (ContractOperationException) { /* Weight is unproved. */ }
-            catch (TimeoutException) { /* Keep unrelated component facts. */ }
-        }
         foreach (var chunk in identities.Values.Select(x => x.CatalogVariantId).Distinct().Chunk(200))
         {
             token.ThrowIfCancellationRequested();
@@ -119,7 +104,7 @@ internal sealed class CampaignBundlePurchaseFactReader(ICurrentCommerceContext c
             catch (ContractOperationException) { /* Weight is unproved. */ }
             catch (TimeoutException) { /* Keep unrelated variant facts. */ }
         }
-        return (identities, grams);
+        return grams;
     }
 
     internal static bool IsValidLine(CartEligibilityBundleLine? line, string currency) =>
