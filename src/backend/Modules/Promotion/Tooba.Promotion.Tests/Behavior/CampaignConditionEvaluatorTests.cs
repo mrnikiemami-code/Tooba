@@ -2,6 +2,8 @@ using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Tooba.BuildingBlocks;
 using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Infrastructure.Persistence;
 using Xunit;
@@ -101,5 +103,67 @@ public sealed class CampaignConditionEvaluatorTests
         Assert.False(CampaignConditionEvaluator.Evaluate(version, frozen.Nodes, Facts() with { Purchases = [a] }).Eligible);
         Assert.Null(EligibilityRuleDecoder.Decode(Stored(Guid.NewGuid(), 1)));
         Assert.Null(EligibilityRuleDecoder.Decode(Stored(version, 2)));
+    }
+
+    private sealed class Clock : IClock
+    {
+        public DateTimeOffset UtcNow => Now;
+    }
+
+    private sealed class RequestContext : ICurrentCommerceContext
+    {
+        public CommerceContext? Current { get; set; } = new(
+            new EditionContext(ToobaEdition.Marketplace, "test-market"), null, new ConnectionReference("market"), "test");
+    }
+
+    [Fact]
+    public async Task Reader_reloads_frozen_members_and_refuses_stale_terms()
+    {
+        var options = new DbContextOptionsBuilder<PromotionDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options;
+        var revisionId = Guid.NewGuid();
+        var fingerprint = new string('a', 64);
+        var revision = CampaignContractRevision.CreateDraft(revisionId, Guid.NewGuid(), 1, "Campaign",
+            a.SellerId, "IR", "IRR", Now.AddHours(-1), null, null, fingerprint, Now);
+        revision.TransitionTo("confirmed", Now);
+        revision.TransitionTo("published", Now);
+        revision.TransitionTo("active", Now);
+        var root = Root();
+        var leaf = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, root, 0, "offer_id", "in", false, Now);
+        leaf.ApplyMembershipDelta(1, 0);
+        var set = PromotionConditionSelectionSet.Create(Guid.NewGuid(), leaf, Now);
+        await using (var write = new PromotionDbContext(options))
+        {
+            write.AddRange(revision, new EligibilityHeader
+            {
+                RevisionId = revisionId, RuleCount = 1, TermsFingerprint = fingerprint,
+                Audience = JsonSerializer.Serialize(new { Format = 1, Definition = (string?)null, Sets = Array.Empty<object>() })
+            }, new EligibilityRule
+            {
+                RevisionId = revisionId, PromotionId = Guid.NewGuid(), PromotionVersionId = version, VersionNumber = 1,
+                Payload = JsonSerializer.Serialize(new
+                {
+                    Format = 1, SellerPartyId = a.SellerId, EffectiveFrom = Now.AddHours(-1),
+                    Nodes = new[] { root, leaf }, Sets = new[] { set }, Quantities = Array.Empty<object>()
+                })
+            }, new EligibilityMember
+            {
+                RevisionId = revisionId, SelectionSetId = set.SelectionSetId, ReferenceId = a.OfferId, Kind = "condition"
+            });
+            await write.SaveChangesAsync();
+        }
+
+        await using var read = new PromotionDbContext(options);
+        var context = new RequestContext();
+        var reader = new CampaignEligibilitySnapshotReader(read, context, new Clock());
+        var input = new EligibilityInput(revisionId, fingerprint, "Marketplace", Facts(), null, new Dictionary<Guid, bool?>());
+        var decision = Assert.Single(await reader.ReadBatchAsync([input], default));
+        Assert.True(decision.Eligible);
+        Assert.Equal(a.LineId, Assert.Single(decision.Lines));
+        var stale = Assert.Single(await reader.ReadBatchAsync([input with { TermsFingerprint = new string('b', 64) }], default));
+        Assert.Null(stale.Eligible);
+        Assert.Empty(stale.Lines);
+        context.Current = null;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ReadBatchAsync([input], default));
     }
 }
