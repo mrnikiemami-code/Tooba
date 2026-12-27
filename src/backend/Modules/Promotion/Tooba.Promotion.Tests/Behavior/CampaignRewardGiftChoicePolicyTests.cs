@@ -1,0 +1,237 @@
+using Tooba.BuildingBlocks;
+using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Domain.ValueObjects;
+using Xunit;
+
+namespace Tooba.Promotion.Tests.Behavior;
+
+public sealed class CampaignRewardGiftChoicePolicyTests
+{
+    private static Guid Id(int n) => new(n, 0, 0, new byte[8]);
+    private static readonly DateTimeOffset At = new(2026, 12, 27, 0, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Seller = Id(700);
+    private static readonly Guid Unit = Id(701);
+
+    private static EligibilityPurchase Purchase(int line, int offer, decimal quantity, decimal price,
+        int precision = 0, decimal? step = null, Guid? unit = null, int? priceKey = null)
+    {
+        var offerId = Id(1000 + offer);
+        var variantId = Id(2000 + offer);
+        var priceId = Id(3000 + (priceKey ?? offer));
+        return new EligibilityPurchase(Id(line), offerId, Seller, variantId, Id(4000 + offer),
+            quantity, price, price * quantity, null, PriceId: priceId)
+        {
+            RewardFacts = new(Id(line), new(unit ?? Unit, precision, step, QuantityRoundingMode.Nearest),
+                new(offerId, variantId, Seller, true, false, null), null,
+                new(priceId, "Base", "v1", At, null, "IRR", null, null, false))
+        };
+    }
+
+    private static CampaignRewardPaidMoneyBasis Paid(params EligibilityPurchase[] lines)
+    {
+        Assert.True(CampaignRewardCurrency.TryCreate("IRR", 0, out var currency));
+        Assert.True(CampaignRewardPaidBasisCompiler.TryCompile(currency, QuantityRoundingMode.Nearest,
+            QuantityRoundingMode.Nearest, At, lines, out var result, out var blocker), blocker);
+        return result!;
+    }
+
+    private static BenefitInput Matrix(SetPriceTargetInput[] targets, string binding) =>
+        new(BenefitId: Id(1), Form: "single", Family: "set_price", TierBasis: null, TierMode: null,
+            QuantityPrecision: null, ReceiptMode: "once", RepeatStep: null, RepeatCap: null,
+            PercentageBps: null, AmountMinor: null, FixedMode: null, SetPriceVariant: "unit",
+            BundleId: null, BundleRevision: null, BundleCompositionMode: null, ChooseNCount: null,
+            BundlePriceMinor: null, ChooseCount: null, ShippingDiscountKind: null, ShippingMethodScope: null,
+            ShippingPercentageBps: null, ShippingAmountMinor: null, CreditVersion: null, CreditKind: null,
+            CreditPercentageBps: null, CreditAmountMinor: null, CreditExpiryKind: null, CreditExpiryDays: null,
+            LoyaltyVersion: null, LoyaltyAwardMode: null, LoyaltyFixedPoints: null, LoyaltyIncrementMinor: null,
+            LoyaltyPointsPerIncrement: null, GiftItems: [], SetPriceTargets: targets, CombinationItems: [],
+            ShippingMethods: [], Tiers: [], Caps: [], SetPriceScopeMode: "items", SetPriceScopeBinding: binding);
+
+
+
+    private static BenefitInput Choice(params GiftRowInput[] rows) => Matrix([], "") with
+    {
+        Family = "gift_choice", SetPriceVariant = null, SetPriceScopeMode = null, SetPriceScopeBinding = null,
+        GiftItems = rows, ReceiptMode = "once", ChooseCount = 1
+    };
+
+    private static GiftRowInput Offer(int row, int offer, decimal qty) => new(Id(row), "offer", Id(1000 + offer), null, null, qty);
+
+    private static CampaignRewardSupplyComponent Component(int offer, decimal units, decimal available,
+        int precision = 0, decimal? step = null, Guid? uom = null) =>
+        new(new(Id(1000 + offer), Id(2000 + offer), Seller, false, true, available), units,
+            new(uom ?? Unit, precision, step, QuantityRoundingMode.Nearest), "Seller", Id(800), 100);
+
+    private static CampaignRewardGiftSupply Supply(CampaignRewardGiftCommitment g, params CampaignRewardSupplyComponent[] components) =>
+        new(g.CommitmentId, g.BundleId is null ? null : new string('b', 64), components, null, g.BundleId, g.BundleRevision);
+
+    private static (CampaignRewardSnapshotTerms Terms, CampaignRewardCandidateFacts Facts) Setup(
+        BenefitInput b, CampaignRewardPaidMoneyBasis paid, long unitValue = 5)
+    {
+        var plan = new FundingPlanInput(Id(80), "campaign_default", null, "seller", [new(Id(81), "seller", null, null)]);
+        var rows = b.GiftItems.Select(r => (Row: r, Tier: false))
+            .Concat(b.Tiers.SelectMany(t => t.Gifts.Select(r => (Row: r, Tier: true)))).ToArray();
+        var commitments = rows.Select((r, n) =>
+        {
+            long frozen = CampaignContractRules.ComputeAuthorizedGiftValueMinor(unitValue, r.Row.Quantity,
+                r.Row.RowKind == "bundle" ? "per_package" : "per_unit");
+            return new CampaignRewardGiftCommitment(Id(500 + n), b.BenefitId,
+                r.Tier ? (Guid?)null : r.Row.RowId, r.Tier ? r.Row.RowId : (Guid?)null, r.Row.RowKind,
+                r.Row.OfferId!.Value, r.Row.BundleId, r.Row.BundleRevision, r.Row.Quantity, Seller, "supplier",
+                plan.PlanId, "IR", "IRR", 0, 1, Id(600 + n), unitValue, frozen, At,
+                [new(Id(900 + n), Id(81), 0, "seller", null, 10000, frozen)]);
+        }).ToArray();
+        var terms = new CampaignRewardSnapshotTerms(1, 1, Id(30), Id(31), Seller, new string('a', 64),
+            Id(32), Id(33), 1, 0, new("IRR", null, [b], [plan], null), false, commitments);
+        var facts = new CampaignRewardCandidateFacts(0, QuantityRoundingMode.Nearest, [], [],
+            commitments.Select(g => new CampaignRewardEffectiveGift(g, g, null, null, null, null)).ToArray(),
+            [], new Dictionary<Guid, decimal>(), PaidMoneyBasis: paid);
+        return (terms, facts);
+    }
+
+
+    private static CampaignRewardGiftChoiceProposal Calc(CampaignRewardSnapshotTerms terms, CampaignRewardCandidateFacts f,
+        CampaignRewardGiftChoiceRequest? request = null)
+    {
+        var ids = f.PaidMoneyBasis!.Groups.SelectMany(g => g.Lines).Select(l => l.LineId).ToArray();
+        return Assert.Single(CampaignRewardGiftPolicy.CalculateChoices(terms, f, ids, true, "IR", 1, request));
+    }
+
+    private static CampaignRewardGiftChoiceRequest Select(CampaignRewardSnapshotTerms terms,
+        params CampaignRewardGiftChoiceSelection[] rows) =>
+        new(terms.CampaignId, terms.RevisionId, terms.TermsFingerprint, terms.Document.Benefits[0].BenefitId, rows);
+
+    private static (CampaignRewardSnapshotTerms Terms, CampaignRewardCandidateFacts Facts) Fixture()
+    {
+        var b = Choice(Offer(10, 2, 1), new(Id(11), "bundle", Id(1002), Id(5001), 2, 1), Offer(12, 3, 1), Offer(13, 4, 1));
+        var (terms, f) = Setup(b, Paid(Purchase(50, 1, 60, 100)));
+        f = f with
+        {
+            GiftSupply = [Supply(terms.Gifts[0], Component(2, 1, 6)),
+                Supply(terms.Gifts[1], Component(2, 2, 6)),
+                Supply(terms.Gifts[2], Component(3, 1, 0))], // last option has no owner proof
+            PaidOfferDemand = new Dictionary<Guid, decimal> { [Id(1002)] = 4 }
+        };
+        return (terms, f);
+    }
+
+    [Fact]
+    public void Choice_required_filters_unavailable_or_unproved_rows_without_aggregating_alternatives()
+    {
+        var (terms, f) = Fixture();
+        var result = Calc(terms, f);
+        Assert.Equal(CampaignRewardGiftChoiceStatus.ChoiceRequired, result.Status);
+        Assert.Null(result.Calculation);
+        Assert.Equal(new[] { Id(10), Id(11) }, result.Options.Select(o => o.Selection.RowId).ToArray());
+        Assert.Equal(Id(1002), result.Options[0].OfferId!.Value);
+        Assert.Null(result.Options[1].OfferId);
+        Assert.Equal(Id(5001), result.Options[1].BundleId!.Value);
+        Assert.Equal(2L, result.Options[1].BundleRevision!.Value);
+        Assert.Equal(CampaignRewardGiftChoiceStatus.ChoiceRequired, Calc(terms, f, Select(terms)).Status);
+        // Two alternatives share capacity 2; total alternative demand 3 is intentionally
+        // not tested as one intent. The customer may choose either, never both.
+        Assert.Contains("GATE-GIFT-CHOICE-SCOPE", result.ExecutionGates);
+    }
+
+    [Fact]
+    public void Selection_values_only_the_exact_selected_bundle_and_no_other_option()
+    {
+        var (terms, f) = Fixture();
+        var option = Calc(terms, f).Options[1];
+        var result = Calc(terms, f, Select(terms, option.Selection));
+        Assert.Equal(CampaignRewardGiftChoiceStatus.Selected, result.Status);
+        Assert.Empty(result.Options);
+        var calculation = Assert.IsType<CampaignRewardGiftCalculation>(result.Calculation);
+        var row = Assert.Single(calculation.Rows);
+        Assert.Equal(option.Selection.RowId, row.RowId);
+        Assert.Equal(option.Selection.EffectiveCommitmentId, row.EffectiveCommitmentId);
+        Assert.Equal(5L, calculation.ProposedCostMinor);
+        Assert.Equal(5L, Assert.Single(row.Shares).ProposedMinor);
+        Assert.Equal(0L, calculation.CustomerChargeMinor);
+        var demand = Assert.Single(calculation.Demand);
+        Assert.Equal(4m, demand.PaidQuantity);
+        Assert.Equal(2m, demand.GiftQuantity);
+        Assert.Equal(6m, demand.AvailableQuantity);
+        Assert.Contains("GATE-BUNDLE-CATALOG-CONTRACT", result.ExecutionGates);
+        // Paid stock changed: selected bundle disappears, do not choose the still-available offer.
+        var dropped = Calc(terms, f with { PaidOfferDemand = new Dictionary<Guid, decimal> { [Id(1002)] = 5 } },
+            Select(terms, option.Selection));
+        Assert.Equal(CampaignRewardGiftChoiceStatus.GiftUnavailable, dropped.Status);
+        Assert.Empty(dropped.Options);
+        Assert.Null(dropped.Calculation);
+    }
+
+    [Fact]
+    public void Multiple_foreign_stale_or_invalid_choice_never_yields_an_award_or_fallback()
+    {
+        var (terms, f) = Fixture();
+        var choices = Calc(terms, f).Options;
+        var selected = Select(terms, choices[0].Selection);
+        foreach (var bad in new[]
+        {
+            Select(terms, choices[0].Selection, choices[1].Selection),
+            Select(terms, choices[0].Selection, choices[0].Selection),
+            Select(terms, choices[0].Selection with { RowId = Id(999) }),
+            selected with { CampaignId = Id(999) },
+            selected with { RevisionId = Id(999) },
+            selected with { BenefitId = Id(999) },
+            selected with { TermsFingerprint = new string('b', 64) }
+        })
+        {
+            var result = Calc(terms, f, bad);
+            Assert.Equal(CampaignRewardGiftChoiceStatus.InvalidChoice, result.Status);
+            Assert.Empty(result.Options);
+            Assert.Null(result.Calculation);
+        }
+        var stale = Calc(terms, f, Select(terms, choices[0].Selection with { EffectiveCommitmentId = Id(998) }));
+        Assert.Equal(CampaignRewardGiftChoiceStatus.GiftUnavailable, stale.Status);
+        Assert.Null(stale.Calculation);
+        var changed = Calc(terms, f, Select(terms, choices[1].Selection with { CompositionFingerprint = new string('c', 64) }));
+        Assert.Equal(CampaignRewardGiftChoiceStatus.GiftUnavailable, changed.Status);
+        Assert.Empty(changed.Options);
+        var absent = Calc(terms, f, Select(terms, new(Id(13), terms.Gifts[3].CommitmentId)));
+        Assert.Equal(CampaignRewardGiftChoiceStatus.GiftUnavailable, absent.Status);
+    }
+
+    [Fact]
+    public void Cap_zero_and_missing_paid_scope_do_not_expose_options_or_value()
+    {
+        var (terms, f) = Fixture();
+        var b = terms.Document.Benefits[0];
+        var capped = terms with { Document = terms.Document with { Benefits = [b with { Caps = [new(b.BenefitId, "count", 0)] }] } };
+        var result = Calc(capped, f);
+        Assert.Equal(CampaignRewardGiftChoiceStatus.GiftUnavailable, result.Status);
+        Assert.Empty(result.Options);
+        Assert.Null(result.Calculation);
+        Assert.Equal(CampaignRewardGiftChoiceStatus.Blocked, Calc(terms, f with { PaidOfferDemand = null }).Status);
+        var invalid = terms with { Document = terms.Document with { Benefits = [b with { ChooseCount = 2 }] } };
+        Assert.Equal(CampaignRewardGiftChoiceStatus.Blocked, Calc(invalid, f).Status);
+        // Cap 1 allows one selected row, not a combined cap over unlike alternative units.
+        var positive = terms with { Document = terms.Document with { Benefits = [b with { Caps = [new(b.BenefitId, "count", 1)] }] } };
+        Assert.Equal(2, Calc(positive, f).Options.Count);
+    }
+
+    [Fact]
+    public void Effective_replacement_requires_fresh_option_identity()
+    {
+        var (terms, f) = Setup(Choice(Offer(10, 2, 1)), Paid(Purchase(50, 1, 60, 100)));
+        var original = terms.Gifts[0];
+        terms = terms with { SellerPartyId = null };
+        var admitted = new CampaignRewardEffectiveGift(original, original, Id(7001), null, null, null);
+        f = f with { Gifts = [admitted], GiftSupply = [Supply(original, Component(2, 1, 100))] };
+        var old = Assert.Single(Calc(terms, f).Options).Selection;
+        var replacement = original with { CommitmentId = Id(330), ReferenceOfferId = Id(1003),
+            PriceId = Id(331), UnitPriceMinor = 7, TotalMinor = 7,
+            Shares = [new(Id(332), Id(81), 0, "seller", null, 10000, 7)] };
+        var approval = new CampaignRewardEffectiveGift(original, replacement, Id(7001), replacement.CommitmentId,
+            new string('c', 64), 2);
+        f = f with { Gifts = [approval], GiftSupply = [Supply(replacement, Component(3, 1, 100))] };
+        Assert.Equal(CampaignRewardGiftChoiceStatus.GiftUnavailable, Calc(terms, f, Select(terms, old)).Status);
+        var fresh = Assert.Single(Calc(terms, f).Options);
+        Assert.Equal(replacement.CommitmentId, fresh.Selection.EffectiveCommitmentId);
+        Assert.Equal(original.CommitmentId, fresh.OriginalCommitmentId);
+        Assert.Equal(7L, Calc(terms, f, Select(terms, fresh.Selection)).Calculation!.ProposedCostMinor);
+        Assert.Equal(CampaignRewardGiftChoiceStatus.GiftUnavailable, Calc(terms, f with
+            { Gifts = [approval with { SupplierRequestId = null }] }, Select(terms, fresh.Selection)).Status);
+    }
+}

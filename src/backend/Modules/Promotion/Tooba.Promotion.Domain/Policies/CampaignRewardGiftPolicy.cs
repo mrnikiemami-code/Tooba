@@ -5,7 +5,7 @@ namespace Tooba.Promotion.Domain.Policies;
 
 /// <summary>Independent all-gifts and reached-tier gift intents over the exact S12 paid scope.
 /// Neither the effective owner facts nor the calculation authorize delivery or funding.</summary>
-public static class CampaignRewardGiftPolicy
+public static partial class CampaignRewardGiftPolicy
 {
     private static readonly IReadOnlyList<string> Gates = Array.AsReadOnly(new[]
     { "GATE-COMPOSITION-CONFLICT", "GATE-GIFT-SUPPLY-VALUATION-CONTRACT" });
@@ -13,6 +13,9 @@ public static class CampaignRewardGiftPolicy
     private sealed record Verified(Wanted Wanted, CampaignRewardEffectiveGift Binding,
         CampaignRewardGiftCommitment Effective, CampaignRewardGiftSupply Supply);
     private sealed record Demand(CampaignRewardSupplyComponent Source, decimal Quantity);
+    private sealed record PreparedGift(Verified Verified, decimal Quantity,
+        IReadOnlyList<CampaignRewardGiftAwardComponent> Components);
+    private sealed record PreparedIntent(IReadOnlyList<PreparedGift> Rows, IReadOnlyList<CampaignRewardGiftDemand> Demand);
 
     public static bool Supports(BenefitInput b) =>
         b.Form == "single" && b.Family is ("gift_product" or "gift_bundle")
@@ -128,20 +131,10 @@ public static class CampaignRewardGiftPolicy
         var verified = new List<Verified>(wanted.Count);
         foreach (var w in wanted.OrderBy(w => w.Row.RowId))
         {
-            var key = (id, w.TierId is null ? (Guid?)w.Row.RowId : null, w.TierId is null ? null : (Guid?)w.Row.RowId);
-            var o = originals[key].ToArray();
-            var binding = bindings[key].ToArray();
-            if (o.Length != 1 || binding.Length != 1 || !CampaignRewardGiftEconomics.TryVerify(terms, b, w.Row,
-                    w.TierId.HasValue, o[0], binding[0], plan, partners, marketplace, market, channel, out var effective))
-                return Fail(id, "GIFT_COMMITMENT_UNPROVED");
-            if (w.CountCap is > 0 && binding[0].AgreementId is not null
-                && (binding[0].Original.RowKind != effective!.RowKind
-                    || effective.RowKind == "offer" && binding[0].Original.ReferenceOfferId != effective.ReferenceOfferId))
-                return Fail(id, "GIFT_CAP_UNIT_AMBIGUOUS");
-            var proof = supplies[effective!.CommitmentId].ToArray();
-            if (proof.Length != 1 || !ValidSupply(effective, proof[0], facts.RoundingMode!.Value))
-                return Fail(id, "GIFT_SUPPLY_FACTS_UNPROVED");
-            verified.Add(new(w, binding[0], effective, proof[0]));
+            if (!TryVerifyRow(b, terms, w, facts, originals, bindings, supplies, plan, partners,
+                    marketplace, market, channel, out var row, out var reason))
+                return Fail(id, reason);
+            verified.Add(row!);
         }
         if (verified.Select(v => v.Effective.CommitmentId).Distinct().Count() != verified.Count)
             return Fail(id, "GIFT_COMMITMENT_UNPROVED");
@@ -164,67 +157,129 @@ public static class CampaignRewardGiftPolicy
             if (repeats == 0) return Finish(b, terms, matchedIds, repeats, countCap, 0, [], [], tierGates);
         }
 
-        var allDemand = new Dictionary<Guid, Demand>();
-        var award = new List<CampaignRewardGiftAwardRow>();
-        long totalCost = 0;
-        foreach (var v in verified)
+        if (!TryPrepareIntent(verified, repeats ?? 1, facts.PaidOfferDemand, out var prepared, out var problem))
+            return Fail(id, problem, problem == "GIFT_ARITHMETIC_INVALID" ? CampaignRewardGoodsStatus.Invalid : CampaignRewardGoodsStatus.Blocked);
+        if (!TryValueIntent(prepared!, out var totalCost, out var award))
+            return Fail(id, "GIFT_ARITHMETIC_INVALID", CampaignRewardGoodsStatus.Invalid);
+        return Finish(b, terms, matchedIds, repeats, countCap, totalCost, award, prepared!.Demand, tierGates);
+    }
+
+    // One exact row verifier for all-gifts, reached tiers and customer choice. No I/O.
+    private static bool TryVerifyRow(BenefitInput b, CampaignRewardSnapshotTerms terms, Wanted w,
+        CampaignRewardCandidateFacts facts,
+        ILookup<(Guid, Guid?, Guid?), CampaignRewardGiftCommitment> originals,
+        ILookup<(Guid, Guid?, Guid?), CampaignRewardEffectiveGift> bindings,
+        ILookup<Guid, CampaignRewardGiftSupply> supplies, FundingPlanInput? plan, IReadOnlySet<Guid> partners,
+        bool marketplace, string market, int channel, out Verified? verified, out string reason)
+    {
+        verified = null;
+        reason = "GIFT_COMMITMENT_UNPROVED";
+        var key = (b.BenefitId, w.TierId is null ? (Guid?)w.Row.RowId : null, w.TierId is null ? null : (Guid?)w.Row.RowId);
+        var o = originals[key].ToArray();
+        var binding = bindings[key].ToArray();
+        if (o.Length != 1 || binding.Length != 1 || !CampaignRewardGiftEconomics.TryVerify(terms, b, w.Row,
+                w.TierId.HasValue, o[0], binding[0], plan, partners, marketplace, market, channel, out var effective))
+            return false;
+        if (w.CountCap is > 0 && binding[0].AgreementId is not null
+            && (binding[0].Original.RowKind != effective!.RowKind
+                || effective.RowKind == "offer" && binding[0].Original.ReferenceOfferId != effective.ReferenceOfferId))
         {
-            var e = v.Effective;
-            decimal qty;
-            try { qty = checked(e.Quantity * (repeats ?? 1)); }
-            catch (OverflowException) { return Fail(id, "GIFT_ARITHMETIC_INVALID", CampaignRewardGoodsStatus.Invalid); }
-            if (!CampaignQuantity.IsExactAtAnyScale(qty, e.RowKind == "bundle" ? 0 : 6)
-                || !CampaignRewardGiftEconomics.TryValue(e, qty, out var cost, out var shares)
-                || !CampaignRewardMath.TryAddMinor(totalCost, cost, out var nextCost))
-                return Fail(id, "GIFT_ARITHMETIC_INVALID", CampaignRewardGoodsStatus.Invalid);
-            totalCost = nextCost;
-            var components = new List<CampaignRewardGiftAwardComponent>();
-            foreach (var c in v.Supply.Components.OrderBy(c => c.Offer.OfferId))
+            reason = "GIFT_CAP_UNIT_AMBIGUOUS";
+            return false;
+        }
+        var proof = supplies[effective!.CommitmentId].ToArray();
+        if (facts.RoundingMode is not { } rounding || proof.Length != 1 || !ValidSupply(effective, proof[0], rounding))
+        {
+            reason = "GIFT_SUPPLY_FACTS_UNPROVED";
+            return false;
+        }
+        verified = new(w, binding[0], effective, proof[0]);
+        return true;
+    }
+
+    // Preparation establishes only physical feasibility. Choice previews reuse it without
+    // computing awarded monetary cost or funding shares for any unselected alternative.
+    private static bool TryPrepareIntent(IReadOnlyList<Verified> verified, long repeats,
+        IReadOnlyDictionary<Guid, decimal>? paidDemand, out PreparedIntent? intent, out string problem)
+    {
+        intent = null;
+        problem = "GIFT_OWNER_FACTS_UNPROVED";
+        if (paidDemand is null || repeats <= 0
+            || verified.Select(v => v.Effective.CommitmentId).Distinct().Count() != verified.Count) return false;
+        var allDemand = new Dictionary<Guid, Demand>();
+        var prepared = new List<PreparedGift>();
+        try
+        {
+            foreach (var v in verified)
             {
-                try
+                var e = v.Effective;
+                decimal qty = checked(e.Quantity * repeats);
+                if (!CampaignQuantity.IsExactAtAnyScale(qty, e.RowKind == "bundle" ? 0 : 6))
+                { problem = "GIFT_ARITHMETIC_INVALID"; return false; }
+                var components = new List<CampaignRewardGiftAwardComponent>();
+                foreach (var c in v.Supply.Components.OrderBy(c => c.Offer.OfferId))
                 {
                     var needed = checked(qty * c.UnitsPerGift);
                     if (!CampaignRewardMath.TryQuantity(needed, c.Quantity.DecimalPlaces, c.Quantity.Step, false, false, out _))
-                        return Fail(id, "GIFT_QUANTITY_UNPROVED");
+                    { problem = "GIFT_QUANTITY_UNPROVED"; return false; }
                     var sum = needed;
                     if (allDemand.TryGetValue(c.Offer.OfferId, out var old))
                     {
-                        // Reuse the exact same owner/stock/UOM context; different gift rows may have different coefficients.
+                        // Same owner/stock/UOM context; coefficients can differ among gift rows.
                         if (old.Source.Offer != c.Offer || old.Source.Quantity != c.Quantity
                             || old.Source.FulfillmentResponsibility != c.FulfillmentResponsibility
                             || old.Source.FulfillmentShippingTypeId != c.FulfillmentShippingTypeId
                             || old.Source.PhysicalWeightGrams != c.PhysicalWeightGrams)
-                            return Fail(id, "GIFT_SUPPLY_FACTS_UNPROVED");
+                        { problem = "GIFT_SUPPLY_FACTS_UNPROVED"; return false; }
                         sum = checked(old.Quantity + needed);
                     }
                     if (!CampaignRewardMath.TryQuantity(sum, c.Quantity.DecimalPlaces, c.Quantity.Step, false, false, out _))
-                        return Fail(id, "GIFT_QUANTITY_UNPROVED");
+                    { problem = "GIFT_QUANTITY_UNPROVED"; return false; }
                     allDemand[c.Offer.OfferId] = new(c, sum);
                     components.Add(new(c.Offer.OfferId, c.Offer.VariantId, c.Offer.SellerId, c.UnitsPerGift, needed, c.Quantity));
                 }
-                catch (OverflowException) { return Fail(id, "GIFT_ARITHMETIC_INVALID", CampaignRewardGoodsStatus.Invalid); }
+                prepared.Add(new(v, qty, components.AsReadOnly()));
             }
-            award.Add(new(v.Wanted.Row.RowId, v.Wanted.TierId, v.Binding.Original.CommitmentId, e.CommitmentId,
+            var demand = new List<CampaignRewardGiftDemand>(allDemand.Count);
+            foreach (var (offerId, d) in allDemand.OrderBy(p => p.Key))
+            {
+                var c = d.Source;
+                var paid = paidDemand.GetValueOrDefault(offerId);
+                if (!CampaignRewardMath.TryQuantity(paid, c.Quantity.DecimalPlaces, c.Quantity.Step, false, true, out _)
+                    || c.Offer.AvailableQuantity is not decimal available || available < 0)
+                { problem = "GIFT_SUPPLY_FACTS_UNPROVED"; return false; }
+                if (checked(paid + d.Quantity) > available)
+                { problem = "GIFT_UNAVAILABLE"; return false; }
+                demand.Add(new(offerId, c.Offer.VariantId, c.Offer.SellerId, paid, d.Quantity, available));
+            }
+            intent = new(prepared.AsReadOnly(), demand.AsReadOnly());
+            problem = "";
+            return true;
+        }
+        catch (OverflowException) { problem = "GIFT_ARITHMETIC_INVALID"; return false; }
+    }
+
+    private static bool TryValueIntent(PreparedIntent prepared, out long totalCost,
+        out IReadOnlyList<CampaignRewardGiftAwardRow> award)
+    {
+        totalCost = 0;
+        award = [];
+        var rows = new List<CampaignRewardGiftAwardRow>();
+        foreach (var row in prepared.Rows)
+        {
+            var v = row.Verified;
+            var e = v.Effective;
+            if (!CampaignRewardGiftEconomics.TryValue(e, row.Quantity, out var cost, out var shares)
+                || !CampaignRewardMath.TryAddMinor(totalCost, cost, out var nextCost)) return false;
+            totalCost = nextCost;
+            rows.Add(new(v.Wanted.Row.RowId, v.Wanted.TierId, v.Binding.Original.CommitmentId, e.CommitmentId,
                 v.Binding.SupplierRequestId, v.Binding.AgreementId, v.Binding.AgreementFingerprint, v.Binding.ProposalVersion,
                 e.SupplierPartyId, e.PlanId, e.Authority, e.RowKind, e.ReferenceOfferId, e.BundleId, e.BundleRevision,
-                v.Supply.CompositionFingerprint, e.PriceId, e.Quantity, qty, e.UnitPriceMinor, e.TotalMinor, cost,
-                shares, components.AsReadOnly()));
+                v.Supply.CompositionFingerprint, e.PriceId, e.Quantity, row.Quantity, e.UnitPriceMinor, e.TotalMinor, cost,
+                shares, row.Components));
         }
-        // Any shortage blocks the entire all-gifts/reached-tier intent. Do not lower n, substitute
-        // a gift, subtract its value from payable or double-count already purchased bundle components.
-        var demand = new List<CampaignRewardGiftDemand>(allDemand.Count);
-        foreach (var (offerId, d) in allDemand.OrderBy(p => p.Key))
-        {
-            var c = d.Source;
-            var paid = facts.PaidOfferDemand.GetValueOrDefault(offerId);
-            if (!CampaignRewardMath.TryQuantity(paid, c.Quantity.DecimalPlaces, c.Quantity.Step, false, true, out _)
-                || c.Offer.AvailableQuantity is not decimal available || available < 0)
-                return Fail(id, "GIFT_SUPPLY_FACTS_UNPROVED");
-            try { if (checked(paid + d.Quantity) > available) return Fail(id, "GIFT_UNAVAILABLE"); }
-            catch (OverflowException) { return Fail(id, "GIFT_ARITHMETIC_INVALID", CampaignRewardGoodsStatus.Invalid); }
-            demand.Add(new(offerId, c.Offer.VariantId, c.Offer.SellerId, paid, d.Quantity, available));
-        }
-        return Finish(b, terms, matchedIds, repeats, countCap, totalCost, award.AsReadOnly(), demand.AsReadOnly(), tierGates);
+        award = rows.AsReadOnly();
+        return true;
     }
 
     private static bool ValidSupply(CampaignRewardGiftCommitment gift, CampaignRewardGiftSupply proof,
