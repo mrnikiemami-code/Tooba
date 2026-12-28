@@ -9,7 +9,7 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 
 ## وضعیت زنده رفع ایرادهای ممیزی AO — شاخه معمار
 
-شاخه اصلاح و تحویل: `architect/s11-f04-f09-parallel` (نه شاخه کلاد). مبنای ممیزی: checkpoint AO. مجموع وضعیت: ۴ مورد P0 و ۹ مورد P1 اصلاح‌شده در سورس، صفر مورد P1 و ۱ مورد P2 باز. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
+شاخه اصلاح و تحویل: `architect/s11-f04-f09-parallel` (نه شاخه کلاد). مبنای ممیزی: checkpoint AO. مجموع وضعیت: ۴ مورد P0، ۹ مورد P1 و ۱ مورد P2 اصلاح‌شده در سورس؛ هیچ مورد شناخته‌شدهٔ R01–R14 باز نیست. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
 
 | شناسه | شدت | وضعیت جاری |
 |---|---|---|
@@ -26,9 +26,11 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 | S13-R11 | P0 | DONE_SOURCE (NOT_RUN) |
 | S13-R12 | P1 | DONE_SOURCE (NOT_RUN) |
 | S13-R13 | P1 | DONE_SOURCE (NOT_RUN) |
-| S13-R14 | P2 | OPEN |
+| S13-R14 | P2 | DONE_SOURCE (NOT_RUN) |
 
 ### تاریخچه اصلاح‌های سورس
+
+- R14 — استفادهٔ مجدد از تعریف typed و sentinel غیرcanonical (حداکثر یک ردیف) در همان تراکنش Serializable برای fingerprint، eligibility freeze و reward gate؛ حذف query تکراری snapshot در recovery با receipt دارای RevisionId و known-missing، حفظ تطابق byte-exact payload/hash/identity و insert-only SaveChanges؛ fixture موجود برای تغییر معتبر اما متفاوت payload و legacy-only/mixed گسترش یافت. هیچ تغییر schema، مجوز، گیت یا API. (والد: `f86d00be000a8a9df734e3ef24f44215ad6ef67a`؛ اجرا NOT_RUN).
 
 - R13 — بازبینی نهایی سهم‌های BPS، status/reason/gates، هویت ردیف و commitment اصلی/مؤثر و share منجمد طبق همان allocator و gift proposal تأییدشده، رد provenance تکراری؛ بودجه محاسبه مجدد خالص بدون I/O؛ regression در fixture موجود — [commit `89a68c041b`](https://github.com/mrnikiemami-code/Tooba/commit/89a68c041bf0c485f73dfdfbe152dcdcf4951f4f) (والد: `be5d2165733aa8d4065437e2f2d522d6f53fa2cf`؛ اجرا NOT_RUN).
 

@@ -46,6 +46,22 @@ public sealed partial class CampaignContractStoreTests
         Assert.Equal("ALREADY_PRESENT", verified.Status);
         Assert.Null(verified.Reason);
         Assert.Equal(reward.PayloadHash, (await db.Set<CampaignRewardSnapshot>().AsNoTracking().SingleAsync()).PayloadHash);
+
+        // A structurally valid and correctly hashed but different economic document is
+        // not an idempotent recovery. The already-read row must not be overwritten.
+        var forged = CampaignRewardSnapshotCodec.Encode(terms with
+        {
+            Document = terms.Document with { Benefits = [terms.Document.Benefits.Single() with { PercentageBps = 1001 }] }
+        });
+        Assert.NotNull(CampaignRewardSnapshotCodec.Decode(forged));
+        Assert.NotEqual(reward.PayloadHash, forged.PayloadHash);
+        db.Remove(reward);
+        await db.SaveChangesAsync();
+        db.Add(forged);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        Assert.Equal("RECONFIRM_REQUIRED", (await store.RecoverAsync(scope, grant, revision, 3, default)).Status);
+        Assert.Equal(forged.PayloadHash, (await db.Set<CampaignRewardSnapshot>().AsNoTracking().SingleAsync()).PayloadHash);
         await RemoveSnapshotForLegacyFixtureAsync(db, revision);
 
         var recovered = await store.RecoverAsync(scope, grant, revision, 3, default);
@@ -116,6 +132,41 @@ public sealed partial class CampaignContractStoreTests
         var unchanged = await store.GetAsync(emptyScope.Campaign, default);
         Assert.Equal(3, unchanged.CampaignRevision);
         Assert.Equal("confirmed", unchanged.Lifecycle);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Noncanonical_rule_history_never_creates_reward_or_recovers_eligibility(bool hasTypedRule)
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        if (hasTypedRule) await SeedRecoveryRuleAsync(db, campaignId);
+        else await Seed(db, campaignId);
+        var campaign = await db.Set<CommercialCampaign>().AsNoTracking().SingleAsync(c => c.CampaignId == campaignId);
+        // Simulate otherwise-unrepresentable noncanonical imported history in the
+        // InMemory fixture only, without weakening any production authoring invariant.
+        var legacy = campaign.CreateRuleDraft(Guid.NewGuid(), "Noncanonical rule", Now);
+        db.Add(legacy);
+        db.Entry(legacy).Property(x => x.RuleSchemaVersion).CurrentValue = (short)0;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var store = RecoveryStore(db);
+        var (scope, grant) = RecoveryScope(campaignId);
+        var draft = await store.SaveDraftAsync(scope.Campaign, 1, "Legacy", Now.AddMinutes(-1), null, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1000)), default);
+        var revision = draft.RevisionId!.Value;
+        await store.TransitionAsync(scope.Campaign, 2, revision, "confirmed", null, null, default);
+
+        var header = await db.Set<EligibilityHeader>().AsNoTracking().SingleAsync();
+        Assert.Equal(hasTypedRule ? 1 : 0, header.RuleCount);
+        Assert.False(await db.Set<CampaignRewardSnapshot>().AnyAsync());
+        var recovered = await store.RecoverAsync(scope, grant, revision, 3, default);
+        Assert.Equal("RECONFIRM_REQUIRED", recovered.Status);
+        Assert.Null(recovered.Reason); // Legacy-only is different from genuinely having no authored rule.
+        Assert.False(await db.Set<CampaignRewardSnapshot>().AnyAsync());
+        Assert.Equal(header.RuleCount, (await db.Set<EligibilityHeader>().AsNoTracking().SingleAsync()).RuleCount);
     }
 
     private static CampaignContractStore RecoveryStore(PromotionDbContext db)

@@ -63,11 +63,11 @@ internal sealed partial class CampaignContractStore
             try
             {
                 // Verify the entire durable S11 contract, not a caller digest or the current pricing/catalog.
-                var scopeMaterial = await BuildScopeMaterialAsync(campaign.CampaignId, token);
+                var ruleShape = await ReadEligibilityRuleShapeAsync(campaign.CampaignId, token);
+                var scopeMaterial = await BuildScopeMaterialAsync(campaign.CampaignId, token, ruleShape);
                 var document = await ReadDocumentAsync(revision, token, verifyFingerprint: true, verifiedScopeMaterial: scopeMaterial);
-                if (await db.Promotions.AsNoTracking().AnyAsync(r => r.CampaignId == campaign.CampaignId
-                    && r.RuleSchemaVersion != 1, token)) return Result("RECONFIRM_REQUIRED");
-                var material = await BuildEligibilityMaterialAsync(revision, token);
+                if (ruleShape.HasNonCanonicalRules) return Result("RECONFIRM_REQUIRED");
+                var material = await BuildEligibilityMaterialAsync(revision, ruleShape, token);
                 // A historical S11 campaign with zero authored rules has no canonical rule/version
                 // to freeze. Only a normally authored successor with an explicit rule can resolve it.
                 if (material.Rules.Length == 0 && material.Header.RuleCount == 0)

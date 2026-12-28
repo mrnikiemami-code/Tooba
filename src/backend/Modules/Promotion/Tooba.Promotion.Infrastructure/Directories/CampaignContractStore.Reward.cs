@@ -12,12 +12,13 @@ internal sealed partial class CampaignContractStore
         IReadOnlyList<CampaignGiftCommitmentShare> shares, int? consentCurrencyScale, CancellationToken token)
     {
         // Legacy/no-rule or ambiguous multi-rule history is retained but must never be executable.
-        if (eligibility.Rules.Length != 1 || await db.Promotions.AsNoTracking().AnyAsync(r =>
-            r.CampaignId == revision.CampaignId && r.RuleSchemaVersion != 1, token)) return;
+        if (eligibility.Rules.Length != 1 || eligibility.HasNonCanonicalRules) return;
         var scale = consentCurrencyScale ?? gifts.FirstOrDefault()?.CurrencyDecimalPlaces
             ?? await ReadActiveCurrencyScaleAsync(revision.Currency, token);
         if (scale is not (>= 0 and <= 4)) throw ConfirmRejected();
-        await PersistRewardAsync(BuildReward(revision, eligibility, document, gifts, shares, scale.Value), token);
+        var expected = BuildReward(revision, eligibility, document, gifts, shares, scale.Value);
+        var existing = await ReadRewardSnapshotAsync(revision.RevisionId, token);
+        await PersistRewardAsync(expected, existing, token);
     }
 
     private static CampaignRewardSnapshot BuildReward(CampaignContractRevision revision, EligibilitySnapshotMaterial eligibility,
@@ -26,7 +27,7 @@ internal sealed partial class CampaignContractStore
     {
         if (eligibility.Header.RevisionId != revision.RevisionId
             || eligibility.Header.TermsFingerprint != revision.TermsFingerprint || eligibility.Header.RuleCount != 1
-            || eligibility.Rules.Length != 1 || document.Currency != revision.Currency)
+            || eligibility.Rules.Length != 1 || eligibility.HasNonCanonicalRules || document.Currency != revision.Currency)
             throw ScopeRejected();
         var rule = eligibility.Rules[0];
         if (rule.RevisionId != revision.RevisionId || gifts.Any(g => g.RevisionId != revision.RevisionId
@@ -51,14 +52,26 @@ internal sealed partial class CampaignContractStore
         return CampaignRewardSnapshotCodec.Encode(terms);
     }
 
-    private async Task PersistRewardAsync(CampaignRewardSnapshot row, CancellationToken token)
+    // This receipt distinguishes a known missing row from an absent lookup and is
+    // produced and consumed only inside the owning confirmation/recovery transaction.
+    private sealed record RewardSnapshotRead(Guid RevisionId, CampaignRewardSnapshot? Existing);
+
+    private async Task<RewardSnapshotRead> ReadRewardSnapshotAsync(Guid revisionId, CancellationToken token)
     {
         if (db.Database.IsRelational() && db.Database.CurrentTransaction is null) throw ScopeRejected();
         var existing = await db.Set<CampaignRewardSnapshot>().AsNoTracking()
-            .SingleOrDefaultAsync(x => x.RevisionId == row.RevisionId, token);
-        if (existing is not null)
+            .SingleOrDefaultAsync(x => x.RevisionId == revisionId, token);
+        return new(revisionId, existing);
+    }
+
+    private async Task PersistRewardAsync(CampaignRewardSnapshot row, RewardSnapshotRead read, CancellationToken token)
+    {
+        if ((db.Database.IsRelational() && db.Database.CurrentTransaction is null) || read.RevisionId != row.RevisionId)
+            throw ScopeRejected();
+        if (read.Existing is { } existing)
         {
-            if (existing.CampaignId != row.CampaignId || existing.TermsFingerprint != row.TermsFingerprint
+            if (existing.RevisionId != row.RevisionId || existing.CampaignId != row.CampaignId
+                || existing.TermsFingerprint != row.TermsFingerprint
                 || existing.Format != row.Format || existing.Algorithm != row.Algorithm
                 || existing.PayloadHash != row.PayloadHash || existing.Payload != row.Payload) throw ScopeRejected();
             return;
@@ -72,9 +85,9 @@ internal sealed partial class CampaignContractStore
     private async Task<bool> RecoverRewardAsync(CampaignContractRevision revision, EligibilitySnapshotMaterial eligibility,
         CampaignContractDocument document, CancellationToken token)
     {
-        if (eligibility.Rules.Length != 1) return false;
-        var existing = await db.Set<CampaignRewardSnapshot>().AsNoTracking()
-            .SingleOrDefaultAsync(x => x.RevisionId == revision.RevisionId, token);
+        if (eligibility.Rules.Length != 1 || eligibility.HasNonCanonicalRules) return false;
+        var read = await ReadRewardSnapshotAsync(revision.RevisionId, token);
+        var existing = read.Existing;
         var gifts = await db.Set<CampaignGiftCommitment>().AsNoTracking()
             .Where(g => g.RevisionId == revision.RevisionId).ToArrayAsync(token);
         var shares = await db.Set<CampaignGiftCommitmentShare>().AsNoTracking()
@@ -91,7 +104,7 @@ internal sealed partial class CampaignContractStore
         }
         if (scale is not (>= 0 and <= 4)) return false;
         var expected = BuildReward(revision, eligibility, document, gifts, shares, scale.Value);
-        await PersistRewardAsync(expected, token);
+        await PersistRewardAsync(expected, read, token);
         return true;
     }
 }

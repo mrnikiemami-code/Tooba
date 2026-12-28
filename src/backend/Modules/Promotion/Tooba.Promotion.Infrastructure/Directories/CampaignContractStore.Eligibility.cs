@@ -8,26 +8,42 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed partial class CampaignContractStore
 {
+    private sealed record EligibilityRuleShape(Guid CampaignId, PromotionDefinition[] TypedRules, bool HasNonCanonicalRules);
+
     private sealed record EligibilitySnapshotMaterial(EligibilityHeader Header, EligibilityRule[] Rules,
-        PromotionConditionSelectionSet[] ConditionSets, CampaignCustomerSelectionSet[] CustomerSets);
+        PromotionConditionSelectionSet[] ConditionSets, CampaignCustomerSelectionSet[] CustomerSets,
+        bool HasNonCanonicalRules);
+
+    // One relational read: all canonical definitions and at most one noncanonical sentinel.
+    // This is transaction-local proof, not a cache; legacy history is never frozen as a typed rule.
+    private async Task<EligibilityRuleShape> ReadEligibilityRuleShapeAsync(Guid campaignId, CancellationToken token)
+    {
+        if (db.Database.IsRelational() && db.Database.CurrentTransaction is null) throw ScopeRejected();
+        var campaignRules = db.Promotions.AsNoTracking().Where(x => x.CampaignId == campaignId);
+        var rows = await campaignRules.Where(x => x.RuleSchemaVersion == 1)
+            .Concat(campaignRules.Where(x => x.RuleSchemaVersion != 1).OrderBy(x => x.PromotionId).Take(1))
+            .OrderBy(x => x.PromotionId).ToArrayAsync(token);
+        return new(campaignId, rows.Where(x => x.RuleSchemaVersion == 1).ToArray(),
+            rows.Any(x => x.RuleSchemaVersion != 1));
+    }
 
     // Confirmation and legacy recovery share the identical serialization and SQL copy path.
     // Callers must first verify the S11 terms inside their serializable transaction.
-    private async Task<EligibilitySnapshotMaterial> FreezeEligibilityAsync(CampaignContractRevision revision, CancellationToken token)
+    private async Task<EligibilitySnapshotMaterial> FreezeEligibilityAsync(CampaignContractRevision revision,
+        EligibilityRuleShape ruleShape, CancellationToken token)
     {
-        var material = await BuildEligibilityMaterialAsync(revision, token);
+        var material = await BuildEligibilityMaterialAsync(revision, ruleShape, token);
         await PersistEligibilityMaterialAsync(material, token);
         return material;
     }
 
     private async Task<EligibilitySnapshotMaterial> BuildEligibilityMaterialAsync(CampaignContractRevision revision,
-        CancellationToken token)
+        EligibilityRuleShape ruleShape, CancellationToken token)
     {
         var id = revision.RevisionId;
         var campaign = revision.CampaignId;
-        var rules = await db.Promotions.AsNoTracking()
-            .Where(x => x.CampaignId == campaign && x.RuleSchemaVersion == 1)
-            .OrderBy(x => x.PromotionId).ToArrayAsync(token);
+        if (ruleShape.CampaignId != campaign) throw ScopeRejected();
+        var rules = ruleShape.TypedRules;
         var ruleIds = rules.Select(x => x.PromotionId).ToArray();
         var versions = await db.Set<PromotionVersion>().AsNoTracking()
             .Where(x => ruleIds.Contains(x.PromotionId) && x.State == "draft").ToArrayAsync(token);
@@ -84,7 +100,7 @@ internal sealed partial class CampaignContractStore
                 })
             });
         }
-        return new(header, frozen.ToArray(), sets, customers);
+        return new(header, frozen.ToArray(), sets, customers, ruleShape.HasNonCanonicalRules);
     }
 
     private async Task PersistEligibilityMaterialAsync(EligibilitySnapshotMaterial material, CancellationToken token)
