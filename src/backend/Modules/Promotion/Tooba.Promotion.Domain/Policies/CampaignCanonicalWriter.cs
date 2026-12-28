@@ -30,8 +30,12 @@ internal sealed class CampaignCanonicalWriter : IDisposable
     {
         this.budget = budget ?? throw new ArgumentNullException(nameof(budget));
         this.token = token;
-        Text(domain);
-        Number(1); // Canonical schema version.
+        try
+        {
+            Text(domain);
+            Number(1); // Canonical schema version.
+        }
+        catch { hash.Dispose(); throw; }
     }
 
     internal void Text(string? value)
@@ -73,7 +77,7 @@ internal sealed class CampaignCanonicalWriter : IDisposable
 
     internal void Scope(CampaignPolicyScope scope)
     {
-        if (!scope.IsValid) Invalid();
+        if (scope is null || !scope.IsValid) Invalid();
         Text(scope.DeploymentId);
         Number(scope.Edition == ToobaEdition.Marketplace ? 1 : 2);
         Text(scope.TenantId);
@@ -90,7 +94,7 @@ internal sealed class CampaignCanonicalWriter : IDisposable
         var n = rows.Count;
         var comparisons = n <= 1 ? 1 : 2 * (1 + (int)Math.Ceiling(Math.Log2(n)));
         budget.ChargeProduct(n, comparisons);
-        var sorted = rows.ToArray();
+        var sorted = rows.Take(n == int.MaxValue ? int.MaxValue : n + 1).ToArray();
         if (sorted.Length != n || sorted.Any(x => x is null)) Invalid();
         Array.Sort(sorted, (a, b) => comparer.Compare(key(a), key(b)));
         // Array.Sort wraps comparer exceptions; preserve cancellation at its boundaries.
@@ -102,6 +106,18 @@ internal sealed class CampaignCanonicalWriter : IDisposable
         }
         Number(n);
         return sorted;
+    }
+
+    internal void ChargeRows(int left, int right)
+    {
+        token.ThrowIfCancellationRequested();
+        budget.ChargeWork((long)left + right);
+    }
+
+    internal void ChargeProductRows(int left, int right)
+    {
+        token.ThrowIfCancellationRequested();
+        budget.ChargeProduct(left, right);
     }
 
     internal void OrderedCount(int count)

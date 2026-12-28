@@ -1,0 +1,88 @@
+using Tooba.Promotion.Contracts.Checkout.V2;
+using Tooba.Promotion.Domain.ValueObjects;
+
+namespace Tooba.Promotion.Domain.Policies;
+
+/// <summary>Canonical command intent hashes for receipt replay. Caller is the verified owner service,
+/// optionally with buyer binding. OperationId, request trace, guest secret and current clock are excluded.</summary>
+public static class CampaignClaimIntentHash
+{
+    public static string Reserve(CampaignPolicyScope scope, string servicePrincipal, CampaignPlanSubject subject,
+        ReservePromotionClaimRequest request, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        using var w = Begin("reserve", scope, servicePrincipal, subject, request.CheckoutId, request.OrderIntentId,
+            request.ClaimId, budget, token);
+        CampaignPlanFingerprint.RequiredIds(request.CartId);
+        if (request.CartVersion <= 0 || request.IntentSchemaVersion <= 0 || request.PolicyVersion <= 0
+            || !CampaignCanonicalWriter.IsFingerprint(request.AcceptedPlanFingerprint) || request.Selections is null)
+            CampaignCanonicalWriter.Invalid();
+        w.Id(request.CartId); w.Number(request.CartVersion); w.Number(request.IntentSchemaVersion);
+        w.Text(request.AcceptedPlanFingerprint); w.Number(request.PolicyVersion);
+        var s = request.Selections;
+        if (s.Payment is { } payment)
+        {
+            if (payment.Currency is not { Length: 3 } || payment.Currency.Any(c => c is < 'A' or > 'Z')
+                || payment.MethodId == Guid.Empty) CampaignCanonicalWriter.Invalid();
+            w.Text(payment.Currency); w.Id(payment.MethodId);
+        }
+        else { w.Text(null); w.Id(null); }
+        if (s.ShippingSelectionRevision is <= 0) CampaignCanonicalWriter.Invalid();
+        w.Number(s.ShippingSelectionRevision); w.Id(s.ProtectedCouponReference);
+        foreach (var g in w.SortedUnique(s.Gifts, x => (x.RevisionId, x.BenefitId), Comparer<(Guid, Guid)>.Default))
+        {
+            CampaignPlanFingerprint.RequiredIds(g.CampaignId, g.RevisionId, g.BenefitId, g.RowId, g.EffectiveCommitmentId);
+            if (!CampaignCanonicalWriter.IsFingerprint(g.TermsFingerprint)
+                || (g.CompositionFingerprint is not null && !CampaignCanonicalWriter.IsFingerprint(g.CompositionFingerprint)))
+                CampaignCanonicalWriter.Invalid();
+            w.Id(g.CampaignId); w.Id(g.RevisionId); w.Text(g.TermsFingerprint); w.Id(g.BenefitId);
+            w.Id(g.RowId); w.Id(g.EffectiveCommitmentId); w.Text(g.CompositionFingerprint);
+        }
+        return w.Complete();
+    }
+
+    public static string Commit(CampaignPolicyScope scope, string servicePrincipal, CampaignPlanSubject? subject,
+        CommitPromotionClaimRequest request, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        using var w = Begin("commit", scope, servicePrincipal, subject, request.CheckoutId, request.OrderIntentId,
+            request.ClaimId, budget, token);
+        CampaignPlanFingerprint.RequiredIds(request.OrderId, request.FinalOrderEventId);
+        if (request.ExpectedClaimVersion <= 0) CampaignCanonicalWriter.Invalid();
+        w.Number(request.ExpectedClaimVersion); w.Id(request.OrderId); w.Id(request.FinalOrderEventId);
+        return w.Complete();
+    }
+
+    public static string Release(CampaignPolicyScope scope, string servicePrincipal, CampaignPlanSubject? subject,
+        ReleasePromotionClaimRequest request, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        using var w = Begin("release", scope, servicePrincipal, subject, request.CheckoutId, request.OrderIntentId,
+            request.ClaimId, budget, token);
+        CampaignPlanFingerprint.RequiredIds(request.OrderEventId);
+        if (request.ExpectedClaimVersion <= 0
+            || request.Reason is not (PromotionClaimReleaseReason.CheckoutCancelled or PromotionClaimReleaseReason.OrderRejected
+                or PromotionClaimReleaseReason.Compensation)
+            || (request.Reason == PromotionClaimReleaseReason.Compensation && request.OrderId is null))
+            CampaignCanonicalWriter.Invalid();
+        w.Number(request.ExpectedClaimVersion); w.Id(request.OrderId); w.Id(request.OrderEventId); w.Number((int)request.Reason);
+        return w.Complete();
+    }
+
+    private static CampaignCanonicalWriter Begin(string operation, CampaignPolicyScope scope, string servicePrincipal,
+        CampaignPlanSubject? subject, Guid checkout, Guid orderIntent, Guid claim, ICampaignCompositionWorkBudget budget,
+        CancellationToken token)
+    {
+        CampaignPlanFingerprint.RequiredIds(checkout, orderIntent, claim);
+        CampaignPlanFingerprint.RequiredText(servicePrincipal);
+        var w = new CampaignCanonicalWriter("tooba.promotion.intent", budget, token);
+        try
+        {
+            w.Text(operation); w.Scope(scope); w.Text(servicePrincipal); w.Flag(subject is not null);
+            if (subject is not null) CampaignPlanFingerprint.WriteSubject(w, subject);
+            w.Id(checkout); w.Id(orderIntent); w.Id(claim);
+            return w;
+        }
+        catch { w.Dispose(); throw; }
+    }
+}
