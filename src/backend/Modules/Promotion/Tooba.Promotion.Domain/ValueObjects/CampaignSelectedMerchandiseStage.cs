@@ -11,17 +11,18 @@ public enum CampaignSelectedMerchandiseStageReason
 {
     UnprovedInput, MissingOrStalePolicy, MissingGateEvidence, IncompatibleCampaigns,
     SameFamilyOrderUnproved, ResidualQuantityUnproved, UnsupportedMerchandiseFamily,
-    CalculationUnproved, QuantityUnproved, ResourceExhausted, MerchandisePrepared
+    CalculationUnproved, QuantityUnproved, ResourceExhausted, MerchandisePrepared, InvariantClaimsUnproved
 }
 public enum CampaignSelectedMerchandiseFamily { SetPrice = 1, Percentage, Fixed, Tier }
 public sealed record CampaignSelectedBenefitId(CampaignCompositionCandidateId CandidateId, Guid BenefitId);
 
 /// <summary>Actual per-step quantity allocation in native scaled units, not a pre-search invariant.
-/// Offset zero denotes the canonical prefix of a previously unused homogeneous line/package.</summary>
+/// Offset denotes the exact next unconsumed interval of a homogeneous line/package.</summary>
 public sealed record CampaignSelectedQuantitySlice(CampaignCompositionResourceKey Key, int Scale,
     long OffsetScaled, long QuantityScaled);
 
 /// <summary>One fresh, reconciled merchandise step; exactly one proposal family is present.
+/// Typed proposals use the actual arithmetic scope (possibly residual); Lines always use the full matched baseline.
 /// A tier with gift intents still requires the later gift phase.</summary>
 public sealed record CampaignSelectedMerchandiseStep(CampaignSelectedBenefitId Id,
     CampaignSelectedMerchandiseFamily Family, long DiscountMinor,

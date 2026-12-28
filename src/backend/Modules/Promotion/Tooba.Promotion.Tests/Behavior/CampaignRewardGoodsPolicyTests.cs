@@ -316,13 +316,15 @@ public sealed class CampaignRewardGoodsPolicyTests
             Run(projection with { Partitions = [partition with { Candidates = [] }] }, [paid, other]).Status);
     }
 
-    private static CampaignCompositionPolicySnapshot StagePolicy(bool fixedFirst = false) =>
+    private static CampaignCompositionPolicySnapshot StagePolicy(bool fixedFirst = false, bool residual = false, bool tier = false) =>
         CampaignCompositionPolicySnapshotFactory.Create(1, SelectedScope, "TEST-ONLY-APPROVAL", At.AddDays(-1), At.AddDays(1),
             new(CampaignCompetitionScope.CurrencyPartition, 4, CampaignCompositionObjective.MaximizeDirectPayableReduction,
                 CampaignCompositionPriority.NoPriority, CampaignCompositionTie.BlockDifferentCommitments,
                 CampaignPricePrecedence.SetPriceFirst, CampaignOverlapRule.DisallowSharedQuantity, 0,
                 fixedFirst ? [CampaignDiscountFamily.Fixed, CampaignDiscountFamily.Percentage, CampaignDiscountFamily.Tier]
-                    : [CampaignDiscountFamily.Percentage, CampaignDiscountFamily.Fixed, CampaignDiscountFamily.Tier]),
+                    : [CampaignDiscountFamily.Percentage, CampaignDiscountFamily.Fixed, CampaignDiscountFamily.Tier],
+                residual ? CampaignResidualQuantityRule.ExactUnconsumedNativeScope : CampaignResidualQuantityRule.Unspecified,
+                tier ? CampaignTierConsumptionRule.WholeAvailableScopeWithResidualThreshold : CampaignTierConsumptionRule.Unspecified),
             SelectedBudget(), default);
 
     private static CampaignCompositionAuthorityFacts StageAuthority(CampaignSelectedMerchandiseBasis basis,
@@ -591,5 +593,131 @@ public sealed class CampaignRewardGoodsPolicyTests
             [benefit.BenefitId] = new(new(Id(99), 1), Seller, "IR", "IRR", fingerprint, true, 1, [], null)
         };
         Assert.Null(Attach(candidate)); // wrong family, even though the BenefitId is real
+    }
+
+    [Fact]
+    public void Approved_residual_cash_uses_only_unconsumed_units_and_carries_prior_payable()
+    {
+        var p = Purchase(1, 1, 2, 500);
+        var whole = PrepareSelected([p]).Basis!;
+        var old = StagePolicy();
+        var policy = StagePolicy(residual: true);
+        Assert.NotEqual(old.Fingerprint, policy.Fingerprint);
+        Assert.NotEqual(policy.Fingerprint, StagePolicy(residual: true, tier: true).Fingerprint);
+        var authority = StageAuthority(whole, policy);
+        var (unit, proof) = UnitPrice(p, 400, 100);
+        var set = StageCampaign(1, whole, policy, p.LineId, [unit], proof);
+        var percent = StageCampaign(2, whole, policy, p.LineId, [Cash(bps: 1000)]);
+        var result = CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority,
+            [percent, set], policy, SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedMerchandiseStageStatus.Prepared, result.Status);
+        var preview = result.Preview!;
+        Assert.Equal(850L, preview.RemainingMinor); // 400 already repriced + 450 unconsumed
+        var step = preview.Steps[1];
+        Assert.Equal(50L, step.DiscountMinor);
+        Assert.Equal(500L, step.Cash!.Calculation!.PreBenefitMinor);
+        var row = Assert.Single(step.Lines);
+        Assert.Equal(1000L, row.OriginalBaseMinor);
+        Assert.Equal(900L, row.PreBenefitMinor);
+        Assert.Equal(2L, row.MatchedQuantityScaled);
+        Assert.Equal(1L, row.ConsumedQuantityScaled);
+        Assert.Equal(1L, Assert.Single(step.QuantitySlices).OffsetScaled);
+        Assert.Equal(1L, Assert.Single(step.QuantitySlices).QuantityScaled);
+        var mismatch = CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority with
+            { CurrentApprovedPolicy = old.Identity }, [percent, set], policy, SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedMerchandiseStageReason.MissingOrStalePolicy, mismatch.Reason);
+    }
+
+    [Fact]
+    public void Residual_requires_exact_allocated_money_split_and_cannot_reuse_exhausted_scope()
+    {
+        var p = Purchase(1, 1, 1m, 3, precision: 1, step: 0.5m);
+        var whole = PrepareSelected([p]).Basis!;
+        var policy = StagePolicy(residual: true);
+        var authority = StageAuthority(whole, policy);
+        var (unit, proof) = UnitPrice(p, 1, 1);
+        var set = StageCampaign(1, whole, policy, p.LineId, [unit], proof);
+        var percent = StageCampaign(2, whole, policy, p.LineId, [Cash(bps: 5000)]);
+        var first = CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority,
+            [set], policy, SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedMerchandiseStageStatus.Prepared, first.Status);
+        Assert.Equal(5L, Assert.Single(first.Preview!.Steps[0].QuantitySlices).QuantityScaled);
+        var result = CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority,
+            [set, percent], policy, SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedMerchandiseStageReason.ResidualQuantityUnproved, result.Reason);
+        Assert.Null(result.Preview); // 1.5 minor residual cannot be assigned without a split policy
+        var fixedAmount = StageCampaign(3, whole, policy, p.LineId, [Cash("total", 1)]);
+        var exhausted = CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority,
+            [percent, fixedAmount], policy, SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedMerchandiseStageReason.ResidualQuantityUnproved, exhausted.Reason);
+    }
+
+    [Fact]
+    public void Approved_tier_consumes_actual_residual_scope_and_uses_its_threshold()
+    {
+        var p = Purchase(1, 1, 2, 500);
+        var whole = PrepareSelected([p]).Basis!;
+        var policy = StagePolicy(residual: true, tier: true);
+        var authority = StageAuthority(whole, policy);
+        var (unit, proof) = UnitPrice(p, 400, 100);
+        var set = StageCampaign(1, whole, policy, p.LineId, [unit], proof);
+        BenefitInput Tier(long min) => Cash(bps: 0) with { Family = null, Form = CampaignContractRules.Tiered,
+            TierBasis = "spend", TierMode = "final", ReceiptMode = null, PercentageBps = null,
+            Tiers = [new(Id(16000), "spend", null, null, min, 2000,
+                [new(Id(16001), "percentage", 1000, null)], [], [])] };
+        CampaignSelectedMerchandisePreview Run(BenefitInput t)
+        {
+            var candidate = StageCampaign(2, whole, policy, p.LineId, [t]);
+            return CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority,
+                [candidate, set], policy, SelectedBudget(), default).Preview!;
+        }
+        var reached = Run(Tier(1));
+        Assert.Equal(850L, reached.RemainingMinor);
+        var step = reached.Steps[1];
+        Assert.Equal(500L, step.Tier!.Calculation!.Tier.ValueScaled);
+        Assert.Equal(50L, step.DiscountMinor);
+        Assert.Equal(1L, Assert.Single(step.QuantitySlices).OffsetScaled);
+        var notReached = Run(Tier(600));
+        Assert.Equal(900L, notReached.RemainingMinor);
+        Assert.Empty(notReached.Steps[1].QuantitySlices);
+    }
+
+    [Fact]
+    public void Actual_merchandise_slices_must_cover_own_invariant_and_never_consume_another_candidates_invariant()
+    {
+        var p = Purchase(1, 1, 2, 500);
+        var whole = PrepareSelected([p]).Basis!;
+        var policy = StagePolicy(residual: true);
+        var authority = StageAuthority(whole, policy);
+        var key = Assert.Single(authority.Resources).Key;
+        var (unit, proof) = UnitPrice(p, 400, 100);
+        var set = StageCampaign(1, whole, policy, p.LineId, [unit], proof);
+        var percent = StageCampaign(2, whole, policy, p.LineId, [Cash(bps: 1000)]);
+        CampaignSelectedMerchandiseCampaign Claim(CampaignSelectedMerchandiseCampaign c, long offset) =>
+            c with { Candidate = c.Candidate with { InvariantClaims = [new(key, 0, offset, 1)] } };
+        CampaignSelectedMerchandiseStageResult Run(params CampaignSelectedMerchandiseCampaign[] candidates) =>
+            CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority, candidates, policy, SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedMerchandiseStageReason.InvariantClaimsUnproved, Run(Claim(set, 1)).Reason);
+        Assert.Equal(CampaignSelectedMerchandiseStageReason.InvariantClaimsUnproved, Run(set, Claim(percent, 0)).Reason);
+        Assert.Equal(CampaignSelectedMerchandiseStageStatus.Prepared, Run(Claim(set, 0), Claim(percent, 1)).Status);
+    }
+
+    [Fact]
+    public void Quantity_cumulative_tier_still_needs_approved_marginal_allocation()
+    {
+        var p = Purchase(1, 1, 2, 500);
+        var whole = PrepareSelected([p]).Basis!;
+        var policy = StagePolicy(tier: true);
+        var authority = StageAuthority(whole, policy);
+        var tier = Cash(bps: 0) with { Family = null, Form = CampaignContractRules.Tiered,
+            TierBasis = "quantity", TierMode = "cumulative", QuantityPrecision = 0,
+            ReceiptMode = null, PercentageBps = null,
+            Tiers = [new(Id(16000), "quantity", 1, 2, null, null,
+                [new(Id(16001), "percentage", 1000, null)], [], [])] };
+        var candidate = StageCampaign(1, whole, policy, p.LineId, [tier]);
+        var result = CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority,
+            [candidate], policy, SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedMerchandiseStageReason.QuantityUnproved, result.Reason);
+        Assert.Null(result.Preview);
     }
 }

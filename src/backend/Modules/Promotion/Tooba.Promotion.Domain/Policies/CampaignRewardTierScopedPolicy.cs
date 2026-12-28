@@ -27,9 +27,9 @@ public static class CampaignRewardTierScopedPolicy
         return Array.AsReadOnly(supported.Select(b => Calculate(b, scope)).ToArray());
     }
 
-    /// <summary>Selected tier adapter. A changed amount may affect reach, component caps
-    /// and gift obligations. Until threshold-versus-residual and actual quantity consumption
-    /// are proved, do not reinterpret the independent tier results or choose another tier.</summary>
+    /// <summary>Selected arithmetic on an exact scope, including a separately proved residual
+    /// native scope when the approved S14 policy explicitly uses its threshold. A changed balance
+    /// on an unchanged scope is not a residual quantity proof.</summary>
     internal static CampaignRewardTierProposal CalculateSelected(BenefitInput benefit,
         CampaignRewardPaidMoneyBasis basis, IReadOnlyCollection<Guid> matchedIds, Guid? sellerId,
         IReadOnlyDictionary<Guid, long> remaining)

@@ -164,14 +164,21 @@ public static class CampaignSelectedPlanCalculator
                 .ThenBy(j => j.Id.BenefitId.ToString("N"), StringComparer.Ordinal))
             {
                 token.ThrowIfCancellationRequested();
-                if (!quantities.IsUntouched(job.Candidate.MatchedLineIds, budget))
+                bool residual = !quantities.IsUntouched(job.Candidate.MatchedLineIds, budget);
+                if (residual && (rules.ResidualQuantity != CampaignResidualQuantityRule.ExactUnconsumedNativeScope
+                    || job.Family == CampaignSelectedMerchandiseFamily.SetPrice
+                    || job.Family == CampaignSelectedMerchandiseFamily.Tier
+                        && rules.TierConsumption != CampaignTierConsumptionRule.WholeAvailableScopeWithResidualThreshold))
                     return Unknown(CampaignSelectedMerchandiseStageReason.ResidualQuantityUnproved);
-                if (!TryCalculateStep(basis, job, remaining, quantities, budget, token, out var step, out var after, out var reason))
+                if (!TryCalculateStep(basis, job, remaining, quantities, rules, residual, budget, token,
+                    out var step, out var after, out var reason))
                     return reason == CampaignSelectedMerchandiseStageReason.MissingGateEvidence ? Block(reason) : Unknown(reason);
                 steps.Add(step!);
                 remaining = after!;
             }
         }
+        if (!CampaignSelectedMerchandiseInvariantFence.Matches(candidates, steps, deferred, budget, token))
+            return Unknown(CampaignSelectedMerchandiseStageReason.InvariantClaimsUnproved);
         if (!CampaignRewardMath.TrySumMinor(remaining.Values, out var net)
             || !CampaignRewardMath.TrySumMinor(steps.Select(s => s.DiscountMinor), out var totalDiscount)
             || !CampaignRewardMath.TrySubtractMinor(basis.Money.TotalMinor, totalDiscount, out var expectedNet)
@@ -186,6 +193,7 @@ public static class CampaignSelectedPlanCalculator
 
     private static bool TryCalculateStep(CampaignSelectedMerchandiseBasis basis, Work job,
         IReadOnlyDictionary<Guid, long> remaining, CampaignSelectedQuantityFence quantities,
+        CampaignCompositionRules rules, bool residual,
         ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseStep? step,
         out IReadOnlyDictionary<Guid, long>? after, out CampaignSelectedMerchandiseStageReason reason)
     {
@@ -197,21 +205,37 @@ public static class CampaignSelectedPlanCalculator
         IReadOnlyList<CampaignRewardGoodsLine> lines;
         IReadOnlyList<string> gates;
         long discount;
+        if (!CampaignSelectedMerchandiseCalculator.TryProject(basis, job.Candidate, remaining, budget, token, out var full)
+            || full is null) return false;
+        var scope = full;
+        if (residual)
+        {
+            if (!CampaignSelectedResidualMerchandise.TryPrepare(full, quantities, budget, token, out var prepared)
+                || prepared is null)
+            {
+                reason = CampaignSelectedMerchandiseStageReason.ResidualQuantityUnproved;
+                return false;
+            }
+            scope = prepared;
+        }
+        var n = scope.RemainingByLine.Count;
+        budget.ChargeProduct(n, 12L * (1 + (int)Math.Ceiling(Math.Log2(n))));
+        long post;
         if (job.Family is CampaignSelectedMerchandiseFamily.Percentage or CampaignSelectedMerchandiseFamily.Fixed)
         {
-            if (!CampaignSelectedMerchandiseCalculator.TryRecalculateCash(basis, job.Candidate, job.Benefit,
-                remaining, budget, token, out var result) || result?.Proposal.Calculation is not { } calculated) return false;
-            cash = result.Proposal;
-            lines = calculated.Lines; gates = cash.ExecutionGates; discount = calculated.DiscountMinor;
-            after = result.RemainingByLine;
+            budget.ChargeProduct(n, job.Benefit.CombinationItems.Count);
+            cash = CampaignRewardGoodsPolicy.Calculate(job.Benefit, scope.Original,
+                scope.RemainingByLine.Keys.ToArray(), job.Candidate.SellerPartyId, scope.RemainingByLine);
+            token.ThrowIfCancellationRequested();
+            if (cash.Calculation is not { } calc || cash.Status is not (CampaignRewardGoodsStatus.Calculated or CampaignRewardGoodsStatus.NoAward)
+                || cash.BenefitId != job.Benefit.BenefitId || calc.Currency != basis.Money.Currency.Code
+                || calc.CurrencyScale != basis.Money.Currency.Scale || calc.OriginalEligibleBaseMinor != scope.Original.TotalMinor
+                || calc.PreBenefitMinor != scope.TotalRemainingMinor
+                || (cash.Status == CampaignRewardGoodsStatus.NoAward) != (calc.DiscountMinor == 0)) return false;
+            lines = calc.Lines; gates = cash.ExecutionGates; discount = calc.DiscountMinor; post = calc.PostBenefitMinor;
         }
         else
         {
-            if (!CampaignSelectedMerchandiseCalculator.TryProject(basis, job.Candidate, remaining, budget, token, out var scope)
-                || scope is null) return false;
-            var n = scope.RemainingByLine.Count;
-            budget.ChargeProduct(n, 12L * (1 + (int)Math.Ceiling(Math.Log2(n))));
-            long post;
             if (job.Family == CampaignSelectedMerchandiseFamily.SetPrice
                 && CampaignRewardEconomicBundlePolicy.Supports(job.Benefit))
             {
@@ -265,28 +289,39 @@ public static class CampaignSelectedPlanCalculator
                 if (tier.Calculation is not { } calc || tier.Status is not (CampaignRewardGoodsStatus.Calculated or CampaignRewardGoodsStatus.NoAward)
                     || tier.BenefitId != job.Benefit.BenefitId || calc.Currency != basis.Money.Currency.Code
                     || calc.CurrencyScale != basis.Money.Currency.Scale || calc.Tier.EligibleBaseMinor != scope.TotalRemainingMinor) return false;
-                // S13 tier line shares prove money, not physical consumption. Never
-                // promote a positive monetary tier into a made-up full-line claim.
-                if (calc.Tier.ProposedMoneyMinor != 0)
+                discount = calc.Tier.ProposedMoneyMinor;
+                // S13 line shares alone do not prove physical consumption. Only an explicit
+                // approved whole-available-scope rule can bind a monetary tier to its actual
+                // quantity. Weighted-average cumulative quantity still needs its own allocation approval.
+                bool giftIntent = calc.Tier.ReachedTiers.Any(t => t.GiftIntents.Any(g => g.ProposedQuantity > 0));
+                if (discount > 0 && rules.TierConsumption != CampaignTierConsumptionRule.WholeAvailableScopeWithResidualThreshold
+                    || calc.Tier.RequiresQuantityAllocationPolicy && (discount > 0 || giftIntent))
                 {
                     reason = CampaignSelectedMerchandiseStageReason.QuantityUnproved;
                     return false;
                 }
                 lines = Array.AsReadOnly(calc.Lines.Select(l => new CampaignRewardGoodsLine(l.LineId, l.SellerId,
-                    l.PriceId, l.OfferId, l.ProductId, l.Bundle, l.QuantityPrecision, l.MatchedQuantityScaled, 0,
+                    l.PriceId, l.OfferId, l.ProductId, l.Bundle, l.QuantityPrecision, l.MatchedQuantityScaled,
+                    discount > 0 ? l.MatchedQuantityScaled : 0,
                     l.BasisMinor, l.BasisMinor, l.DiscountMinor, l.PostBenefitMinor)).ToArray());
-                gates = tier.ExecutionGates; discount = 0; post = calc.PostBenefitMinor;
+                gates = tier.ExecutionGates; post = calc.PostBenefitMinor;
             }
-            if (!CampaignSelectedMerchandiseMoneyFence.TryApply(scope, remaining, lines, discount, post,
-                budget, token, out after, out _)) return false;
         }
+        if (residual)
+        {
+            if (!CampaignSelectedResidualMerchandise.TryRestore(full, scope, lines, discount, post,
+                budget, token, out var restored, out var fullPost)) return false;
+            lines = restored; post = fullPost;
+        }
+        if (!CampaignSelectedMerchandiseMoneyFence.TryApply(full, remaining, lines, discount, post,
+            budget, token, out after, out _)) return false;
         budget.ChargeWork(gates.Count);
         if (!gates.All(job.VerifiedGates.Contains))
         {
             reason = CampaignSelectedMerchandiseStageReason.MissingGateEvidence;
             return false;
         }
-        if (!quantities.TryRecord(lines, discount, budget, token, out var slices))
+        if (!quantities.TryRecord(lines, discount, residual, budget, token, out var slices))
         {
             reason = CampaignSelectedMerchandiseStageReason.QuantityUnproved;
             return false;

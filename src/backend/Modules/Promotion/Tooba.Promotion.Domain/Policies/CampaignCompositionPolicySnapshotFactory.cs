@@ -19,6 +19,7 @@ public static class CampaignCompositionPolicySnapshotFactory
             || rules.Tie != CampaignCompositionTie.BlockDifferentCommitments
             || rules.PricePrecedence != CampaignPricePrecedence.SetPriceFirst
             || rules.Overlap != CampaignOverlapRule.DisallowSharedQuantity
+            || !Enum.IsDefined(rules.ResidualQuantity) || !Enum.IsDefined(rules.TierConsumption)
             || rules.MerchandiseOrder is not { Count: 3 })
             CampaignCanonicalWriter.Invalid();
 
@@ -29,7 +30,12 @@ public static class CampaignCompositionPolicySnapshotFactory
             CampaignCanonicalWriter.Invalid();
         var frozen = rules with { MerchandiseOrder = Array.AsReadOnly(ordered) };
 
-        using var writer = new CampaignCanonicalWriter("tooba.promotion.policy", budget, token);
+        // Old approvals keep their exact encoding. An explicit new rule uses a new domain
+        // so it cannot inherit the fingerprint or gate evidence of an older approval.
+        bool extended = frozen.ResidualQuantity != CampaignResidualQuantityRule.Unspecified
+            || frozen.TierConsumption != CampaignTierConsumptionRule.Unspecified;
+        using var writer = new CampaignCanonicalWriter(extended ? "tooba.promotion.policy.residual.v2"
+            : "tooba.promotion.policy", budget, token);
         writer.Number(version);
         writer.Scope(scope);
         writer.Text(approvalReference);
@@ -45,6 +51,11 @@ public static class CampaignCompositionPolicySnapshotFactory
         writer.Number(frozen.PayableFloorMinor);
         writer.OrderedCount(ordered.Length);
         foreach (var family in ordered) writer.Number((int)family);
+        if (extended)
+        {
+            writer.Number((int)frozen.ResidualQuantity);
+            writer.Number((int)frozen.TierConsumption);
+        }
         return new(version, scope, approvalReference, effectiveFrom, effectiveTo, frozen, writer.Complete());
     }
 }

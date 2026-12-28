@@ -25,11 +25,18 @@ public enum CampaignPricePrecedence { Unspecified = 0, SetPriceFirst = 1 }
 public enum CampaignOverlapRule { Unspecified = 0, DisallowSharedQuantity = 1 }
 public enum CampaignDiscountFamily { Unspecified = 0, Percentage = 1, Fixed = 2, Tier = 3 }
 
+// These are distinct owner choices, not consequences of DisallowSharedQuantity.
+// Unspecified preserves fail-closed behavior of existing approvals.
+public enum CampaignResidualQuantityRule { Unspecified = 0, ExactUnconsumedNativeScope = 1 }
+public enum CampaignTierConsumptionRule { Unspecified = 0, WholeAvailableScopeWithResidualThreshold = 1 }
+
 /// <summary>Explicit typed parameters requiring an owner approval. No default commercial values.</summary>
 public sealed record CampaignCompositionRules(CampaignCompetitionScope CompetitionScope, int MaximumStack,
     CampaignCompositionObjective Objective, CampaignCompositionPriority Priority, CampaignCompositionTie Tie,
     CampaignPricePrecedence PricePrecedence, CampaignOverlapRule Overlap, long PayableFloorMinor,
-    IReadOnlyList<CampaignDiscountFamily> MerchandiseOrder);
+    IReadOnlyList<CampaignDiscountFamily> MerchandiseOrder,
+    CampaignResidualQuantityRule ResidualQuantity = CampaignResidualQuantityRule.Unspecified,
+    CampaignTierConsumptionRule TierConsumption = CampaignTierConsumptionRule.Unspecified);
 
 /// <summary>A versioned owner approval identity and exact scope, supplied by the future server policy catalog.</summary>
 public sealed record CampaignPolicyIdentity(long Version, string Fingerprint);

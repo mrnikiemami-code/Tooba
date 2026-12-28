@@ -2,15 +2,15 @@ using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
 
-// Actual native quantity is assigned only on a previously untouched homogeneous
-// paid line. It is never an invariant/pruning claim. Once used, a residual
-// quantity-aware policy must prove any further application, even a disjoint prefix.
+// Actual native consumption is a contiguous prefix on a homogeneous line.
+// Further slices require an explicitly approved and independently reconciled residual scope;
+// no proportional monetary base or pruning claim is inferred here.
 internal sealed class CampaignSelectedQuantityFence
 {
     private readonly Dictionary<Guid, (CampaignRewardPaidGroupKey Group, CampaignRewardPaidMoneyLine Line,
         CampaignCompositionResourceAuthority Resource)> lines;
     private readonly ILookup<CampaignCompositionResourceKey, CampaignCompositionResourceAuthority> components;
-    private readonly HashSet<Guid> used = new();
+    private readonly Dictionary<Guid, long> used = new();
 
     private CampaignSelectedQuantityFence(Dictionary<Guid, (CampaignRewardPaidGroupKey, CampaignRewardPaidMoneyLine,
         CampaignCompositionResourceAuthority)> lines,
@@ -52,23 +52,28 @@ internal sealed class CampaignSelectedQuantityFence
     internal bool IsUntouched(IReadOnlyList<Guid> matched, ICampaignCompositionWorkBudget budget)
     {
         budget.ChargeWork(matched.Count);
-        return matched.All(id => lines.ContainsKey(id) && !used.Contains(id));
+        return matched.All(id => lines.ContainsKey(id) && !used.ContainsKey(id));
     }
 
-    internal bool TryRecord(IReadOnlyList<CampaignRewardGoodsLine> rows, long discount,
+    internal long Consumed(Guid lineId) => used.GetValueOrDefault(lineId);
+
+    internal bool TryRecord(IReadOnlyList<CampaignRewardGoodsLine> rows, long discount, bool residualProved,
         ICampaignCompositionWorkBudget budget, CancellationToken token, out IReadOnlyList<CampaignSelectedQuantitySlice> slices)
     {
         slices = [];
         if (discount == 0) return true; // zero award never consumes an application
         var pending = new List<CampaignSelectedQuantitySlice>();
-        var touched = new HashSet<Guid>();
+        var touched = new Dictionary<Guid, long>();
         foreach (var row in rows)
         {
             token.ThrowIfCancellationRequested();
             budget.ChargeWork(1);
             if (row.ConsumedQuantityScaled == 0) continue;
-            if (!lines.TryGetValue(row.LineId, out var entry) || used.Contains(row.LineId) || !touched.Add(row.LineId)
-                || row.ConsumedQuantityScaled < 0 || row.ConsumedQuantityScaled > entry.Line.ScaledQuantity
+
+            var offset = Consumed(row.LineId);
+            if (!lines.TryGetValue(row.LineId, out var entry) || offset > 0 && !residualProved
+                || row.ConsumedQuantityScaled < 0 || offset > entry.Line.ScaledQuantity - row.ConsumedQuantityScaled
+                || !touched.TryAdd(row.LineId, offset + row.ConsumedQuantityScaled)
                 || !CampaignRewardMath.TryQuantityFactor(entry.Group.QuantityPrecision, out var factor)
                 || !CampaignRewardMath.TryQuantity((decimal)row.ConsumedQuantityScaled / factor, entry.Group.QuantityPrecision,
                     entry.Group.QuantityPolicy?.Step, entry.Group.Bundle is not null, false, out var checkedQty)
@@ -86,11 +91,11 @@ internal sealed class CampaignSelectedQuantityFence
             {
                 budget.ChargeWork(1);
                 budget.ChargePayload(96);
-                pending.Add(new(resource.Key, resource.Scale, 0, row.ConsumedQuantityScaled));
+                pending.Add(new(resource.Key, resource.Scale, offset, row.ConsumedQuantityScaled));
             }
         }
         if (pending.Count == 0) return false;
-        used.UnionWith(touched);
+        foreach (var pair in touched) used[pair.Key] = pair.Value;
         slices = pending.AsReadOnly();
         return true;
     }
