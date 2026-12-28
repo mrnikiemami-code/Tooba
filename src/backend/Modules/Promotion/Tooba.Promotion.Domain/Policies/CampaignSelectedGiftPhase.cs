@@ -17,7 +17,15 @@ internal static class CampaignSelectedGiftPhase
         CampaignCompositionAuthorityFacts? authority, IReadOnlyList<CampaignSelectedMerchandiseCampaign>? selected,
         CampaignCompositionPolicySnapshot? policy, IReadOnlyList<CampaignSelectedGiftOwnerEvidence>? evidence,
         ICampaignCompositionWorkBudget budget, CancellationToken token)
+        => CalculateForShippingPhase(basis, authority, selected, policy, evidence, budget, token, out _);
+
+    // The next phase must use the actual invocation-local ledger and frozen authority; never restore them from a preview.
+    internal static CampaignSelectedGiftPhaseResult CalculateForShippingPhase(CampaignSelectedMerchandiseBasis? basis,
+        CampaignCompositionAuthorityFacts? authority, IReadOnlyList<CampaignSelectedMerchandiseCampaign>? selected,
+        CampaignCompositionPolicySnapshot? policy, IReadOnlyList<CampaignSelectedGiftOwnerEvidence>? evidence,
+        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseExecution? completed)
     {
+        completed = null;
         token.ThrowIfCancellationRequested();
         try
         {
@@ -30,7 +38,9 @@ internal static class CampaignSelectedGiftPhase
                     CampaignSelectedMerchandiseStageStatus.PolicyBlocked => CampaignSelectedGiftPhaseStatus.PolicyBlocked,
                     _ => CampaignSelectedGiftPhaseStatus.IncompleteFacts
                 }, CampaignSelectedGiftPhaseReason.MerchandiseBlocked, MerchandiseReason: merchandise.Reason);
-            return CalculateCore(basis!, selected!, policy!, evidence, preview, execution, budget, token);
+            var result = CalculateCore(basis!, selected!, policy!, evidence, preview, execution, budget, token);
+            if (result.Status == CampaignSelectedGiftPhaseStatus.Prepared && result.Preview is not null) completed = execution;
+            return result;
         }
         catch (CampaignCompositionBudgetExceededException)
         {

@@ -20,7 +20,7 @@ public static class CampaignRewardShippingPolicy
             at, authorizedPaidSellers, selection)).ToArray());
     }
 
-    private static bool MethodCodeValid(string? code) => code is { Length: >= 1 and <= 64 }
+    internal static bool MethodCodeValid(string? code) => code is { Length: >= 1 and <= 64 }
         && !string.IsNullOrWhiteSpace(code) && code == code.Trim() && !code.Any(char.IsControl);
 
     private static bool ValidTerms(BenefitInput b) =>
@@ -42,12 +42,13 @@ public static class CampaignRewardShippingPolicy
             _ => false
         });
 
-    private static bool QuoteMatches(CampaignRewardShippingCharge c, CampaignRewardShippingGroup g,
-        CampaignRewardShippingSelection selection, CampaignRewardScopeStamp stamp, DateTimeOffset at) =>
-        c.CartId == stamp.CartId && c.CartVersion == stamp.CartVersion
+    internal static bool QuoteMatches(CampaignRewardShippingCharge c, CampaignRewardShippingGroup g,
+        CampaignRewardShippingSelection selection, Guid cartId, int cartVersion, string currency, int currencyScale,
+        DateTimeOffset at) =>
+        c.CartId == cartId && c.CartVersion == cartVersion
         && c.SelectionRevision == selection.SelectionRevision && c.GroupId == g.GroupId
-        && c.SellerId == g.SellerId && c.MethodCode == g.MethodCode && c.Currency == stamp.Currency
-        && c.CurrencyScale == stamp.CurrencyScale && c.FulfillmentOwnerId != Guid.Empty
+        && c.SellerId == g.SellerId && c.MethodCode == g.MethodCode && c.Currency == currency
+        && c.CurrencyScale == currencyScale && c.FulfillmentOwnerId != Guid.Empty
         && (c.FulfillmentOwnerKind == "seller" && c.FulfillmentOwnerId == g.SellerId
                 && (g.FulfillmentOwnerId is null || g.FulfillmentOwnerId == c.FulfillmentOwnerId)
                 && (g.FulfillmentOwnerKind is null || g.FulfillmentOwnerKind == "seller")
@@ -102,7 +103,8 @@ public static class CampaignRewardShippingPolicy
             if (!group.PaidLineIds.Any(matched.Contains)
                 || benefit.ShippingMethodScope == "selected" && !methods.Contains(group.MethodCode)) continue;
             if (group.PaidLineIds.Any(id => !matched.Contains(id))
-                || group.Charge is not { } charge || !QuoteMatches(charge, group, selection, stamp, at)
+                || group.Charge is not { } charge || !QuoteMatches(charge, group, selection, stamp.CartId, stamp.CartVersion,
+                    stamp.Currency, stamp.CurrencyScale, at)
                 || !usedQuotes.Add((charge.CaptureId, charge.CaptureRevision, charge.QuoteId)))
                 return Result(CampaignRewardDeferredStatus.Blocked, "SHIPPING_QUOTE_SCOPE_UNPROVED");
             eligible.Add(group);

@@ -47,7 +47,7 @@ public sealed record CampaignCompositionCandidateSet(bool Complete, IReadOnlyLis
 public sealed record CampaignCompositionAuthorityFacts(bool Complete, CampaignPolicyScope Scope, Guid CartId, int CartVersion,
     CampaignRewardCurrency Currency, DateTimeOffset EvaluatedAt, string BaselineFingerprint, long OriginalDirectPayableMinor,
     CampaignPolicyIdentity? CurrentApprovedPolicy, IReadOnlyList<CampaignCompositionResourceAuthority> Resources,
-    int? SalesChannel = null);
+    int? SalesChannel = null, long? ShippingSelectionRevision = null, string? ShippingSelectionProofReference = null);
 
 /// <summary>Supply is one pool for paid stock and extra gifts/components; claim bucket identity comes from its owner.</summary>
 public enum CampaignCompositionCapacityKind

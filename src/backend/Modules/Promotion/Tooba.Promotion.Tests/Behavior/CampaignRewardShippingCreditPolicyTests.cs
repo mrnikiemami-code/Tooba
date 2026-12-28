@@ -288,4 +288,167 @@ public sealed class CampaignRewardShippingCreditPolicyTests
         Assert.Equal(CampaignRewardDeferredStatus.Calculated, calculated.Status);
         Assert.False(Match(decision, ships, [calculated]));
     }
+
+    private static CampaignRewardWorkBudget StageBudget() => new(new(100000, 4000000));
+
+    private sealed class ShippingStageVerifier(string gate) : ICampaignExecutionGateVerifier
+    {
+        public string GateId => gate;
+        public CampaignGateEvidence? Verify(CampaignGateContext c, CampaignCompositionPolicySnapshot policy,
+            CancellationToken token) => new(gate, c.CampaignId, c.RevisionId, c.CommercialRevision, c.Scope,
+                policy.Identity, "TEST-ONLY-GATE", policy.EffectiveFrom, policy.EffectiveTo);
+    }
+
+    private static EligibilityPurchase StagePurchase(int number, Guid seller) =>
+        new(Id(number), Id(100 + number), seller, Id(200 + number), Id(300 + number),
+            1, 5000000, 5000000, null, PriceId: Id(400 + number))
+        {
+            RewardFacts = new(Id(number), new(Id(703), 0, null, QuantityRoundingMode.Nearest),
+                new(Id(100 + number), Id(200 + number), seller, true, false, null), null,
+                new(Id(400 + number), "Base", "v1", At, null, "IRR", null, null, false))
+        };
+
+    private sealed record ShippingFixture(CampaignSelectedMerchandiseBasis Basis, CampaignCompositionPolicySnapshot Policy,
+        CampaignSelectedMerchandiseCampaign Source, CampaignCompositionAuthorityFacts Authority,
+        CampaignSelectedShippingOwnerEvidence Evidence)
+    {
+        internal CampaignSelectedShippingPhaseResult Run(CampaignSelectedShippingOwnerEvidence? evidence,
+            CampaignCompositionAuthorityFacts? authority = null, CampaignSelectedMerchandiseCampaign? source = null) =>
+            CampaignSelectedShippingPhase.Calculate(Basis, authority ?? Authority, [source ?? Source], Policy, [],
+                evidence, StageBudget(), default);
+    }
+
+    private static ShippingFixture Stage(BenefitInput[] benefits, CampaignRewardShippingSelection? selection = null,
+        Guid[]? matched = null, bool secondSeller = true)
+    {
+        var seller2 = secondSeller ? OtherSeller : Seller;
+        var paid = new[] { StagePurchase(1, Seller), StagePurchase(2, seller2) };
+        var scope = new CampaignPolicyScope("test", ToobaEdition.Marketplace, null, Id(880), "IR");
+        var basis = CampaignSelectedMerchandiseBasisCompiler.Prepare(scope, Id(999), 2, At, "IRR", 0,
+            QuantityRoundingMode.Nearest, paid, StageBudget(), default).Basis!;
+        var policy = CampaignCompositionPolicySnapshotFactory.Create(1, scope, "TEST-ONLY-APPROVAL", At.AddDays(-1), At.AddDays(1),
+            new(CampaignCompetitionScope.CurrencyPartition, 4, CampaignCompositionObjective.MaximizeDirectPayableReduction,
+                CampaignCompositionPriority.NoPriority, CampaignCompositionTie.BlockDifferentCommitments,
+                CampaignPricePrecedence.SetPriceFirst, CampaignOverlapRule.DisallowSharedQuantity, 0,
+                [CampaignDiscountFamily.Percentage, CampaignDiscountFamily.Fixed, CampaignDiscountFamily.Tier]),
+            StageBudget(), default);
+        var terms = Terms(benefits[0]);
+        terms = terms with { Document = terms.Document with { Benefits = benefits } };
+        var id = new CampaignCompositionCandidateId(terms.CampaignId, terms.RevisionId);
+        var gates = CampaignExecutionGateCatalog.AlwaysRequired.Concat(CampaignExecutionGateCatalog.OwnerGates)
+            .Concat(CampaignExecutionGateCatalog.LocalProofGates).Distinct(StringComparer.Ordinal).ToArray();
+        var report = CampaignExecutionGatePolicy.Evaluate(new(id.CampaignId, id.RevisionId, 1, scope,
+            policy.Identity, At), policy, gates, gates.Select(g => new ShippingStageVerifier(g)).ToArray(),
+            StageBudget(), default);
+        var candidate = new CampaignCompositionCandidate(id, 1, terms.TermsFingerprint, basis.Money.Currency,
+            Seller, true, benefits.Select(b => b.BenefitId).ToArray(), matched ?? [Id(1)], [Seller], true, [], gates, report);
+        var source = new CampaignSelectedMerchandiseCampaign(candidate, terms, new Dictionary<Guid, CampaignRewardSetPriceMatrixProof>());
+        selection ??= Selection(Group(10, 300000, Seller, "post", 1), Group(11, 500000, seller2, "express", 2))
+            with { NonShippablePaidLineIds = [] };
+        var refs = selection.Groups.ToDictionary(g => g.GroupId, g => "TEST-ONLY-GROUP-" + g.GroupId.ToString("N"));
+        var resources = basis.Money.Groups.SelectMany(g => g.Lines.Select(l => new CampaignCompositionResourceAuthority(
+            new(CampaignCompositionResourceKind.PaidLine, g.Key.SellerId, l.LineId), g.Key.QuantityPrecision,
+            l.ScaledQuantity, "TEST-ONLY-LINE", []))).Concat(selection.Groups.Select(g => new CampaignCompositionResourceAuthority(
+                new(CampaignCompositionResourceKind.ShipmentGroup, g.SellerId, g.GroupId), 0, 1, refs[g.GroupId], g.PaidLineIds))).ToArray();
+        var authority = new CampaignCompositionAuthorityFacts(true, scope, basis.CartId, basis.CartVersion, basis.Money.Currency,
+            At, new string('c', 64), basis.Money.TotalMinor + selection.Groups.Sum(g => g.Charge!.ChargeMinor),
+            policy.Identity, resources, 1, 5, "TEST-ONLY-SELECTION");
+        var proof = new CampaignSelectedShippingOwnerEvidence(scope, basis.Money.Currency, At, authority.BaselineFingerprint,
+            policy.Identity, 1, authority.ShippingSelectionProofReference!, selection, refs);
+        return new(basis, policy, source, authority, proof);
+    }
+
+    [Fact]
+    public void Selected_shipping_reconciles_full_charge_after_actual_merchandise_and_leaves_credit_deferred()
+    {
+        var cash = Benefit("percentage_off") with { BenefitId = Id(801), PercentageBps = 1000 };
+        var credit = Credit() with { BenefitId = Id(802) };
+        var f = Stage([Shipping("percentage"), cash, credit]);
+        var result = f.Run(f.Evidence);
+        Assert.Equal(CampaignSelectedShippingPhaseStatus.Prepared, result.Status);
+        var p = result.Preview!;
+        Assert.Equal(10000000L, p.GiftPhase.Merchandise.OriginalMinor);
+        Assert.Equal(9500000L, p.GiftPhase.Merchandise.RemainingMinor);
+        Assert.Equal(800000L, p.OriginalShippingMinor);
+        Assert.Equal(650000L, p.RemainingShippingMinor);
+        Assert.Equal(10800000L, p.OriginalDirectPayableMinor);
+        Assert.Equal(10150000L, p.RemainingDirectPayableMinor);
+        Assert.Equal(150000L, p.Groups.Single(g => g.Charge.GroupId == Id(10)).RemainingMinor);
+        Assert.Equal(500000L, p.Groups.Single(g => g.Charge.GroupId == Id(11)).RemainingMinor); // unrelated charge
+        Assert.Equal(Id(10), Assert.Single(Assert.Single(p.Shipping).ShipmentSlices).Key.SubjectId);
+        Assert.Equal(credit.BenefitId, Assert.Single(p.DeferredBenefits).BenefitId);
+        Assert.Equal(1L, Assert.Single(Assert.Single(p.GiftPhase.Merchandise.Steps).QuantitySlices).QuantityScaled);
+    }
+
+    [Fact]
+    public void Selected_shipping_blocks_missing_or_stale_owner_proof_even_outside_candidate()
+    {
+        var f = Stage([Shipping("free")]);
+        var e = f.Evidence;
+        var s = e.Selection;
+        var g = s.Groups[1];
+        foreach (var bad in new CampaignSelectedShippingOwnerEvidence?[]
+        {
+            null, e with { BaselineFingerprint = PlanFingerprint }, e with { SelectionProofReference = "STALE" },
+            e with { SalesChannel = 2 }, e with { GroupProofReferences = new Dictionary<Guid, string>() },
+            e with { Selection = s with { SelectionRevision = 6 } },
+            e with { Selection = s with { NonShippablePaidLineIds = null } },
+            e with { Selection = s with { Groups = [s.Groups[0]] } },
+            e with { Selection = s with { Groups = [s.Groups[0], g with { Charge = null }] } },
+            e with { Selection = s with { Groups = [s.Groups[0], g with { Charge = g.Charge! with { ValidUntil = At } }] } },
+            e with { Selection = s with { Groups = [s.Groups[0], g with { PaidLineIds = [Id(1)] }] } },
+            e with { Selection = s with { NonShippablePaidLineIds = [Id(1)] } },
+            e with { Selection = s with { Groups = [s.Groups[0], g with { Charge = g.Charge! with
+                { CaptureId = s.Groups[0].Charge!.CaptureId, QuoteId = s.Groups[0].Charge!.QuoteId } }] } }
+        })
+        {
+            var result = f.Run(bad);
+            Assert.Equal(CampaignSelectedShippingPhaseReason.UnprovedShippingBasis, result.Reason);
+            Assert.Null(result.Preview);
+        }
+        Assert.Null(f.Run(e, f.Authority with { OriginalDirectPayableMinor = f.Authority.OriginalDirectPayableMinor + 1 }).Preview);
+        Assert.Null(f.Run(e, f.Authority with { ShippingSelectionRevision = null }).Preview);
+    }
+
+    [Fact]
+    public void Selected_shipping_no_award_is_not_a_consumption_and_invariants_must_be_fulfilled()
+    {
+        var f = Stage([Shipping("free", "selected", ["express"])]);
+        var p = f.Run(f.Evidence).Preview!;
+        Assert.Empty(Assert.Single(p.Shipping).ShipmentSlices);
+        Assert.Equal(p.OriginalShippingMinor, p.RemainingShippingMinor);
+        var resource = f.Authority.Resources.Single(r => r.Key.Kind == CampaignCompositionResourceKind.ShipmentGroup
+            && r.Key.SubjectId == Id(10));
+        var claimed = f.Source with { Candidate = f.Source.Candidate with
+            { InvariantClaims = [new(resource.Key, 0, 0, 1)] } };
+        Assert.Equal(CampaignSelectedShippingPhaseReason.InvariantClaimsUnproved, f.Run(f.Evidence, source: claimed).Reason);
+
+        var awarded = Stage([Shipping("free")]);
+        claimed = awarded.Source with { Candidate = awarded.Source.Candidate with
+            { InvariantClaims = [new(resource.Key, 0, 0, 1)] } };
+        Assert.NotNull(awarded.Run(awarded.Evidence, source: claimed).Preview);
+        var digital = Stage([Shipping("free")], Selection() with { NonShippablePaidLineIds = [Id(1), Id(2)] });
+        var noShipment = digital.Run(digital.Evidence).Preview!;
+        Assert.Empty(noShipment.Groups);
+        Assert.Equal(0L, noShipment.OriginalShippingMinor);
+        Assert.Empty(Assert.Single(noShipment.Shipping).ShipmentSlices);
+    }
+
+    [Fact]
+    public void Selected_shipping_multiple_benefits_require_disjoint_group_read_scopes()
+    {
+        var same = Stage([Shipping("percentage"), Shipping("free") with { BenefitId = Id(801) }]);
+        Assert.Equal(CampaignSelectedShippingPhaseReason.SharedShipmentOrderUnproved, same.Run(same.Evidence).Reason);
+        Assert.Null(same.Run(same.Evidence).Preview);
+        var disjoint = Stage([Shipping("percentage", "selected", ["post"]),
+            Shipping("free", "selected", ["express"]) with { BenefitId = Id(801) }],
+            matched: [Id(1), Id(2)], secondSeller: false);
+        var p = disjoint.Run(disjoint.Evidence).Preview!;
+        Assert.Equal(150000L, p.RemainingShippingMinor);
+        Assert.Equal(2, p.Shipping.Count);
+        Assert.Equal(2, p.Shipping.SelectMany(x => x.ShipmentSlices).Select(x => x.Key).Distinct().Count());
+        var partial = Stage([Shipping("free")], Selection(Group(10, 300000, Seller, "post", 1, 2))
+            with { NonShippablePaidLineIds = [] }, secondSeller: false);
+        Assert.Equal(CampaignSelectedShippingPhaseReason.ShippingCalculationUnproved, partial.Run(partial.Evidence).Reason);
+    }
 }
