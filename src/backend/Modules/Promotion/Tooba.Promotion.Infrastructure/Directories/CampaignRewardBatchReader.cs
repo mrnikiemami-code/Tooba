@@ -2,6 +2,7 @@ using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Contracts.Checkout.V2;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
@@ -10,7 +11,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader eligibility,
     CampaignRewardSnapshotReader rewards, CampaignRewardFactsReader factsReader,
     CampaignRewardEvaluationSettings settings, CampaignRewardSetPriceProofReader? setPriceProofReader = null,
-    CampaignRewardEconomicBundleProofReader? economicBundleProofReader = null) : ICampaignRewardBatchReader, ICampaignRewardGiftChoiceBatchReader
+    CampaignRewardEconomicBundleProofReader? economicBundleProofReader = null) : ICampaignRewardBatchReader, ICampaignRewardGiftChoiceBatchReader, ICampaignFullRewardBatchReader
 {
     public Task<CampaignRewardBatchPreparation> ReadAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment, CancellationToken token) =>
@@ -31,14 +32,40 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             request with { Selections = selection }, token);
     }
 
+    public Task<CampaignRewardBatchPreparation> ReadCompleteAsync(Guid cartId, int expectedCartVersion,
+        Guid? authenticatedUserId, string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment,
+        IReadOnlyList<CheckoutGiftSelection>? selections, CancellationToken token)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(expectedCartVersion);
+        return ReadCoreAsync(cartId, authenticatedUserId, guestSecret, selectedPayment, null, token,
+            expectedCartVersion, selections);
+    }
+
     private async Task<CampaignRewardBatchPreparation> ReadCoreAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment, CampaignRewardGiftChoiceRequest? request,
-        CancellationToken token)
+        CancellationToken token, int? expectedCartVersion = null, IReadOnlyList<CheckoutGiftSelection>? selections = null)
     {
         var budget = new CampaignRewardWorkBudget(settings);
+        CampaignFullGiftChoices? fullChoices = null;
+        string? selectionError = null;
+        if (expectedCartVersion.HasValue)
+        {
+            try
+            {
+                if (!CampaignFullGiftChoices.TryCreate(selections, budget, token, out fullChoices))
+                    selectionError = "COMPOSITION_CHOICE_UNAVAILABLE";
+            }
+            catch (CampaignRewardResourceLimitException) { selectionError = CampaignRewardResourceLimitException.Code; }
+        }
         bool invalidChoice = request is not null && !ValidChoiceRequest(request);
         var prepared = await eligibility.PrepareCartAsync(cartId, authenticatedUserId, guestSecret, token, selectedPayment, budget,
-            invalidChoice ? null : request?.RevisionId, invalidChoice);
+            invalidChoice ? null : request?.RevisionId, invalidChoice || selectionError is not null, expectedCartVersion);
+        if (selectionError is not null || expectedCartVersion is int version && prepared.Cart.Version != version)
+        {
+            var verifiedScope = await eligibility.FinalizeCartAsync(prepared, token);
+            return new(verifiedScope with { Decisions = [] }, [], RequestStatus:
+                prepared.Cart.Version != expectedCartVersion ? "COMPOSITION_CART_VERSION_CHANGED" : selectionError);
+        }
         if (invalidChoice)
             return new(await eligibility.FinalizeCartAsync(prepared, token), [], CampaignRewardGiftChoiceStatus.InvalidChoice);
         if (prepared.RewardResourceLimited)
@@ -85,7 +112,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 choiceTargetSeen = snapshots.Count > 0;
             }
             facts = await factsReader.ReadAsync(prepared, snapshots, budget, token,
-                () => eligibility.RequirePreparedScope(prepared, token), request);
+                () => eligibility.RequirePreparedScope(prepared, token), request, fullChoices);
             eligibility.RequirePreparedScope(prepared, token);
             var setPriceProofs = request is not null || setPriceProofReader is null
                 ? new Dictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof>>()
@@ -130,16 +157,16 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                     gifts.Add(decision.RevisionId, CampaignRewardGiftPolicy.CalculateIndependent(terms, ownerFacts,
                         decision.Lines, tiers[decision.RevisionId], prepared.Context.Edition.Edition == ToobaEdition.Marketplace,
                         prepared.Cart.Market, (int)prepared.Cart.Channel));
-                    // Preview all choices only on a normal read. A targeted re-read never
-                    // returns unrequested choice options or selects a different campaign.
-                    bool target = request is not null && CampaignRewardGiftPolicy.MatchesChoiceTarget(terms, request);
-                    IReadOnlyList<CampaignRewardGiftChoiceProposal> choice = request is null || target
+                    // Full V2 preserves all candidates and benefit families, applying only the
+                    // exact per-benefit choice. S13 normal/targeted entry points stay separate.
+                    var choice = fullChoices is null
                         ? CampaignRewardGiftPolicy.CalculateChoices(terms, ownerFacts, decision.Lines,
                             prepared.Context.Edition.Edition == ToobaEdition.Marketplace,
-                            prepared.Cart.Market, (int)prepared.Cart.Channel, target ? request : null)
-                        : [];
-                    choices.Add(decision.RevisionId, request is null ? choice
-                        : Array.AsReadOnly(choice.Where(p => p.BenefitId == request.BenefitId).ToArray()));
+                            prepared.Cart.Market, (int)prepared.Cart.Channel)
+                        : CampaignRewardGiftPolicy.CalculateFullChoices(terms, ownerFacts, decision.Lines,
+                            prepared.Context.Edition.Edition == ToobaEdition.Marketplace,
+                            prepared.Cart.Market, (int)prepared.Cart.Channel, fullChoices.ForRevision(terms.RevisionId));
+                    choices.Add(decision.RevisionId, choice);
                     var stamp = new CampaignRewardScopeStamp(prepared.Cart.CartId, prepared.Cart.Version,
                         terms.CampaignId, terms.RevisionId, terms.TermsFingerprint, batch.Currency, terms.CurrencyScale,
                         Array.AsReadOnly(decision.Lines.Order().ToArray()));
@@ -261,7 +288,8 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                     read.Terms, read.PayloadHash, ownerFacts);
             // Bind every calculated proposal to the exact verified S12 paid IDs and currency/scale.
             if (!ProposalsMatch(d, read.Terms.CurrencyScale, proposals, tierProposals, setPriceProposals, bundleProposals, giftProposals, choiceProposals)
-                || !ChoiceSelectionMatchesRequest(choiceProposals, request)
+                || !(fullChoices?.MatchesCandidate(d.RevisionId, choiceProposals)
+                    ?? ChoiceSelectionMatchesRequest(choiceProposals, request))
                 || !CampaignRewardDeferredPreviewFence.Matches(verified.CartId, verified.CartVersion, d,
                     read.Terms, shippingProposals, creditProposals, loyaltyProposals)
                 || !CampaignRewardCostPreviewFence.Matches(verified.CartId, verified.CartVersion, d,
@@ -284,6 +312,9 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 limitProposal, costProposals);
         }).ToArray();
         eligibility.RequirePreparedScope(prepared, token);
+        if (fullChoices is not null && (limited || !fullChoices.MatchesBatch(candidates, token)))
+            return new(verified with { Decisions = [] }, [], RequestStatus:
+                limited ? CampaignRewardResourceLimitException.Code : "COMPOSITION_CHOICE_UNAVAILABLE");
         var choiceStatus = ResolveChoiceRequestStatus(request, candidates, limited, choiceTargetSeen);
         // Invalid/foreign target returns no campaign decision or unrelated candidate.
         if (request is not null && (!choiceTargetSeen || choiceStatus == CampaignRewardGiftChoiceStatus.InvalidChoice))

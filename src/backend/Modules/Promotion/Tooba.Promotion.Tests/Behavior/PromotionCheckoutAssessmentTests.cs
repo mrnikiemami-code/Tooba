@@ -22,7 +22,7 @@ public sealed class PromotionCheckoutAssessmentTests
         public Guid? UserId { get; set; } = Guid.NewGuid();
     }
 
-    private sealed class Reader : ICampaignRewardBatchReader
+    private sealed class Reader : ICampaignFullRewardBatchReader
     {
         internal int Calls;
         internal Guid? Buyer;
@@ -30,14 +30,19 @@ public sealed class PromotionCheckoutAssessmentTests
         internal Action? DuringRead;
         internal CampaignSelectedPaymentMethod? Payment;
         internal string? Fault;
+        internal int Version;
+        internal IReadOnlyList<CheckoutGiftSelection>? Selections;
         internal CampaignRewardBatchPreparation Batch = new(
             new(Cart, 7, DateTimeOffset.UnixEpoch, "IR", "Marketplace", []), []);
 
-        public Task<CampaignRewardBatchPreparation> ReadAsync(Guid cartId, Guid? authenticatedUserId,
-            string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment, CancellationToken token)
+        public Task<CampaignRewardBatchPreparation> ReadCompleteAsync(Guid cartId, int expectedCartVersion,
+            Guid? authenticatedUserId, string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment,
+            IReadOnlyList<CheckoutGiftSelection>? selections, CancellationToken token)
         {
             Assert.Equal(Cart, cartId);
             Payment = selectedPayment;
+            Version = expectedCartVersion;
+            Selections = selections;
             Calls++;
             Buyer = authenticatedUserId;
             Secret = guestSecret;
@@ -54,7 +59,7 @@ public sealed class PromotionCheckoutAssessmentTests
         var user = new Principal();
         var services = new ServiceCollection();
         services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<EvaluateCheckoutQuery>());
-        services.AddSingleton<ICampaignRewardBatchReader>(reader);
+        services.AddSingleton<ICampaignFullRewardBatchReader>(reader);
         services.AddSingleton<ICurrentAuthenticatedUser>(user);
         services.AddScoped<IPromotionEvaluationV2, PromotionEvaluationV2Adapter>();
         using var provider = services.BuildServiceProvider();
@@ -64,6 +69,24 @@ public sealed class PromotionCheckoutAssessmentTests
         Assert.Equal(CheckoutAssessmentStatus.NoEligible, result.Value.Status);
         Assert.Equal(1, reader.Calls);
         Assert.Equal(user.UserId, reader.Buyer);
+    }
+
+    [Fact]
+    public async Task Entire_gift_map_and_version_use_the_complete_reader_once()
+    {
+        var reader = new Reader();
+        var handler = new EvaluateCheckoutQueryHandler(reader, new Principal());
+        CheckoutGiftSelection[] selections =
+        [
+            new(Guid.NewGuid(), Guid.NewGuid(), new string('a', 64), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()),
+            new(Guid.NewGuid(), Guid.NewGuid(), new string('b', 64), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid())
+        ];
+        reader.Batch = reader.Batch with { RequestStatus = "COMPOSITION_CHOICE_UNAVAILABLE" };
+        var result = await handler.Handle(new(new(Cart, 7, GiftSelections: selections)), default);
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, result.Value.Status);
+        Assert.Equal(7, reader.Version);
+        Assert.Same(selections, reader.Selections);
+        Assert.Equal(1, reader.Calls);
     }
 
     [Fact]
@@ -170,7 +193,7 @@ public sealed class PromotionCheckoutAssessmentTests
         var reader = new Reader();
         var services = new ServiceCollection();
         services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<EvaluateCheckoutQuery>());
-        services.AddSingleton<ICampaignRewardBatchReader>(reader);
+        services.AddSingleton<ICampaignFullRewardBatchReader>(reader);
         services.AddSingleton<ICurrentAuthenticatedUser>(new Principal());
         services.AddScoped<IPromotionEvaluationV2, PromotionEvaluationV2Adapter>();
         using var provider = services.BuildServiceProvider();

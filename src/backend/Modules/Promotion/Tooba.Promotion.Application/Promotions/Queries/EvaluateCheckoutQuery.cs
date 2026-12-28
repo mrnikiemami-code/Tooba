@@ -18,7 +18,7 @@ public sealed record EvaluateCheckoutQuery(CheckoutAssessmentRequest Input) : IR
 }
 
 /// <summary>احراز از مسیر مشترک سبد و تقلیل پاسخ به وضعیت قابل‌انتقال.</summary>
-public sealed class EvaluateCheckoutQueryHandler(ICampaignRewardBatchReader reader, ICurrentAuthenticatedUser user)
+public sealed class EvaluateCheckoutQueryHandler(ICampaignFullRewardBatchReader reader, ICurrentAuthenticatedUser user)
     : IRequestHandler<EvaluateCheckoutQuery, Result<CheckoutAssessment>>
 {
     /// <inheritdoc />
@@ -39,7 +39,8 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignRewardBatchReader read
             var payment = input.Payment is { } choice
                 ? new CampaignSelectedPaymentMethod(input.CartId, input.ExpectedCartVersion, choice.Currency, choice.MethodId)
                 : null;
-            var batch = await reader.ReadAsync(input.CartId, buyer, input.GuestSecret, payment, token);
+            var batch = await reader.ReadCompleteAsync(input.CartId, input.ExpectedCartVersion, buyer,
+                input.GuestSecret, payment, input.GiftSelections, token);
             token.ThrowIfCancellationRequested();
             if (authenticated != user.IsAuthenticated || buyer != user.UserId || batch.Eligibility.CartId != input.CartId)
                 throw Unavailable();

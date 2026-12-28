@@ -18,7 +18,7 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
     internal async Task<RewardFactRead> ReadAsync(
         PreparedCartEligibility prepared, IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots,
         CampaignRewardWorkBudget budget, CancellationToken token, Action? verifyScope = null,
-        CampaignRewardGiftChoiceRequest? target = null)
+        CampaignRewardGiftChoiceRequest? target = null, CampaignFullGiftChoices? fullChoices = null)
     {
         void Check()
         {
@@ -131,7 +131,9 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             var mandatory = target is null ? CampaignRewardGiftPolicy.RequiredMandatoryCommitments(terms, owner.PaidMoneyBasis, candidate.Lines, tiers)
                 : new HashSet<Guid>();
             mandatoryIds.Add(candidate.RevisionId, mandatory);
-            var choiceIds = CampaignRewardGiftPolicy.RequiredChoiceCommitments(terms, target);
+            var choiceIds = fullChoices is null
+                ? CampaignRewardGiftPolicy.RequiredChoiceCommitments(terms, target)
+                : CampaignRewardGiftPolicy.RequiredFullChoiceCommitments(terms, fullChoices.ForRevision(candidate.RevisionId));
             requestedIds.Add(candidate.RevisionId, mandatory.Concat(choiceIds).ToHashSet());
         }
         var giftRead = await giftTerms.ReadAsync(prepared, snapshots, budget, token, requestedIds);
@@ -142,6 +144,16 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             ? giftRead with { Gifts = giftRead.Gifts.ToDictionary(p => p.Key,
                 p => (IReadOnlyList<CampaignRewardEffectiveGift>)p.Value.Where(g =>
                     g.Effective.CommitmentId == chosen.EffectiveCommitmentId).ToArray()) } : giftRead;
+        if (fullChoices is not null)
+            demandGiftRead = giftRead with { Gifts = giftRead.Gifts.ToDictionary(p => p.Key,
+                p =>
+                {
+                    var selections = fullChoices.ForRevision(p.Key);
+                    return (IReadOnlyList<CampaignRewardEffectiveGift>)p.Value.Where(g =>
+                        !selections.TryGetValue(g.Original.BenefitId, out var selection)
+                        || (g.Original.GiftItemId == selection.Selections[0].RowId
+                            && g.Effective.CommitmentId == selection.Selections[0].EffectiveCommitmentId)).ToArray();
+                }) };
         var supply = await supplyReader.ReadAsync(prepared, demandGiftRead, rounding, budget, token, requiresPaidDemand);
         Check();
         var partnerRead = await partners.ReadAsync(snapshots, budget, token, target?.BenefitId);

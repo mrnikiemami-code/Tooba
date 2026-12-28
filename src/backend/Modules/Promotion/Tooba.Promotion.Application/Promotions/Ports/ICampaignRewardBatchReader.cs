@@ -1,3 +1,4 @@
+using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Application.Promotions.Ports;
@@ -39,4 +40,14 @@ public interface ICampaignRewardGiftChoiceBatchReader
     Task<CampaignRewardBatchPreparation> ReadWithGiftChoiceAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment,
         CampaignRewardGiftChoiceRequest request, CancellationToken token);
+}
+
+
+/// <summary>Complete version-bound S14 preparation using the shared S12/S13 work budget and final fence.</summary>
+public interface ICampaignFullRewardBatchReader
+{
+    /// <summary>آماده‌سازی یکپارچه همه کمپین‌ها و انتخاب‌های صریح هدیه برای نسخه مشخص سبد، بدون اعطای منفعت.</summary>
+    Task<CampaignRewardBatchPreparation> ReadCompleteAsync(Guid cartId, int expectedCartVersion,
+        Guid? authenticatedUserId, string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment,
+        IReadOnlyList<CheckoutGiftSelection>? selections, CancellationToken token);
 }

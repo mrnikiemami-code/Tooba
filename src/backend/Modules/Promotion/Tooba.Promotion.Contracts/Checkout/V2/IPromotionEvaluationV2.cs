@@ -8,7 +8,8 @@ public sealed record CheckoutPaymentSelection(string Currency, Guid MethodId);
 
 /// <summary>درخواست درون‌پردازه‌ای بررسی نسخه سبد. هویت خریدار از نشست سرور گرفته می‌شود.</summary>
 public sealed record CheckoutAssessmentRequest(Guid CartId, int ExpectedCartVersion,
-    [property: JsonIgnore] string? GuestSecret = null, CheckoutPaymentSelection? Payment = null)
+    [property: JsonIgnore] string? GuestSecret = null, CheckoutPaymentSelection? Payment = null,
+    IReadOnlyList<CheckoutGiftSelection>? GiftSelections = null)
 {
     /// <inheritdoc />
     public override string ToString() => nameof(CheckoutAssessmentRequest);

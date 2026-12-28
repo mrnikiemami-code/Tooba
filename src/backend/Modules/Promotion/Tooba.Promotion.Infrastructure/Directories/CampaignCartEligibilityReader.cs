@@ -43,7 +43,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
 
     internal async Task<PreparedCartEligibility> PrepareCartAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CancellationToken token, CampaignSelectedPaymentMethod? selectedPayment, CampaignRewardWorkBudget? rewardBudget = null,
-        Guid? rewardTargetRevision = null, bool authorizeOnly = false)
+        Guid? rewardTargetRevision = null, bool authorizeOnly = false, int? expectedCartVersion = null)
     {
         var context = EligibilityCommerceScope.Require(commerce);
         var store = storeCommerce.Current ?? throw new InvalidOperationException("promotion.cart.commerce_unresolved");
@@ -61,7 +61,8 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             throw new SemanticException(new SemanticError(CartErrorCodes.CommerceChannelUnconfigured));
 
         var now = clock.UtcNow;
-        if (authorizeOnly) return new(context, store, access, cart, now, []);
+        if (authorizeOnly || expectedCartVersion is int version && cart.Version != version)
+            return new(context, store, access, cart, now, []);
         try
         {
             // Authorization has already succeeded. Bound work before partitioning and calling
