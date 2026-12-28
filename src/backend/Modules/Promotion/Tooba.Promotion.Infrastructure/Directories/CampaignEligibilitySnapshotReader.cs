@@ -152,6 +152,17 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
                         && c.ParticipationFingerprint == null && c.ParticipationDeadline == null)));
     }
 
+    // SQL projection deliberately excludes the jsonb payload. Npgsql translates string.Length on
+    // a jsonb column into a JSON member lookup ('Length'), which is NULL for the frozen rule.
+    private sealed class RuleDescriptor
+    {
+        public Guid RevisionId { get; set; }
+        public Guid PromotionId { get; set; }
+        public Guid PromotionVersionId { get; set; }
+        public int VersionNumber { get; set; }
+        public int PayloadLength { get; set; }
+    }
+
     internal async Task<IReadOnlyList<EligibilityDecision>> ReadBatchAsync(
         IReadOnlyList<EligibilityInput> batch, CancellationToken token)
     {
@@ -202,9 +213,24 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
         else
         {
             long ruleCost = baskets.Sum(b => (long)b.Count + 1);
-            var descriptors = await ruleQuery.Select(x => new { x.RevisionId, x.PromotionId,
-                x.PromotionVersionId, x.VersionNumber, PayloadLength = x.Payload.Length })
-                .Take(rewardBudget.BoundedTake(ruleCost)).ToArrayAsync(token);
+            var take = rewardBudget.BoundedTake(ruleCost);
+            RuleDescriptor[] descriptors;
+            if (db.Database.IsRelational())
+                descriptors = await db.Database.SqlQuery<RuleDescriptor>($"""
+                    SELECT revision_id, promotion_id, promotion_version_id, version_number,
+                           length(payload::text) AS payload_length
+                    FROM promotion.eligibility_rules
+                    WHERE revision_id = ANY({activeIds})
+                    ORDER BY promotion_id
+                    LIMIT {take}
+                    """).ToArrayAsync(token);
+            else
+                descriptors = (await ruleQuery.Select(x => new { x.RevisionId, x.PromotionId,
+                    x.PromotionVersionId, x.VersionNumber, PayloadLength = x.Payload.Length })
+                    .Take(take).ToArrayAsync(token))
+                    .Select(x => new RuleDescriptor { RevisionId = x.RevisionId, PromotionId = x.PromotionId,
+                        PromotionVersionId = x.PromotionVersionId, VersionNumber = x.VersionNumber,
+                        PayloadLength = x.PayloadLength }).ToArray();
             RequireCurrentScope(context, token);
             rewardBudget.ChargeProduct(descriptors.LongLength, ruleCost);
             // Upper bound on UTF-8 bytes per UTF-16 code unit; precharge before DB/cache payload reads.
