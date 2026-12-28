@@ -30,8 +30,9 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
     CampaignPurchaseFactReader purchases, CampaignBundlePurchaseFactReader bundlePurchases,
     CampaignEligibilitySnapshotReader snapshots,
     ICurrentCommerceContext commerce, ICurrentStoreCommerceContext storeCommerce, IClock clock,
-    IPromotionShippingSelectionReader? shipping = null, IPromotionPaymentMethodSelectionReader? payment = null)
-    : ICampaignCartEligibilityReader
+    IPromotionShippingSelectionReader? shipping = null, IPromotionPaymentMethodSelectionReader? payment = null,
+    CampaignRewardEvaluationSettings? rewardSettings = null)
+    : ICampaignCartEligibilityReader, ICampaignCardAssessmentReader
 {
     public async Task<CampaignCartEligibilityPreview> ReadAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CancellationToken token, CampaignSelectedPaymentMethod? selectedPayment = null)
@@ -175,8 +176,34 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
         }
     }
 
-    public async Task<CampaignCardEligibilityPreview> ReadCardsAsync(IReadOnlyList<Guid> offerIds,
+    public Task<CampaignCardEligibilityPreview> ReadCardsAsync(IReadOnlyList<Guid> offerIds,
+        Guid? authenticatedUserId, CancellationToken token) =>
+        ReadCardsCoreAsync(offerIds, authenticatedUserId, token, null);
+
+    public async Task<CampaignCardAssessmentRead> ReadForAssessmentAsync(IReadOnlyList<Guid> offerIds,
         Guid? authenticatedUserId, CancellationToken token)
+    {
+        var context = EligibilityCommerceScope.Require(commerce);
+        var store = storeCommerce.Current ?? throw new InvalidOperationException("promotion.cart.commerce_unresolved");
+        var budget = new CampaignRewardWorkBudget(rewardSettings
+            ?? throw new InvalidOperationException("promotion.reward.resource_settings_unresolved"));
+        RequireScope(context, store, token);
+        try
+        {
+            budget.ChargeWork(offerIds.Count);
+            var preview = await ReadCardsCoreAsync(offerIds, authenticatedUserId, token, budget);
+            RequireScope(context, store, token);
+            return new(preview, false);
+        }
+        catch (CampaignRewardResourceLimitException)
+        {
+            RequireScope(context, store, token);
+            return new(null, true);
+        }
+    }
+
+    private async Task<CampaignCardEligibilityPreview> ReadCardsCoreAsync(IReadOnlyList<Guid> offerIds,
+        Guid? authenticatedUserId, CancellationToken token, CampaignRewardWorkBudget? budget)
     {
         var context = EligibilityCommerceScope.Require(commerce);
         var store = storeCommerce.Current ?? throw new InvalidOperationException("promotion.cart.commerce_unresolved");
@@ -187,8 +214,11 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
         RequireScope(context, store, token);
         var contexts = resolved.Lines.Select(line => new EligibilityContext(line.LineId,
             CreateFacts(resolved.Market, resolved.Currency, false, [line]))).ToArray();
-        var evaluated = await snapshots.DiscoverAndReadBatchAsync(contexts, resolved.Channel.ToString(),
-            authenticatedUserId, token, now);
+        var prepared = await snapshots.PrepareDiscoveryBatchAsync(contexts, resolved.Channel.ToString(),
+            authenticatedUserId, token, now, budget);
+        var evaluated = prepared is null ? Array.Empty<EligibilityDecision>()
+            : (await snapshots.VerifyPreparedBatchesAsync([prepared], token, rewardBudget: budget))[0].Decisions;
+        budget?.ChargeWork((long)evaluated.Count + offerIds.Count);
         var available = resolved.Lines.Select(x => x.LineId).ToHashSet();
         var byCard = evaluated.ToLookup(x => x.ContextId);
         var cards = offerIds.Select(id => new CampaignCardEligibility(id, available.Contains(id) ? null : "OFFER_UNAVAILABLE",

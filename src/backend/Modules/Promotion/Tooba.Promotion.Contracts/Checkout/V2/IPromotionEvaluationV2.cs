@@ -29,9 +29,32 @@ public enum CheckoutAssessmentStatus
 /// <summary>نتیجه محدود بررسی سبد، فاقد اطلاعات کمپین، پیشنهاد قیمت یا شناسه تعهد.</summary>
 public sealed record CheckoutAssessment(CheckoutAssessmentStatus Status);
 
+/// <summary>شناسه Offerهای مستقل در scope معتبر فروشگاه، حداکثر ۴۰ مورد یکتا.</summary>
+public sealed record CardAssessmentRequest(IReadOnlyList<Guid> OfferIds);
+
+/// <summary>وضعیت تشخیصی کارت، بدون استنتاج صلاحیت یا قیمت سبد.</summary>
+public enum CardAssessmentStatus
+{
+    /// <summary>داده یا دسترسی کافی برای تصمیم درباره کارت وجود ندارد.</summary>
+    IncompleteFacts = 0,
+    /// <summary>در ارزیابی کارت هیچ تطابق مثبت یا نامعلوم وجود ندارد.</summary>
+    NoEligible,
+    /// <summary>تطابق مقدماتی وجود دارد، اجرای اقتصادی مجاز نیست.</summary>
+    PolicyBlocked
+}
+
+/// <summary>فقط شناسه درخواست‌شده و وضعیت عمومی، بدون داده داخلی کمپین.</summary>
+public sealed record CardAssessment(Guid OfferId, CardAssessmentStatus Status);
+
+/// <summary>در ResourceLimited، کل دسته بدون نتیجه کارت رد می‌شود.</summary>
+public sealed record CardBatchAssessment(bool ResourceLimited, IReadOnlyList<CardAssessment> Cards);
+
 /// <summary>مرز خواندنی ارزیابی نسخه دوم پروموشن برای مصرف‌کنندگان مجاز داخلی.</summary>
 public interface IPromotionEvaluationV2
 {
     /// <summary>بررسی سبد از مسیر احراز مالکیت واقعی و بدون ایجاد تعهد.</summary>
     Task<Result<CheckoutAssessment>> AssessCartAsync(CheckoutAssessmentRequest request, CancellationToken cancellationToken);
+
+    /// <summary>بررسی یک دسته از کارت‌ها، بدون سبد و بدون تعهد اقتصادی.</summary>
+    Task<Result<CardBatchAssessment>> AssessCardsAsync(CardAssessmentRequest request, CancellationToken cancellationToken);
 }

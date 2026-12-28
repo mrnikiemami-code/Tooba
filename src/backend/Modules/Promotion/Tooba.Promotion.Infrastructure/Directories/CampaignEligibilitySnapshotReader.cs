@@ -399,14 +399,14 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
     internal async Task<IReadOnlyList<EligibilityPreparedBatch>> VerifyPreparedBatchesAsync(
         IReadOnlyList<EligibilityPreparedBatch> batches, CancellationToken token,
         IReadOnlyDictionary<Guid, string>? rewardHashes = null,
-        Func<CancellationToken, Task>? verifyPromotionOwnerFacts = null)
+        Func<CancellationToken, Task>? verifyPromotionOwnerFacts = null, CampaignRewardWorkBudget? rewardBudget = null)
     {
         token.ThrowIfCancellationRequested();
         if (rewardHashes is not { Count: > 0 })
         {
             if (verifyPromotionOwnerFacts is not null)
                 throw new InvalidOperationException("promotion.reward.final_fence_missing_identity");
-            return await VerifyPreparedBatchesCoreAsync(batches, token, rewardHashes);
+            return await VerifyPreparedBatchesCoreAsync(batches, token, rewardHashes, rewardBudget);
         }
 
         // S13 only: all Promotion authorization and immutable identity reads observe
@@ -419,7 +419,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
 
         async Task<IReadOnlyList<EligibilityPreparedBatch>> VerifyAsync()
         {
-            var verified = await VerifyPreparedBatchesCoreAsync(batches, token, rewardHashes);
+            var verified = await VerifyPreparedBatchesCoreAsync(batches, token, rewardHashes, rewardBudget);
             RequireCurrentScope(context, token);
             if (verifyPromotionOwnerFacts is not null) await verifyPromotionOwnerFacts(token);
             RequireCurrentScope(context, token);
@@ -442,7 +442,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
 
     private async Task<IReadOnlyList<EligibilityPreparedBatch>> VerifyPreparedBatchesCoreAsync(
         IReadOnlyList<EligibilityPreparedBatch> batches, CancellationToken token,
-        IReadOnlyDictionary<Guid, string>? rewardHashes)
+        IReadOnlyDictionary<Guid, string>? rewardHashes, CampaignRewardWorkBudget? rewardBudget)
     {
         token.ThrowIfCancellationRequested();
         if (batches.Count == 0) return [];
@@ -465,11 +465,12 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
                 throw new InvalidOperationException("promotion.eligibility.commerce_changed_verification");
         }
 
+        rewardBudget?.ChargeWork(ids.LongLength);
         var latest = await active.Select(r => new { r.RevisionId, r.CampaignId, r.RevisionNumber, r.TermsFingerprint, r.Currency, r.SellerPartyId })
             .ToDictionaryAsync(r => r.RevisionId, token);
         RequireScope();
         HashSet<(Guid Revision, Guid Seller)> refreshed = marketplace && latest.Values.Any(r => r.SellerPartyId is null)
-            ? await ReadConsentsAsync(active, sellers, token) : [];
+            ? await ReadConsentsAsync(active, sellers, token, rewardBudget) : [];
         RequireScope();
         var invalidRewards = new HashSet<Guid>();
         if (rewardHashes is { Count: > 0 })

@@ -10,4 +10,8 @@ internal sealed class PromotionEvaluationV2Adapter(ISender sender) : IPromotionE
     public Task<Result<CheckoutAssessment>> AssessCartAsync(CheckoutAssessmentRequest request,
         CancellationToken cancellationToken) =>
         sender.Send(new EvaluateCheckoutQuery(request), cancellationToken);
+
+    public Task<Result<CardBatchAssessment>> AssessCardsAsync(CardAssessmentRequest request,
+        CancellationToken cancellationToken) =>
+        sender.Send(new EvaluateBatchQuery(request), cancellationToken);
 }
