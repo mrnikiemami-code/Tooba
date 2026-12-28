@@ -12,7 +12,16 @@ public sealed record CampaignCompositionCandidateSeed(CampaignCompositionCandida
     IReadOnlyList<Guid> BenefitIds, IReadOnlyList<Guid> MatchedLineIds, IReadOnlyList<Guid> AuthorizedPaidSellers,
     IReadOnlyList<CampaignCompositionSellingConsent> SellingConsents,
     IReadOnlyList<CampaignEligibilitySourceVersion> SourceVersions,
-    IReadOnlyList<string> RequiredGates, IReadOnlyList<string> UnresolvedGates);
+    IReadOnlyList<string> RequiredGates, IReadOnlyList<string> UnresolvedGates,
+    CampaignCompositionPriceProofSeed? PriceProofs = null);
+
+/// <summary>Request-local price evidence retained from the same final-fenced S13 read.
+/// Header.RevisionNumber is NOT CommercialRevision; the economic publication binding remains S14-07.
+/// Missing proof rows remain missing. This is not a fresh capacity version or execution approval.</summary>
+public sealed record CampaignCompositionPriceProofSeed(CampaignCompositionCandidateId Id,
+    long SourceRevisionNumber, string TermsFingerprint, string PayloadHash,
+    IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof> Unit,
+    IReadOnlyDictionary<Guid, CampaignRewardEconomicBundleProof> EconomicBundle);
 
 /// <summary>کلید و مقدار قطعی از منابع خوانده‌شده (bundle component در واحد بسته والد).
 /// نه invariant slice و نه مجوز رزرو؛ نسخه/مرجع اقتصادی در S14-05/07 اضافه می‌شود.</summary>

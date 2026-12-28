@@ -39,6 +39,20 @@ public static class CampaignRewardEconomicBundlePolicy
             proofs.GetValueOrDefault(b.BenefitId))).ToArray());
     }
 
+    /// <summary>Selected all-of packs retain the exact S13 quantity/price arithmetic.
+    /// A changed paid scope requires a residual quantity proof; no proportional unit-price guess.</summary>
+    internal static CampaignRewardEconomicBundleProposal CalculateSelected(BenefitInput benefit,
+        CampaignRewardPaidMoneyBasis basis, IReadOnlyCollection<Guid> matchedIds, Guid? seller,
+        string market, string currency, CampaignRewardEconomicBundleProof? proof,
+        IReadOnlyDictionary<Guid, long> remaining)
+    {
+        if (!Supports(benefit) || !CampaignRewardGoodsScope.TryCreate(basis, matchedIds, seller, remaining, out var scope)
+            || scope is null || scope.Remaining != scope.OriginalBase)
+            return Failure(benefit.BenefitId, CampaignRewardGoodsStatus.Blocked, "BUNDLE_RESIDUAL_SCOPE_UNPROVED");
+        var byOffer = scope.Groups.Where(g => g.Paid.Key.Bundle is null).ToLookup(g => g.Paid.Key.OfferId!.Value);
+        return Calculate(benefit, scope, byOffer, seller, market, currency, proof);
+    }
+
     private static CampaignRewardEconomicBundleProposal Calculate(BenefitInput b, CampaignRewardGoodsScope? scope,
         ILookup<Guid, CampaignRewardGoodsScope.Group>? byOffer, Guid? seller, string market, string currency,
         CampaignRewardEconomicBundleProof? proof)

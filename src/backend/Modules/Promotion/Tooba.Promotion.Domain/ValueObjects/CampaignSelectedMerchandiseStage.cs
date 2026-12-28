@@ -1,9 +1,10 @@
 namespace Tooba.Promotion.Domain.ValueObjects;
 
-/// <summary>Exact server-side frozen terms and owner SetPrice proofs for one already verified candidate.
+/// <summary>Exact server-side frozen terms and owner price proofs for one already verified candidate.
 /// The snapshot payload must come from the existing final-fenced reader; this is not a transport DTO.</summary>
 public sealed record CampaignSelectedMerchandiseCampaign(CampaignCompositionCandidate Candidate,
-    CampaignRewardSnapshotTerms Terms, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof> SetPriceProofs);
+    CampaignRewardSnapshotTerms Terms, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof> SetPriceProofs,
+    IReadOnlyDictionary<Guid, CampaignRewardEconomicBundleProof>? EconomicBundleProofs = null);
 
 public enum CampaignSelectedMerchandiseStageStatus { IncompleteFacts, PolicyBlocked, ResourceLimit, Prepared }
 public enum CampaignSelectedMerchandiseStageReason
@@ -26,7 +27,7 @@ public sealed record CampaignSelectedMerchandiseStep(CampaignSelectedBenefitId I
     CampaignSelectedMerchandiseFamily Family, long DiscountMinor,
     IReadOnlyList<CampaignRewardGoodsLine> Lines, IReadOnlyList<CampaignSelectedQuantitySlice> QuantitySlices,
     CampaignRewardGoodsProposal? Cash = null, CampaignRewardSetPriceProposal? SetPrice = null,
-    CampaignRewardTierProposal? Tier = null);
+    CampaignRewardTierProposal? Tier = null, CampaignRewardEconomicBundleProposal? EconomicBundle = null);
 
 /// <summary>Only a completed merchandise stage. Not a full composition alternative:
 /// gifts, shipment, deferred grants, order caps, cost/funding, capacity and final commitment are not established.</summary>

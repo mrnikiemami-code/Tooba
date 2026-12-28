@@ -462,4 +462,134 @@ public sealed class CampaignRewardGoodsPolicyTests
         Assert.ThrowsAny<OperationCanceledException>(() => CampaignSelectedPlanCalculator.CalculateMerchandise(
             whole, authority, [a], policy, SelectedBudget(), new CancellationToken(true)));
     }
+
+    [Fact]
+    public void Selected_economic_bundle_reprices_only_complete_native_packs_and_preserves_other_lines()
+    {
+        var p = Purchase(1, 1, 3, 500);
+        var q = Purchase(2, 2, 5, 200);
+        var extra = Purchase(3, 3, 1, 1000);
+        var whole = PrepareSelected([p, q, extra]).Basis!;
+        var policy = StagePolicy();
+        var authority = StageAuthority(whole, policy);
+        var pack = Cash(bps: 0) with { Family = "set_price", PercentageBps = null, SetPriceVariant = "bundle",
+            BundleId = Id(17000), BundleRevision = 1, BundleCompositionMode = "fixed_all_of",
+            BundlePriceMinor = 700, ReceiptMode = "repeating", Caps = [new(Benefit, "money", 399)] };
+        var proof = new CampaignRewardEconomicBundleProof(new(Id(17000), 1), Seller, "IR", "IRR",
+            new string('a', 64), true, 10,
+            [new(p.OfferId!.Value, p.RewardFacts!.Offer!.VariantId, Seller, 1, p.RewardFacts!.Quantity!, 10),
+                new(q.OfferId!.Value, q.RewardFacts!.Offer!.VariantId, Seller, 2, q.RewardFacts!.Quantity!, 20)],
+            new Dictionary<Guid, decimal> { [p.OfferId.Value] = 3, [q.OfferId.Value] = 5 });
+        var candidate = StageCampaign(11, whole, policy, p.LineId, [pack]);
+        candidate = candidate with { Candidate = candidate.Candidate with { MatchedLineIds = [q.LineId, p.LineId] },
+            EconomicBundleProofs = new Dictionary<Guid, CampaignRewardEconomicBundleProof> { [Benefit] = proof } };
+        var other = StageCampaign(12, whole, policy, extra.LineId, [Cash(bps: 1000)]);
+        CampaignSelectedMerchandiseStageResult Run(CampaignSelectedMerchandiseCampaign c,
+            bool includeOther = true) => CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority,
+                includeOther ? [other, c] : [c], policy, SelectedBudget(), default);
+        var result = Run(candidate);
+        Assert.Equal(CampaignSelectedMerchandiseStageStatus.Prepared, result.Status);
+        var preview = result.Preview!;
+        var step = preview.Steps[0];
+        Assert.Equal(CampaignSelectedMerchandiseFamily.SetPrice, step.Family);
+        Assert.Null(step.SetPrice);
+        Assert.Equal(1L, step.EconomicBundle!.Calculation!.SelectedCompleteUnits);
+        Assert.Equal(200L, step.DiscountMinor);
+        Assert.Equal(700L, step.EconomicBundle.Calculation.SpecialTotalMinor);
+        Assert.Equal(3200L, preview.RemainingMinor);
+        Assert.Equal(900L, preview.RemainingByLine[extra.LineId]);
+        Assert.Equal(1L, step.QuantitySlices.Single(x => x.Key.SubjectId == p.LineId).QuantityScaled);
+        Assert.Equal(2L, step.QuantitySlices.Single(x => x.Key.SubjectId == q.LineId).QuantityScaled);
+        Assert.All(step.QuantitySlices, x => Assert.Equal(CampaignCompositionResourceKind.PaidLine, x.Key.Kind));
+        Assert.Equal(step.DiscountMinor, step.Lines.Sum(x => x.DiscountMinor));
+
+        Assert.Null(Run(candidate with { EconomicBundleProofs = null }).Preview);
+        foreach (var invalid in new[] { proof with { Complete = false }, proof with { Key = new(Id(17000), 2) },
+            proof with { Market = "ZZ" }, proof with { FullPaidOfferDemand = null },
+            proof with { FullPaidOfferDemand = new Dictionary<Guid, decimal>
+                { [p.OfferId.Value] = 2, [q.OfferId.Value] = 5 } } })
+            Assert.Null(Run(candidate with { EconomicBundleProofs =
+                new Dictionary<Guid, CampaignRewardEconomicBundleProof> { [Benefit] = invalid } }).Preview);
+        var zero = candidate with { Terms = candidate.Terms with { Document = candidate.Terms.Document with
+            { Benefits = [pack with { Caps = [new(Benefit, "money", 199)] }] } } };
+        var zeroStep = Assert.Single(Run(zero, false).Preview!.Steps);
+        Assert.Equal(0L, zeroStep.DiscountMinor);
+        Assert.Empty(zeroStep.QuantitySlices);
+
+        var overlapping = StageCampaign(13, whole, policy, p.LineId, [Cash(bps: 1000)]);
+        var blocked = CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority, [candidate, overlapping],
+            policy, SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedMerchandiseStageReason.ResidualQuantityUnproved, blocked.Reason);
+        Assert.Null(blocked.Preview);
+        var (unit, matrix) = UnitPrice(p, 400);
+        var unitCampaign = StageCampaign(14, whole, policy, p.LineId, [unit], matrix);
+        Assert.Equal(CampaignSelectedMerchandiseStageReason.SameFamilyOrderUnproved,
+            CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority, [unitCampaign, candidate],
+                policy, SelectedBudget(), default).Reason);
+    }
+
+    [Fact]
+    public void Final_price_proof_projection_binds_snapshot_and_freezes_owner_collections_without_inventing_missing_proof()
+    {
+        var p = Purchase(1, 1, 1, 500);
+        var whole = PrepareSelected([p]).Basis!;
+        var policy = StagePolicy();
+        var (benefit, _) = UnitPrice(p, 400);
+        var pack = Cash(bps: 0) with { Family = "set_price", PercentageBps = null, SetPriceVariant = "bundle",
+            BundleId = Id(17000), BundleRevision = 1, BundleCompositionMode = "fixed_all_of",
+            BundlePriceMinor = 400 };
+        var campaign = StageCampaign(15, whole, policy, p.LineId, [benefit, pack]);
+        var id = campaign.Candidate.Id;
+        var fingerprint = campaign.Terms.TermsFingerprint;
+        var hash = new string('b', 64);
+        var header = new CampaignCompositionRevisionHeader(id.RevisionId, id.CampaignId, 4, fingerprint,
+            "IRR", Seller, "IR", true, false, At, null, At, At, At, null);
+        var seed = new CampaignCompositionCandidateSeed(id, header, hash, [benefit.BenefitId, pack.BenefitId], [p.LineId],
+            [Seller], [], [], [], []);
+        var d = new CampaignCartEligibilityDecision("IRR", id.CampaignId, id.RevisionId, 4,
+            campaign.Terms.PromotionId, campaign.Terms.PromotionVersionId, campaign.Terms.RuleVersion,
+            fingerprint, true, "TEST", [p.LineId], [CampaignCartEligibilityReader.MapPurchase(p)], [], []);
+        var candidate = new CampaignRewardCandidatePreparation(d, "TEST", campaign.Terms, hash);
+        var input = new CampaignCompositionBatchProjection(whole.CartId, whole.CartVersion, whole.EvaluatedAt,
+            whole.Scope, [new("IRR", 0, [], [], [seed], [], null)]);
+        var offers = new List<ScopedPriceOfferIdentity> { new(p.OfferId!.Value, Seller) };
+        var matrix = new Dictionary<Guid, CampaignRewardSetPriceMatrixProof>
+            { [benefit.BenefitId] = new("IR", "IRR", true, offers, []) };
+        var unit = new Dictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof>>
+            { [id.RevisionId] = matrix };
+        var components = new List<CampaignRewardEconomicBundleComponent>
+        {
+            new(p.OfferId.Value, p.RewardFacts!.Offer!.VariantId, Seller, 1, p.RewardFacts.Quantity!, 10)
+        };
+        var demand = new Dictionary<Guid, decimal> { [p.OfferId.Value] = 1 };
+        var bundleMap = new Dictionary<Guid, CampaignRewardEconomicBundleProof>
+        {
+            [pack.BenefitId] = new(new(Id(17000), 1), Seller, "IR", "IRR", fingerprint, true, 10, components, demand)
+        };
+        var bundles = new Dictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardEconomicBundleProof>>
+            { [id.RevisionId] = bundleMap };
+        CampaignCompositionBatchProjection? Attach(CampaignRewardCandidatePreparation c) =>
+            CampaignCompositionPriceProofProjection.Attach(input, [c], "IR", unit, bundles, SelectedBudget(), default);
+        var retained = Attach(candidate)!.Partitions.Single().Candidates.Single().PriceProofs!;
+        Assert.Equal(id, retained.Id);
+        Assert.Equal(4L, retained.SourceRevisionNumber); // not a CommercialRevision
+        Assert.Equal(hash, retained.PayloadHash);
+        offers.Clear();
+        matrix.Clear();
+        components.Clear();
+        demand.Clear();
+        bundleMap.Clear();
+        Assert.Single(retained.Unit[benefit.BenefitId].Offers);
+        Assert.Single(retained.EconomicBundle[pack.BenefitId].Components);
+        Assert.Equal(1m, retained.EconomicBundle[pack.BenefitId].FullPaidOfferDemand![p.OfferId.Value]);
+        var absent = Attach(candidate)!.Partitions.Single().Candidates.Single().PriceProofs!;
+        Assert.Empty(absent.Unit);
+        Assert.Empty(absent.EconomicBundle);
+        Assert.Null(Attach(candidate with { PayloadHash = new string('c', 64) }));
+        bundles[id.RevisionId] = new Dictionary<Guid, CampaignRewardEconomicBundleProof>
+        {
+            [benefit.BenefitId] = new(new(Id(99), 1), Seller, "IR", "IRR", fingerprint, true, 1, [], null)
+        };
+        Assert.Null(Attach(candidate)); // wrong family, even though the BenefitId is real
+    }
 }

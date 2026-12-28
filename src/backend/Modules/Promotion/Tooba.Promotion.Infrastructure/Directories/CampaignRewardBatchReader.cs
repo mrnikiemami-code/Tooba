@@ -85,6 +85,10 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         }
         IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots = new Dictionary<Guid, RewardSnapshotRead>();
         RewardFactRead facts = new(new Dictionary<Guid, CampaignRewardCandidateFacts>());
+        IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof>> setPriceProofs =
+            new Dictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof>>();
+        IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardEconomicBundleProof>> bundleProofs =
+            new Dictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardEconomicBundleProof>>();
         var staleOwners = new HashSet<Guid>();
         var goods = new Dictionary<Guid, IReadOnlyList<CampaignRewardGoodsProposal>>();
         var tiers = new Dictionary<Guid, IReadOnlyList<CampaignRewardTierProposal>>();
@@ -123,11 +127,11 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             facts = await factsReader.ReadAsync(prepared, snapshots, budget, token,
                 () => eligibility.RequirePreparedScope(prepared, token), request, fullChoices);
             eligibility.RequirePreparedScope(prepared, token);
-            var setPriceProofs = request is not null || setPriceProofReader is null
+            setPriceProofs = request is not null || setPriceProofReader is null
                 ? new Dictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof>>()
                 : await setPriceProofReader.ReadAsync(prepared, snapshots, facts.Candidates, budget, token);
             eligibility.RequirePreparedScope(prepared, token);
-            var bundleProofs = request is not null || economicBundleProofReader is null
+            bundleProofs = request is not null || economicBundleProofReader is null
                 ? new Dictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardEconomicBundleProof>>()
                 : await economicBundleProofReader.ReadAsync(prepared, snapshots, facts, budget, token);
             eligibility.RequirePreparedScope(prepared, token);
@@ -342,6 +346,9 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             {
                 compositionProjection = CampaignCompositionPartitionProjection.Project(prepared, verified, candidates,
                     composition, facts.CurrencyScales, budget, token, facts.OwnerRoundingMode);
+                if (compositionProjection is not null)
+                    compositionProjection = CampaignCompositionPriceProofProjection.Attach(compositionProjection,
+                        candidates, verified.Market, setPriceProofs, bundleProofs, budget, token);
                 if (compositionProjection is null)
                     return new(verified with { Decisions = [] }, [], RequestStatus: "COMPOSITION_INPUT_UNPROVED");
                 choiceRequirements = CampaignCompositionChoiceProjection.Project(verified, candidates, budget, token);
