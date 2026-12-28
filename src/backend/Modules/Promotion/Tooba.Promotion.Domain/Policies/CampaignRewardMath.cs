@@ -8,17 +8,17 @@ namespace Tooba.Promotion.Domain.Policies;
 /// This value checks shape only; it never looks up or substitutes currencies.</summary>
 public readonly record struct CampaignRewardCurrency
 {
-    /// <summary>Gets the uppercase three-letter currency code.</summary>
+    /// <summary>Owner-supplied canonical currency code.</summary>
     public string? Code { get; }
-    /// <summary>Gets the currency scale.</summary>
+    /// <summary>Owner-supplied currency decimal scale.</summary>
     public int Scale { get; }
-    /// <summary>Gets a value indicating whether the code and scale form a valid currency.</summary>
+    /// <summary>True when code and scale have a supported shape.</summary>
     public bool IsValid => Code is { Length: 3 } && Scale is >= 0 and <= 4
         && Code.All(c => c is >= 'A' and <= 'Z');
 
     private CampaignRewardCurrency(string code, int scale) { Code = code; Scale = scale; }
 
-    /// <summary>Validates a currency code and scale without consulting an external registry.</summary>
+    /// <summary>Creates a supported currency value.</summary>
     public static bool TryCreate(string? code, int scale, out CampaignRewardCurrency currency)
     {
         currency = default;
@@ -32,15 +32,15 @@ public readonly record struct CampaignRewardCurrency
 /// <summary>Nonnegative, bounded minor amount. Default has no valid currency.</summary>
 public readonly record struct CampaignRewardMoney
 {
-    /// <summary>Gets the money currency.</summary>
+    /// <summary>Currency and scale of the amount.</summary>
     public CampaignRewardCurrency Currency { get; }
-    /// <summary>Gets the nonnegative minor amount.</summary>
+    /// <summary>Nonnegative exact minor-unit amount.</summary>
     public long Minor { get; }
-    /// <summary>Gets a value indicating whether the currency and minor amount are valid.</summary>
+    /// <summary>True when currency and amount are both valid.</summary>
     public bool IsValid => Currency.IsValid && CampaignRewardMath.IsMinor(Minor);
     private CampaignRewardMoney(CampaignRewardCurrency currency, long minor) { Currency = currency; Minor = minor; }
 
-    /// <summary>Creates a money value from a valid currency and bounded minor amount.</summary>
+    /// <summary>Creates a bounded amount in a valid currency.</summary>
     public static bool TryCreate(CampaignRewardCurrency currency, long minor, out CampaignRewardMoney money)
     {
         money = default;
@@ -49,7 +49,7 @@ public readonly record struct CampaignRewardMoney
         return true;
     }
 
-    /// <summary>Converts a major amount at the currency scale into bounded money.</summary>
+    /// <summary>Converts an exact major-unit amount without rounding.</summary>
     public static bool TryFromMajor(CampaignRewardCurrency currency, decimal major, out CampaignRewardMoney money)
     {
         money = default;
@@ -57,7 +57,7 @@ public readonly record struct CampaignRewardMoney
             && TryCreate(currency, minor, out money);
     }
 
-    /// <summary>Adds two money values with the same valid currency.</summary>
+    /// <summary>Adds same-currency amounts within the bound.</summary>
     public bool TryAdd(CampaignRewardMoney other, out CampaignRewardMoney money)
     {
         money = default;
@@ -66,7 +66,7 @@ public readonly record struct CampaignRewardMoney
             && TryCreate(Currency, total, out money);
     }
 
-    /// <summary>Subtracts one money value from another with the same valid currency.</summary>
+    /// <summary>Subtracts same-currency amounts without a negative result.</summary>
     public bool TrySubtract(CampaignRewardMoney other, out CampaignRewardMoney money)
     {
         money = default;
@@ -79,12 +79,12 @@ public readonly record struct CampaignRewardMoney
 /// <summary>Pure reward arithmetic. Invalid and absent values never become a zero award.</summary>
 public static class CampaignRewardMath
 {
-    /// <summary>Maximum safe minor amount admitted by reward arithmetic.</summary>
+    /// <summary>Maximum exact integer supported by the existing wire.</summary>
     public const long MaximumMinor = CampaignScopedPriceMatrix.MaximumSafeMinor;
-    /// <summary>Checks whether a value is a bounded minor amount.</summary>
+    /// <summary>Checks the supported nonnegative minor-unit range.</summary>
     public static bool IsMinor(long value) => value is >= 0 and <= MaximumMinor;
 
-    /// <summary>Adds two bounded minor amounts without overflow.</summary>
+    /// <summary>Adds valid minor amounts without overflow.</summary>
     public static bool TryAddMinor(long left, long right, out long total)
     {
         total = 0;
@@ -93,7 +93,7 @@ public static class CampaignRewardMath
         return true;
     }
 
-    /// <summary>Subtracts bounded minor amounts without producing a negative result.</summary>
+    /// <summary>Subtracts minor amounts without a negative result.</summary>
     public static bool TrySubtractMinor(long left, long right, out long difference)
     {
         difference = 0;
@@ -102,7 +102,7 @@ public static class CampaignRewardMath
         return true;
     }
 
-    /// <summary>Sums bounded minor amounts while rejecting overflow or invalid values.</summary>
+    /// <summary>Sums valid minor amounts using a bounded accumulator.</summary>
     public static bool TrySumMinor(IEnumerable<long> values, out long total)
     {
         total = 0;
@@ -130,7 +130,7 @@ public static class CampaignRewardMath
         return true;
     }
 
-    /// <summary>Computes the power-of-ten scaling factor for a supported quantity precision.</summary>
+    /// <summary>Returns the exact scale factor for supported quantity precision.</summary>
     public static bool TryQuantityFactor(int precision, out long factor)
     {
         factor = 0;

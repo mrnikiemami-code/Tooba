@@ -18,7 +18,7 @@ public sealed record ScopedPriceBundleFact(ScopedBundleKey Key, Guid SellerId, l
 /// <summary>Identity-only owner facts for recomputing a frozen matrix binding without today's price.</summary>
 public sealed record ScopedPriceOfferIdentity(Guid OfferId, Guid SellerId);
 
-/// <summary>Identity-only owner fact for one bundle revision binding.</summary>
+/// <summary>Exact immutable bundle revision, seller and composition binding.</summary>
 public sealed record ScopedPriceBundleIdentity(ScopedBundleKey Key, Guid SellerId, string CompositionFingerprint);
 
 /// <summary>Exact matrix admission. The browser cannot supply authoritative membership or price facts.</summary>

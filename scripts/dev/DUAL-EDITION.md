@@ -19,3 +19,14 @@ Marketplace DataProtection already uses `App_Data/marketplace/dataprotection-key
 
 ## Mandatory dual-edition migration delivery (2026-11-30)
 For any candidate changing database schema, use the same verified DEV PostgreSQL instance and both permanent business DBs: SingleStore tooba_alpha (store-alpha/tenant-alpha) and Marketplace tooba_marketplace (marketplace, no tenant). Stop the managed Host, verify target identities and restorable backups, then use the canonical MigrationRunner for each applicable target; shared migrations must be applied on both. Edition-specific migrations run only on their declared applicable targets; do not force identical histories where intentionally different. Verify per-module status/current migration and zero applicable pending migrations independently on both, preserve exact runner/candidate/backup evidence, and confirm both edition startups using the same prepared Host and Next. Only then mark migration-bearing DEV delivery ready; failure in either target blocks new-version rollout, retain recovery artifacts, diagnose and restore coherent state if necessary. Normal edition switch never builds or migrates. Use scripts/dev/switch-edition.ps1 -Action Prepare for an authorized new schema-bearing candidate, with managed Host stopped and recovery bundle retained; no database creation/reset for already provisioned targets. No migration is requested by this documentation-only update. Preserve separate transport routing, key rings, identity, and original task requirements. Applies on canonical OpenCode execution branch only; main/Cursor unchanged.
+
+
+### Marketplace merchandising identity (explicit owner-approved DEV provisioning)
+
+When the verified permanent Marketplace DEV has no merchandising campaigns and no existing merchandising StoreId configuration, the owner may explicitly commission its stable identity once with the normal `Prepare` action:
+
+```powershell
+.\scripts\dev\switch-edition.ps1 -Action Prepare -ProvisionMarketplaceMerchandising -MerchandisingExpectedOid <verified-marketplace-oid> -MerchandisingExpectedSystemId <verified-postgres-system-id>
+```
+
+The workflow verifies the existing DEV ownership marker, exact PostgreSQL system and DB OID, uses the normal backup/migration path, refuses any existing merchandising data or conflicting owner configuration, and creates one stable identity in the gitignored `.tmp-dev-dual-edition/marketplace-merchandising.json`. Subsequent Marketplace `Serve` uses that identity through `Tooba__StoreCommerce__MerchandisingStoreId`; SingleStore never inherits it. Repeating the explicit action reuses the same marker and never generates a second identity. No product fallback, production provisioning, or direct business-data write is introduced. Do not remove the marker or change its StoreId to bypass a scope failure. A fixture runner must read the same private marker and verify its DB binding, not generate another identity.

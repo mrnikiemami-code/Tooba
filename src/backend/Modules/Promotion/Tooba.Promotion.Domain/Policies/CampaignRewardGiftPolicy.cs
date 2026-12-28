@@ -17,12 +17,12 @@ public static partial class CampaignRewardGiftPolicy
         IReadOnlyList<CampaignRewardGiftAwardComponent> Components);
     private sealed record PreparedIntent(IReadOnlyList<PreparedGift> Rows, IReadOnlyList<CampaignRewardGiftDemand> Demand);
 
-    /// <summary>Checks whether the benefit is an all-gifts or tiered-gift benefit.</summary>
+    /// <summary>Identifies gift benefit forms supported by the frozen gift policy.</summary>
     public static bool Supports(BenefitInput b) =>
         b.Form == "single" && b.Family is ("gift_product" or "gift_bundle")
         || b.Form == CampaignContractRules.Tiered && b.Tiers.Any(t => t.Gifts.Count > 0);
 
-    /// <summary>Calculates independent gift proposals over the proven paid scope.</summary>
+    /// <summary>Calculates gift proposals against frozen terms, owner supply and paid demand.</summary>
     public static IReadOnlyList<CampaignRewardGiftProposal> CalculateIndependent(CampaignRewardSnapshotTerms terms,
         CampaignRewardCandidateFacts facts, IReadOnlyCollection<Guid> matchedIds,
         IReadOnlyList<CampaignRewardTierProposal> tiers, bool marketplace, string market, int channel)

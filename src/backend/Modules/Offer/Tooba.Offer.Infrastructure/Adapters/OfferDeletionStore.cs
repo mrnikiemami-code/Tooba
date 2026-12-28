@@ -12,9 +12,14 @@ namespace Tooba.Offer.Infrastructure.Adapters;
 internal sealed class OfferDeletionStore(OfferDbContext db, ICurrentCommerceContext commerce,
     IDatabaseConnectionResolver connections) : IOfferDeletionStore, IOfferReferenceProtection
 {
-    public async Task<bool> ProtectAsync(Guid offerId, CancellationToken cancellationToken)
+    public Task<bool> ProtectAsync(Guid offerId, CancellationToken cancellationToken) =>
+        ProtectManyAsync([offerId], cancellationToken);
+
+    public async Task<bool> ProtectManyAsync(IReadOnlyCollection<Guid> offerIds, CancellationToken cancellationToken)
     {
-        if (offerId == Guid.Empty) return false;
+        if (offerIds.Any(id => id == Guid.Empty)) return false;
+        var ids = offerIds.Distinct().OrderBy(id => id).ToArray();
+        if (ids.Length == 0) return true;
         // Independent autocommit: do not let a participant's or Offer unit-of-work rollback erase a
         // durable admission. The same Offer-owned row is locked by the final deletion function.
         var settings = new NpgsqlConnectionStringBuilder(ToobaNpgsql.ResolveForContext(commerce, connections))
@@ -24,12 +29,12 @@ internal sealed class OfferDeletionStore(OfferDbContext db, ICurrentCommerceCont
         await using var command = new NpgsqlCommand("""
             UPDATE offer.reference_fences AS fence
             SET protected_at = COALESCE(protected_at, clock_timestamp())
-            WHERE fence.offer_id = @id AND fence.deleted_at IS NULL
+            WHERE fence.offer_id = ANY(@ids) AND fence.deleted_at IS NULL
               AND EXISTS (SELECT 1 FROM offer.offers AS existing WHERE existing.offer_id = fence.offer_id)
             """, connection);
-        command.Parameters.AddWithValue("id", offerId);
+        command.Parameters.AddWithValue("ids", ids);
         var result = await command.ExecuteNonQueryAsync(cancellationToken);
-        return result == 1;
+        return result == ids.Length;
     }
 
     public async Task<OfferDeletionOutcome> TryDeleteAsync(Guid offerId, Guid sellerPartyId,

@@ -13,7 +13,7 @@ public sealed record CampaignRewardSetPriceStepSelection(long AvailableQuantityS
 public sealed record CampaignRewardSetPriceMatrixProof(string Market, string Currency, bool Complete,
     IReadOnlyList<ScopedPriceOfferIdentity> Offers, IReadOnlyList<ScopedPriceBundleIdentity> Bundles);
 
-/// <summary>Selected unit special-price group and its native step selection.</summary>
+/// <summary>Exact group identity and native special-price step selection.</summary>
 public sealed record CampaignRewardSetPriceGroup(Guid TargetId, Guid SellerId, Guid PriceId,
     Guid? OfferId, ScopedBundleKey? Bundle, CampaignRewardSetPriceStepSelection Selection);
 
@@ -23,10 +23,10 @@ public sealed record CampaignRewardSetPriceCalculation(string Currency, int Curr
     long? MoneyCapMinor, CampaignRewardFraction? QuantityCap, IReadOnlyList<CampaignRewardSetPriceGroup> Groups,
     IReadOnlyList<CampaignRewardGoodsLine> Lines, CampaignRewardFraction? RequestedRawSavingsMinor = null);
 
-/// <summary>Independent unit set-price proposal awaiting S14 composition.</summary>
+/// <summary>Independent scoped special-price status and calculation.</summary>
 public sealed record CampaignRewardSetPriceProposal(Guid BenefitId, CampaignRewardGoodsStatus Status,
     string Reason, CampaignRewardSetPriceCalculation? Calculation, IReadOnlyList<string> ExecutionGates)
 {
-    /// <summary>Gets a value indicating that S14 composition is required.</summary>
+    /// <summary>True because the independent proposal is not an admitted selected plan.</summary>
     public bool RequiresComposition => true;
 }

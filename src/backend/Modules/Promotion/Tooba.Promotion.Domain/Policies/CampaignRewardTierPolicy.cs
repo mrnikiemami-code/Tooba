@@ -15,7 +15,7 @@ public static class CampaignRewardTierPolicy
     private sealed record Reached(Bound Bound, long Covered, long? MoneyCap,
         IReadOnlyList<Component> Components);
 
-    /// <summary>Calculates non-admitted tier arithmetic over the eligible basis and quantity.</summary>
+    /// <summary>Calculates reached tier components and gift intents with bounded exact arithmetic.</summary>
     public static bool TryCalculate(BenefitInput benefit, long eligibleBaseMinor,
         long? eligibleQuantityScaled, out CampaignRewardTierCalculation? calculation)
     {

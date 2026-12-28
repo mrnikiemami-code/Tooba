@@ -499,7 +499,8 @@ public sealed class CampaignParticipationStoreTests
 
     private static CampaignContractStore Store(PromotionDbContext db, Facts facts, ScopeResolver resolver) =>
         new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts.PartnersRegistry, facts.GiftLookup,
-            facts.OfferGateway, facts.BundleLookup, facts.PriceGateway, resolver, new LanguageRegistry());
+            facts.OfferGateway, facts.BundleLookup, facts.PriceGateway, resolver, new LanguageRegistry(),
+            currencyReferences: facts);
 
     private static CampaignContractDocument Document(BenefitInput benefit) =>
         new("IRR", Deadline, [benefit],
@@ -553,9 +554,16 @@ public sealed class CampaignParticipationStoreTests
     }
 
     private sealed class Facts : ICommercialPartnerRegistry, IOfferGiftEligibilityLookup, IOfferLookupGateway,
-        IOfferBundleLookup, IPriceLookupGateway
+        IOfferBundleLookup, IPriceLookupGateway, ICurrencyReferenceReader
     {
         public Dictionary<Guid, OfferReference> Offers { get; } = [];
+        public List<SystemCurrencyView> Currencies { get; } = [new("IRR", "Iranian Rial", "IRR", 0, 0)];
+
+        public Task<IReadOnlyList<SystemCurrencyView>> ListActiveAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<SystemCurrencyView>>(Currencies);
+
+        public Task<bool> IsActiveAsync(string code, CancellationToken cancellationToken) =>
+            Task.FromResult(Currencies.Any(currency => currency.Code == code));
 
         public ICommercialPartnerRegistry PartnersRegistry => this;
         public IOfferGiftEligibilityLookup GiftLookup => this;

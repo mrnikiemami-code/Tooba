@@ -167,9 +167,9 @@ public sealed class PaidOrderReservationLifecycleTests : IAsyncLifetime
         await using var party = CreatePartyDb(cs, commerce);
         await using var offer = CreateOfferDb(cs, commerce);
         await using var inventory = CreateInventoryDb(cs, commerce);
+        await offer.Database.MigrateAsync();
         await catalog.Database.MigrateAsync();
         await party.Database.MigrateAsync();
-        await offer.Database.MigrateAsync();
         await inventory.Database.MigrateAsync();
 
         var catalogDir = new CatalogDirectory(catalog, new OpenCatalogUseCaseGuard());
@@ -244,9 +244,9 @@ public sealed class PaidOrderReservationLifecycleTests : IAsyncLifetime
         await using var party = CreatePartyDb(cs, commerce);
         await using var offer = CreateOfferDb(cs, commerce);
         await using var inventory = CreateInventoryDb(cs, commerce);
+        await offer.Database.MigrateAsync();
         await catalog.Database.MigrateAsync();
         await party.Database.MigrateAsync();
-        await offer.Database.MigrateAsync();
         await inventory.Database.MigrateAsync();
 
         var catalogDir = new CatalogDirectory(catalog, new OpenCatalogUseCaseGuard());
@@ -322,9 +322,9 @@ public sealed class PaidOrderReservationLifecycleTests : IAsyncLifetime
         await using var party = CreatePartyDb(cs, commerce);
         await using var offer = CreateOfferDb(cs, commerce);
         await using var inventory = CreateInventoryDb(cs, commerce);
+        await offer.Database.MigrateAsync();
         await catalog.Database.MigrateAsync();
         await party.Database.MigrateAsync();
-        await offer.Database.MigrateAsync();
         await inventory.Database.MigrateAsync();
 
         var catalogDir = new CatalogDirectory(catalog, new OpenCatalogUseCaseGuard());

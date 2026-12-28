@@ -161,9 +161,9 @@ public sealed class CartExpiryPostgresTests : IAsyncLifetime
         var pricingDb = CreatePricingDb(connectionString, commerce);
         var inventoryDb = CreateInventoryDb(connectionString, commerce);
         var cartDb = CreateCartDb(connectionString, commerce);
+        await offerDb.Database.MigrateAsync();
         await catalogDb.Database.MigrateAsync();
         await partyDb.Database.MigrateAsync();
-        await offerDb.Database.MigrateAsync();
         await pricingDb.Database.MigrateAsync();
         await inventoryDb.Database.MigrateAsync();
         await cartDb.Database.MigrateAsync();

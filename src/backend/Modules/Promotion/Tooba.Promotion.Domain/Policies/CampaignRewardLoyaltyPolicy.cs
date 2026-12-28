@@ -9,10 +9,10 @@ public static class CampaignRewardLoyaltyPolicy
     private static readonly IReadOnlyList<string> Gates = Array.AsReadOnly(new[]
         { "GATE-COMPOSITION-CONFLICT", "GATE-LOYALTY-PROGRAM-FUNDING" });
 
-    /// <summary>Checks whether the benefit is a single-form loyalty-points benefit.</summary>
+    /// <summary>Identifies single loyalty-points benefits.</summary>
     public static bool Supports(BenefitInput b) => b.Form == "single" && b.Family == "loyalty_points";
 
-    /// <summary>Prepares an independently valued loyalty proposal for each supported benefit.</summary>
+    /// <summary>Prepares independent points proposals pending the selected net merchandise basis.</summary>
     public static IReadOnlyList<CampaignRewardLoyaltyProposal> PrepareIndependent(CampaignRewardSnapshotTerms terms,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, CampaignRewardPaidMoneyBasis? paid) =>
         Array.AsReadOnly(terms.Document.Benefits.Where(Supports).OrderBy(b => b.BenefitId)
@@ -48,7 +48,7 @@ public static class CampaignRewardLoyaltyPolicy
         return true;
     }
 
-    /// <summary>Calculates one loyalty-points proposal from proven terms and selected net merchandise.</summary>
+    /// <summary>Calculates bounded integer points without monetary conversion.</summary>
     public static CampaignRewardLoyaltyProposal Calculate(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, CampaignRewardPaidMoneyBasis? paid,
         CampaignRewardSelectedNetBasis? selected)

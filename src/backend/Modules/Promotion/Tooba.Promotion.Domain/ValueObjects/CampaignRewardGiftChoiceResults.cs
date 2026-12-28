@@ -17,23 +17,23 @@ public sealed record CampaignRewardGiftChoiceOption(CampaignRewardGiftChoiceSele
     Guid OriginalCommitmentId, string RowKind, Guid? OfferId, Guid? BundleId, long? BundleRevision,
     Guid SupplierPartyId, Guid? AgreementId, string? AgreementFingerprint)
 {
-    /// <summary>Gets the single-unit quantity of a choice option.</summary>
+    /// <summary>One gift unit or complete bundle per alternative.</summary>
     public decimal Quantity => 1m;
 }
 
-/// <summary>Status of a gift-choice evaluation.</summary>
+/// <summary>Independent gift-choice outcomes.</summary>
 public enum CampaignRewardGiftChoiceStatus
 {
-    /// <summary>One of the displayed options must be selected.</summary>
+    /// <summary>Feasible options require one selection.</summary>
     ChoiceRequired,
-    /// <summary>The selected gift row was verified.</summary>
+    /// <summary>The specified gift has a valid independent calculation.</summary>
     Selected,
-    /// <summary>The selection request is invalid or targets a foreign row.</summary>
+    /// <summary>The identity or selection is invalid.</summary>
     InvalidChoice,
-    /// <summary>The requested gift is unavailable under current supply facts.</summary>
+    /// <summary>The gift cannot be supplied.</summary>
     GiftUnavailable,
-    /// <summary>The choice context could not be proven.</summary>
-    Blocked
+    /// <summary>Necessary owner evidence is unresolved.</summary>
+    Blocked,
 }
 
 /// <summary>ChoiceRequired has only option identities; Selected is an internal diagnostic
@@ -43,6 +43,6 @@ public sealed record CampaignRewardGiftChoiceProposal(Guid CampaignId, Guid Revi
     CampaignRewardGiftChoiceStatus Status, string Reason, IReadOnlyList<CampaignRewardGiftChoiceOption> Options,
     CampaignRewardGiftCalculation? Calculation, IReadOnlyList<string> ExecutionGates)
 {
-    /// <summary>Gets a value indicating that S14 composition is required.</summary>
+    /// <summary>True because the independent proposal is not an admitted selected plan.</summary>
     public bool RequiresComposition => true;
 }

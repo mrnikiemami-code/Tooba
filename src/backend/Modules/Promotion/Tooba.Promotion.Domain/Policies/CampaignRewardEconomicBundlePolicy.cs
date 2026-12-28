@@ -18,11 +18,11 @@ public static class CampaignRewardEconomicBundlePolicy
         long Capacity, IReadOnlyList<LinePortion> Lines);
     private sealed record LinePortion(Guid Id, long Quantity, long Capacity, CampaignRewardFraction Weight);
 
-    /// <summary>Checks whether the benefit is a single-form bundle special-price benefit.</summary>
+    /// <summary>Identifies the supported economic bundle special-price form.</summary>
     public static bool Supports(BenefitInput b) =>
         b.Form == "single" && b.Family == "set_price" && b.SetPriceVariant == "bundle";
 
-    /// <summary>Calculates independent proposals for supported bundle special-price benefits.</summary>
+    /// <summary>Calculates complete-bundle proposals from verified paid and component facts.</summary>
     public static IReadOnlyList<CampaignRewardEconomicBundleProposal> CalculateIndependent(
         IReadOnlyList<BenefitInput> benefits, CampaignRewardPaidMoneyBasis? basis,
         IReadOnlyCollection<Guid> matchedIds, Guid? seller, string market, string currency,

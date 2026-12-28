@@ -168,13 +168,13 @@ public sealed class InventoryFoundationTests : IAsyncLifetime
         await using var partyB = CreatePartyDb(csB, commerceB);
         await using var offerB = CreateOfferDb(csB, commerceB);
         await using var inventoryB = CreateInventoryDb(csB, commerceB);
+        await offerA.Database.MigrateAsync();
         await catalogA.Database.MigrateAsync();
         await partyA.Database.MigrateAsync();
-        await offerA.Database.MigrateAsync();
         await inventoryA.Database.MigrateAsync();
+        await offerB.Database.MigrateAsync();
         await catalogB.Database.MigrateAsync();
         await partyB.Database.MigrateAsync();
-        await offerB.Database.MigrateAsync();
         await inventoryB.Database.MigrateAsync();
 
         var catalogDirA = new CatalogDirectory(catalogA, new OpenCatalogUseCaseGuard());
@@ -287,9 +287,9 @@ public sealed class InventoryFoundationTests : IAsyncLifetime
         await using var party = CreatePartyDb(cs, commerce);
         await using var offer = CreateOfferDb(cs, commerce);
         await using var inventory = CreateInventoryDb(cs, commerce);
+        await offer.Database.MigrateAsync();
         await catalog.Database.MigrateAsync();
         await party.Database.MigrateAsync();
-        await offer.Database.MigrateAsync();
         await inventory.Database.MigrateAsync();
 
         var catalogDir = new CatalogDirectory(catalog, new OpenCatalogUseCaseGuard());

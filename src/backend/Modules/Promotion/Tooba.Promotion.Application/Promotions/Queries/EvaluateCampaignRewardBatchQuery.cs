@@ -13,6 +13,7 @@ public sealed record EvaluateCampaignRewardBatchQuery(Guid CartId, string? Guest
     CampaignSelectedPaymentMethod? SelectedPayment = null) : IRequest<Result<CampaignRewardBatchPreparation>>
 {
     // The record's generated ToString would include the cart access secret.
+    /// <summary>Returns only the query name; never exposes the guest access secret.</summary>
     public override string ToString() => nameof(EvaluateCampaignRewardBatchQuery);
 }
 

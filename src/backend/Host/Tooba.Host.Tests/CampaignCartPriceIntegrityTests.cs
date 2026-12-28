@@ -128,9 +128,10 @@ public sealed class CampaignCartPriceIntegrityTests : IAsyncLifetime
         await using var inventoryDb = CreateInventoryDb(cs, commerce);
         await using var promoDb = CreatePromotionDb(cs, commerce);
         await using var cartDb = CreateCartDb(cs, commerce);
+        // Same Offer-before-Catalog dependency as Development and the migration runner.
+        await offerDb.Database.MigrateAsync();
         await catalogDb.Database.MigrateAsync();
         await partyDb.Database.MigrateAsync();
-        await offerDb.Database.MigrateAsync();
         await pricingDb.Database.MigrateAsync();
         await inventoryDb.Database.MigrateAsync();
         await promoDb.Database.MigrateAsync();

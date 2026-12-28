@@ -5,7 +5,7 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 public sealed record CampaignRewardCostVector(long? MerchandiseMinor, long? ShippingMinor,
     long? GiftCostMinor, long? DeferredCreditMinor, long? LoyaltyPoints)
 {
-    /// <summary>Gets a value indicating whether any monetary dimension is unresolved or points are positive.</summary>
+    /// <summary>True when monetary evidence is missing or points lack valuation.</summary>
     public bool MonetaryValuationUnproved => MerchandiseMinor is null || ShippingMinor is null
         || GiftCostMinor is null || DeferredCreditMinor is null || LoyaltyPoints is null or > 0;
 }
@@ -18,15 +18,15 @@ public sealed record CampaignRewardCostPortion(CampaignRewardCostDimension Dimen
     Guid? ComponentId = null, CampaignRewardShippingCharge? Shipping = null,
     CampaignRewardGiftAwardRow? Gift = null);
 
-/// <summary>Provisional funding outcome for an independent reward cost.</summary>
+/// <summary>Provisional funding outcomes.</summary>
 public enum CampaignRewardFundingStatus
 {
-    /// <summary>Funding cannot be established from the available terms or proofs.</summary>
+    /// <summary>Required authority is unresolved.</summary>
     Blocked,
-    /// <summary>Funding is not required because the award is zero.</summary>
+    /// <summary>Known zero award needs no funding.</summary>
     NotRequiredForZeroAward,
-    /// <summary>Provisional funding shares were calculated.</summary>
-    Provisional
+    /// <summary>Exact provisional shares are available but not admitted.</summary>
+    Provisional,
 }
 
 /// <summary>Platform is the edition-specific role (null party ID by canonical contract),
@@ -38,7 +38,7 @@ public sealed record CampaignRewardProvisionalFundingShare(CampaignRewardCostDim
     Guid AttributedSellerPartyId, long Minor, CampaignRewardFunderLimitMatch Limit,
     Guid? GiftRowId = null, Guid? EffectiveCommitmentId = null, Guid? FrozenShareId = null);
 
-/// <summary>Provisional funding plan and ordered shares for an independent cost proposal.</summary>
+/// <summary>Provisional funding status, attributed shares and unresolved execution gates.</summary>
 public sealed record CampaignRewardProvisionalFunding(CampaignRewardFundingStatus Status, string Reason,
     Guid? PlanId, bool Marketplace, IReadOnlyList<CampaignRewardProvisionalFundingShare> Shares,
     IReadOnlyList<string> ExecutionGates);
@@ -49,6 +49,6 @@ public sealed record CampaignRewardCostProposal(CampaignRewardScopeStamp Scope, 
     CampaignRewardDeferredStatus Status, string Reason, CampaignRewardCostVector Vector,
     IReadOnlyList<CampaignRewardCostPortion> Portions, CampaignRewardProvisionalFunding Funding)
 {
-    /// <summary>Gets a value indicating that S14 composition is required.</summary>
+    /// <summary>True because the independent proposal is not an admitted selected plan.</summary>
     public bool RequiresComposition => true;
 }

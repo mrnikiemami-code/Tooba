@@ -50,8 +50,8 @@ internal static class ModuleMigrationRegistry
     /// </summary>
     internal static IReadOnlyList<ModuleMigrationDescriptor> All { get; } =
     [
-        Descriptor<CatalogDbContext>("Catalog", CatalogDbContext.Schema),
         new ModuleMigrationDescriptor(Tooba.Offer.Infrastructure.Adapters.OfferModuleMigration.Module, Tooba.Offer.Infrastructure.Adapters.OfferModuleMigration.Schema, Tooba.Offer.Infrastructure.Adapters.OfferModuleMigration.CreateContext),
+        Descriptor<CatalogDbContext>("Catalog", CatalogDbContext.Schema),
         new ModuleMigrationDescriptor(Tooba.Pricing.Infrastructure.Adapters.PricingModuleMigration.Module, Tooba.Pricing.Infrastructure.Adapters.PricingModuleMigration.Schema, Tooba.Pricing.Infrastructure.Adapters.PricingModuleMigration.CreateContext),
         new ModuleMigrationDescriptor(Tooba.Inventory.Infrastructure.Adapters.InventoryModuleMigration.Module, Tooba.Inventory.Infrastructure.Adapters.InventoryModuleMigration.Schema, Tooba.Inventory.Infrastructure.Adapters.InventoryModuleMigration.CreateContext),
         new ModuleMigrationDescriptor(Tooba.Tax.Infrastructure.Adapters.TaxModuleMigration.Module, Tooba.Tax.Infrastructure.Adapters.TaxModuleMigration.Schema, Tooba.Tax.Infrastructure.Adapters.TaxModuleMigration.CreateContext),

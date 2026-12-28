@@ -10,18 +10,18 @@ public sealed record CampaignRewardTierComponent(Guid ComponentId, string Kind, 
 public sealed record CampaignRewardTierGiftIntent(Guid RowId, decimal Quantity, string Kind, long? CountCap,
     decimal? ProposedQuantity, string? Blocker = null);
 
-/// <summary>Arithmetic contribution of one reached tier within its authored bounds.</summary>
+/// <summary>Reached frozen tier with exact covered interval, components and gift intents.</summary>
 public sealed record CampaignRewardReachedTier(Guid TierId, long FromScaled, long ToScaled, long CoveredScaled,
     long? TierMoneyCapMinor, IReadOnlyList<CampaignRewardTierComponent> Components,
     IReadOnlyList<CampaignRewardTierGiftIntent> GiftIntents);
 
-/// <summary>Arithmetic-only tier calculation before scoped allocation.</summary>
+/// <summary>Arithmetic-only reached-tier proposal and aggregate capped amount.</summary>
 public sealed record CampaignRewardTierCalculation(Guid BenefitId, string Basis, string Mode,
     short? QuantityPrecision, long ValueScaled, long EligibleBaseMinor, long? BenefitMoneyCapMinor,
     long ProposedMoneyMinor, IReadOnlyList<CampaignRewardReachedTier> ReachedTiers,
     bool RequiresQuantityAllocationPolicy)
 {
-    /// <summary>Gets a value indicating that S14 composition is required.</summary>
+    /// <summary>True because the independent proposal is not an admitted selected plan.</summary>
     public bool RequiresComposition => true;
 }
 
@@ -42,6 +42,6 @@ public sealed record CampaignRewardTierScopedCalculation(string Currency, int Cu
 public sealed record CampaignRewardTierProposal(Guid BenefitId, CampaignRewardGoodsStatus Status,
     string Reason, CampaignRewardTierScopedCalculation? Calculation, IReadOnlyList<string> ExecutionGates)
 {
-    /// <summary>Gets a value indicating that S14 composition is required.</summary>
+    /// <summary>True because the independent proposal is not an admitted selected plan.</summary>
     public bool RequiresComposition => true;
 }

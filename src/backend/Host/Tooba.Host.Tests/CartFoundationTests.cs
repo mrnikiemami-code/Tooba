@@ -194,15 +194,15 @@ public sealed class CartFoundationTests : IAsyncLifetime
         await using var pricingB = CreatePricingDb(csB, commerceB);
         await using var inventoryB = CreateInventoryDb(csB, commerceB);
         await using var cartB = CreateCartDb(csB, commerceB);
+        await offerA.Database.MigrateAsync();
         await catalogA.Database.MigrateAsync();
         await partyA.Database.MigrateAsync();
-        await offerA.Database.MigrateAsync();
         await pricingA.Database.MigrateAsync();
         await inventoryA.Database.MigrateAsync();
         await cartA.Database.MigrateAsync();
+        await offerB.Database.MigrateAsync();
         await catalogB.Database.MigrateAsync();
         await partyB.Database.MigrateAsync();
-        await offerB.Database.MigrateAsync();
         await pricingB.Database.MigrateAsync();
         await inventoryB.Database.MigrateAsync();
         await cartB.Database.MigrateAsync();

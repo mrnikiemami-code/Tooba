@@ -7,13 +7,13 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 public readonly record struct CampaignRewardFraction
 {
     private const int MaxBits = 4096;
-    /// <summary>Gets the nonnegative numerator.</summary>
+    /// <summary>Reduced nonnegative numerator.</summary>
     public BigInteger Numerator { get; }
-    /// <summary>Gets the positive denominator.</summary>
+    /// <summary>Reduced positive denominator when valid.</summary>
     public BigInteger Denominator { get; }
-    /// <summary>Gets a value indicating whether the fraction has a positive denominator.</summary>
+    /// <summary>True when this fraction has a positive denominator.</summary>
     public bool IsValid => Denominator > 0;
-    /// <summary>Gets a value indicating whether the fraction is valid and zero.</summary>
+    /// <summary>True only for valid exact zero.</summary>
     public bool IsZero => IsValid && Numerator.IsZero;
 
     private CampaignRewardFraction(BigInteger numerator, BigInteger denominator)
@@ -22,7 +22,7 @@ public readonly record struct CampaignRewardFraction
         Denominator = denominator;
     }
 
-    /// <summary>Creates a reduced nonnegative fraction within the bit bound.</summary>
+    /// <summary>Reduces a nonnegative fraction within the bit bound.</summary>
     public static bool TryCreate(BigInteger numerator, BigInteger denominator, out CampaignRewardFraction result)
     {
         result = default;
@@ -37,7 +37,7 @@ public readonly record struct CampaignRewardFraction
         return true;
     }
 
-    /// <summary>Adds two valid fractions with exact reduction.</summary>
+    /// <summary>Adds exact valid fractions within the bound.</summary>
     public bool TryAdd(CampaignRewardFraction other, out CampaignRewardFraction result)
     {
         result = default;
@@ -48,7 +48,7 @@ public readonly record struct CampaignRewardFraction
         return TryCreate(Numerator * left + other.Numerator * right, Denominator * left, out result);
     }
 
-    /// <summary>Multiplies two valid fractions with exact cross-reduction.</summary>
+    /// <summary>Multiplies exact fractions within the bound.</summary>
     public bool TryMultiply(CampaignRewardFraction other, out CampaignRewardFraction result)
     {
         result = default;
@@ -59,7 +59,7 @@ public readonly record struct CampaignRewardFraction
             (Denominator / g2) * (other.Denominator / g1), out result);
     }
 
-    /// <summary>Subtracts one valid fraction from another without a negative result.</summary>
+    /// <summary>Subtracts exact fractions without a negative result.</summary>
     public bool TrySubtract(CampaignRewardFraction other, out CampaignRewardFraction result)
     {
         result = default;
@@ -78,7 +78,7 @@ public readonly record struct CampaignRewardFraction
         return TryMultiply(new(other.Denominator, other.Numerator), out result);
     }
 
-    /// <summary>Compares two valid fractions exactly.</summary>
+    /// <summary>Compares exact valid fractions without quantization.</summary>
     public bool TryCompare(CampaignRewardFraction other, out int comparison)
     {
         comparison = 0;

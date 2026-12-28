@@ -5,16 +5,16 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 /// points have no admitted monetary valuation.</summary>
 public enum CampaignRewardCostDimension
 {
-    /// <summary>Direct merchandise discount cost.</summary>
+    /// <summary>Direct merchandise discount.</summary>
     Merchandise,
-    /// <summary>Shipping discount cost.</summary>
+    /// <summary>Customer shipping discount.</summary>
     Shipping,
-    /// <summary>Deferred credit cost.</summary>
+    /// <summary>Deferred credit face value.</summary>
     DeferredCredit,
-    /// <summary>Gift cost funded separately.</summary>
+    /// <summary>Attributed gift expense.</summary>
     GiftCost,
-    /// <summary>Loyalty points without an admitted monetary valuation.</summary>
-    LoyaltyPoints
+    /// <summary>Integer points without monetary valuation.</summary>
+    LoyaltyPoints,
 }
 
 /// <summary>Authored limits copied from the exact immutable terms. No usage counters,
@@ -23,7 +23,7 @@ public sealed record CampaignRewardLimitMetadata(string BudgetMode, long? Budget
     int? MaxCampaignOrders, int? MaxUsesPerCustomer, string? PerCustomerPeriod,
     long? MaxMonetaryPerOrderMinor, IReadOnlyList<FunderLimitInput> FunderLimits);
 
-/// <summary>Projected authored limits for one exact scope.</summary>
+/// <summary>Authored limit metadata and unresolved admission gates.</summary>
 public sealed record CampaignRewardLimitProposal(CampaignRewardScopeStamp Scope,
     CampaignRewardDeferredStatus Status, string Reason, CampaignRewardLimitMetadata? Limits,
     IReadOnlyList<string> ExecutionGates);
@@ -36,13 +36,13 @@ public sealed record CampaignRewardFunderLimitMatch(Guid? LimitId, long? CapMino
 /// carry a client-controlled divisibility flag; the policy derives protection from terms.</summary>
 public sealed record CampaignRewardOrderCapDemand(Guid BenefitId, CampaignRewardCostDimension Dimension, long RequestedMinor);
 
-/// <summary>Proof level of the selected-plan order-cap policy.</summary>
+/// <summary>Selected order cap authority.</summary>
 public enum CampaignRewardOrderCapPolicyKind
 {
-    /// <summary>The selected-plan policy is not proven.</summary>
+    /// <summary>Authorized selected order is not established.</summary>
     Unproved,
-    /// <summary>The selected plan order is authorized for cap evaluation.</summary>
-    AuthorizedSelectedOrder
+    /// <summary>Server supplied the exact selected-plan order.</summary>
+    AuthorizedSelectedOrder,
 }
 
 /// <summary>Future S14 server-only composition handoff. OrderedDemands is the exact
@@ -51,17 +51,17 @@ public sealed record CampaignRewardOrderCapSelection(CampaignRewardScopeStamp Sc
     string SelectedPlanFingerprint, CampaignRewardOrderCapPolicyKind Policy,
     IReadOnlyList<CampaignRewardOrderCapDemand> OrderedDemands);
 
-/// <summary>Outcome of evaluating the per-order monetary cap.</summary>
+/// <summary>Selected-plan order-cap outcomes.</summary>
 public enum CampaignRewardOrderCapStatus
 {
-    /// <summary>The terms or selected demand are invalid.</summary>
+    /// <summary>Terms or selected scope are invalid.</summary>
     Invalid,
-    /// <summary>Composition or protected-application resolution is required.</summary>
+    /// <summary>Selected-plan proof is missing.</summary>
     RequiresComposition,
-    /// <summary>All selected demands are within the authored cap.</summary>
+    /// <summary>Requested amounts fit the cap.</summary>
     WithinCap,
-    /// <summary>Allowances were reduced and the selected plan must be recalculated.</summary>
-    RequiresRecalculation
+    /// <summary>Calculated ceilings require benefit recomputation.</summary>
+    RequiresRecalculation,
 }
 
 /// <summary>An allowed ceiling for full recomputation of this selected outcome. Not
@@ -69,7 +69,7 @@ public enum CampaignRewardOrderCapStatus
 public sealed record CampaignRewardOrderCapAllowance(Guid BenefitId, CampaignRewardCostDimension Dimension,
     long RequestedMinor, long CeilingMinor);
 
-/// <summary>Order-cap evaluation and allowable ceilings for the selected plan.</summary>
+/// <summary>Selected-plan cap result and recomputation ceilings.</summary>
 public sealed record CampaignRewardOrderCapProposal(CampaignRewardScopeStamp Scope, Guid? SelectedPlanId,
     string? SelectedPlanFingerprint, CampaignRewardOrderCapStatus Status, string Reason, long? OrderCapMinor,
     long? RequestedMinor, IReadOnlyList<CampaignRewardOrderCapAllowance> Allowances, IReadOnlyList<string> ExecutionGates);

@@ -9,10 +9,10 @@ public static class CampaignRewardShippingPolicy
     private static readonly IReadOnlyList<string> Gates = Array.AsReadOnly(new[]
         { "GATE-COMPOSITION-CONFLICT", "GATE-SHIPPING-QUOTE-SCOPE" });
 
-    /// <summary>Checks whether the benefit is a single-form shipping-discount benefit.</summary>
+    /// <summary>Identifies single shipping-discount benefits.</summary>
     public static bool Supports(BenefitInput b) => b.Form == "single" && b.Family == "shipping_discount";
 
-    /// <summary>Calculates independent shipping-discount proposals from proven quote selections.</summary>
+    /// <summary>Calculates independent proposals from authorized shipping charges.</summary>
     public static IReadOnlyList<CampaignRewardShippingProposal> CalculateIndependent(CampaignRewardSnapshotTerms terms,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, DateTimeOffset at,
         IReadOnlyDictionary<Guid, Guid>? authorizedPaidSellers, CampaignRewardShippingSelection? selection)
@@ -59,7 +59,7 @@ public static class CampaignRewardShippingPolicy
         && c.CaptureRevision > 0 && c.ValidFrom <= at && at < c.ValidUntil
         && CampaignRewardMath.IsMinor(c.ChargeMinor);
 
-    /// <summary>Calculates one shipping-discount proposal from the exact authorized charge selection.</summary>
+    /// <summary>Calculates one discount after checking charge provenance, scope and caps.</summary>
     public static CampaignRewardShippingProposal Calculate(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, DateTimeOffset at,
         IReadOnlyDictionary<Guid, Guid>? authorizedPaidSellers, CampaignRewardShippingSelection? selection)
