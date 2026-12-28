@@ -110,6 +110,25 @@ public sealed class CampaignRewardShippingCreditPolicyTests
     }
 
     [Fact]
+    public void Missing_coverage_and_unproved_fulfillment_owner_never_become_zero_shipping()
+    {
+        var b = Shipping("free");
+        var g = Group(10, 100, Seller, "post", 1);
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked, Ship(b, Selection()).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked, Ship(b, Selection(g), Stamp(1, 2)).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.NoAward,
+            Ship(b, Selection() with { NonShippablePaidLineIds = [Id(1)] }).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked,
+            Ship(b, Selection(g) with { NonShippablePaidLineIds = [Id(1)] }).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked,
+            Ship(b, Selection(g with { Charge = g.Charge! with { FulfillmentOwnerId = OtherSeller } })).Status);
+        var platform = g with { Charge = g.Charge! with { FulfillmentOwnerKind = "platform", FulfillmentOwnerId = Id(77) } };
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked, Ship(b, Selection(platform)).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.Calculated, Ship(b, Selection(platform with {
+            FulfillmentOwnerKind = "platform", FulfillmentOwnerId = Id(77) })).Status);
+    }
+
+    [Fact]
     public void Exact_method_scope_and_seller_attribution_are_required()
     {
         var g = Group(10, 300000, Seller, "post", 1);

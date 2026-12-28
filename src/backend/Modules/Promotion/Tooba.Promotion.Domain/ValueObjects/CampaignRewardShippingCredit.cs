@@ -16,13 +16,16 @@ public sealed record CampaignRewardShippingCharge(Guid CartId, int CartVersion, 
     string QuoteId, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil, long ChargeMinor);
 
 public sealed record CampaignRewardShippingGroup(Guid GroupId, Guid SellerId, string MethodCode,
-    IReadOnlyList<Guid> PaidLineIds, CampaignRewardShippingCharge? Charge);
+    IReadOnlyList<Guid> PaidLineIds, CampaignRewardShippingCharge? Charge,
+    Guid? FulfillmentOwnerId = null, string? FulfillmentOwnerKind = null);
 
 /// <summary>A complete owner-projected selection for this authorized cart/currency.
-/// Empty is known no selected groups only when Complete is proven by the owner.
+/// Every matched paid line must appear in exactly one group or in the explicit owner
+/// non-shippable list. Complete alone is not proof of zero shipping.
 /// A null or incomplete selection never means free shipping.</summary>
 public sealed record CampaignRewardShippingSelection(Guid CartId, int CartVersion, long SelectionRevision,
-    string Currency, bool Complete, IReadOnlyList<CampaignRewardShippingGroup> Groups);
+    string Currency, bool Complete, IReadOnlyList<CampaignRewardShippingGroup> Groups,
+    IReadOnlyList<Guid>? NonShippablePaidLineIds = null);
 
 public sealed record CampaignRewardShippingAllocation(CampaignRewardShippingCharge Charge,
     IReadOnlyList<Guid> PaidLineIds, long DiscountMinor);

@@ -48,7 +48,11 @@ public static class CampaignRewardShippingPolicy
         && c.SelectionRevision == selection.SelectionRevision && c.GroupId == g.GroupId
         && c.SellerId == g.SellerId && c.MethodCode == g.MethodCode && c.Currency == stamp.Currency
         && c.CurrencyScale == stamp.CurrencyScale && c.FulfillmentOwnerId != Guid.Empty
-        && c.FulfillmentOwnerKind is "seller" or "platform" or "store"
+        && (c.FulfillmentOwnerKind == "seller" && c.FulfillmentOwnerId == g.SellerId
+                && (g.FulfillmentOwnerId is null || g.FulfillmentOwnerId == c.FulfillmentOwnerId)
+                && (g.FulfillmentOwnerKind is null || g.FulfillmentOwnerKind == "seller")
+            || c.FulfillmentOwnerKind is "platform" or "store"
+                && g.FulfillmentOwnerKind == c.FulfillmentOwnerKind && g.FulfillmentOwnerId == c.FulfillmentOwnerId)
         && !string.IsNullOrWhiteSpace(c.CaptureId) && !string.IsNullOrWhiteSpace(c.QuoteId)
         && c.CaptureRevision > 0 && c.ValidFrom <= at && at < c.ValidUntil
         && CampaignRewardMath.IsMinor(c.ChargeMinor);
@@ -77,6 +81,12 @@ public static class CampaignRewardShippingPolicy
         var methods = benefit.ShippingMethods.ToHashSet(StringComparer.Ordinal);
         var groups = new HashSet<Guid>();
         var lines = new HashSet<Guid>();
+        // Explicit no-shipment facts come from the same server-owned selection; a missing
+        // group or blank selection cannot stand in for a digital/non-shippable line.
+        foreach (var id in selection.NonShippablePaidLineIds ?? [])
+            if (id == Guid.Empty || !lines.Add(id) || !authorizedPaidSellers.TryGetValue(id, out var seller)
+                || seller == Guid.Empty)
+                return Result(CampaignRewardDeferredStatus.Blocked, "SHIPPING_GROUP_ATTRIBUTION_UNPROVED");
         var eligible = new List<CampaignRewardShippingGroup>();
         var usedQuotes = new HashSet<(string Capture, long Revision, string Quote)>();
         foreach (var group in selection.Groups)
@@ -97,6 +107,9 @@ public static class CampaignRewardShippingPolicy
                 return Result(CampaignRewardDeferredStatus.Blocked, "SHIPPING_QUOTE_SCOPE_UNPROVED");
             eligible.Add(group);
         }
+
+        if (!matched.IsSubsetOf(lines))
+            return Result(CampaignRewardDeferredStatus.Blocked, "SHIPPING_PAID_COVERAGE_UNPROVED");
 
         // More than one independently priced group does not establish an approved
         // fixed-money split. Never apply the fixed amount once per shipment.
