@@ -197,6 +197,22 @@ public static partial class CampaignRewardGiftPolicy
         return required;
     }
 
+
+    /// <summary>Full S14 read must retain all potentially reachable tier commitments, not
+    /// only tiers reached by the independent S13 calculation. This is owner-read scope,
+    /// not an award or a requirement that every optional tier is currently available.</summary>
+    public static IReadOnlySet<Guid> RequiredCompositionMandatoryCommitments(CampaignRewardSnapshotTerms terms,
+        IReadOnlySet<Guid> independentRequired)
+    {
+        var required = independentRequired.ToHashSet();
+        var tierBenefits = terms.Document.Benefits.Where(b => b.Form == CampaignContractRules.Tiered
+            && b.Tiers.Any(t => t.Gifts.Count > 0)).Select(b => b.BenefitId).ToHashSet();
+        foreach (var g in terms.Gifts)
+            if (tierBenefits.Contains(g.BenefitId) && g.TierGiftId.HasValue)
+                required.Add(g.CommitmentId);
+        return required;
+    }
+
     // One exact row verifier for all-gifts, reached tiers and customer choice. No I/O.
     private static bool TryVerifyRow(BenefitInput b, CampaignRewardSnapshotTerms terms, Wanted w,
         CampaignRewardCandidateFacts facts,

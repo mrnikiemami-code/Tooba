@@ -2,6 +2,7 @@ using Tooba.BuildingBlocks;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
@@ -264,5 +265,191 @@ public sealed class CampaignRewardGiftPolicyTests
         Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision with { RevisionId = Id(999) }, 0, [], [], [], [], [proposal]));
         Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision with { TermsFingerprint = "stale" }, 0, [], [], [], [], [proposal]));
         Assert.False(CampaignRewardBatchReader.ProposalsMatch(decision, 2, [], [], [], [], [proposal]));
+    }
+
+    private static CampaignRewardWorkBudget SelectedBudget() => new(new(100000, 4000000));
+
+    private static CampaignSelectedMerchandiseBasis SelectedBasis(params EligibilityPurchase[] paid) =>
+        CampaignSelectedMerchandiseBasisCompiler.Prepare(new CampaignPolicyScope("test", ToobaEdition.Marketplace,
+            null, Id(880), "IR"), Id(881), 7, At, "IRR", 0, QuantityRoundingMode.Nearest,
+            paid, SelectedBudget(), default).Basis!;
+
+    private static CampaignSelectedMerchandiseCampaign SelectedSource(CampaignSelectedMerchandiseBasis basis,
+        CampaignRewardSnapshotTerms terms, params Guid[] matched)
+    {
+        var candidate = new CampaignCompositionCandidate(new(terms.CampaignId, terms.RevisionId), 1,
+            terms.TermsFingerprint, basis.Money.Currency, Seller, true,
+            terms.Document.Benefits.Select(b => b.BenefitId).ToArray(), matched, [Seller], true, [], [], null);
+        return new(candidate, terms, new Dictionary<Guid, CampaignRewardSetPriceMatrixProof>());
+    }
+
+    private static CampaignSelectedMerchandiseScope SelectedScope(CampaignSelectedMerchandiseBasis basis,
+        CampaignSelectedMerchandiseCampaign source, IReadOnlyDictionary<Guid, long>? remaining = null)
+    {
+        Assert.True(CampaignSelectedMerchandiseCalculator.TryProject(basis, source.Candidate,
+            remaining ?? CampaignSelectedMerchandiseCalculator.InitialRemaining(basis, SelectedBudget(), default),
+            SelectedBudget(), default, out var scope));
+        return scope!;
+    }
+
+    [Fact]
+    public void Selected_tier_gift_uses_actual_reached_intent_and_full_read_covers_previously_unreached_tier()
+    {
+        var p = Purchase(50, 1, 60, 100);
+        var whole = SelectedBasis(p);
+        var low = new TierInput(Id(101), "quantity", 1, 30, null, null,
+            [new(Id(103), "fixed", null, 10)], [Offer(10, 2, 1)], []);
+        var high = new TierInput(Id(102), "quantity", 31, 100, null, null,
+            [new(Id(104), "fixed", null, 20)], [Offer(11, 3, 1)], []);
+        var benefit = Gift() with { Form = "tiered", Family = null, ReceiptMode = null, RepeatStep = null,
+            TierBasis = "quantity", TierMode = "final", QuantityPrecision = 0, Tiers = [low, high] };
+        var (terms, facts) = Setup(benefit, whole.Money);
+        facts = facts with { GiftSupply = [Supply(terms.Gifts[0], Component(2, 1, 10)),
+            Supply(terms.Gifts[1], Component(3, 1, 10))] };
+        var source = SelectedSource(whole, terms, p.LineId);
+        var independent = CampaignRewardTierScopedPolicy.CalculateIndependent([benefit], whole.Money, [p.LineId], Seller);
+        var needed = CampaignRewardGiftPolicy.RequiredMandatoryCommitments(terms, whole.Money, [p.LineId], independent);
+        Assert.Equal(terms.Gifts[1].CommitmentId, Assert.Single(needed));
+        Assert.Equal(2, CampaignRewardGiftPolicy.RequiredCompositionMandatoryCommitments(terms, needed).Count);
+
+        // Test-only ledger: an earlier exact 30-unit consumption leaves 30 native units,
+        // with untouched original base 3000. The tier reaches the lower row, not the S13 row.
+        var group = Assert.Single(whole.Money.Groups);
+        var line = Assert.Single(group.Lines);
+        var authority = new CampaignCompositionAuthorityFacts(true, whole.Scope, whole.CartId, whole.CartVersion,
+            whole.Money.Currency, whole.EvaluatedAt, new string('b', 64), 6000, null,
+            [new(new(CampaignCompositionResourceKind.PaidLine, Seller, p.LineId), 0, 60, "TEST", [])]);
+        var ledger = CampaignSelectedQuantityFence.Create(whole, authority, SelectedBudget(), default)!;
+        var earlier = new CampaignRewardGoodsLine(p.LineId, Seller, group.Key.Price.PriceId,
+            group.Key.OfferId, group.Key.ProductId, null, 0, 60, 30, 6000, 6000, 300, 5700);
+        Assert.True(ledger.TryRecord([earlier], 300, false, SelectedBudget(), default, out _));
+        var full = SelectedScope(whole, source, new Dictionary<Guid, long> { [p.LineId] = 5700 });
+        Assert.True(CampaignSelectedResidualMerchandise.TryPrepare(full, ledger, SelectedBudget(), default, out var residual));
+        var selectedTier = CampaignRewardTierScopedPolicy.CalculateSelected(benefit, residual!.Original,
+            [p.LineId], Seller, residual.RemainingByLine);
+        Assert.Equal(low.TierId, Assert.Single(selectedTier.Calculation!.Tier.ReachedTiers).TierId);
+        var step = new CampaignSelectedMerchandiseStep(new(source.Candidate.Id, benefit.BenefitId),
+            CampaignSelectedMerchandiseFamily.Tier, 10, [], [], Tier: selectedTier, TierGiftArithmeticScope: residual);
+        CampaignSelectedGiftResult Run(CampaignRewardCandidateFacts f, CampaignSelectedMerchandiseStep t) =>
+            CampaignSelectedGiftCalculator.Calculate(whole, source, benefit.BenefitId, residual, f, null, t,
+                1, SelectedBudget(), default);
+        var actual = Run(facts, step);
+        Assert.Equal(CampaignSelectedGiftStatus.Prepared, actual.Status);
+        Assert.True(actual.Recalculation!.ReusesMonetaryTierApplication);
+        var award = Assert.Single(actual.Recalculation.Calculation.Rows);
+        Assert.Equal(low.TierId, award.TierId);
+        Assert.Equal(terms.Gifts[0].CommitmentId, award.EffectiveCommitmentId);
+        Assert.Equal(0L, actual.Recalculation.Calculation.CustomerChargeMinor);
+        Assert.Null(Run(facts with { GiftSupply = [facts.GiftSupply![1]] }, step).Recalculation);
+        Assert.Null(Run(facts, step with { Tier = independent[0] }).Recalculation);
+        Assert.Null(Run(facts, step with { TierGiftArithmeticScope = full }).Recalculation);
+    }
+
+    [Fact]
+    public void Selected_choice_uses_exact_explicit_selection_without_substituting_unselected_options()
+    {
+        var p = Purchase(50, 1, 60, 100);
+        var whole = SelectedBasis(p);
+        var b = Gift(Offer(10, 2, 1), Offer(11, 3, 1)) with
+            { Family = "gift_choice", ReceiptMode = "once", RepeatStep = null, ChooseCount = 1 };
+        var (terms, facts) = Setup(b, whole.Money);
+        facts = facts with { GiftSupply = [Supply(terms.Gifts[0], Component(2, 1, 10)),
+            Supply(terms.Gifts[1], Component(3, 1, 10))] };
+        var source = SelectedSource(whole, terms, p.LineId);
+        var scope = SelectedScope(whole, source);
+        CampaignSelectedGiftResult Run(CampaignRewardGiftChoiceRequest? choice) =>
+            CampaignSelectedGiftCalculator.Calculate(whole, source, b.BenefitId, scope, facts, choice,
+                null, 1, SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedGiftStatus.ChoiceRequired, Run(null).Status);
+        var request = new CampaignRewardGiftChoiceRequest(terms.CampaignId, terms.RevisionId, terms.TermsFingerprint,
+            b.BenefitId, [new(b.GiftItems[1].RowId, terms.Gifts[1].CommitmentId)]);
+        var result = Run(request);
+        Assert.Equal(CampaignSelectedGiftStatus.Prepared, result.Status);
+        Assert.Equal(terms.Gifts[1].CommitmentId, Assert.Single(result.Recalculation!.Calculation.Rows).EffectiveCommitmentId);
+        Assert.Null(Run(request with { Selections = [new(b.GiftItems[1].RowId, terms.Gifts[0].CommitmentId)] }).Recalculation);
+        Assert.Null(Run(request with { TermsFingerprint = new string('c', 64) }).Recalculation);
+    }
+
+    [Fact]
+    public void Fresh_gifts_share_one_paid_stock_baseline_and_never_merge_conflicting_owner_facts()
+    {
+        var p = Purchase(50, 1, 60, 100);
+        var q = Purchase(51, 3, 60, 100);
+        var paidGift = Purchase(52, 2, 1, 5);
+        var whole = SelectedBasis(p, q, paidGift);
+        var b = Gift(Offer(10, 2, 1));
+        CampaignSelectedGiftRecalculation Reprice(EligibilityPurchase purchase, int number, decimal available, decimal paid)
+        {
+            var (baseTerms, facts) = Setup(b, Paid(purchase));
+            var commitment = baseTerms.Gifts[0] with { CommitmentId = Id(500 + number) };
+            var terms = baseTerms with { CampaignId = Id(30 + number), RevisionId = Id(40 + number),
+                Gifts = [commitment] };
+            facts = facts with { Gifts = [new(commitment, commitment, null, null, null, null)],
+                GiftSupply = [Supply(commitment, Component(2, 1, available))],
+                PaidOfferDemand = new Dictionary<Guid, decimal> { [Id(1002)] = paid } };
+            var source = SelectedSource(whole, terms, purchase.LineId);
+            var result = CampaignSelectedGiftCalculator.Calculate(whole, source, b.BenefitId,
+                SelectedScope(whole, source), facts, null, null, 1, SelectedBudget(), default);
+            Assert.Equal(CampaignSelectedGiftStatus.Prepared, result.Status);
+            return result.Recalculation!;
+        }
+        bool Merge(CampaignSelectedGiftRecalculation[] rows, out CampaignSelectedGiftAggregate? aggregate) =>
+            CampaignSelectedGiftDemandPolicy.TryAggregate(whole, rows, SelectedBudget(), default, out aggregate);
+        var a = Reprice(p, 1, 4, 1);
+        var other = Reprice(q, 2, 4, 1);
+        Assert.True(Merge([a], out _));
+        Assert.True(Merge([other], out _));
+        Assert.False(Merge([a, other], out _)); // 1 paid + 2 + 2 gifts > 4
+        a = Reprice(p, 1, 5, 1);
+        other = Reprice(q, 2, 5, 1);
+        Assert.True(Merge([a, other], out var aggregate));
+        Assert.Equal(20L, aggregate!.ProposedCostMinor);
+        var pool = Assert.Single(aggregate.Demand);
+        Assert.Equal(1m, pool.PaidQuantity);
+        Assert.Equal(4m, pool.AdditionalGiftQuantity);
+        Assert.False(Merge([a, Reprice(q, 2, 6, 1)], out _));
+        Assert.False(Merge([Reprice(p, 1, 5, 0)], out _)); // proof ignored actual paid Offer
+        Assert.False(Merge([a, a], out _));
+    }
+
+    [Fact]
+    public void Final_gift_sidecar_retains_exact_choice_and_freezes_owner_facts_not_independent_math()
+    {
+        var p = Purchase(50, 1, 60, 100);
+        var whole = SelectedBasis(p);
+        var b = Gift(Offer(10, 2, 1)) with
+            { Family = "gift_choice", ReceiptMode = "once", RepeatStep = null, ChooseCount = 1 };
+        var (terms, facts) = Setup(b, whole.Money);
+        var components = new List<CampaignRewardSupplyComponent> { Component(2, 1, 10) };
+        var demand = new Dictionary<Guid, decimal> { [Id(1002)] = 1 };
+        facts = facts with { GiftSupply = [new(terms.Gifts[0].CommitmentId, null, components, null)],
+            PaidOfferDemand = demand };
+        var id = new CampaignCompositionCandidateId(terms.CampaignId, terms.RevisionId);
+        var header = new CampaignCompositionRevisionHeader(id.RevisionId, id.CampaignId, 4,
+            terms.TermsFingerprint, "IRR", Seller, "IR", true, false, At, null, At, At, At, null);
+        var hash = new string('b', 64);
+        var seed = new CampaignCompositionCandidateSeed(id, header, hash, [b.BenefitId], [p.LineId],
+            [Seller], [], [], [], []);
+        var d = new CampaignCartEligibilityDecision("IRR", id.CampaignId, id.RevisionId, 4,
+            terms.PromotionId, terms.PromotionVersionId, terms.RuleVersion, terms.TermsFingerprint,
+            true, "TEST", [p.LineId], [], [], []);
+        var c = new CampaignRewardCandidatePreparation(d, "TEST", terms, hash, facts);
+        var input = new CampaignCompositionBatchProjection(whole.CartId, whole.CartVersion, whole.EvaluatedAt,
+            whole.Scope, [new("IRR", 0, [], [], [seed], [], null)]);
+        var request = new CheckoutGiftSelection(id.CampaignId, id.RevisionId, terms.TermsFingerprint,
+            b.BenefitId, b.GiftItems[0].RowId, terms.Gifts[0].CommitmentId, null);
+        Assert.True(CampaignFullGiftChoices.TryCreate([request], SelectedBudget(), default, out var choices));
+        CampaignCompositionBatchProjection? Attach(CampaignRewardCandidatePreparation candidate) =>
+            CampaignCompositionGiftProofProjection.Attach(input, [candidate], choices!, 1, SelectedBudget(), default);
+        var proof = Attach(c)!.Partitions.Single().Candidates.Single().GiftProofs!;
+        components.Clear();
+        demand.Clear();
+        Assert.Equal(4L, proof.SourceRevisionNumber); // not CommercialRevision
+        Assert.Equal(hash, proof.PayloadHash);
+        Assert.Equal(terms.Gifts[0].CommitmentId, proof.Choices[b.BenefitId].Selections.Single().EffectiveCommitmentId);
+        Assert.Single(proof.Facts.GiftSupply!.Single().Components);
+        Assert.Equal(1m, proof.Facts.PaidOfferDemand![Id(1002)]);
+        Assert.Null(proof.Facts.PaidMoneyBasis);
+        Assert.Null(Attach(c with { PayloadHash = new string('c', 64) }));
     }
 }

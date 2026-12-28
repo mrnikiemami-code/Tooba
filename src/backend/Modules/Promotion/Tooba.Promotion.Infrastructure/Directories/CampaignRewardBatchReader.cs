@@ -349,6 +349,9 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 if (compositionProjection is not null)
                     compositionProjection = CampaignCompositionPriceProofProjection.Attach(compositionProjection,
                         candidates, verified.Market, setPriceProofs, bundleProofs, budget, token);
+                if (compositionProjection is not null)
+                    compositionProjection = CampaignCompositionGiftProofProjection.Attach(compositionProjection,
+                        candidates, fullChoices, (int)prepared.Cart.Channel, budget, token);
                 if (compositionProjection is null)
                     return new(verified with { Decisions = [] }, [], RequestStatus: "COMPOSITION_INPUT_UNPROVED");
                 choiceRequirements = CampaignCompositionChoiceProjection.Project(verified, candidates, budget, token);

@@ -28,7 +28,8 @@ public sealed record CampaignSelectedMerchandiseStep(CampaignSelectedBenefitId I
     CampaignSelectedMerchandiseFamily Family, long DiscountMinor,
     IReadOnlyList<CampaignRewardGoodsLine> Lines, IReadOnlyList<CampaignSelectedQuantitySlice> QuantitySlices,
     CampaignRewardGoodsProposal? Cash = null, CampaignRewardSetPriceProposal? SetPrice = null,
-    CampaignRewardTierProposal? Tier = null, CampaignRewardEconomicBundleProposal? EconomicBundle = null);
+    CampaignRewardTierProposal? Tier = null, CampaignRewardEconomicBundleProposal? EconomicBundle = null,
+    CampaignSelectedMerchandiseScope? TierGiftArithmeticScope = null);
 
 /// <summary>Only a completed merchandise stage. Not a full composition alternative:
 /// gifts, shipment, deferred grants, order caps, cost/funding, capacity and final commitment are not established.</summary>

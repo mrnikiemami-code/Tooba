@@ -13,7 +13,14 @@ public sealed record CampaignCompositionCandidateSeed(CampaignCompositionCandida
     IReadOnlyList<CampaignCompositionSellingConsent> SellingConsents,
     IReadOnlyList<CampaignEligibilitySourceVersion> SourceVersions,
     IReadOnlyList<string> RequiredGates, IReadOnlyList<string> UnresolvedGates,
-    CampaignCompositionPriceProofSeed? PriceProofs = null);
+    CampaignCompositionPriceProofSeed? PriceProofs = null,
+    CampaignCompositionGiftProofSeed? GiftProofs = null);
+
+/// <summary>Actual final-fenced gift binding, supply and explicit choice material. No granted gift,
+/// published CommercialRevision or versioned capacity is inferred. The outer projection binds cart/time.</summary>
+public sealed record CampaignCompositionGiftProofSeed(CampaignCompositionCandidateId Id,
+    long SourceRevisionNumber, string TermsFingerprint, string PayloadHash, int SalesChannel,
+    CampaignRewardCandidateFacts Facts, IReadOnlyDictionary<Guid, CampaignRewardGiftChoiceRequest> Choices);
 
 /// <summary>Request-local price evidence retained from the same final-fenced S13 read.
 /// Header.RevisionNumber is NOT CommercialRevision; the economic publication binding remains S14-07.

@@ -7,6 +7,12 @@
     <AssemblyName>Tooba.Promotion.Domain</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Focused module tests exercise pure selected-plan internals without exposing production APIs. -->
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>Tooba.Promotion.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\Tooba.BuildingBlocks\Tooba.BuildingBlocks.csproj" />
     <ProjectReference Include="..\Tooba.Promotion.Contracts\Tooba.Promotion.Contracts.csproj" />
   </ItemGroup>

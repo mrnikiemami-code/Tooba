@@ -137,7 +137,17 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             var choiceIds = fullChoices is null
                 ? CampaignRewardGiftPolicy.RequiredChoiceCommitments(terms, target)
                 : CampaignRewardGiftPolicy.RequiredFullChoiceCommitments(terms, fullChoices.ForRevision(candidate.RevisionId));
-            requestedIds.Add(candidate.RevisionId, mandatory.Concat(choiceIds).ToHashSet());
+            // A lower tier can become reached when the selected S14 scope is repriced.
+            // Read its actual immutable binding/supply now in the same bounded owner pass;
+            // keep mandatory gates for the independent diagnostic unchanged.
+            if (fullChoices is not null)
+            {
+                budget.ChargeWork(terms.Gifts.Count);
+                var possible = CampaignRewardGiftPolicy.RequiredCompositionMandatoryCommitments(
+                    terms, mandatory);
+                requestedIds.Add(candidate.RevisionId, possible.Concat(choiceIds).ToHashSet());
+            }
+            else requestedIds.Add(candidate.RevisionId, mandatory.Concat(choiceIds).ToHashSet());
         }
         var giftRead = await giftTerms.ReadAsync(prepared, snapshots, budget, token, requestedIds);
         Check();

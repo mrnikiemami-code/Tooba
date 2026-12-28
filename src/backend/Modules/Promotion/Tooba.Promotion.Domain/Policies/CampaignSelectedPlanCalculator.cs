@@ -326,7 +326,11 @@ public static class CampaignSelectedPlanCalculator
             reason = CampaignSelectedMerchandiseStageReason.QuantityUnproved;
             return false;
         }
-        step = new(job.Id, job.Family, discount, lines, slices, cash, set, tier, pack);
+        // Retain the exact arithmetic scope at the tier's position in the ordered chain.
+        // Later gifts must use reached intents from this scope, never the independent S13 tier
+        // or the scope after later merchandise phases.
+        step = new(job.Id, job.Family, discount, lines, slices, cash, set, tier, pack,
+            tier is not null && CampaignRewardGiftPolicy.Supports(job.Benefit) ? scope : null);
         return true;
     }
 
