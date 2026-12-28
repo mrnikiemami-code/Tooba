@@ -3,7 +3,7 @@
 Branch: `opencode/iso-agents-002`
 Source audit baseline: `dc3dd528ef8e9a8c113d74849213bdf987250c10`
 S12 integration/delta audit: `3f1e077f4c390c862eefc28cdca4b8486346a81f` (35 intervening S12 commits; source-only, not runtime acceptance)
-Status: **READY_FOR_ARCHITECT_S13_ACCEPTANCE — آماده‌سازی DEV، StoreId پایدار، fixture واقعی S13-DEV-ACCEPTANCE و بررسی‌های متمرکز این نوبت PASS شدند؛ پذیرش مستقل معمار (ARCHITECT_ACCEPT)، گیت اقتصادی و S14 همچنان انجام‌نشده/ممنوع است.**
+Status: **S13_SOURCE_REVIEW_PASS / FORMAL_ACCEPTANCE_BLOCKED — نتیجهٔ فنی گزارش‌شدهٔ worker محفوظ (90/90 بررسی متمرکز و 64/64 شاهد DEV، صفر شکست در دور آخر). SHA کاندیدای آزموده‌شده و push تأییدشده: `e26c894ba846ed24088714d298afce998fcf5eb8`. پذیرش رسمی معمار هنوز صادر نشده است؛ دلیل دقیق و مرز کار باقی‌مانده در [ARCHITECT-REVIEW.md](ARCHITECT-REVIEW.md). هیچ اجرای تکراری، task اصلاحی جدید، تغییر گیت اقتصادی یا شروع S14 مجاز نیست.**
 مجری: Claude. این فایل TASK و plan یکپارچه است؛ طرح موازی، گزارش میانی و Evidence جدید نساز. روی HEAD فعلی پس از دریافت تکمیل S12 کار کن. ابتدا اختلاف HEAD با baseline را در مسیرهای مشخص‌شده بررسی کن، کد جدید S12 و اصلاحات معمار را حفظ کن. اگر تغییر هم‌زمان وجود دارد، merge غیرمخرب؛ نه force push، reset یا branch جدید. هیچ دسترسی به لوکال مالک برای این ممیزی انجام نشده است.
 
 
