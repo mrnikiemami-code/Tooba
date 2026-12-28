@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Tooba.Inventory.Contracts.Availability;
 using Tooba.Offer.Contracts.Dtos;
+using Tooba.Offer.Application.Offers.Mappings;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Offer.Domain.Aggregates;
 using Tooba.Offer.Infrastructure.Persistence;
@@ -15,6 +16,20 @@ public sealed class OfferGiftEligibilityLookup(
     OfferDbContext db,
     IInventoryAvailabilityGateway inventory) : IOfferGiftEligibilityLookup
 {
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, OfferIdentityCapabilityFact>?> GetOfferFactsBatchAsync(
+        IReadOnlyCollection<Guid> offerIds, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<Guid, OfferIdentityCapabilityFact>();
+        foreach (var chunk in offerIds.Where(id => id != Guid.Empty).Distinct().Chunk(200))
+        {
+            var rows = await db.Offers.AsNoTracking().Where(o => chunk.Contains(o.OfferId)).ToListAsync(cancellationToken);
+            foreach (var row in rows)
+                result.Add(row.OfferId, new(row.ToReference(), Fact(row.OfferId, row.Status, row.SaleCapable, row.GiftCapable)));
+        }
+        return result;
+    }
+
     /// <inheritdoc />
     public async Task<OfferGiftEligibilityFact> GetOfferGiftEligibilityAsync(
         Guid offerId,

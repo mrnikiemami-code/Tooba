@@ -5,6 +5,7 @@ using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Adapters;
 using Tooba.StoreContext.Contracts.Current;
 
@@ -27,8 +28,9 @@ internal sealed class CampaignPurchaseFactReader(
     // Market and line currency come from the already-authorized basket, not the default currency.
     // A mixed-currency cart must be partitioned by its owner; silently dropping lines is forbidden.
     internal Task<ResolvedOfferPurchases> ReadAsync(IReadOnlyList<AuthorizedOfferPurchase> lines,
-        string market, string currency, CancellationToken token, DateTimeOffset? evaluatedAt = null) =>
-        ReadCoreAsync(lines, market, currency, token, evaluatedAt, null);
+        string market, string currency, CancellationToken token, DateTimeOffset? evaluatedAt = null,
+        CampaignRewardOwnerReadIndex? ownerRead = null) =>
+        ReadCoreAsync(lines, market, currency, token, evaluatedAt, null, ownerRead);
 
     internal async Task<ResolvedOfferPurchases> ReadCardsAsync(IReadOnlyList<Guid> offerIds,
         CancellationToken token, DateTimeOffset evaluatedAt)
@@ -54,7 +56,7 @@ internal sealed class CampaignPurchaseFactReader(
 
     private async Task<ResolvedOfferPurchases> ReadCoreAsync(IReadOnlyList<AuthorizedOfferPurchase> lines,
         string market, string currency, CancellationToken token, DateTimeOffset? evaluatedAt,
-        IReadOnlyDictionary<Guid, OfferReference>? cardIdentities)
+        IReadOnlyDictionary<Guid, OfferReference>? cardIdentities, CampaignRewardOwnerReadIndex? ownerRead = null)
     {
         token.ThrowIfCancellationRequested();
         var context = EligibilityCommerceScope.Require(commerce);
@@ -80,8 +82,14 @@ internal sealed class CampaignPurchaseFactReader(
         foreach (var chunk in lines.Chunk(2000))
         {
             var ids = chunk.Select(x => x.OfferId).Distinct().ToArray();
-            var identities = cardIdentities ?? await offers.FindOffersBatchAsync(ids, token);
-            var sale = await capabilities.GetOfferGiftEligibilityBatchAsync(ids, token);
+            var combined = cardIdentities is not null ? null : ownerRead?.BundleSession is { } session
+                ? await session.ReadOfferFactsAsync(ids, token) : await capabilities.GetOfferFactsBatchAsync(ids, token);
+            // Null only denotes an older implementation (including existing unit doubles).
+            // Production owner returns an empty/nonempty map, never a second identity/capability read.
+            var identities = cardIdentities ?? (combined is null ? await offers.FindOffersBatchAsync(ids, token)
+                : combined.ToDictionary(p => p.Key, p => p.Value.Identity));
+            var sale = combined is null ? await capabilities.GetOfferGiftEligibilityBatchAsync(ids, token)
+                : combined.ToDictionary(p => p.Key, p => p.Value.Capability);
             var valid = chunk.Where(line => identities.TryGetValue(line.OfferId, out var identity)
                 && sale.TryGetValue(line.OfferId, out var capability)
                 && HasSaleIdentity(line, identity, capability, channel, cardIdentities is not null)).ToArray();
@@ -91,8 +99,12 @@ internal sealed class CampaignPurchaseFactReader(
 
             var variants = valid.Select(x => identities[x.OfferId].CatalogVariantId).Distinct().ToArray();
             var products = await catalog.ReadAsync(variants, token);
-            var policies = cardIdentities is null ? await checkout.GetEffectiveQuantityPoliciesForVariantIdsAsync(variants, token) : null;
-            var weights = cardIdentities is null ? await checkout.GetShippingWeightGramsByVariantIdsAsync(variants, token) : null;
+            var policies = cardIdentities is not null ? null : ownerRead is null
+                ? await checkout.GetEffectiveQuantityPoliciesForVariantIdsAsync(variants, token)
+                : await ownerRead.ReadQuantitiesAsync(checkout, variants, token);
+            var weights = cardIdentities is not null ? null : ownerRead is null
+                ? await checkout.GetShippingWeightGramsByVariantIdsAsync(variants, token)
+                : await ownerRead.ReadWeightsAsync(checkout, variants, token);
             var priceIds = valid.Where(x => x.MerchandisingCampaignId is null).Select(x => x.OfferId).Distinct().ToArray();
             var prices = priceIds.Length == 0 ? new Dictionary<Guid, PriceQuote>()
                 : await pricing.ResolvePricesBatchAsync(priceIds, market, channel, currency, now, token);
@@ -118,14 +130,39 @@ internal sealed class CampaignPurchaseFactReader(
                 var quote = line.MerchandisingCampaignId is Guid campaignId
                     ? campaignPrices.GetValueOrDefault(new MerchandisingPriceKey(campaignId, line.OfferId))
                     : prices.GetValueOrDefault(line.OfferId);
-                result.Add(BuildLine(line, identity, product, quote,
+                var purchase = BuildLine(line, identity, product, quote,
                     weights?.GetValueOrDefault(identity.CatalogVariantId), market, currency, channel,
-                    quote is not null ? line.MerchandisingCampaignId : null));
+                    quote is not null ? line.MerchandisingCampaignId : null);
+                if (policies is not null && policies.TryGetValue(identity.CatalogVariantId, out var effective))
+                {
+                    var capability = sale[line.OfferId];
+                    purchase = purchase with { RewardFacts = new(line.LineId,
+                        new(effective.UnitOfMeasureId, effective.DecimalPlaces, effective.Step, effective.RoundingMode),
+                        new(identity.OfferId, identity.CatalogVariantId, identity.SellerPartyId,
+                            capability.SaleCapable, capability.GiftCapable && capability.EligibleForGift, null), null,
+                        RewardPrice(line, purchase, quote, now)) };
+                }
+                result.Add(purchase);
             }
         }
         if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
             throw new InvalidOperationException(EligibilityInvariantDiagnostics.PurchaseCommerceChangedPurchaseFacts);
         return new(market, currency, channel, now, result.ToArray());
+    }
+
+    // Existing effective quote, no second owner read. Missing metadata affects S13 only.
+    private static CampaignRewardPriceFact? RewardPrice(AuthorizedOfferPurchase line, EligibilityPurchase purchase,
+        PriceQuote? quote, DateTimeOffset at)
+    {
+        if (quote?.Provenance is not { } proof || purchase.PriceId != quote.PriceId
+            || string.IsNullOrWhiteSpace(proof.Revision) || proof.ValidFrom > at
+            || proof.ValidTo is { } end && at >= end || proof.MerchandisingCampaignId != line.MerchandisingCampaignId
+            || proof.QualifierKind != (line.MerchandisingCampaignId.HasValue ? "MerchandisingCampaign" : "Base"))
+            return null;
+        // The legacy Offer row has no historical currency scale. S13 validates the exact
+        // major amount against the current authoritative registry + frozen campaign scale.
+        return new(quote.PriceId, proof.QualifierKind, proof.Revision, proof.ValidFrom, proof.ValidTo,
+            quote.Currency, null, proof.MerchandisingCampaignId, false);
     }
 
     internal static bool HasSaleIdentity(AuthorizedOfferPurchase line, OfferReference identity,

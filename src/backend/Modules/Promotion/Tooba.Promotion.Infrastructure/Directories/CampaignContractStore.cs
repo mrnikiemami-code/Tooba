@@ -430,7 +430,12 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             var now = Canonical(clock.UtcNow);
             var advancingTerms = nextStatus is CampaignContractLifecycles.Confirmed
                 or CampaignContractLifecycles.Published or CampaignContractLifecycles.Active;
-            var verifiedScopeMaterial = advancingTerms ? await BuildScopeMaterialAsync(revision.CampaignId, token) : null;
+            // The exact rule definitions used by the fingerprint are also the freeze input.
+            // Confirmation never mutates those definitions inside this serializable transaction.
+            var ruleShape = nextStatus == CampaignContractLifecycles.Confirmed
+                ? await ReadEligibilityRuleShapeAsync(revision.CampaignId, token) : null;
+            var verifiedScopeMaterial = advancingTerms
+                ? await BuildScopeMaterialAsync(revision.CampaignId, token, ruleShape) : null;
             string? conditionSemanticFingerprint = null;
             string? semanticScope = null;
             string? semanticTermsFingerprint = null;
@@ -546,14 +551,17 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 nextStatus, actorPartyId, reason, now, revision.TermsFingerprint);
             db.Set<CampaignContractTransition>().Add(transition);
             await db.SaveChangesAsync(token);
-            if (nextStatus == CampaignContractLifecycles.Confirmed)
-                await FreezeEligibilityAsync(revision, token);
+            var eligibility = ruleShape is not null
+                ? await FreezeEligibilityAsync(revision, ruleShape, token) : null;
             if (giftCommitments is { Count: > 0 })
             {
                 db.Set<CampaignGiftCommitment>().AddRange(giftCommitments);
                 db.Set<CampaignGiftCommitmentShare>().AddRange(giftCommitmentShares!);
                 await db.SaveChangesAsync(token);
             }
+            if (eligibility is not null)
+                await FreezeRewardAsync(revision, eligibility, document, giftCommitments ?? [],
+                    giftCommitmentShares ?? [], frozenCurrencyScale, token);
             var commitments = await ReadGiftCommitmentsAsync(revision.RevisionId, token);
             await tx.CommitAsync(token);
             return new CampaignContractTransitionResult(ToSnapshot(campaign, revision, document) with { GiftCommitments = commitments },
@@ -1514,15 +1522,17 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
         await db.SaveChangesAsync(token);
     }
 
-    private async Task<string> BuildScopeMaterialAsync(Guid campaignId, CancellationToken token)
+    private async Task<string> BuildScopeMaterialAsync(Guid campaignId, CancellationToken token,
+        EligibilityRuleShape? ruleShape = null)
     {
+        if (ruleShape is not null && ruleShape.CampaignId != campaignId) throw ScopeRejected();
         var tree = await db.Set<CampaignCustomerTargetTree>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CampaignId == campaignId, token);
         var customerSets = await db.Set<CampaignCustomerSelectionSet>().AsNoTracking()
             .Where(x => x.CampaignId == campaignId)
             .OrderBy(x => x.Side).ThenBy(x => x.CriterionId).ThenBy(x => x.SelectionSetId)
             .ToArrayAsync(token);
-        var rules = await db.Promotions.AsNoTracking()
+        var rules = ruleShape?.TypedRules ?? await db.Promotions.AsNoTracking()
             .Where(x => x.CampaignId == campaignId && x.RuleSchemaVersion == 1)
             .OrderBy(x => x.PromotionId).ToArrayAsync(token);
         var ruleIds = rules.Select(x => x.PromotionId).ToArray();

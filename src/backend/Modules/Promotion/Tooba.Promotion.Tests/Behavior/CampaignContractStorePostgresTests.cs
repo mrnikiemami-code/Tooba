@@ -72,6 +72,7 @@ public sealed partial class CampaignContractStoreTests
         Assert.False(await verify.Set<CommercialCampaign>().AnyAsync(x => x.CampaignId == campaign));
         Assert.False(await verify.Set<CampaignContractRevision>().AnyAsync(x => x.CampaignId == campaign));
         Assert.False(await verify.Promotions.AnyAsync(x => x.CampaignId == campaign));
+        Assert.False(await verify.Set<CampaignRewardSnapshot>().AnyAsync(x => x.CampaignId == campaign));
     }
 
     private static async Task<PromotionDbContext> OpenLifecycleContextAsync(
@@ -129,17 +130,32 @@ public sealed partial class CampaignContractStoreTests
     {
         public bool Armed { get; set; }
         public bool RecoveryRejection { get; set; }
+        public bool RewardInsert { get; set; }
+
+        private void RejectArmedWrite(DbCommand command)
+        {
+            // Fail after the real eligibility inserts/copy but before reward insertion,
+            // or at the original S12 member-copy boundary.
+            var insert = RewardInsert ? "INSERT INTO promotion.campaign_reward_snapshots"
+                : "INSERT INTO promotion.eligibility_members";
+            if (!Armed || !command.CommandText.Contains(insert, StringComparison.OrdinalIgnoreCase)) return;
+            Armed = false;
+            if (RecoveryRejection) throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+            throw new S12FreezeFaultException();
+        }
+
         public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command,
             CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            // Fail strictly after the real header/rule inserts and before the real member copy.
-            if (Armed && command.CommandText.Contains("INSERT INTO promotion.eligibility_members", StringComparison.OrdinalIgnoreCase))
-            {
-                Armed = false;
-                if (RecoveryRejection) throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
-                throw new S12FreezeFaultException();
-            }
+            RejectArmedWrite(command);
             return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            RejectArmedWrite(command);
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
         }
     }
 
@@ -170,11 +186,48 @@ public sealed partial class CampaignContractStoreTests
             Assert.False(await rolledBack.Set<EligibilityHeader>().AnyAsync(x => x.RevisionId == revisionId));
             Assert.False(await rolledBack.Set<EligibilityRule>().AnyAsync(x => x.RevisionId == revisionId));
             Assert.False(await rolledBack.Set<EligibilityMember>().AnyAsync(x => x.RevisionId == revisionId));
+            Assert.False(await rolledBack.Set<CampaignRewardSnapshot>().AnyAsync(x => x.RevisionId == revisionId));
+
+            freezeFault.RewardInsert = true;
+            freezeFault.Armed = true;
+            await Assert.ThrowsAsync<S12FreezeFaultException>(() =>
+                store.TransitionAsync(scope, 2, revisionId, "confirmed", "reward fixture fault", null, default));
+            Assert.False(freezeFault.Armed);
+            freezeFault.RewardInsert = false;
+            await using var rewardRollback = await OpenLifecycleContextAsync(options, outer);
+            Assert.Equal("draft", (await rewardRollback.Set<CampaignContractRevision>().AsNoTracking()
+                .SingleAsync(x => x.RevisionId == revisionId)).Lifecycle);
+            Assert.Equal(2, (await rewardRollback.Set<CommercialCampaign>().AsNoTracking()
+                .SingleAsync(x => x.CampaignId == campaignId)).Revision);
+            Assert.False(await rewardRollback.Set<EligibilityHeader>().AnyAsync(x => x.RevisionId == revisionId));
+            Assert.False(await rewardRollback.Set<EligibilityRule>().AnyAsync(x => x.RevisionId == revisionId));
+            Assert.False(await rewardRollback.Set<EligibilityMember>().AnyAsync(x => x.RevisionId == revisionId));
+            Assert.False(await rewardRollback.Set<CampaignRewardSnapshot>().AnyAsync(x => x.RevisionId == revisionId));
+            // Capture the fixture before confirmation. Rolling this back is the only
+            // way to remove a confirmed S13 row without violating its immutable trigger/FK.
+            Assert.NotNull(outer);
+            await outer!.SaveAsync("s13_before_confirmation");
         }
         var confirmed = await store.TransitionAsync(scope, 2, revisionId, "confirmed", "ok", null, default);
         Assert.Equal("confirmed", confirmed.Snapshot.Lifecycle);
         Assert.NotNull(confirmed.Snapshot.ConfirmedAt);
         Assert.Equal(3, confirmed.Snapshot.CampaignRevision);
+        await using (var fresh = await OpenLifecycleContextAsync(options, outer))
+        {
+            var reward = await fresh.Set<CampaignRewardSnapshot>().AsNoTracking().SingleAsync(x => x.RevisionId == revisionId);
+            var terms = Assert.IsType<CampaignRewardSnapshotTerms>(CampaignRewardSnapshotCodec.Decode(reward));
+            Assert.Equal(confirmed.Snapshot.TermsFingerprint, terms.TermsFingerprint);
+            Assert.Equal(version, terms.PromotionVersionId);
+            Assert.Equal(1000, terms.Document.Benefits.Single().PercentageBps);
+            var actor = Guid.NewGuid();
+            var edit = new CampaignCustomerEditScope(scope, actor);
+            var grant = new CampaignCustomerDirectoryGrant(actor, campaignId, seller, "IR");
+            var replay = await store.RecoverAsync(edit, grant, revisionId, 3, default);
+            Assert.Equal("ALREADY_PRESENT", replay.Status);
+            Assert.Null(replay.Reason);
+            Assert.Equal(reward.PayloadHash, (await fresh.Set<CampaignRewardSnapshot>().AsNoTracking()
+                .SingleAsync(x => x.RevisionId == revisionId)).PayloadHash);
+        }
         var frozen = await db.Set<EligibilityHeader>().AsNoTracking().SingleAsync(x => x.RevisionId == revisionId);
         Assert.Equal(1, frozen.RuleCount);
         Assert.Equal((await db.Set<CampaignContractRevision>().AsNoTracking()
@@ -187,8 +240,25 @@ public sealed partial class CampaignContractStoreTests
             var actor = Guid.NewGuid();
             var edit = new CampaignCustomerEditScope(scope, actor);
             var grant = new CampaignCustomerDirectoryGrant(actor, campaignId, seller, "IR");
-            // Only the generated fixture is changed to reproduce a historical missing snapshot.
-            await RemoveSnapshotForLegacyFixtureAsync(db, revisionId);
+
+            // The real confirmation and reward replay above were verified. Recreate
+            // only the pre-S12 historical source state in this rollback-only fixture:
+            // first roll back the actual confirmation (never DELETE a frozen row),
+            // then use the existing S11 domain transition/receipt without projections.
+            await outer!.RollbackAsync("s13_before_confirmation");
+            await outer.ReleaseAsync("s13_before_confirmation");
+            db.ChangeTracker.Clear();
+            var legacyCampaign = await db.Set<CommercialCampaign>().SingleAsync(x => x.CampaignId == campaignId);
+            var legacyRevision = await db.Set<CampaignContractRevision>().SingleAsync(x => x.RevisionId == revisionId);
+            var confirmedAt = confirmed.Snapshot.ConfirmedAt!.Value;
+            legacyCampaign.BumpRevision(2, confirmedAt);
+            legacyRevision.TransitionTo(CampaignContractLifecycles.Confirmed, confirmedAt);
+            db.Add(CampaignContractTransition.Create(Guid.NewGuid(), revisionId, CampaignContractLifecycles.Draft,
+                CampaignContractLifecycles.Confirmed, null, "legacy fixture", confirmedAt, legacyRevision.TermsFingerprint));
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            Assert.False(await db.Set<CampaignRewardSnapshot>().AnyAsync(x => x.RevisionId == revisionId));
+            Assert.False(await db.Set<EligibilityHeader>().AnyAsync(x => x.RevisionId == revisionId));
             // This rejection is deliberately a normal result, not an exception that forces the
             // outer owner to abort. The product must roll back its partial snapshot itself.
             freezeFault.RecoveryRejection = true;

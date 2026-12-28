@@ -28,6 +28,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader
         IReadOnlyDictionary<Guid, EligibilityHeader> headers, CommerceContext context,
         string market, string currency, string channel, CancellationToken token)
     {
+        RequireCurrentScope(context, token);
         var output = new Dictionary<(Guid, Guid), FrozenRule?>();
         var useCache = cacheSettings is { Enabled: true } && cache is not null && cacheKeys is not null;
         // Rejected header identity/count is still reported by ReadCoreAsync, without trusting cached content.
@@ -45,7 +46,8 @@ internal sealed partial class CampaignEligibilitySnapshotReader
         if (!useCache)
         {
             // None and an adapter without batch perform exactly one set-based DB read, without serialization/coordination.
-            var direct = await ReadRulesFromDbAsync(requests, token);
+            var direct = await ReadRulesFromDbAsync(requests, context, token);
+            RequireCurrentScope(context, token);
             foreach (var request in requests) output[Identity(request)] = direct.GetValueOrDefault(Identity(request))?.Decoded;
             return output;
         }
@@ -54,6 +56,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader
         IReadOnlyDictionary<CacheKey, EligibilityRulePayload?> hits = requestedKeys.Length == 0
             ? new Dictionary<CacheKey, EligibilityRulePayload?>()
             : await cache!.GetManyAsync<EligibilityRulePayload>(requestedKeys, token);
+        RequireCurrentScope(context, token);
         var misses = new List<RuleRequest>();
         foreach (var request in requests)
         {
@@ -65,7 +68,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader
 
         while (misses.Count > 0)
         {
-            token.ThrowIfCancellationRequested();
+            RequireCurrentScope(context, token);
             var owners = new List<Claimed>();
             var waiters = new List<Claimed>();
             foreach (var request in misses)
@@ -88,7 +91,9 @@ internal sealed partial class CampaignEligibilitySnapshotReader
                     // Fence BEFORE source read; a later invalidation cannot admit the delayed response.
                     var fences = policies.Count == 0 ? new Dictionary<CacheKey, CacheWriteFence>() :
                         await cache!.CaptureWriteFencesAsync(policies.Select(p => new CacheWriteIntent(p.Key, p.Value)).ToArray(), token);
-                    var fromDb = await ReadRulesFromDbAsync(owners.Select(o => o.Request).ToArray(), token);
+                    RequireCurrentScope(context, token);
+                    var fromDb = await ReadRulesFromDbAsync(owners.Select(o => o.Request).ToArray(), context, token);
+                    RequireCurrentScope(context, token);
                     var writes = new List<CacheBatchWrite<EligibilityRulePayload>>();
                     foreach (var owner in owners)
                     {
@@ -109,7 +114,9 @@ internal sealed partial class CampaignEligibilitySnapshotReader
                             writes.Add(new(key, payload, policies[key], fence));
                     }
                     // Publish every owner BEFORE writing or waiting for other keys (no overlapping-batch deadlock).
+                    RequireCurrentScope(context, token);
                     if (writes.Count > 0) await cache!.SetManyAsync(writes, token);
+                    RequireCurrentScope(context, token);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
@@ -141,7 +148,9 @@ internal sealed partial class CampaignEligibilitySnapshotReader
             {
                 try
                 {
+                    RequireCurrentScope(context, token);
                     var payload = await waiter.Slot!.Task.WaitAsync(token);
+                    RequireCurrentScope(context, token);
                     if (payload is null) output[Identity(waiter.Request)] = null;
                     else if (DecodeHit(waiter.Request, payload) is { } decoded)
                         output[Identity(waiter.Request)] = decoded;
@@ -153,12 +162,14 @@ internal sealed partial class CampaignEligibilitySnapshotReader
                 }
             }
         }
+        RequireCurrentScope(context, token);
         return output;
     }
 
     private async Task<Dictionary<(Guid, Guid), RuleRead>> ReadRulesFromDbAsync(
-        IReadOnlyList<RuleRequest> requests, CancellationToken token)
+        IReadOnlyList<RuleRequest> requests, CommerceContext context, CancellationToken token)
     {
+        RequireCurrentScope(context, token);
         if (requests.Count == 0) return [];
         var lookup = requests.ToDictionary(Identity);
         var ids = requests.Select(r => r.Rule.RevisionId).Distinct().ToArray();
@@ -166,6 +177,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader
         var versions = requests.Select(r => r.Rule.PromotionVersionId).Distinct().ToArray();
         var rows = await db.Set<EligibilityRule>().AsNoTracking().Where(r => ids.Contains(r.RevisionId)
                 && promotions.Contains(r.PromotionId) && versions.Contains(r.PromotionVersionId)).ToArrayAsync(token);
+        RequireCurrentScope(context, token);
         var result = new Dictionary<(Guid, Guid), RuleRead>();
         foreach (var row in rows)
         {
@@ -189,6 +201,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader
             }
             result.Add(Identity(request), new(decoded, payload));
         }
+        RequireCurrentScope(context, token);
         return result;
     }
 
@@ -216,9 +229,18 @@ internal sealed partial class CampaignEligibilitySnapshotReader
     internal static CacheKey? TryKey(EligibilityRuleIdentity rule, CampaignContractRevision revision,
         CommerceContext context, string market, string currency, string channel, ICacheKeyBuilder builder)
     {
-        if (rule.RevisionId != revision.RevisionId || rule.PromotionId == Guid.Empty || rule.PromotionVersionId == Guid.Empty
-            || revision.CampaignId == Guid.Empty || revision.SellerPartyId == Guid.Empty || rule.VersionNumber < 1
-            || revision.TermsFingerprint.Length != 64 || revision.TermsFingerprint.Any(c => c is not (>= '0' and <= '9' or >= 'a' and <= 'f'))
+        if (rule.RevisionId != revision.RevisionId) return null;
+        return TryImmutableKey(rule, revision.CampaignId, revision.SellerPartyId, revision.TermsFingerprint,
+            context, market, currency, channel, builder, "promotion-eligibility", "rule", PayloadFormat, EvaluatorVersion);
+    }
+
+    internal static CacheKey? TryImmutableKey(EligibilityRuleIdentity rule, Guid campaignId, Guid? sellerId,
+        string fingerprint, CommerceContext context, string market, string currency, string channel,
+        ICacheKeyBuilder builder, string cacheNamespace, string resourceType, int format, int evaluator)
+    {
+        if (rule.RevisionId == Guid.Empty || rule.PromotionId == Guid.Empty || rule.PromotionVersionId == Guid.Empty
+            || campaignId == Guid.Empty || sellerId == Guid.Empty || rule.VersionNumber < 1
+            || fingerprint.Length != 64 || fingerprint.Any(c => c is not (>= '0' and <= '9' or >= 'a' and <= 'f'))
             || string.IsNullOrWhiteSpace(context.Edition.DeploymentId) || string.IsNullOrWhiteSpace(context.DatabaseConnectionReference.Value)
             || string.IsNullOrWhiteSpace(market) || currency is not { Length: 3 } || currency.Any(c => c is < 'A' or > 'Z') || string.IsNullOrWhiteSpace(channel)) return null;
         var single = context.Edition.Edition == ToobaEdition.SingleStore;
@@ -234,13 +256,13 @@ internal sealed partial class CampaignEligibilitySnapshotReader
         {
             return builder.Build(new CacheKeyParts
             {
-                Namespace = "promotion-eligibility", ResourceType = "rule",
-                ResourceId = $"{revision.CampaignId:N}/{rule.RevisionId:N}/{rule.PromotionId:N}/{rule.PromotionVersionId:N}",
+                Namespace = cacheNamespace, ResourceType = resourceType,
+                ResourceId = $"{campaignId:N}/{rule.RevisionId:N}/{rule.PromotionId:N}/{rule.PromotionVersionId:N}",
                 Edition = context.Edition.Edition, DeploymentId = context.Edition.DeploymentId,
                 TenantScoped = single, TenantId = single ? context.Tenant!.TenantId.Value : null,
                 Market = market, Currency = currency,
-                AuthorizationScope = $"{(revision.SellerPartyId is Guid seller ? seller.ToString("N") : "platform")}/{channel}/{boundary}",
-                Version = $"{revision.TermsFingerprint}/r{rule.VersionNumber}/f{PayloadFormat}/e{EvaluatorVersion}"
+                AuthorizationScope = $"{(sellerId is Guid seller ? seller.ToString("N") : "platform")}/{channel}/{boundary}",
+                Version = $"{fingerprint}/r{rule.VersionNumber}/f{format}/e{evaluator}"
             });
         }
         catch (InvalidOperationException) { return null; }

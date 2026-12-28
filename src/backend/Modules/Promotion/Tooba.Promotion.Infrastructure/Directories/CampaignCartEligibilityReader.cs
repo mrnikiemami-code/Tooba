@@ -15,6 +15,16 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed record AuthorizedPurchasePartition(IReadOnlyList<AuthorizedOfferPurchase> Offers,
     IReadOnlyList<CartEligibilityBundleLine> Bundles);
 
+// Request-local state, never cached or returned outside the protected internal pipeline.
+internal sealed record PreparedCartEligibility(CommerceContext Context, StoreCommerceContext Store, CartAccess Access,
+    CartEligibilitySnapshot Cart, DateTimeOffset At, IReadOnlyList<EligibilityPreparedBatch> Batches,
+    IReadOnlyDictionary<string, IReadOnlyList<EligibilityPurchase>>? PaidPurchases = null,
+    bool RewardResourceLimited = false, CampaignRewardOwnerReadIndex? OwnerRead = null)
+{
+    // Request-local access proof contains the guest secret; do not render it in diagnostics.
+    public override string ToString() => nameof(PreparedCartEligibility);
+}
+
 // Read-only application adapter. Scope, identity and amounts must come from owner contracts.
 internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotReader carts,
     CampaignPurchaseFactReader purchases, CampaignBundlePurchaseFactReader bundlePurchases,
@@ -26,79 +36,137 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
     public async Task<CampaignCartEligibilityPreview> ReadAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CancellationToken token, CampaignSelectedPaymentMethod? selectedPayment = null)
     {
+        var prepared = await PrepareCartAsync(cartId, authenticatedUserId, guestSecret, token, selectedPayment);
+        return await FinalizeCartAsync(prepared, token);
+    }
+
+    internal async Task<PreparedCartEligibility> PrepareCartAsync(Guid cartId, Guid? authenticatedUserId,
+        string? guestSecret, CancellationToken token, CampaignSelectedPaymentMethod? selectedPayment, CampaignRewardWorkBudget? rewardBudget = null,
+        Guid? rewardTargetRevision = null, bool authorizeOnly = false)
+    {
         var context = EligibilityCommerceScope.Require(commerce);
         var store = storeCommerce.Current ?? throw new InvalidOperationException(EligibilityInvariantDiagnostics.CartCommerceUnresolved);
+        RequireScope(context, store, token);
+        if (cartId == Guid.Empty || authenticatedUserId == Guid.Empty || guestSecret is { Length: > 256 })
+            throw new SemanticException(new SemanticError(CartErrorCodes.Rejected));
         var access = new CartAccess(authenticatedUserId, guestSecret);
         var cart = await carts.ReadAsync(cartId, access, token)
             ?? throw new SemanticException(new SemanticError(CartErrorCodes.Missing));
+        RequireScope(context, store, token);
         if (cart.CartId != cartId || cart.CustomerUserId == Guid.Empty
             || cart.CustomerUserId is { } owner && owner != authenticatedUserId)
             throw new SemanticException(new SemanticError(CartErrorCodes.AccessDenied));
         if (!string.Equals(cart.Channel.ToString(), store.SalesChannel?.Trim(), StringComparison.OrdinalIgnoreCase))
             throw new SemanticException(new SemanticError(CartErrorCodes.CommerceChannelUnconfigured));
 
-        var partitions = Partition(cart);
-        if (selectedPayment is not null && (selectedPayment.CartId != cart.CartId || selectedPayment.CartVersion != cart.Version
-            || selectedPayment.MethodId == Guid.Empty || selectedPayment.Currency is null
-            || !partitions.ContainsKey(selectedPayment.Currency)))
-            throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
-        var authorizedLines = cart.Lines.Select(l => (l.LineId, l.SellerId, Currency: l.Currency!))
-            .Concat(cart.BundleLines.Select(l => (l.LineId, l.SellerId, Currency: l.Currency!)))
-            .ToDictionary(l => l.LineId, l => (l.SellerId, l.Currency));
         var now = clock.UtcNow;
-        var prepared = new List<EligibilityPreparedBatch>();
-        foreach (var (currency, lines) in partitions)
+        if (authorizeOnly) return new(context, store, access, cart, now, []);
+        try
         {
-            var resolved = await purchases.ReadAsync(lines.Offers, cart.Market, currency, token, now);
-            if (resolved.Channel != cart.Channel)
-                throw new SemanticException(new SemanticError(CartErrorCodes.CommerceChannelUnconfigured));
-            var bundles = lines.Bundles.Count == 0 ? Array.Empty<EligibilityPurchase>()
-                : await bundlePurchases.ReadAsync(lines.Bundles, resolved.Market, resolved.Currency, resolved.Channel, now, token);
-            var facts = CreateFacts(resolved.Market, resolved.Currency, true, [.. resolved.Lines, .. bundles]);
-            var batch = await snapshots.PrepareDiscoveryBatchAsync(
-                [new(cart.CartId, facts, cart.CartId, cart.Version,
-                    new(authorizedLines, selectedPayment is { } choice && choice.Currency == currency ? choice.MethodId : null))], resolved.Channel.ToString(),
-                cart.CustomerUserId, token, now);
-            if (batch is not null) prepared.Add(batch);
-        }
+            // Authorization has already succeeded. Bound work before partitioning and calling
+            // Catalog/Pricing/Inventory; a limited request never returns partial S12 candidates.
+            rewardBudget?.ChargeWork((long)(cart.Lines?.Count ?? 0) + (cart.BundleLines?.Count ?? 0));
+            var partitions = Partition(cart);
+            rewardBudget?.ChargeWork(partitions.Count);
+            if (selectedPayment is not null && (selectedPayment.CartId != cart.CartId || selectedPayment.CartVersion != cart.Version
+                || selectedPayment.MethodId == Guid.Empty || selectedPayment.Currency is null
+                || !partitions.ContainsKey(selectedPayment.Currency)))
+                throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
+            var authorizedLines = cart.Lines.Select(l => (l.LineId, l.SellerId, Currency: l.Currency!))
+                .Concat(cart.BundleLines.Select(l => (l.LineId, l.SellerId, Currency: l.Currency!)))
+                .ToDictionary(l => l.LineId, l => (l.SellerId, l.Currency));
+            var ownerRead = rewardBudget is null ? null : bundlePurchases.OpenRewardOwnerRead(cart.Channel);
+            var prepared = new List<EligibilityPreparedBatch>();
+            var paid = new Dictionary<string, IReadOnlyList<EligibilityPurchase>>(StringComparer.Ordinal);
+            foreach (var (currency, lines) in partitions)
+            {
+                RequireScope(context, store, token);
+                var resolved = await purchases.ReadAsync(lines.Offers, cart.Market, currency, token, now, ownerRead);
+                RequireScope(context, store, token);
+                if (resolved.Channel != cart.Channel)
+                    throw new SemanticException(new SemanticError(CartErrorCodes.CommerceChannelUnconfigured));
+                var bundles = lines.Bundles.Count == 0 ? Array.Empty<EligibilityPurchase>()
+                    : await bundlePurchases.ReadAsync(lines.Bundles, resolved.Market, resolved.Currency, resolved.Channel, now, token, ownerRead);
+                RequireScope(context, store, token);
+                EligibilityPurchase[] partitionPurchases = [.. resolved.Lines, .. bundles];
+                paid.Add(currency, partitionPurchases);
+                var facts = CreateFacts(resolved.Market, resolved.Currency, true, partitionPurchases);
+                var batch = await snapshots.PrepareDiscoveryBatchAsync(
+                    [new(cart.CartId, facts, cart.CartId, cart.Version,
+                        new(authorizedLines, selectedPayment is { } choice && choice.Currency == currency ? choice.MethodId : null))], resolved.Channel.ToString(),
+                    cart.CustomerUserId, token, now, rewardBudget, rewardTargetRevision);
+                RequireScope(context, store, token);
+                if (batch is not null) prepared.Add(batch);
+            }
 
-        // Reread from Cart without re-quoting; no positive result survives a change of cart or owner.
-        var current = await carts.ReadAsync(cartId, access, token);
+            RequireScope(context, store, token);
+            return new(context, store, access, cart, now, prepared, paid, OwnerRead: ownerRead);
+        }
+        catch (CampaignRewardResourceLimitException) when (rewardBudget is not null)
+        {
+            RequireScope(context, store, token);
+            return new(context, store, access, cart, now, [], RewardResourceLimited: true);
+        }
+    }
+
+    private void RequireScope(CommerceContext context, StoreCommerceContext store, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!ReferenceEquals(context, EligibilityCommerceScope.Require(commerce))
+            || !ReferenceEquals(store, storeCommerce.Current))
+            throw new InvalidOperationException(EligibilityInvariantDiagnostics.CartCommerceChangedEvaluation);
+    }
+
+    internal void RequirePreparedScope(PreparedCartEligibility prepared, CancellationToken token) =>
+        RequireScope(prepared.Context, prepared.Store, token);
+
+    // Called once, after all reward/fact work for every currency. S12 still uses this exact path.
+    internal async Task<CampaignCartEligibilityPreview> FinalizeCartAsync(PreparedCartEligibility prepared,
+        CancellationToken token, IReadOnlyDictionary<Guid, string>? rewardHashes = null,
+        Func<CancellationToken, Task>? verifyPromotionOwnerFacts = null)
+    {
+        RequirePreparedScope(prepared, token);
+        var cart = prepared.Cart;
+        var current = await carts.ReadAsync(cart.CartId, prepared.Access, token);
+        RequirePreparedScope(prepared, token);
         if (!SameSnapshot(cart, current))
             throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
-        await VerifySelectionsAsync(cart, prepared.SelectMany(b => b.Decisions), token);
-        if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
-            throw new InvalidOperationException(EligibilityInvariantDiagnostics.CartCommerceChangedEvaluation);
-        var verified = await snapshots.VerifyPreparedBatchesAsync(prepared, token);
-        if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
-            throw new InvalidOperationException(EligibilityInvariantDiagnostics.CartCommerceChangedVerification);
-        return new(cartId, cart.Version, now, cart.Market, cart.Channel.ToString(),
+        await VerifySelectionsAsync(prepared, token);
+        RequirePreparedScope(prepared, token);
+        var verified = await snapshots.VerifyPreparedBatchesAsync(prepared.Batches, token, rewardHashes, verifyPromotionOwnerFacts);
+        RequirePreparedScope(prepared, token);
+        return new(cart.CartId, cart.Version, prepared.At, cart.Market, cart.Channel.ToString(),
             verified.SelectMany(b => b.Decisions.Select(x => Map(b.Currency, x))).ToArray());
     }
 
     // A selection can change without changing Cart.Version. Reread only owner facts actually consumed.
-    private async Task VerifySelectionsAsync(CartEligibilitySnapshot cart,
-        IEnumerable<EligibilityDecision> decisions, CancellationToken token)
+    private async Task VerifySelectionsAsync(PreparedCartEligibility prepared, CancellationToken token)
     {
-        var stamps = decisions.SelectMany(d => d.SourceVersions).ToArray();
+        RequirePreparedScope(prepared, token);
+        var cart = prepared.Cart;
+        var stamps = prepared.Batches.SelectMany(b => b.Decisions).SelectMany(d => d.SourceVersions).ToArray();
         var shippingStamps = stamps.Where(s => s.Authority == CampaignSelectionFactSource.ShippingAuthority).ToArray();
         var paymentStamps = stamps.Where(s => s.Authority == CampaignSelectionFactSource.PaymentAuthority).ToArray();
         try
         {
             if (shippingStamps.Length > 0)
             {
+                RequirePreparedScope(prepared, token);
                 var revision = shipping is null ? null : await shipping.ReadRevisionAsync(new(cart.CartId, cart.Version), token);
+                RequirePreparedScope(prepared, token);
                 if (revision is null || shippingStamps.Any(s => s.Reference != cart.CartId.ToString("D")
                     || s.Version != revision.Value.ToString(CultureInfo.InvariantCulture)))
                     throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
             }
             if (paymentStamps.Length > 0)
             {
+                RequirePreparedScope(prepared, token);
                 var methods = paymentStamps.Select(s => Guid.TryParseExact(s.Reference, "D", out var id) ? id : Guid.Empty)
                     .Distinct().ToArray();
                 if (payment is null || methods.Contains(Guid.Empty)
                     || !(await payment.ResolveSelectableAsync(methods, token)).ToHashSet().SetEquals(methods))
                     throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
+                RequirePreparedScope(prepared, token);
             }
         }
         catch (Exception ex) when (!token.IsCancellationRequested && CampaignSelectionFactSource.Unavailable(ex))
@@ -114,7 +182,9 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
         var store = storeCommerce.Current ?? throw new InvalidOperationException(EligibilityInvariantDiagnostics.CartCommerceUnresolved);
         if (authenticatedUserId == Guid.Empty) throw new ArgumentException("promotion.cart.buyer_invalid");
         var now = clock.UtcNow;
+        RequireScope(context, store, token);
         var resolved = await purchases.ReadCardsAsync(offerIds, token, now);
+        RequireScope(context, store, token);
         var contexts = resolved.Lines.Select(line => new EligibilityContext(line.LineId,
             CreateFacts(resolved.Market, resolved.Currency, false, [line]))).ToArray();
         var evaluated = await snapshots.DiscoverAndReadBatchAsync(contexts, resolved.Channel.ToString(),
@@ -123,8 +193,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
         var byCard = evaluated.ToLookup(x => x.ContextId);
         var cards = offerIds.Select(id => new CampaignCardEligibility(id, available.Contains(id) ? null : "OFFER_UNAVAILABLE",
             byCard[id].Select(x => Map(resolved.Currency, x)).ToArray())).ToArray();
-        if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, storeCommerce.Current))
-            throw new InvalidOperationException(EligibilityInvariantDiagnostics.CartCommerceChangedCards);
+        RequireScope(context, store, token);
         return new(resolved.Market, resolved.Currency, resolved.Channel.ToString(), now, cards);
     }
 
@@ -168,6 +237,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
     internal static bool SameSnapshot(CartEligibilitySnapshot before, CartEligibilitySnapshot? after) =>
         after is not null && before.CartId == after.CartId && before.Version == after.Version
         && before.CustomerUserId == after.CustomerUserId && before.Market == after.Market
-        && before.Channel == after.Channel && before.Lines.SequenceEqual(after.Lines)
-        && before.BundleLines.SequenceEqual(after.BundleLines);
+        && before.Channel == after.Channel && before.Lines is not null && after.Lines is not null
+        && before.BundleLines is not null && after.BundleLines is not null
+        && before.Lines.SequenceEqual(after.Lines) && before.BundleLines.SequenceEqual(after.BundleLines);
 }

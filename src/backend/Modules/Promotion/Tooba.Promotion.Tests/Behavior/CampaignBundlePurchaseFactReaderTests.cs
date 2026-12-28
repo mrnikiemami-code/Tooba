@@ -92,7 +92,7 @@ public sealed class CampaignBundlePurchaseFactReaderTests
         public CommerceContext? Current { get; } = new(new EditionContext(ToobaEdition.Marketplace, "test-market"),
             null, new ConnectionReference("market"), "test");
         StoreCommerceContext? ICurrentStoreCommerceContext.Current { get; } = new("IR", "IRR", "Marketplace");
-        public CampaignBundlePurchaseFactReader Reader => new(this, this, this, this, this, this);
+        public CampaignBundlePurchaseFactReader Reader => new(this, this, this, this, this);
 
         public Owners()
         {
@@ -119,6 +119,19 @@ public sealed class CampaignBundlePurchaseFactReaderTests
             Assert.Equal(Channel, request.Channel);
             return Task.FromResult<IReadOnlyDictionary<BundleRevisionKey, BundleSaleReadinessFact>>(
                 new Dictionary<BundleRevisionKey, BundleSaleReadinessFact> { [Key] = new(Key, true, true, 3, Fingerprint) });
+        }
+        public async Task<IReadOnlyDictionary<BundleRevisionKey, BundleSaleProof>> GetSaleProofBatchAsync(
+            BundleSaleProofRequest request, CancellationToken token)
+        {
+            var target = Assert.Single(request.Targets);
+            var definitions = await FindBundlesBatchAsync([target.Key], token);
+            if (!definitions.TryGetValue(target.Key, out var definition) || definition.SellerPartyId != target.SellerPartyId)
+                return new Dictionary<BundleRevisionKey, BundleSaleProof>();
+            var ready = await GetSaleReadinessBatchAsync(new([target.Key], target.SellerPartyId, request.Currency, request.Channel), token);
+            var facts = await FindOffersBatchAsync([FirstOffer, SecondOffer], token);
+            return new Dictionary<BundleRevisionKey, BundleSaleProof> { [target.Key] = new(definition, ready[target.Key],
+                definition.Components.Select(c => new BundleSaleComponentProof(c.OfferId, facts[c.OfferId],
+                    new(c.OfferId, true, true, true, true), 100m)).ToArray()) };
         }
         public Task<IReadOnlyDictionary<BundleRevisionKey, BundleBasePriceQuote>> ResolveBundlePricesBatchAsync(
             BundlePriceResolution request, CancellationToken token)

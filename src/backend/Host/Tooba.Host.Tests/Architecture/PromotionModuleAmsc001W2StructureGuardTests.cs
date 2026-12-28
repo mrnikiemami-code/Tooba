@@ -139,7 +139,7 @@ public sealed class PromotionModuleAmsc001W2StructureGuardTests
         // The real W2 homes exist exactly once.
         // Exact allowed file identities, retaining legacy and authoring use cases plus the
         // explicitly delivered S01–S08-A customer selection, tree and campaign draft requests,
-        // plus the authorized S11 contract/participation and S12 eligibility CQRS files.
+        // plus the authorized S11 contract/participation, S12 eligibility and S13 internal reward CQRS files.
         Assert.Equal(
             ["ActivateSellerPromotionCommand.cs",
              "AppendPromotionCampaignRuleCommand.cs",
@@ -177,6 +177,7 @@ public sealed class PromotionModuleAmsc001W2StructureGuardTests
                 .Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray());
         Assert.Equal(
             ["EvaluateCampaignEligibilityBatchQuery.cs",
+             "EvaluateCampaignRewardBatchQuery.cs",
              "GetAdminPromotionQuery.cs",
              "GetCampaignContractQuery.cs",
              "GetCampaignCustomerEditQuery.cs",

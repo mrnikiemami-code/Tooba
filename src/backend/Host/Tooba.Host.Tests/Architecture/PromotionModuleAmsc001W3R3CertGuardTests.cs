@@ -136,7 +136,7 @@ public sealed class PromotionModuleAmsc001W3R3CertGuardTests
             m => m.GetProperty("module").GetString() == "Promotion");
 
         // Own schema and exact historical/authoring migrations plus the approved S01–S08-A
-        // customer selection, session, receipt, tree and market-scope migrations, plus S11/S12.
+        // customer selection, session, receipt, tree and market-scope migrations, plus S11/S12/S13.
         // Preserve every prior migration and enumerate the exact approved additions. No wildcard allowance.
         var dbContext = File.ReadAllText(Path.Combine(
             root, ModuleRoot, "Tooba.Promotion.Infrastructure", "Persistence", "PromotionDbContext.cs"));
@@ -186,7 +186,8 @@ public sealed class PromotionModuleAmsc001W3R3CertGuardTests
              "20261226020000_PromotionTierGiftSupplier.cs",
              "20261226030000_PromotionSellerGiftReplacement.cs",
              "20261227090000_CampaignEligibilitySnapshots.cs",
-             "20261227103000_EligibilityCandidateRouting.cs"],
+             "20261227103000_EligibilityCandidateRouting.cs",
+             "20261227110000_CampaignRewardSnapshots.cs"],
             migrations);
 
         // Preserved global Host checkpoint and Host route-authority ZERO.

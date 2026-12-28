@@ -32,4 +32,11 @@ internal static class EligibilityInvariantDiagnostics
     internal const string SelectionCommerceUnresolved = "promotion.selection.commerce_unresolved";
     internal const string TimeCommerceChanged = "promotion.time.commerce_changed";
     internal const string TimeCommerceUnresolved = "promotion.time.commerce_unresolved";
+    internal const string RewardFinalFenceMissingIdentity = "promotion.reward.final_fence_missing_identity";
+    internal const string RewardFinalFenceRequiresRelationalSnapshot = "promotion.reward.final_fence_requires_relational_snapshot";
+    internal const string RewardFinalFenceExistingTransaction = "promotion.reward.final_fence_existing_transaction";
+    internal const string RewardGiftContextChanged = "promotion.reward.gift_context_changed";
+    internal const string RewardSnapshotContextUnresolved = "promotion.reward.snapshot_context_unresolved";
+    internal const string RewardSnapshotContextChanged = "promotion.reward.snapshot_context_changed";
+    internal const string RewardResourceSettingInvalidPrefix = "promotion.reward.resource_setting_invalid:";
 }

@@ -86,6 +86,21 @@ public sealed record BundleRevisionKey(Guid BundleId, long BundleRevision);
 public sealed record BundleSaleReadinessRequest(
     IReadOnlyCollection<BundleRevisionKey> Keys, Guid SellerPartyId, string Currency, SalesChannel Channel);
 
+/// <summary>Exact authorized owner expected for one bundle revision in a bounded multi-owner read.</summary>
+public sealed record BundleSaleProofTarget(BundleRevisionKey Key, Guid SellerPartyId);
+
+/// <summary>One currency/channel partition; no authorization is inferred from an input seller alone.</summary>
+public sealed record BundleSaleProofRequest(IReadOnlyCollection<BundleSaleProofTarget> Targets,
+    string Currency, SalesChannel Channel);
+
+/// <summary>Owner-verified component identity/capability/stock. Missing facts remain null.</summary>
+public sealed record BundleSaleComponentProof(Guid OfferId, OfferReference? Identity,
+    OfferGiftEligibilityFact? Capability, decimal? AvailableQuantity);
+
+/// <summary>Exact immutable definition and current read-only readiness with reusable owner facts.</summary>
+public sealed record BundleSaleProof(BundleDefinitionReference Definition, BundleSaleReadinessFact Readiness,
+    IReadOnlyList<BundleSaleComponentProof> Components);
+
 /// <summary>Independent sale capability and live stock fact; never an effective bundle price.</summary>
 public sealed record BundleSaleReadinessFact(
     BundleRevisionKey Key, bool SaleCapable, bool Available, decimal MaximumCompleteBundleUnits,

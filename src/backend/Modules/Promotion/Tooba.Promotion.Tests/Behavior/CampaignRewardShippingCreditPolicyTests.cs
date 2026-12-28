@@ -1,0 +1,291 @@
+using Tooba.BuildingBlocks;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Infrastructure.Directories;
+using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Domain.ValueObjects;
+using Xunit;
+
+namespace Tooba.Promotion.Tests.Behavior;
+
+public sealed class CampaignRewardShippingCreditPolicyTests
+{
+    private static Guid Id(int n) => new(n, 0, 0, new byte[8]);
+    private static readonly Guid Seller = Id(700);
+    private static readonly Guid OtherSeller = Id(701);
+    private static readonly DateTimeOffset At = new(2026, 12, 27, 0, 0, 0, TimeSpan.Zero);
+    private static readonly string Fingerprint = new('a', 64);
+    private static readonly string PlanFingerprint = new('b', 64);
+
+    private static BenefitInput Benefit(string family) =>
+        new(BenefitId: Id(800), Form: "single", Family: family, TierBasis: null, TierMode: null,
+            QuantityPrecision: null, ReceiptMode: "once", RepeatStep: null, RepeatCap: null,
+            PercentageBps: null, AmountMinor: null, FixedMode: null, SetPriceVariant: null,
+            BundleId: null, BundleRevision: null, BundleCompositionMode: null, ChooseNCount: null,
+            BundlePriceMinor: null, ChooseCount: null, ShippingDiscountKind: null, ShippingMethodScope: null,
+            ShippingPercentageBps: null, ShippingAmountMinor: null, CreditVersion: null, CreditKind: null,
+            CreditPercentageBps: null, CreditAmountMinor: null, CreditExpiryKind: null, CreditExpiryDays: null,
+            LoyaltyVersion: null, LoyaltyAwardMode: null, LoyaltyFixedPoints: null, LoyaltyIncrementMinor: null,
+            LoyaltyPointsPerIncrement: null, GiftItems: [], SetPriceTargets: [], CombinationItems: [],
+            ShippingMethods: [], Tiers: [], Caps: []);
+
+    private static BenefitInput Shipping(string kind, string methodScope = "all_authorized",
+        IReadOnlyList<string>? methods = null, long? cap = null) =>
+        Benefit("shipping_discount") with
+        {
+            ShippingDiscountKind = kind, ShippingMethodScope = methodScope,
+            ShippingMethods = methods ?? [], ShippingPercentageBps = kind == "percentage" ? 5000 : null,
+            ShippingAmountMinor = kind == "fixed" ? 200000 : null,
+            Caps = cap is long c ? [new(Id(800), "money", c)] : []
+        };
+
+    private static BenefitInput Credit(string kind = "percentage", long? cap = null) =>
+        Benefit("cashback") with
+        {
+            CreditVersion = 2, CreditKind = kind,
+            CreditPercentageBps = kind == "percentage" ? 1000 : null,
+            CreditAmountMinor = kind == "fixed" ? 5000000 : null,
+            CreditExpiryKind = "days", CreditExpiryDays = 30,
+            Caps = cap is long c ? [new(Id(800), "money", c)] : []
+        };
+
+    private static CampaignRewardSnapshotTerms Terms(BenefitInput b, long? orderCap = null, Guid? seller = null)
+        => new(1, 1, Id(900), Id(901), seller ?? Seller, Fingerprint, Id(902), Id(903), 1, 0,
+            new("IRR", null, [b], [], new("unlimited", null, null, null, null, orderCap, "automatic", null, [])), false, []);
+
+    private static CampaignRewardScopeStamp Stamp(params int[] ids) =>
+        new(Id(999), 2, Id(900), Id(901), Fingerprint, "IRR", 0,
+            ids.Select(Id).ToArray());
+
+    private static CampaignRewardShippingGroup Group(int group, long fee, Guid seller, string method, params int[] ids)
+        => new(Id(group), seller, method, ids.Select(Id).ToArray(),
+            new(Id(999), 2, 5, Id(group), seller, method, "IRR", 0, seller, "seller",
+                "capture-" + group, 6, "quote-" + group, At.AddHours(-1), At.AddHours(1), fee));
+
+    private static CampaignRewardShippingSelection Selection(params CampaignRewardShippingGroup[] groups) =>
+        new(Id(999), 2, 5, "IRR", true, groups);
+
+    private static IReadOnlyDictionary<Guid, Guid> Sellers =>
+        new Dictionary<Guid, Guid> { [Id(1)] = Seller, [Id(2)] = Seller, [Id(3)] = OtherSeller };
+
+    private static CampaignRewardShippingProposal Ship(BenefitInput b, CampaignRewardShippingSelection? selection,
+        CampaignRewardScopeStamp? stamp = null, long? orderCap = null) =>
+        CampaignRewardShippingPolicy.Calculate(Terms(b, orderCap), b, stamp ?? Stamp(1),
+            0, At, Sellers, selection);
+
+    [Theory]
+    [InlineData("free", 300000L)]
+    [InlineData("percentage", 150000L)]
+    [InlineData("fixed", 200000L)]
+    public void Actual_selected_fee_is_the_only_shipping_basis(string kind, long expected)
+    {
+        var result = Ship(Shipping(kind), Selection(Group(10, 300000, Seller, "post", 1)));
+        Assert.Equal(CampaignRewardDeferredStatus.Calculated, result.Status);
+        Assert.Equal(expected, result.Calculation!.DiscountMinor);
+        Assert.Equal(300000L, result.Calculation.EligibleChargeMinor);
+        Assert.Equal(expected, Assert.Single(result.Calculation.Groups).DiscountMinor);
+        Assert.Contains("GATE-SHIPPING-QUOTE-SCOPE", result.ExecutionGates);
+    }
+
+    [Fact]
+    public void Shipping_unknown_is_not_zero_and_expired_or_foreign_quote_is_blocked()
+    {
+        var b = Shipping("free");
+        var g = Group(10, 0, Seller, "post", 1);
+        Assert.Equal(CampaignRewardDeferredStatus.NoAward, Ship(b, Selection(g)).Status);
+        foreach (var bad in new CampaignRewardShippingSelection?[]
+        {
+            null, Selection(g) with { Complete = false },
+            Selection(g with { Charge = null }),
+            Selection(g with { Charge = g.Charge! with { ValidUntil = At } }),
+            Selection(g with { Charge = g.Charge! with { CartVersion = 1 } }),
+            Selection(g with { Charge = g.Charge! with { SellerId = OtherSeller } }),
+            Selection(g with { Charge = g.Charge! with { SelectionRevision = 4 } }),
+            Selection(g with { Charge = g.Charge! with { Currency = "USD" } })
+        })
+        {
+            var result = Ship(b, bad);
+            Assert.Equal(CampaignRewardDeferredStatus.Blocked, result.Status);
+            Assert.Null(result.Calculation);
+        }
+    }
+
+    [Fact]
+    public void Missing_coverage_and_unproved_fulfillment_owner_never_become_zero_shipping()
+    {
+        var b = Shipping("free");
+        var g = Group(10, 100, Seller, "post", 1);
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked, Ship(b, Selection()).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked, Ship(b, Selection(g), Stamp(1, 2)).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.NoAward,
+            Ship(b, Selection() with { NonShippablePaidLineIds = [Id(1)] }).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked,
+            Ship(b, Selection(g) with { NonShippablePaidLineIds = [Id(1)] }).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked,
+            Ship(b, Selection(g with { Charge = g.Charge! with { FulfillmentOwnerId = OtherSeller } })).Status);
+        var platform = g with { Charge = g.Charge! with { FulfillmentOwnerKind = "platform", FulfillmentOwnerId = Id(77) } };
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked, Ship(b, Selection(platform)).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.Calculated, Ship(b, Selection(platform with {
+            FulfillmentOwnerKind = "platform", FulfillmentOwnerId = Id(77) })).Status);
+    }
+
+    [Fact]
+    public void Exact_method_scope_and_seller_attribution_are_required()
+    {
+        var g = Group(10, 300000, Seller, "post", 1);
+        var foreign = Group(11, 500000, OtherSeller, "post", 3);
+        Assert.Equal(CampaignRewardDeferredStatus.Invalid, Ship(Shipping("free", "selected"), Selection(g)).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.Invalid,
+            Ship(Shipping("free", "selected", ["post", "post"]), Selection(g)).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.NoAward,
+            Ship(Shipping("free", "selected", ["express"]), Selection(g)).Status);
+        Assert.Equal(300000L, Ship(Shipping("free"), Selection(g, foreign)).Calculation!.DiscountMinor);
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked,
+            Ship(Shipping("free"), Selection(Group(10, 300000, Seller, "post", 1, 2))).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked,
+            Ship(Shipping("free"), Selection(Group(10, 300000, Seller, "post", 1, 3))).Status);
+    }
+
+    [Fact]
+    public void Shipping_rounds_once_and_allocates_cap_exactly_without_duplicate_fixed_awards()
+    {
+        var first = Group(10, 1, Seller, "post", 1);
+        var second = Group(11, 1, Seller, "post", 2);
+        var stamp = Stamp(1, 2);
+        var result = Ship(Shipping("percentage"), Selection(second, first), stamp).Calculation!;
+        Assert.Equal(1L, result.DiscountMinor);
+        Assert.Equal(1L, result.Groups.Sum(g => g.DiscountMinor));
+        Assert.Equal(result.Groups.Select(g => g.DiscountMinor),
+            Ship(Shipping("percentage"), Selection(first, second), stamp).Calculation!.Groups.Select(g => g.DiscountMinor));
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked,
+            Ship(Shipping("fixed"), Selection(first, second), stamp).Status);
+        Assert.Equal(1L, Ship(Shipping("fixed") with { ShippingAmountMinor = 500000 }, Selection(first)).Calculation!.DiscountMinor);
+        Assert.Equal(0L, Ship(Shipping("free", cap: 0), Selection(first)).Calculation!.DiscountMinor);
+        Assert.Equal(1L, Ship(Shipping("free"), Selection(first, second), stamp, orderCap: 1).Calculation!.DiscountMinor);
+    }
+
+    private static CampaignRewardPaidMoneyBasis PaidBasis()
+    {
+        var line = new EligibilityPurchase(Id(1), Id(100), Seller, Id(101), Id(102),
+            1, 5000000, 5000000, null, PriceId: Id(200))
+        {
+            RewardFacts = new(Id(1), new(Id(703), 0, null, QuantityRoundingMode.Nearest),
+                new(Id(100), Id(101), Seller, true, false, null), null,
+                new(Id(200), "Base", "v1", At, null, "IRR", null, null, false))
+        };
+        Assert.True(CampaignRewardCurrency.TryCreate("IRR", 0, out var currency));
+        Assert.True(CampaignRewardPaidBasisCompiler.TryCompile(currency, QuantityRoundingMode.Nearest,
+            QuantityRoundingMode.Nearest, At, [line], out var result, out var blocker), blocker);
+        return result!;
+    }
+
+    private static CampaignRewardSelectedNetBasis Selected(long discount = 1000000, long? allowance = null) =>
+        new(Stamp(1), Id(800), Id(904), PlanFingerprint, [new(Id(1), Id(200), 5000000, discount)], allowance);
+
+    private static CampaignRewardCreditProposal Cashback(BenefitInput b, CampaignRewardSelectedNetBasis? selected,
+        long? orderCap = null) =>
+        CampaignRewardCreditPolicy.Calculate(Terms(b, orderCap), b, Stamp(1), 0, PaidBasis(), selected);
+
+    [Fact]
+    public void Credit_waits_for_final_plan_then_uses_net_not_gross_and_release_duration()
+    {
+        var b = Credit();
+        var pending = Cashback(b, null);
+        Assert.Equal(CampaignRewardDeferredStatus.PendingNetBasis, pending.Status);
+        Assert.Null(pending.Calculation);
+        var result = Cashback(b, Selected());
+        Assert.Equal(CampaignRewardDeferredStatus.Calculated, result.Status);
+        var credit = result.Calculation!;
+        Assert.Equal(4000000L, credit.Merchandise.NetMinor);
+        Assert.Equal(1000000L, credit.Merchandise.DirectDiscountMinor);
+        Assert.Equal(400000L, credit.DeferredCreditMinor);
+        Assert.Equal("days", credit.ExpiryKind);
+        Assert.Equal(30, credit.ExpiryDays);
+        Assert.Equal(Id(904), credit.Merchandise.SelectedPlanId);
+        Assert.Contains("GATE-CREDIT-REDEMPTION-RELEASE", result.ExecutionGates);
+    }
+
+    [Fact]
+    public void Credit_rejects_stale_plan_and_missing_duplicate_or_invalid_direct_allocations()
+    {
+        var b = Credit();
+        var proof = Selected();
+        foreach (var bad in new[]
+        {
+            proof with { Scope = Stamp(1) with { CartVersion = 1 } },
+            proof with { Scope = Stamp(1) with { RevisionId = Id(999) } },
+            proof with { Scope = Stamp(1) with { Currency = "USD" } },
+            proof with { BenefitId = Id(999) },
+            proof with { SelectedPlanId = Guid.Empty },
+            proof with { Lines = [] },
+            proof with { Scope = Stamp(1, 1), Lines = [proof.Lines[0], proof.Lines[0]] },
+            proof with { Lines = [proof.Lines[0] with { PriceId = Id(201) }] },
+            proof with { Lines = [proof.Lines[0] with { BaseMinor = 6000000 }] },
+            Selected(5000001), Selected(-1)
+        })
+        {
+            var result = Cashback(b, bad);
+            Assert.Equal(CampaignRewardDeferredStatus.Blocked, result.Status);
+            Assert.Null(result.Calculation);
+        }
+    }
+
+    [Fact]
+    public void Credit_fixed_net_cap_zero_net_and_remaining_order_cap_follow_frozen_terms()
+    {
+        Assert.Equal(4000000L, Cashback(Credit("fixed"), Selected()).Calculation!.DeferredCreditMinor);
+        Assert.Equal(0L, Cashback(Credit("fixed"), Selected(5000000)).Calculation!.DeferredCreditMinor);
+        Assert.Equal(0L, Cashback(Credit(cap: 0), Selected()).Calculation!.DeferredCreditMinor);
+        Assert.Equal(250000L, Cashback(Credit(cap: 250000), Selected()).Calculation!.DeferredCreditMinor);
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked, Cashback(Credit(), Selected(), 300000).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked, Cashback(Credit(), Selected(allowance: 300001), 300000).Status);
+        Assert.Equal(200000L, Cashback(Credit(), Selected(allowance: 200000), 300000).Calculation!.DeferredCreditMinor);
+        Assert.Equal(0L, Cashback(Credit(), Selected(allowance: 0), 0).Calculation!.DeferredCreditMinor);
+        Assert.Equal(CampaignRewardDeferredStatus.Invalid,
+            Cashback(Credit() with { CreditExpiryDays = 0 }, Selected()).Status);
+        Assert.Equal(CampaignRewardDeferredStatus.Invalid,
+            Cashback(Credit() with { CreditVersion = 1 }, Selected()).Status);
+    }
+
+    [Fact]
+    public void Preview_fence_accepts_only_exact_pending_or_blocked_diagnostics_without_money()
+    {
+        var shipping = Shipping("free");
+        var credit = Credit() with { BenefitId = Id(801) };
+        var terms = Terms(shipping);
+        terms = terms with { Document = terms.Document with { Benefits = [shipping, credit] } };
+        var stamp = Stamp(1);
+        var ships = CampaignRewardShippingPolicy.CalculateIndependent(terms, stamp, 0, At, null, null);
+        var credits = CampaignRewardCreditPolicy.PrepareIndependent(terms, stamp, 0, PaidBasis());
+        var s = Assert.Single(ships);
+        var c = Assert.Single(credits);
+        Assert.Equal(CampaignRewardDeferredStatus.Blocked, s.Status);
+        Assert.Equal(CampaignRewardDeferredStatus.PendingNetBasis, c.Status);
+        Assert.Null(s.Calculation);
+        Assert.Null(c.Calculation);
+        var decision = new CampaignCartEligibilityDecision("IRR", terms.CampaignId, terms.RevisionId, 1,
+            terms.PromotionId, terms.PromotionVersionId, 1, terms.TermsFingerprint, true, "ELIGIBLE",
+            [Id(1)], [], [], []);
+        bool Match(CampaignCartEligibilityDecision final, IReadOnlyList<CampaignRewardShippingProposal> sp,
+            IReadOnlyList<CampaignRewardCreditProposal> cp, int version = 2) =>
+            CampaignRewardDeferredPreviewFence.Matches(Id(999), version, final, terms, sp, cp);
+
+        Assert.True(Match(decision, ships, credits));
+        Assert.False(Match(decision, ships, credits, 3));
+        Assert.False(Match(decision with { Eligible = false }, ships, credits));
+        Assert.False(Match(decision with { LineIds = [Id(2)] }, ships, credits));
+        Assert.False(Match(decision with { RevisionId = Id(999) }, ships, credits));
+        Assert.False(Match(decision with { TermsFingerprint = PlanFingerprint }, ships, credits));
+        Assert.False(Match(decision with { Currency = "USD" }, ships, credits));
+        Assert.False(Match(decision, [], credits));
+        Assert.False(Match(decision, [s, s], credits));
+        Assert.False(Match(decision, ships, [c with { Scope = stamp with { CurrencyScale = 2 } }]));
+        Assert.False(Match(decision, ships, [c with { BenefitId = Id(999) }]));
+        Assert.False(Match(decision, [s with { Calculation = new(100, 100, null, null, []) }], credits));
+        Assert.False(Match(decision, ships, [c with { Status = CampaignRewardDeferredStatus.Calculated }]));
+        Assert.False(Match(decision, ships, [c with { ExecutionGates = [] }]));
+        var calculated = CampaignRewardCreditPolicy.Calculate(terms, credit, stamp, 0, PaidBasis(),
+            Selected() with { BenefitId = credit.BenefitId });
+        Assert.Equal(CampaignRewardDeferredStatus.Calculated, calculated.Status);
+        Assert.False(Match(decision, ships, [calculated]));
+    }
+}

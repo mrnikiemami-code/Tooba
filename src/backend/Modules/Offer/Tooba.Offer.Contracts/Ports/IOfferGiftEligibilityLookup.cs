@@ -9,6 +9,12 @@ namespace Tooba.Offer.Contracts.Ports;
 /// </summary>
 public interface IOfferGiftEligibilityLookup
 {
+    /// <summary>One owner read of Offer identity and capability. Null means an older implementation lacks this contract;
+    /// an empty map means no matching facts, never permission to substitute.</summary>
+    Task<IReadOnlyDictionary<Guid, OfferIdentityCapabilityFact>?> GetOfferFactsBatchAsync(
+        IReadOnlyCollection<Guid> offerIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, OfferIdentityCapabilityFact>?>(null);
+
     /// <summary>Gift eligibility fact for one Offer identity; never throws for unknown identities.</summary>
     Task<OfferGiftEligibilityFact> GetOfferGiftEligibilityAsync(
         Guid offerId,
@@ -27,3 +33,6 @@ public interface IOfferGiftEligibilityLookup
         Guid offerId,
         CancellationToken cancellationToken);
 }
+
+/// <summary>Both facts originate from the same owning persisted Offer row.</summary>
+public sealed record OfferIdentityCapabilityFact(OfferReference Identity, OfferGiftEligibilityFact Capability);

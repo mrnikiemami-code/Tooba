@@ -12,6 +12,9 @@ public sealed record EligibilityPurchase(Guid LineId, Guid? OfferId, Guid Seller
     Guid? PriceId = null, Guid? MerchandisingCampaignId = null,
     string? BundleCompositionFingerprint = null, int? PriceCurrencyScale = null)
 {
+    /// <summary>Non-economic S13 owner facts from the same request; never part of a public S12 DTO.</summary>
+    public CampaignRewardPaidLineFacts? RewardFacts { get; init; }
+
     /// <summary>هویت انحصاری خط را کنترل می‌کند؛ بسته هرگز با Offer یکی از اجزا نمایش داده نمی‌شود.</summary>
     public bool HasValidIdentity => Quantity > 0 && HasValidReference
         && (Bundle is null || Quantity == decimal.Truncate(Quantity));

@@ -303,7 +303,8 @@ public sealed class PromotionModuleAmsc001W3CertGuardTests
              "20261226020000_PromotionTierGiftSupplier.cs",
              "20261226030000_PromotionSellerGiftReplacement.cs",
              "20261227090000_CampaignEligibilitySnapshots.cs",
-             "20261227103000_EligibilityCandidateRouting.cs"],
+             "20261227103000_EligibilityCandidateRouting.cs",
+             "20261227110000_CampaignRewardSnapshots.cs"],
             migrations);
     }
 

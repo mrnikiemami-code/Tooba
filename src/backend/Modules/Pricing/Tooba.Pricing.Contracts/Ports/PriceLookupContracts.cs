@@ -13,7 +13,15 @@ public sealed record PriceQuote(
     decimal Amount,
     string Currency,
     bool TaxExclusive,
-    bool IsAuthored);
+    bool IsAuthored)
+{
+    /// <summary>Optional owner-issued version and selection provenance. Legacy consumers keep the same constructor.</summary>
+    public PriceQuoteProvenance? Provenance { get; init; }
+}
+
+/// <summary>Version supplied by Pricing, not derived from the request or price amount.</summary>
+public sealed record PriceQuoteProvenance(string Revision, DateTimeOffset ValidFrom, DateTimeOffset? ValidTo,
+    string QualifierKind, Guid? MerchandisingCampaignId);
 
 /// <summary>
 /// زمینهٔ انتخاب قیمت. فیلدهای اختیاری درز B2B آینده‌اند و امروز در DB اجباری نیستند.

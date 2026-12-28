@@ -1,4 +1,5 @@
 using Tooba.Offer.Contracts.Dtos;
+using Tooba.BuildingBlocks;
 
 namespace Tooba.Offer.Contracts.Ports;
 
@@ -37,6 +38,19 @@ public interface IOfferBundleLookup
             new Dictionary<BundleRevisionKey, BundleSaleReadinessFact>());
 
     /// <summary>
+    /// Resolves 1–60 exact owner-bound definitions and component sale facts in one logical batch.
+    /// Implementations without owner proof must fail closed; never loop over individual sellers.
+    /// </summary>
+    Task<IReadOnlyDictionary<BundleRevisionKey, BundleSaleProof>> GetSaleProofBatchAsync(
+        BundleSaleProofRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<BundleRevisionKey, BundleSaleProof>>(
+            new Dictionary<BundleRevisionKey, BundleSaleProof>());
+
+    /// <summary>Open an isolated read session for one authorized commerce evaluation.
+    /// Owners without this capability return null; no global or cross-request cache.</summary>
+    IBundleOwnerReadSession? OpenRewardReadSession(SalesChannel channel) => null;
+
+    /// <summary>
     /// Authoritative availability fact for a fixed all-of bundle revision. Missing or gated
     /// definitions return null; unavailable stock returns a non-available fact with a reason code.
     /// </summary>
@@ -44,4 +58,18 @@ public interface IOfferBundleLookup
         Guid bundleId,
         long bundleRevision,
         CancellationToken cancellationToken);
+}
+
+/// <summary>Opaque request-local owner facts, resolved by the owner rather than supplied
+/// by the consumer. Exact revision/owner/channel validation remains mandatory on use.</summary>
+public interface IBundleOwnerReadSession
+{
+    Task<IReadOnlyDictionary<BundleRevisionKey, BundleDefinitionReference>> ReadDefinitionsAsync(
+        IReadOnlyCollection<BundleRevisionKey> keys, CancellationToken token);
+    Task<IReadOnlyDictionary<Guid, OfferIdentityCapabilityFact>> ReadOfferFactsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken token);
+    Task<IReadOnlyDictionary<Guid, BundleSaleComponentProof>> ReadStockedComponentsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken token);
+    Task<IReadOnlyDictionary<BundleRevisionKey, BundleSaleProof>> ReadSaleProofsAsync(
+        IReadOnlyCollection<BundleRevisionKey> keys, string currency, CancellationToken token);
 }
