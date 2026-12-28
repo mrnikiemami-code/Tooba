@@ -1,0 +1,135 @@
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Tooba.BuildingBlocks.Security;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Application.Promotions.Queries;
+using Tooba.Promotion.Contracts.Checkout.V2;
+using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Infrastructure.Adapters;
+using Xunit;
+
+namespace Tooba.Promotion.Tests.Behavior;
+
+public sealed class PromotionCheckoutAssessmentTests
+{
+    private static readonly Guid Cart = Guid.NewGuid();
+
+    private sealed class Principal : ICurrentAuthenticatedUser
+    {
+        public bool IsAuthenticated { get; set; } = true;
+        public Guid? UserId { get; set; } = Guid.NewGuid();
+    }
+
+    private sealed class Reader : ICampaignRewardBatchReader
+    {
+        internal int Calls;
+        internal Guid? Buyer;
+        internal string? Secret;
+        internal Action? DuringRead;
+        internal CampaignRewardBatchPreparation Batch = new(
+            new(Cart, 7, DateTimeOffset.UnixEpoch, "IR", "Marketplace", []), []);
+
+        public Task<CampaignRewardBatchPreparation> ReadAsync(Guid cartId, Guid? authenticatedUserId,
+            string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment, CancellationToken token)
+        {
+            Assert.Equal(Cart, cartId);
+            Assert.Null(selectedPayment);
+            Calls++;
+            Buyer = authenticatedUserId;
+            Secret = guestSecret;
+            DuringRead?.Invoke();
+            return Task.FromResult(Batch);
+        }
+    }
+
+    [Fact]
+    public async Task Adapter_dispatches_once_with_server_principal_and_no_legacy_dependencies()
+    {
+        var reader = new Reader();
+        var user = new Principal();
+        var services = new ServiceCollection();
+        services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<EvaluateCheckoutQuery>());
+        services.AddSingleton<ICampaignRewardBatchReader>(reader);
+        services.AddSingleton<ICurrentAuthenticatedUser>(user);
+        services.AddScoped<IPromotionEvaluationV2, PromotionEvaluationV2Adapter>();
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var port = scope.ServiceProvider.GetRequiredService<IPromotionEvaluationV2>();
+        var result = await port.AssessCartAsync(new(Cart, 7), default);
+        Assert.Equal(CheckoutAssessmentStatus.NoEligible, result.Value.Status);
+        Assert.Equal(1, reader.Calls);
+        Assert.Equal(user.UserId, reader.Buyer);
+    }
+
+    [Fact]
+    public async Task Guest_access_is_forwarded_only_to_owner_and_omitted_from_diagnostics()
+    {
+        var reader = new Reader();
+        var input = new CheckoutAssessmentRequest(Cart, 7, "test-guest-proof");
+        var query = new EvaluateCheckoutQuery(input);
+        var handler = new EvaluateCheckoutQueryHandler(reader, new Principal { IsAuthenticated = false, UserId = null });
+        Assert.DoesNotContain("test-guest-proof", input.ToString());
+        Assert.DoesNotContain("test-guest-proof", query.ToString());
+        Assert.DoesNotContain("test-guest-proof", JsonSerializer.Serialize(query));
+        Assert.True((await handler.Handle(query, default)).IsSuccess);
+        Assert.Null(reader.Buyer);
+        Assert.Equal(input.GuestSecret, reader.Secret);
+    }
+
+    [Fact]
+    public async Task Invalid_requests_and_cancellation_do_not_reach_reader()
+    {
+        var reader = new Reader();
+        var user = new Principal();
+        var handler = new EvaluateCheckoutQueryHandler(reader, user);
+        foreach (var input in new CheckoutAssessmentRequest[]
+            { new(Guid.Empty, 7), new(Cart, 0), new(Cart, 7, new string('x', 257)) })
+            Assert.Equal(PromotionErrorCodes.CampaignValidation,
+                (await handler.Handle(new(input), default)).FirstError.Code);
+        user.UserId = null;
+        Assert.True((await handler.Handle(new(new(Cart, 7)), default)).IsFailure);
+        user.IsAuthenticated = false;
+        Assert.True((await handler.Handle(new(new(Cart, 7)), default)).IsFailure);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            handler.Handle(new(new(Cart, 7)), new CancellationToken(true)));
+        Assert.Equal(0, reader.Calls);
+    }
+
+    [Fact]
+    public async Task Stale_cart_changed_actor_or_foreign_cart_cannot_establish_eligibility()
+    {
+        var reader = new Reader();
+        var user = new Principal();
+        var handler = new EvaluateCheckoutQueryHandler(reader, user);
+        var request = new EvaluateCheckoutQuery(new(Cart, 7));
+        Assert.Equal(CheckoutAssessmentStatus.RepriceRequired,
+            (await handler.Handle(new(new(Cart, 6)), default)).Value.Status);
+        reader.DuringRead = () => user.UserId = Guid.NewGuid();
+        Assert.True((await handler.Handle(request, default)).IsFailure);
+        reader.DuringRead = null;
+        reader.Batch = reader.Batch with { Eligibility = reader.Batch.Eligibility with { CartId = Guid.NewGuid() } };
+        Assert.True((await handler.Handle(request, default)).IsFailure);
+    }
+
+    [Fact]
+    public async Task Exhausted_unknown_truncated_and_unproved_batches_are_distinct_from_no_match()
+    {
+        var reader = new Reader();
+        var handler = new EvaluateCheckoutQueryHandler(reader, new Principal());
+        async Task<CheckoutAssessmentStatus> Read() =>
+            (await handler.Handle(new(new(Cart, 7)), default)).Value.Status;
+        reader.Batch = reader.Batch with { RequestStatus = "EVALUATION_RESOURCE_LIMIT" };
+        Assert.Equal(CheckoutAssessmentStatus.ResourceLimit, await Read());
+        reader.Batch = reader.Batch with { RequestStatus = "FUTURE_FAILURE" };
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, await Read());
+        foreach (var eligible in new bool?[] { null, true, false })
+        {
+            var decision = new CampaignCartEligibilityDecision("IRR", Guid.NewGuid(), Guid.NewGuid(), 1,
+                Guid.NewGuid(), Guid.NewGuid(), 1, new string('a', 64), eligible, "TEST", [], [], [], []);
+            reader.Batch = new(reader.Batch.Eligibility with { Decisions = [decision] }, []);
+            Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, await Read());
+            reader.Batch = reader.Batch with { Candidates = [new(decision, eligible == false ? "NOT_ELIGIBLE" : "UNKNOWN", null, null)] };
+            Assert.Equal(eligible == false ? CheckoutAssessmentStatus.NoEligible : CheckoutAssessmentStatus.IncompleteFacts, await Read());
+        }
+    }
+}

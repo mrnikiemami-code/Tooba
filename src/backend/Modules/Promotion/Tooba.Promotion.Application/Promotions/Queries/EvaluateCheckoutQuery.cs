@@ -1,0 +1,80 @@
+using MediatR;
+using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Results;
+using Tooba.BuildingBlocks.Security;
+using Tooba.Promotion.Application.Composition;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Contracts.Checkout.V2;
+using Tooba.Promotion.Contracts.Errors;
+
+namespace Tooba.Promotion.Application.Promotions.Queries;
+
+/// <summary>بررسی داخلی سبد بدون انتخاب برنده و بدون نوشتن در دفتر مصرف.</summary>
+public sealed record EvaluateCheckoutQuery(CheckoutAssessmentRequest Input) : IRequest<Result<CheckoutAssessment>>
+{
+    /// <inheritdoc />
+    public override string ToString() => nameof(EvaluateCheckoutQuery);
+}
+
+/// <summary>احراز از مسیر مشترک سبد و تقلیل پاسخ به وضعیت قابل‌انتقال.</summary>
+public sealed class EvaluateCheckoutQueryHandler(ICampaignRewardBatchReader reader, ICurrentAuthenticatedUser user)
+    : IRequestHandler<EvaluateCheckoutQuery, Result<CheckoutAssessment>>
+{
+    /// <inheritdoc />
+    public Task<Result<CheckoutAssessment>> Handle(EvaluateCheckoutQuery request, CancellationToken token) =>
+        PromotionOperation.ExecuteAsync<CheckoutAssessment>(async () =>
+        {
+            token.ThrowIfCancellationRequested();
+            var input = request.Input;
+            var authenticated = user.IsAuthenticated;
+            var buyer = user.UserId;
+            if (input is null || input.CartId == Guid.Empty || input.ExpectedCartVersion <= 0
+                || input.GuestSecret is { Length: > 256 } || authenticated != buyer.HasValue
+                || buyer == Guid.Empty || (!authenticated && string.IsNullOrWhiteSpace(input.GuestSecret)))
+                throw InvalidRequest();
+
+            var batch = await reader.ReadAsync(input.CartId, buyer, input.GuestSecret, null, token);
+            token.ThrowIfCancellationRequested();
+            if (authenticated != user.IsAuthenticated || buyer != user.UserId || batch.Eligibility.CartId != input.CartId)
+                throw InvalidRequest();
+            return new CheckoutAssessment(Assess(input, batch, token));
+        });
+
+    private static ContractOperationException InvalidRequest() =>
+        new(PromotionErrorCodes.CampaignValidation);
+
+    private static CheckoutAssessmentStatus Assess(CheckoutAssessmentRequest input,
+        CampaignRewardBatchPreparation batch, CancellationToken token)
+    {
+        if (batch.Eligibility.CartVersion != input.ExpectedCartVersion)
+            return CheckoutAssessmentStatus.RepriceRequired;
+        if (batch.RequestStatus == "EVALUATION_RESOURCE_LIMIT")
+            return CheckoutAssessmentStatus.ResourceLimit;
+        var decisions = batch.Eligibility.Decisions;
+        if (batch.RequestStatus is not null || batch.GiftChoiceRequestStatus is not null
+            || decisions.Count != batch.Candidates.Count)
+            return CheckoutAssessmentStatus.IncompleteFacts;
+
+        // The full S13 batch maps each verified decision in order. A targeted or
+        // truncated projection cannot establish that no campaign is eligible.
+        var positive = false;
+        for (var i = 0; i < decisions.Count; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            var candidate = batch.Candidates[i];
+            var decision = decisions[i];
+            if (decision != candidate.Eligibility || decision.Eligible is null)
+                return CheckoutAssessmentStatus.IncompleteFacts;
+            if (decision.Eligible == false)
+            {
+                if (candidate.Status != "NOT_ELIGIBLE") return CheckoutAssessmentStatus.IncompleteFacts;
+                continue;
+            }
+            if (candidate.Terms is null || candidate.PayloadHash is null || candidate.Facts is null
+                || candidate.Facts.UnresolvedGates.Count != 0)
+                return CheckoutAssessmentStatus.IncompleteFacts;
+            positive = true;
+        }
+        return positive ? CheckoutAssessmentStatus.PolicyBlocked : CheckoutAssessmentStatus.NoEligible;
+    }
+}

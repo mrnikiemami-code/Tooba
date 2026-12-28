@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-00 SOURCE_REVIEWED · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-01 PARTIAL_SOURCE · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -267,5 +267,5 @@
 | مرحله | وضعیت | شاهد و ادامه |
 |---|---|---|
 | DESIGN | DESIGN_READY | ممیزی ریموت و تصمیم‌های معماری این فایل. هیچ build، تغییر محصول، اجرای Graphify، migration یا تست عملیاتی در این تحویل انجام نشده است. SHA از تاریخچه همین مسیر قابل بازیابی است. |
-
 | S14-00 | SOURCE_REVIEWED · V01 BLOCKED_DEPENDENCY | والد 18426745f86f3140eb79b68f4a4cdec4ac3b3e71. Delta فقط سند S14. ممیزی پیش‌نیاز و مسیر اجرا در ARCHITECTURE-PLAN.md ثبت شد. S12 باز، R01–R14 در سورس اصلاح شده‌اند. شواهد دو DEV، Build، آزمون‌ها و Graphify در این اجرا NOT_RUN. ادامه مستقل S14-01 با قرارداد خواندنی. |
+| S14-01a | PARTIAL_SOURCE · V02 NOT_RUN | والد b2d3346ab16ceef86437eba82da6485adb51ea32. IPromotionEvaluationV2.AssessCartAsync → PromotionEvaluationV2Adapter در PromotionModule → EvaluateCheckoutQuery → ICampaignRewardBatchReader. فقط خواندن سبد، کنترل هویت و نسخه. تصمیم مثبت PolicyBlocked است. بدون route، انتخاب یا رزرو. پنج آزمون PromotionCheckoutAssessmentTests افزوده شد. Build، آزمون، گاردها و DEV اجرا نشده‌اند. ادامه S14-01b با قرارداد کارت دسته‌ای، اثبات ورودی و اختیار انتخاب، خطاها و آزمون منفی دسترسی. شناسه کامیت از تاریخچه همین مسیر. |
