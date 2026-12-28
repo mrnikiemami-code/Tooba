@@ -190,8 +190,10 @@ public sealed partial class CampaignContractStoreTests
 
             freezeFault.RewardInsert = true;
             freezeFault.Armed = true;
-            await Assert.ThrowsAsync<S12FreezeFaultException>(() =>
+            // EF SaveChanges wraps the interceptor failure; assert the exact injected cause.
+            var rewardFault = await Assert.ThrowsAsync<DbUpdateException>(() =>
                 store.TransitionAsync(scope, 2, revisionId, "confirmed", "reward fixture fault", null, default));
+            Assert.IsType<S12FreezeFaultException>(rewardFault.InnerException);
             Assert.False(freezeFault.Armed);
             freezeFault.RewardInsert = false;
             await using var rewardRollback = await OpenLifecycleContextAsync(options, outer);
