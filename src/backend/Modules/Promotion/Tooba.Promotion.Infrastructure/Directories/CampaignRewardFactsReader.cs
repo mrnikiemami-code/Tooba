@@ -7,7 +7,8 @@ using Tooba.Promotion.Domain.Policies;
 namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed record RewardFactRead(IReadOnlyDictionary<Guid, CampaignRewardCandidateFacts> Candidates, RewardGiftRead? GiftRead = null,
-    RewardPartnerRead? PartnerRead = null, RewardSupplyRead? Supply = null);
+    RewardPartnerRead? PartnerRead = null, RewardSupplyRead? Supply = null,
+    IReadOnlyDictionary<Guid, IReadOnlyList<CampaignRewardTierProposal>>? Tiers = null);
 
 // Owner facts are request-local and intentionally not part of the immutable snapshot cache.
 internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currencies, ICatalogCheckoutLookup catalog,
@@ -47,14 +48,6 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             .Where(g => g.Count() == 1 && g.Single().DecimalPlaces is >= 0 and <= 4)
             .ToDictionary(g => g.Key, g => g.Single().DecimalPlaces, StringComparer.Ordinal);
 
-        Check();
-        var giftRead = await giftTerms.ReadAsync(prepared, snapshots, budget, token);
-        Check();
-        var requiresPaidDemand = snapshots.Values.Any(s => s.Terms.Document.Benefits.Any(
-            b => CampaignRewardEconomicBundlePolicy.Supports(b) || CampaignRewardGiftPolicy.SupportsChoice(b)));
-        var supply = await supplyReader.ReadAsync(prepared, giftRead, rounding, budget, token, requiresPaidDemand);
-        Check();
-        var partnerRead = await partners.ReadAsync(snapshots, budget, token);
         Check();
         var result = new Dictionary<Guid, CampaignRewardCandidateFacts>(candidates.Length);
         foreach (var candidate in candidates)
@@ -115,33 +108,73 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             }
             else gates.Add("PAID_MONEY_BASIS_UNPROVED");
 
+            if (terms.Document.Benefits.Any(b => b.Family == "shipping_discount"))
+                gates.Add("GATE-SHIPPING-QUOTE-SCOPE");
+            result.Add(candidate.RevisionId, new(scale, rounding, lines.AsReadOnly(),
+                gates.Order(StringComparer.Ordinal).ToArray(), ExecutionGates: executionGates.Order(StringComparer.Ordinal).ToArray(),
+                PaidMoneyBasis: paidMoney));
+        }
+
+        // Paid basis and tiers are resolved once, BEFORE requesting live gift owners.
+        var tierProposals = new Dictionary<Guid, IReadOnlyList<CampaignRewardTierProposal>>();
+        var mandatoryIds = new Dictionary<Guid, IReadOnlySet<Guid>>();
+        var requestedIds = new Dictionary<Guid, IReadOnlySet<Guid>>();
+        foreach (var candidate in candidates)
+        {
+            Check();
+            var terms = snapshots[candidate.RevisionId].Terms;
+            var owner = result[candidate.RevisionId];
+            var tiers = CampaignRewardTierScopedPolicy.CalculateIndependent(terms.Document.Benefits,
+                owner.PaidMoneyBasis, candidate.Lines, terms.SellerPartyId);
+            tierProposals.Add(candidate.RevisionId, tiers);
+            var mandatory = CampaignRewardGiftPolicy.RequiredMandatoryCommitments(terms, owner.PaidMoneyBasis, candidate.Lines, tiers);
+            mandatoryIds.Add(candidate.RevisionId, mandatory);
+            var choiceIds = terms.Document.Benefits.Where(b => CampaignRewardGiftPolicy.SupportsChoice(b)
+                && !b.Caps.Any(c => c.Unit == "count" && c.CapAmount == 0)).Select(b => b.BenefitId).ToHashSet();
+            requestedIds.Add(candidate.RevisionId, mandatory.Concat(terms.Gifts
+                .Where(g => choiceIds.Contains(g.BenefitId)).Select(g => g.CommitmentId)).ToHashSet());
+        }
+        var giftRead = await giftTerms.ReadAsync(prepared, snapshots, budget, token, requestedIds);
+        Check();
+        var requiresPaidDemand = snapshots.Values.Any(s => s.Terms.Document.Benefits.Any(
+            b => CampaignRewardEconomicBundlePolicy.Supports(b) || CampaignRewardGiftPolicy.SupportsChoice(b)));
+        var supply = await supplyReader.ReadAsync(prepared, giftRead, rounding, budget, token, requiresPaidDemand);
+        Check();
+        var partnerRead = await partners.ReadAsync(snapshots, budget, token);
+        Check();
+        foreach (var candidate in candidates)
+        {
+            var terms = snapshots[candidate.RevisionId].Terms;
+            var previous = result[candidate.RevisionId];
+            var gates = previous.UnresolvedGates.ToHashSet(StringComparer.Ordinal);
+            var executionGates = (previous.ExecutionGates ?? []).ToHashSet(StringComparer.Ordinal);
             var gifts = giftRead.Gifts.GetValueOrDefault(candidate.RevisionId) ?? [];
             var giftSupply = supply.Rows.GetValueOrDefault(candidate.RevisionId) ?? [];
-            gates.UnionWith(MandatoryGiftGates(terms, gifts, giftSupply));
+            gates.UnionWith(MandatoryGiftGates(terms, gifts, giftSupply, mandatoryIds[candidate.RevisionId]));
             var requiredPartners = partnerRead.RequiredByRevision[candidate.RevisionId];
             var eligiblePartners = requiredPartners.Where(partnerRead.Eligible.Contains).Order().ToArray();
             if (eligiblePartners.Length != requiredPartners.Count) gates.Add("PARTNER_OWNER_FACTS_UNPROVED");
             if (requiredPartners.Count > 0) executionGates.Add("GATE-PARTNER-MASTER-REGISTRY");
-            if (terms.Document.Benefits.Any(b => b.Family == "shipping_discount"))
-                gates.Add("GATE-SHIPPING-QUOTE-SCOPE");
-            result.Add(candidate.RevisionId, new(scale, rounding, lines.AsReadOnly(), gates.Order(StringComparer.Ordinal).ToArray(), gifts,
-                giftSupply, gifts.Count > 0 || terms.Document.Benefits.Any(b => CampaignRewardEconomicBundlePolicy.Supports(b)
-                    || CampaignRewardGiftPolicy.SupportsChoice(b))
-                    ? supply.PaidDemand : null, executionGates.Order(StringComparer.Ordinal).ToArray(), eligiblePartners, paidMoney));
+            result[candidate.RevisionId] = previous with {
+                UnresolvedGates = gates.Order(StringComparer.Ordinal).ToArray(), Gifts = gifts, GiftSupply = giftSupply,
+                PaidOfferDemand = gifts.Count > 0 || terms.Document.Benefits.Any(b => CampaignRewardEconomicBundlePolicy.Supports(b)
+                    || CampaignRewardGiftPolicy.SupportsChoice(b)) ? supply.PaidDemand : null,
+                ExecutionGates = executionGates.Order(StringComparer.Ordinal).ToArray(), EligiblePartnerIds = eligiblePartners };
         }
         Check();
-        return new(result, giftRead, partnerRead, supply);
+        return new(result, giftRead, partnerRead, supply, tierProposals);
     }
 
     // Optional alternatives are independently filtered by the choice policy. Their
     // absence must not block a different verified option or relax mandatory gift gates.
     internal static IReadOnlyList<string> MandatoryGiftGates(CampaignRewardSnapshotTerms terms,
-        IReadOnlyList<CampaignRewardEffectiveGift> gifts, IReadOnlyList<CampaignRewardGiftSupply> supplies)
+        IReadOnlyList<CampaignRewardEffectiveGift> gifts, IReadOnlyList<CampaignRewardGiftSupply> supplies,
+        IReadOnlySet<Guid>? required = null)
     {
         var choiceBenefits = terms.Document.Benefits.Where(CampaignRewardGiftPolicy.SupportsChoice)
             .Select(b => b.BenefitId).ToHashSet();
         var gates = new List<string>();
-        if (choiceBenefits.Count == 0)
+        if (required is null && choiceBenefits.Count == 0)
         {
             // Preserve existing nonchoice checks.
             if (gifts.Count != terms.Gifts.Count) gates.Add("GIFT_SUPPLIER_OR_AGREEMENT_UNPROVED");
@@ -149,9 +182,9 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
                 gates.Add("GIFT_SUPPLY_FACTS_UNPROVED");
             return gates;
         }
-        var mandatoryIds = terms.Gifts.Where(g => !choiceBenefits.Contains(g.BenefitId))
+        var mandatoryIds = required ?? terms.Gifts.Where(g => !choiceBenefits.Contains(g.BenefitId))
             .Select(g => g.CommitmentId).ToHashSet();
-        var mandatory = gifts.Where(g => !choiceBenefits.Contains(g.Original.BenefitId)).ToArray();
+        var mandatory = gifts.Where(g => mandatoryIds.Contains(g.Original.CommitmentId)).ToArray();
         if (mandatory.Length != mandatoryIds.Count
             || !mandatory.Select(g => g.Original.CommitmentId).ToHashSet().SetEquals(mandatoryIds))
             gates.Add("GIFT_SUPPLIER_OR_AGREEMENT_UNPROVED");

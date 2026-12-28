@@ -61,10 +61,59 @@ public static partial class CampaignRewardGiftPolicy
         bool marketplace, string market, int channel)
     {
         var id = b.BenefitId;
+        var failure = SelectWanted(b, terms, scope, matchedIds, tiers, out var wanted, out var repeats, out var countCap);
+        if (failure is not null) return failure;
+        var tierGates = b.Form == CampaignContractRules.Tiered ? tiers[0].ExecutionGates : null;
+        if (wanted.Count == 0) return Finish(b, terms, matchedIds, repeats, countCap, 0, [], [], tierGates);
+        if (wanted.Select(w => w.Row.RowId).Distinct().Count() != wanted.Count || facts.PaidOfferDemand is null)
+            return Fail(id, "GIFT_OWNER_FACTS_UNPROVED");
+
+        var verified = new List<Verified>(wanted.Count);
+        foreach (var w in wanted.OrderBy(w => w.Row.RowId))
+        {
+            if (!TryVerifyRow(b, terms, w, facts, originals, bindings, supplies, plan, partners,
+                    marketplace, market, channel, out var row, out var reason))
+                return Fail(id, reason);
+            verified.Add(row!);
+        }
+        if (verified.Select(v => v.Effective.CommitmentId).Distinct().Count() != verified.Count)
+            return Fail(id, "GIFT_COMMITMENT_UNPROVED");
+        // The direct count cap is a natural-unit cap over the full set, NOT a number of sets.
+        if (countCap is long limit && repeats is long n)
+        {
+            bool allPacks = verified.All(v => v.Effective.RowKind == "bundle");
+            bool sameOfferUom = verified.All(v => v.Effective.RowKind == "offer")
+                && verified.Select(v => v.Supply.Components[0].Quantity.UnitOfMeasureId).Distinct().Count() == 1;
+            if (!(allPacks || sameOfferUom) || verified.Any(v => v.Binding.AgreementId is not null
+                && (v.Binding.Original.RowKind != v.Effective.RowKind
+                    || v.Effective.RowKind == "offer" && v.Binding.Original.ReferenceOfferId != v.Effective.ReferenceOfferId)))
+                return Fail(id, "GIFT_CAP_UNIT_AMBIGUOUS");
+            decimal perSet;
+            try { perSet = verified.Sum(v => v.Effective.Quantity); }
+            catch (OverflowException) { return Fail(id, "GIFT_ARITHMETIC_INVALID", CampaignRewardGoodsStatus.Invalid); }
+            if (!TryFloor(limit, perSet, out var allowed))
+                return Fail(id, "GIFT_ARITHMETIC_INVALID", CampaignRewardGoodsStatus.Invalid);
+            repeats = Math.Min(n, allowed);
+            if (repeats == 0) return Finish(b, terms, matchedIds, repeats, countCap, 0, [], [], tierGates);
+        }
+
+        if (!TryPrepareIntent(verified, repeats ?? 1, facts.PaidOfferDemand, out var prepared, out var problem))
+            return Fail(id, problem, problem == "GIFT_ARITHMETIC_INVALID" ? CampaignRewardGoodsStatus.Invalid : CampaignRewardGoodsStatus.Blocked);
+        if (!TryValueIntent(prepared!, out var totalCost, out var award))
+            return Fail(id, "GIFT_ARITHMETIC_INVALID", CampaignRewardGoodsStatus.Invalid);
+        return Finish(b, terms, matchedIds, repeats, countCap, totalCost, award, prepared!.Demand, tierGates);
+    }
+
+    // Same native intent selection used before I/O and by the final calculation.
+    private static CampaignRewardGiftProposal? SelectWanted(BenefitInput b, CampaignRewardSnapshotTerms terms,
+        CampaignRewardGoodsScope scope, IReadOnlyCollection<Guid> matchedIds, CampaignRewardTierProposal[] tiers,
+        out List<Wanted> wanted, out long? repeats, out long? countCap)
+    {
+        var id = b.BenefitId;
+        countCap = null;
+        repeats = null;
+        wanted = new List<Wanted>();
         if (id == Guid.Empty) return Fail(id, "GIFT_TERMS_INVALID", CampaignRewardGoodsStatus.Invalid);
-        long? countCap = null;
-        long? repeats = null;
-        var wanted = new List<Wanted>();
         if (b.Form == CampaignContractRules.Tiered)
         {
             if (tiers.Length != 1 || tiers[0].Calculation is not { } t || t.Tier.BenefitId != id
@@ -123,45 +172,29 @@ public static partial class CampaignRewardGiftPolicy
             if (countCap == 0) repeats = 0;
             if (repeats > 0) wanted.AddRange(b.GiftItems.Select(g => new Wanted(g, null)));
         }
-        var tierGates = b.Form == CampaignContractRules.Tiered ? tiers[0].ExecutionGates : null;
-        if (wanted.Count == 0) return Finish(b, terms, matchedIds, repeats, countCap, 0, [], [], tierGates);
-        if (wanted.Select(w => w.Row.RowId).Distinct().Count() != wanted.Count || facts.PaidOfferDemand is null)
-            return Fail(id, "GIFT_OWNER_FACTS_UNPROVED");
+        return null;
+    }
 
-        var verified = new List<Verified>(wanted.Count);
-        foreach (var w in wanted.OrderBy(w => w.Row.RowId))
-        {
-            if (!TryVerifyRow(b, terms, w, facts, originals, bindings, supplies, plan, partners,
-                    marketplace, market, channel, out var row, out var reason))
-                return Fail(id, reason);
-            verified.Add(row!);
-        }
-        if (verified.Select(v => v.Effective.CommitmentId).Distinct().Count() != verified.Count)
-            return Fail(id, "GIFT_COMMITMENT_UNPROVED");
-        // The direct count cap is a natural-unit cap over the full set, NOT a number of sets.
-        if (countCap is long limit && repeats is long n)
-        {
-            bool allPacks = verified.All(v => v.Effective.RowKind == "bundle");
-            bool sameOfferUom = verified.All(v => v.Effective.RowKind == "offer")
-                && verified.Select(v => v.Supply.Components[0].Quantity.UnitOfMeasureId).Distinct().Count() == 1;
-            if (!(allPacks || sameOfferUom) || verified.Any(v => v.Binding.AgreementId is not null
-                && (v.Binding.Original.RowKind != v.Effective.RowKind
-                    || v.Effective.RowKind == "offer" && v.Binding.Original.ReferenceOfferId != v.Effective.ReferenceOfferId)))
-                return Fail(id, "GIFT_CAP_UNIT_AMBIGUOUS");
-            decimal perSet;
-            try { perSet = verified.Sum(v => v.Effective.Quantity); }
-            catch (OverflowException) { return Fail(id, "GIFT_ARITHMETIC_INVALID", CampaignRewardGoodsStatus.Invalid); }
-            if (!TryFloor(limit, perSet, out var allowed))
-                return Fail(id, "GIFT_ARITHMETIC_INVALID", CampaignRewardGoodsStatus.Invalid);
-            repeats = Math.Min(n, allowed);
-            if (repeats == 0) return Finish(b, terms, matchedIds, repeats, countCap, 0, [], [], tierGates);
-        }
-
-        if (!TryPrepareIntent(verified, repeats ?? 1, facts.PaidOfferDemand, out var prepared, out var problem))
-            return Fail(id, problem, problem == "GIFT_ARITHMETIC_INVALID" ? CampaignRewardGoodsStatus.Invalid : CampaignRewardGoodsStatus.Blocked);
-        if (!TryValueIntent(prepared!, out var totalCost, out var award))
-            return Fail(id, "GIFT_ARITHMETIC_INVALID", CampaignRewardGoodsStatus.Invalid);
-        return Finish(b, terms, matchedIds, repeats, countCap, totalCost, award, prepared!.Demand, tierGates);
+    /// <summary>Only reached, positive mandatory gift rows need live supplier/supply proof.
+    /// An unproved paid/tier scope is still blocked by the calculation, never assumed eligible.</summary>
+    public static IReadOnlySet<Guid> RequiredMandatoryCommitments(CampaignRewardSnapshotTerms terms,
+        CampaignRewardPaidMoneyBasis? basis, IReadOnlyCollection<Guid> matchedIds,
+        IReadOnlyList<CampaignRewardTierProposal> tiers)
+    {
+        var required = new HashSet<Guid>();
+        if (basis is null || !CampaignRewardGoodsScope.TryCreate(basis, matchedIds, terms.SellerPartyId, null, out var scope)
+            || scope is null || scope.Currency.Code != terms.Document.Currency || scope.Currency.Scale != terms.CurrencyScale)
+            return required;
+        var tierByBenefit = tiers.ToLookup(t => t.BenefitId);
+        var original = terms.Gifts.ToLookup(g => (g.BenefitId, g.GiftItemId, g.TierGiftId));
+        foreach (var b in terms.Document.Benefits.Where(Supports))
+            if (SelectWanted(b, terms, scope, matchedIds, tierByBenefit[b.BenefitId].ToArray(),
+                out var wanted, out _, out _) is null)
+                foreach (var w in wanted)
+                    foreach (var g in original[(b.BenefitId, w.TierId is null ? (Guid?)w.Row.RowId : null,
+                        w.TierId is null ? null : (Guid?)w.Row.RowId)])
+                        required.Add(g.CommitmentId);
+        return required;
     }
 
     // One exact row verifier for all-gifts, reached tiers and customer choice. No I/O.

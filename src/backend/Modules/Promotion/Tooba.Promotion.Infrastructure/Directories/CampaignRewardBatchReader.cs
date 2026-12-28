@@ -99,8 +99,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                         || terms.TermsFingerprint != decision.TermsFingerprint) continue;
                     goods.Add(decision.RevisionId, CampaignRewardGoodsPolicy.CalculateIndependent(
                         terms.Document.Benefits, ownerFacts.PaidMoneyBasis, decision.Lines, terms.SellerPartyId));
-                    tiers.Add(decision.RevisionId, CampaignRewardTierScopedPolicy.CalculateIndependent(
-                        terms.Document.Benefits, ownerFacts.PaidMoneyBasis, decision.Lines, terms.SellerPartyId));
+                    tiers.Add(decision.RevisionId, facts.Tiers?.GetValueOrDefault(decision.RevisionId) ?? []);
                     setPrices.Add(decision.RevisionId, CampaignRewardSetPriceScopedPolicy.CalculateIndependent(
                         terms.Document.Benefits, ownerFacts.PaidMoneyBasis, decision.Lines, terms.SellerPartyId,
                         prepared.Cart.Market, batch.Currency, setPriceProofs.GetValueOrDefault(decision.RevisionId)

@@ -29,13 +29,17 @@ internal sealed record RewardGiftRead(
 internal sealed class CampaignRewardGiftTermsReader(PromotionDbContext db, ICurrentCommerceContext commerce)
 {
     internal async Task<RewardGiftRead> ReadAsync(PreparedCartEligibility prepared,
-        IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots, CampaignRewardWorkBudget budget, CancellationToken token)
+        IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots, CampaignRewardWorkBudget budget, CancellationToken token,
+        IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>? requestedIds = null)
     {
         RequireContext(prepared);
         var marketplace = prepared.Context.Edition.Edition == ToobaEdition.Marketplace;
-        var scope = snapshots.Values.Where(x => marketplace && x.Terms.SellerPartyId is null && x.Terms.Gifts.Count > 0)
+        var requested = snapshots.Values.ToDictionary(x => x.Terms.RevisionId, x => x.Terms.Gifts
+            .Where(g => requestedIds is null || requestedIds.TryGetValue(x.Terms.RevisionId, out var ids)
+                && ids.Contains(g.CommitmentId)).ToArray());
+        var scope = snapshots.Values.Where(x => marketplace && x.Terms.SellerPartyId is null && requested[x.Terms.RevisionId].Length > 0)
             .ToDictionary(x => x.Terms.RevisionId,
-                x => (IReadOnlySet<Guid>)x.Terms.Gifts.Select(g => g.SupplierPartyId).ToHashSet());
+                x => (IReadOnlySet<Guid>)requested[x.Terms.RevisionId].Select(g => g.SupplierPartyId).ToHashSet());
         var bindings = await ReadBindingsAsync(scope, token);
         budget.ChargeWork(2L * (bindings.Suppliers.Count + (long)bindings.Agreements.Count));
         var agreements = new Dictionary<Guid, RewardAgreementEconomics>();
@@ -69,7 +73,7 @@ internal sealed class CampaignRewardGiftTermsReader(PromotionDbContext db, ICurr
             var verified = new List<CampaignRewardEffectiveGift>();
             var tierIds = terms.Document.Benefits.SelectMany(b => b.Tiers)
                 .SelectMany(t => t.Gifts.Select(g => (g.RowId, t.TierId))).ToDictionary(x => x.RowId, x => x.TierId);
-            foreach (var gift in terms.Gifts)
+            foreach (var gift in requested[terms.RevisionId])
             {
                 if (gift.Market != prepared.Cart.Market || gift.Currency != terms.Document.Currency
                     || gift.CurrencyScale != terms.CurrencyScale || gift.SalesChannel != (int)prepared.Cart.Channel)

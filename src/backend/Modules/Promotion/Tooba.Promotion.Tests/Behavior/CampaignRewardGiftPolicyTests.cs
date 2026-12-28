@@ -108,6 +108,10 @@ public sealed class CampaignRewardGiftPolicyTests
         var b = Gift(Offer(10, 2, 0.25m));
         var (terms, facts) = Setup(b, Paid(Purchase(50, 1, quantity, 100)));
         facts = facts with { GiftSupply = [Supply(terms.Gifts[0], Component(2, 1, 100, 2, 0.25m))] };
+        var required = CampaignRewardGiftPolicy.RequiredMandatoryCommitments(terms, facts.PaidMoneyBasis, [Id(50)], []);
+        Assert.Equal(count == 0 ? 0 : 1, required.Count);
+        if (count == 0) Assert.Empty(CampaignRewardFactsReader.MandatoryGiftGates(terms, [], [], required));
+        else Assert.Contains("GIFT_SUPPLIER_OR_AGREEMENT_UNPROVED", CampaignRewardFactsReader.MandatoryGiftGates(terms, [], [], required));
         var result = Calc(terms, facts);
         Assert.Equal((long)count, result.Calculation!.Repetitions!.Value);
         Assert.Equal(0L, result.Calculation.CustomerChargeMinor);
@@ -194,6 +198,7 @@ public sealed class CampaignRewardGiftPolicyTests
         facts = facts with { GiftSupply = [Supply(terms.Gifts[0], Component(2, 1, 100))] };
         var tiers = CampaignRewardTierScopedPolicy.CalculateIndependent([b], paid, [Id(50)], Seller);
         Assert.Equal(100L, tiers[0].Calculation!.Tier.ProposedMoneyMinor);
+        Assert.Empty(CampaignRewardGiftPolicy.RequiredMandatoryCommitments(terms, paid, [Id(50)], tiers));
         Assert.Empty(Calc(terms, facts, tiers).Calculation!.Rows);
         b = b with { Tiers = [tier with { Caps = [] }] };
         terms = terms with { Document = terms.Document with { Benefits = [b] } };
