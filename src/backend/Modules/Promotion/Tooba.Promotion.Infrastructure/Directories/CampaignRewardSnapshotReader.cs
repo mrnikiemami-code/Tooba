@@ -20,7 +20,15 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
     ICacheBatch? cache = null, ICacheKeyBuilder? keys = null, CacheBatchSettings? settings = null,
     CampaignRewardLoadCoordinator? coordinator = null)
 {
-    private sealed record Request(EligibilityDecision Decision, string Currency, CacheKey? Key);
+    private sealed record Request(EligibilityDecision Decision, string Currency, CacheKey? Key,
+        int PayloadBytes = 0, string? PayloadHash = null);
+    // SQL projection deliberately excludes the potentially oversized payload.
+    private sealed class SnapshotSize
+    {
+        public Guid RevisionId { get; set; }
+        public int PayloadBytes { get; set; }
+        public string PayloadHash { get; set; } = string.Empty;
+    }
     private sealed record Claimed(Request Request, TaskCompletionSource<RewardCachePayload?>? Slot);
     private sealed record Loaded(RewardSnapshotRead Read, RewardCachePayload? Payload);
 
@@ -53,24 +61,72 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
                     x.Decision.CampaignId, x.Decision.CampaignSellerId, x.Decision.TermsFingerprint, context,
                     x.Batch.Market, x.Batch.Currency, channel, keys!, "promotion-reward", "snapshot",
                     CampaignRewardSnapshotCodec.Format, CampaignRewardSnapshotCodec.Algorithm) : null)).ToArray();
+        // Get authoritative octet lengths and digests once, before any cache or DB
+        // payload is materialized. No pessimistic 4 MiB assumption for small documents.
+        var sized = await ReadSizesAsync(requests, context, budget, token);
         var output = new Dictionary<Guid, RewardSnapshotRead>();
-        for (var start = 0; start < requests.Length;)
+        for (var start = 0; start < sized.Length;)
         {
             token.ThrowIfCancellationRequested();
-            // Bound temporary peak too, using the per-payload codec ceiling, not a fixed 200 x 4MB.
-            var take = (int)Math.Clamp(budget.RemainingSnapshotBytes / CampaignRewardSnapshotCodec.MaxPayloadBytes, 1L, 200L);
-            var chunk = requests.Skip(start).Take(take).ToArray();
-            start += chunk.Length;
-            if (!enabled)
+            int end = start;
+            long bytes = 0;
+            // Count and actual bytes bound temporary peak independently of the request budget.
+            // A JSON string in a cache envelope has bounded expansion; noncacheable rows
+            // still participate in the immutable read coordinator without a cache write.
+            while (end < sized.Length && end - start < 200)
             {
-                foreach (var item in await ReadDbAsync(chunk, context, token)) output.Add(item.Key, item.Value.Read);
+                long next = CanCache(sized[end]) ? CacheUpperBound(sized[end]) : sized[end].PayloadBytes;
+                if (end > start && bytes + next > 8L * 1024 * 1024) break;
+                bytes += next;
+                end++;
             }
+            var chunk = sized[start..end];
+            start = end;
+            if (!enabled)
+                foreach (var item in await ReadDbAsync(chunk, context, token)) output.Add(item.Key, item.Value.Read);
             else await ReadCachedAsync(chunk, output, context, token);
-            foreach (var request in chunk)
-                if (output.TryGetValue(request.Decision.RevisionId, out var read)) budget.ChargePayload(read.PayloadBytes);
         }
         RequireScope(context, token);
         return output;
+    }
+
+    private static long CacheUpperBound(Request request) => 6L * request.PayloadBytes + 1024;
+
+    private bool CanCache(Request request) => request.Key.HasValue && settings is { MaxEntryBytes: > 0 }
+        && CacheUpperBound(request) <= settings.MaxEntryBytes && CacheUpperBound(request) <= 8L * 1024 * 1024;
+
+    private async Task<Request[]> ReadSizesAsync(Request[] requests, CommerceContext context,
+        CampaignRewardWorkBudget budget, CancellationToken token)
+    {
+        var result = new List<Request>(requests.Length);
+        foreach (var chunk in requests.Chunk(2000))
+        {
+            RequireScope(context, token);
+            var ids = chunk.Select(x => x.Decision.RevisionId).ToArray();
+            SnapshotSize[] rows;
+            if (db.Database.IsRelational())
+                rows = await db.Database.SqlQuery<SnapshotSize>($"""
+                    SELECT revision_id, octet_length(payload) AS payload_bytes, payload_hash
+                    FROM promotion.campaign_reward_snapshots
+                    WHERE revision_id = ANY({ids}) AND octet_length(payload) <= {CampaignRewardSnapshotCodec.MaxPayloadBytes}
+                    """).ToArrayAsync(token);
+            else
+                rows = (await db.Set<CampaignRewardSnapshot>().AsNoTracking().Where(r => ids.Contains(r.RevisionId))
+                    .Select(r => new { r.RevisionId, r.Payload, r.PayloadHash }).ToArrayAsync(token))
+                    .Select(r => new SnapshotSize { RevisionId = r.RevisionId,
+                        PayloadBytes = Encoding.UTF8.GetByteCount(r.Payload), PayloadHash = r.PayloadHash }).ToArray();
+            RequireScope(context, token);
+            var byId = rows.ToDictionary(r => r.RevisionId);
+            foreach (var request in chunk)
+                if (byId.TryGetValue(request.Decision.RevisionId, out var row)
+                    && row.PayloadBytes is > 0 and <= CampaignRewardSnapshotCodec.MaxPayloadBytes
+                    && row.PayloadHash is { Length: 64 })
+                {
+                    budget.ChargePayload(row.PayloadBytes);
+                    result.Add(request with { PayloadBytes = row.PayloadBytes, PayloadHash = row.PayloadHash });
+                }
+        }
+        return result.ToArray();
     }
 
     private void RequireScope(CommerceContext context, CancellationToken token)
@@ -143,7 +199,7 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
         CommerceContext context, CancellationToken token)
     {
         RequireScope(context, token);
-        var cacheKeys = requests.Where(r => r.Key.HasValue).Select(r => r.Key!.Value).ToArray();
+        var cacheKeys = requests.Where(CanCache).Select(r => r.Key!.Value).ToArray();
         var hits = cacheKeys.Length == 0 ? new Dictionary<CacheKey, RewardCachePayload?>()
             : await cache!.GetManyAsync<RewardCachePayload>(cacheKeys, token);
         RequireScope(context, token);
@@ -168,7 +224,7 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
         }
         try
         {
-            var policies = owners.Where(o => o.Request.Key.HasValue).ToDictionary(o => o.Request.Key!.Value,
+            var policies = owners.Where(o => CanCache(o.Request)).ToDictionary(o => o.Request.Key!.Value,
                 _ => CachePolicy.Expiring(TimeSpan.FromTicks(Math.Max(1L,
                     (long)(settings!.AbsoluteExpiration.Ticks * (1.0 - Random.Shared.NextDouble() * 0.1))))));
             var fences = policies.Count == 0 ? new Dictionary<CacheKey, CacheWriteFence>()
@@ -183,10 +239,10 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
                 if (read is not null) output.Add(owner.Request.Decision.RevisionId, read.Read);
                 if (owner.Slot is { } slot)
                 {
-                    if (read is not null && read.Payload is null) slot.TrySetCanceled();
-                    else slot.TrySetResult(read?.Payload);
+                    // A valid bounded payload is shared even if the provider cannot write it.
+                    slot.TrySetResult(read?.Payload);
                 }
-                if (read?.Payload is { } payload && owner.Request.Key is CacheKey key && fences.TryGetValue(key, out var fence))
+                if (read?.Payload is { } payload && CanCache(owner.Request) && owner.Request.Key is CacheKey key && fences.TryGetValue(key, out var fence))
                     writes.Add(new(key, payload, policies[key], fence));
             }
             RequireScope(context, token);
@@ -235,22 +291,38 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
         if (requests.Count == 0) return [];
         var byId = requests.ToDictionary(r => r.Decision.RevisionId);
         var ids = byId.Keys.ToArray();
-        var rows = await db.Set<CampaignRewardSnapshot>().AsNoTracking()
-            .Where(r => ids.Contains(r.RevisionId) && r.Payload.Length <= CampaignRewardSnapshotCodec.MaxPayloadBytes)
-            .ToArrayAsync(token);
+        // Include size/hash in the actual SQL predicate, not just in a subsequent
+        // managed validation. Even unexpected storage drift cannot materialize a bigger row.
+        CampaignRewardSnapshot[] rows;
+        if (db.Database.IsRelational())
+        {
+            var sizes = ids.Select(id => byId[id].PayloadBytes).ToArray();
+            var hashes = ids.Select(id => byId[id].PayloadHash!).ToArray();
+            rows = await db.Set<CampaignRewardSnapshot>().FromSqlInterpolated($"""
+                SELECT r.* FROM promotion.campaign_reward_snapshots r
+                JOIN unnest({ids}::uuid[], {sizes}::integer[], {hashes}::text[]) AS k(revision_id, payload_bytes, payload_hash)
+                  ON k.revision_id = r.revision_id AND k.payload_hash = r.payload_hash
+                 AND k.payload_bytes = octet_length(r.payload)
+                WHERE octet_length(r.payload) <= {CampaignRewardSnapshotCodec.MaxPayloadBytes}
+                """).AsNoTracking().ToArrayAsync(token);
+        }
+        else
+            rows = await db.Set<CampaignRewardSnapshot>().AsNoTracking()
+                .Where(r => ids.Contains(r.RevisionId) && r.Payload.Length <= CampaignRewardSnapshotCodec.MaxPayloadBytes)
+                .ToArrayAsync(token);
         RequireScope(context, token);
         var result = new Dictionary<Guid, Loaded>();
         foreach (var row in rows)
         {
             token.ThrowIfCancellationRequested();
             var request = byId[row.RevisionId];
-            if (CampaignRewardSnapshotCodec.Decode(row) is not { } terms || !Matches(request, terms)) continue;
+            if (!PayloadMatches(request, row.PayloadHash, row.Payload)
+                || CampaignRewardSnapshotCodec.Decode(row) is not { } terms || !Matches(request, terms)) continue;
             RewardCachePayload? payload = null;
-            if (request.Key is CacheKey key && settings is { MaxEntryBytes: > 0 }
-                && Encoding.UTF8.GetByteCount(row.Payload) < settings.MaxEntryBytes)
+            if (request.Key is CacheKey key)
                 payload = new(key.Value, row.RevisionId, row.CampaignId, row.TermsFingerprint,
                     row.Format, row.Algorithm, row.PayloadHash, row.Payload);
-            result.Add(row.RevisionId, new(new(terms, row.PayloadHash, Encoding.UTF8.GetByteCount(row.Payload)), payload));
+            result.Add(row.RevisionId, new(new(terms, row.PayloadHash, request.PayloadBytes), payload));
         }
         RequireScope(context, token);
         return result;
@@ -258,8 +330,13 @@ internal sealed class CampaignRewardSnapshotReader(PromotionDbContext db, ICurre
 
     private static RewardSnapshotRead? Decode(Request request, RewardCachePayload? payload) =>
         payload is not null && request.Key is CacheKey key && key.Value == payload.CacheIdentity
+        && PayloadMatches(request, payload.PayloadHash, payload.Payload)
         && CampaignRewardSnapshotCodec.Decode(payload.ToRow()) is { } terms && Matches(request, terms)
-            ? new(terms, payload.PayloadHash, Encoding.UTF8.GetByteCount(payload.Payload)) : null;
+            ? new(terms, payload.PayloadHash, request.PayloadBytes) : null;
+
+    private static bool PayloadMatches(Request request, string hash, string payload) =>
+        hash == request.PayloadHash && payload is not null && payload.Length <= request.PayloadBytes
+        && Encoding.UTF8.GetByteCount(payload) == request.PayloadBytes;
 
     private static bool Matches(Request request, CampaignRewardSnapshotTerms terms) =>
         terms.RevisionId == request.Decision.RevisionId && terms.CampaignId == request.Decision.CampaignId
