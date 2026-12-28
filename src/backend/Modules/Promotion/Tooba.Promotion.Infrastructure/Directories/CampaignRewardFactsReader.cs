@@ -218,12 +218,12 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
     // Called inside the SAME scoped PromotionDbContext snapshot as the active
     // revision, selling consents and frozen reward identity fence.
     internal async Task<IReadOnlySet<Guid>> VerifyGiftAsync(PreparedCartEligibility prepared, RewardFactRead read,
-        CancellationToken token, Action? verifyScope = null)
+        CampaignRewardWorkBudget budget, CancellationToken token, Action? verifyScope = null)
     {
         token.ThrowIfCancellationRequested();
         verifyScope?.Invoke();
         var changed = read.GiftRead is null ? new HashSet<Guid>()
-            : (await giftTerms.VerifyAsync(prepared, read.GiftRead, token)).ToHashSet();
+            : (await giftTerms.VerifyAsync(prepared, read.GiftRead, budget, token)).ToHashSet();
         token.ThrowIfCancellationRequested();
         verifyScope?.Invoke();
         return changed;

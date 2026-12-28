@@ -194,8 +194,12 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         }
         eligibility.RequirePreparedScope(prepared, token);
         Func<CancellationToken, Task>? verifyGiftBindings = snapshots.Count > 0 && facts.GiftRead is not null
-            ? async ct => staleOwners.UnionWith(await factsReader.VerifyGiftAsync(prepared, facts, ct,
-                () => eligibility.RequirePreparedScope(prepared, ct)))
+            ? async ct =>
+            {
+                try { staleOwners.UnionWith(await factsReader.VerifyGiftAsync(prepared, facts, budget, ct,
+                    () => eligibility.RequirePreparedScope(prepared, ct))); }
+                catch (CampaignRewardResourceLimitException) { limited = true; /* Discard every reward below. */ }
+            }
             : null;
         var verified = await eligibility.FinalizeCartAsync(prepared, token,
             snapshots.ToDictionary(x => x.Key, x => x.Value.PayloadHash), verifyGiftBindings);

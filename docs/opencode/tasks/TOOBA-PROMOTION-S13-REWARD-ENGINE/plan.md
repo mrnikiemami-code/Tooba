@@ -9,7 +9,7 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 
 ## وضعیت زنده رفع ایرادهای ممیزی AO — شاخه معمار
 
-شاخه اصلاح و تحویل: `architect/s11-f04-f09-parallel` (نه شاخه کلاد). مبنای ممیزی: checkpoint AO. مجموع وضعیت: ۴ مورد P0 و 7 مورد P1 اصلاح‌شده در سورس، 2 مورد P1 و ۱ مورد P2 باز. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
+شاخه اصلاح و تحویل: `architect/s11-f04-f09-parallel` (نه شاخه کلاد). مبنای ممیزی: checkpoint AO. مجموع وضعیت: ۴ مورد P0 و 8 مورد P1 اصلاح‌شده در سورس، 1 مورد P1 و ۱ مورد P2 باز. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
 
 | شناسه | شدت | وضعیت جاری |
 |---|---|---|
@@ -24,11 +24,13 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 | S13-R09 | P1 | DONE_SOURCE (NOT_RUN) |
 | S13-R10 | P1 | DONE_SOURCE (NOT_RUN) |
 | S13-R11 | P0 | DONE_SOURCE (NOT_RUN) |
-| S13-R12 | P1 | OPEN |
+| S13-R12 | P1 | DONE_SOURCE (NOT_RUN) |
 | S13-R13 | P1 | OPEN |
 | S13-R14 | P2 | OPEN |
 
 ### تاریخچه اصلاح‌های سورس
+
+- R12 — فیلتر server-side زوج revision/supplier و revision/row (wrong supplier و orphan محفوظ)، combined agreement/orphan projection و sentinel پیش از materialization برای stamps/economics/shares؛ final fence همان scope محدود و همان budget، resource-limit کل reward بدون partial. (والد: `21671a97d1530570e72e127917b50835324107b8`؛ اجرا NOT_RUN).
 
 - R10 — SQL metadata octet_length/hash پیش از decode و cache، charge کل budget قبل از materialization، SQL payload join روی exact size/hash و codec ceiling؛ 200-key/8MiB actual batches به‌جای 4MiB worst-case، cache envelope bounded و noncacheable valid payload به waiters منتقل می‌شود؛ بدون تغییر migration/history. (والد: `6c779537e7590b6831fa7ddaa67f641854862f04`؛ اجرا NOT_RUN).
 

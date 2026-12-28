@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Domain.Policies;
@@ -22,7 +23,8 @@ internal sealed record RewardGiftBindings(IReadOnlyList<RewardSupplierStamp> Sup
     IReadOnlyList<RewardAgreementStamp> Agreements);
 internal sealed record RewardGiftRead(
     IReadOnlyDictionary<Guid, IReadOnlyList<CampaignRewardEffectiveGift>> Gifts,
-    IReadOnlyDictionary<Guid, IReadOnlySet<Guid>> SupplierScope, RewardGiftBindings Bindings);
+    IReadOnlyDictionary<Guid, IReadOnlySet<Guid>> SupplierScope, RewardGiftBindings Bindings,
+    IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>? RowScope = null);
 
 // No replacement is shared in the immutable cache. Both original and approved economics are
 // server-owned and independent of today's selling price, stock or the buyer's choice.
@@ -40,8 +42,9 @@ internal sealed class CampaignRewardGiftTermsReader(PromotionDbContext db, ICurr
         var scope = snapshots.Values.Where(x => marketplace && x.Terms.SellerPartyId is null && requested[x.Terms.RevisionId].Length > 0)
             .ToDictionary(x => x.Terms.RevisionId,
                 x => (IReadOnlySet<Guid>)requested[x.Terms.RevisionId].Select(g => g.SupplierPartyId).ToHashSet());
-        var bindings = await ReadBindingsAsync(scope, token);
-        budget.ChargeWork(2L * (bindings.Suppliers.Count + (long)bindings.Agreements.Count));
+        var rowScope = scope.Keys.ToDictionary(id => id, id => (IReadOnlySet<Guid>)requested[id]
+            .Select(g => g.GiftItemId ?? g.TierGiftId!.Value).ToHashSet());
+        var bindings = await ReadBindingsAsync(scope, rowScope, budget, token);
         var agreements = new Dictionary<Guid, RewardAgreementEconomics>();
         var shares = new List<CampaignGiftReplacementShare>();
         foreach (var chunk in bindings.Agreements.Where(a => a.ProposalApproved
@@ -55,11 +58,12 @@ internal sealed class CampaignRewardGiftTermsReader(PromotionDbContext db, ICurr
                     a.GiftItemId, a.TierGiftId, a.RowKind, a.ReferenceOfferId, a.BundleId, a.BundleRevision,
                     a.Quantity, a.Authority, a.PlanId, a.Market, a.Currency, a.CurrencyDecimalPlaces,
                     a.SalesChannel, a.PriceId, a.UnitPriceMinor, a.TotalMinor, a.CustomerChargeMinor, a.ApprovedAt))
-                .ToArrayAsync(token);
+                .Take(budget.BoundedTake()).ToArrayAsync(token);
+            budget.ChargeWork(rows.LongLength);
             foreach (var row in rows) agreements.Add(row.AgreementId, row);
             var allocationRows = await db.Set<CampaignGiftReplacementShare>().AsNoTracking()
-                .Where(s => chunk.Contains(s.AgreementId)).ToArrayAsync(token);
-            budget.ChargeWork(rows.Length + (long)allocationRows.Length);
+                .Where(s => chunk.Contains(s.AgreementId)).Take(budget.BoundedTake()).ToArrayAsync(token);
+            budget.ChargeWork(allocationRows.LongLength);
             shares.AddRange(allocationRows);
         }
         var sharesByAgreement = shares.ToLookup(s => s.AgreementId);
@@ -111,15 +115,16 @@ internal sealed class CampaignRewardGiftTermsReader(PromotionDbContext db, ICurr
             output.Add(terms.RevisionId, verified.AsReadOnly());
         }
         RequireContext(prepared);
-        return new(output, scope, bindings);
+        return new(output, scope, bindings, rowScope);
     }
 
     // Only identity/version/authorization is reread; immutable economics/shares are not.
     internal async Task<IReadOnlySet<Guid>> VerifyAsync(PreparedCartEligibility prepared, RewardGiftRead prior,
-        CancellationToken token)
+        CampaignRewardWorkBudget budget, CancellationToken token)
     {
         RequireContext(prepared);
-        var current = await ReadBindingsAsync(prior.SupplierScope, token);
+        var current = await ReadBindingsAsync(prior.SupplierScope, prior.RowScope
+            ?? new Dictionary<Guid, IReadOnlySet<Guid>>(), budget, token);
         var oldRequests = prior.Bindings.Suppliers.ToHashSet();
         var newRequests = current.Suppliers.ToHashSet();
         var oldAgreements = prior.Bindings.Agreements.ToHashSet();
@@ -131,50 +136,88 @@ internal sealed class CampaignRewardGiftTermsReader(PromotionDbContext db, ICurr
     }
 
     private async Task<RewardGiftBindings> ReadBindingsAsync(IReadOnlyDictionary<Guid, IReadOnlySet<Guid>> scope,
-        CancellationToken token)
+        IReadOnlyDictionary<Guid, IReadOnlySet<Guid>> rowScope, CampaignRewardWorkBudget budget, CancellationToken token)
     {
         var suppliers = new List<RewardSupplierStamp>();
         var agreements = new List<RewardAgreementStamp>();
-        foreach (var chunk in scope.Keys.Chunk(200))
+        foreach (var chunk in scope.SelectMany(p => p.Value.Select(id => (Revision: p.Key, Key: id))).Chunk(200))
         {
             token.ThrowIfCancellationRequested();
-            var sellers = chunk.SelectMany(id => scope[id]).Distinct().ToArray();
-            var requests = await (from r in db.Set<CampaignContractRevision>().AsNoTracking()
+            var query = from r in db.Set<CampaignContractRevision>().AsNoTracking()
                 join c in db.Set<CommercialCampaign>().AsNoTracking() on r.CampaignId equals c.CampaignId
                 join p in db.Set<CampaignParticipationRequest>().AsNoTracking() on r.CampaignId equals p.CampaignId
-                where chunk.Contains(r.RevisionId) && r.SellerPartyId == null && c.SellerPartyId == null
+                where r.SellerPartyId == null && c.SellerPartyId == null
                     && c.Status == CampaignStatuses.Confirmed && c.ConfirmedRevision == r.RevisionNumber
                     && c.ParticipationFingerprint == r.TermsFingerprint
                     && p.CampaignRevision == r.RevisionNumber && p.TermsFingerprint == r.TermsFingerprint
                     && p.ResponseDeadline == r.ParticipationDeadline && p.Status == CampaignParticipationStatuses.Accepted
-                    && sellers.Contains(p.SellerPartyId) && p.RespondedAt.HasValue && p.RespondedAt < p.ResponseDeadline
-                select new RewardSupplierStamp(r.RevisionId, p.SellerPartyId, p.RequestId, r.RevisionNumber,
-                    p.TermsFingerprint, p.ResponseDeadline, p.RespondedAt, p.Roles, r.AllowSellerGiftReplacement)).ToArrayAsync(token);
-            suppliers.AddRange(requests.Where(p => scope[p.RevisionId].Contains(p.SellerId)
-                && p.Roles.Split(',').Contains(PromotionParticipationRoles.GiftSupplier)));
-            // Include mismatched sellers of an exact revision so a conflicting row cannot masquerade as absence.
-            var rows = await (from a in db.Set<CampaignGiftReplacementAgreement>().AsNoTracking()
-                join p in db.Set<CampaignGiftReplacementProposal>().AsNoTracking() on a.ProposalId equals p.ProposalId
-                where chunk.Contains(a.RevisionId)
-                select new RewardAgreementStamp(a.RevisionId, a.SellerPartyId, a.GiftItemId ?? a.TierGiftId!.Value,
+                    && p.RespondedAt.HasValue && p.RespondedAt < p.ResponseDeadline
+                select new { r.RevisionId, p.SellerPartyId, p.RequestId, r.RevisionNumber,
+                    p.TermsFingerprint, p.ResponseDeadline, p.RespondedAt, p.Roles, r.AllowSellerGiftReplacement };
+            var requests = await ExactPairs(query, chunk, p => p.RevisionId, p => p.SellerPartyId)
+                .Take(budget.BoundedTake()).ToArrayAsync(token);
+            budget.ChargeWork(requests.LongLength);
+            suppliers.AddRange(requests.Where(p => p.Roles.Split(',').Contains(PromotionParticipationRoles.GiftSupplier))
+                .Select(p => new RewardSupplierStamp(p.RevisionId, p.SellerPartyId, p.RequestId, p.RevisionNumber,
+                    p.TermsFingerprint, p.ResponseDeadline, p.RespondedAt, p.Roles, p.AllowSellerGiftReplacement)));
+        }
+        // Scope exact revision/ROW rather than seller: a wrong seller or orphan approval
+        // on an intended row must remain visible as a conflict, never ordinary absence.
+        foreach (var chunk in rowScope.SelectMany(p => p.Value.Select(id => (Revision: p.Key, Key: id))).Chunk(200))
+        {
+            token.ThrowIfCancellationRequested();
+            var agreementQuery = ExactPairs(db.Set<CampaignGiftReplacementAgreement>().AsNoTracking(), chunk,
+                a => a.RevisionId, a => a.GiftItemId ?? a.TierGiftId ?? Guid.Empty);
+            var rows = from a in agreementQuery
+                join p in db.Set<CampaignGiftReplacementProposal>().AsNoTracking() on a.ProposalId equals p.ProposalId into proposals
+                from p in proposals.DefaultIfEmpty()
+                select new { a.RevisionId, a.SellerPartyId, RowId = a.GiftItemId ?? a.TierGiftId ?? Guid.Empty,
                     a.AgreementId, a.RequestId, a.ProposalId, a.ProposalVersion, a.TermsFingerprint,
-                    p.Status == GiftReplacementProposalStatuses.Approved && p.RequestId == a.RequestId
+                    Approved = p != null && p.Status == GiftReplacementProposalStatuses.Approved && p.RequestId == a.RequestId
                         && p.RevisionId == a.RevisionId && p.CampaignId == a.CampaignId && p.CampaignRevision == a.CampaignRevision
                         && p.SellerPartyId == a.SellerPartyId && p.ProposalVersion == a.ProposalVersion
                         && p.TermsFingerprint == a.TermsFingerprint && p.OriginalTermsFingerprint == a.OriginalTermsFingerprint
                         && p.ProposedTermsFingerprint == a.ProposedTermsFingerprint
                         && p.BenefitId == a.BenefitId && p.TierId == a.TierId && p.GiftItemId == a.GiftItemId
-                        && p.TierGiftId == a.TierGiftId && p.DecidedAt == a.ApprovedAt)).ToArrayAsync(token);
-            agreements.AddRange(rows);
-            // A historically incomplete approval is not ordinary acceptance of the original gift.
-            var orphans = await db.Set<CampaignGiftReplacementProposal>().AsNoTracking()
-                .Where(p => chunk.Contains(p.RevisionId) && p.Status == GiftReplacementProposalStatuses.Approved
+                        && p.TierGiftId == a.TierGiftId && p.DecidedAt == a.ApprovedAt };
+            var orphanQuery = ExactPairs(db.Set<CampaignGiftReplacementProposal>().AsNoTracking(), chunk,
+                p => p.RevisionId, p => p.GiftItemId ?? p.TierGiftId ?? Guid.Empty);
+            var orphans = orphanQuery.Where(p => p.Status == GiftReplacementProposalStatuses.Approved
                     && !db.Set<CampaignGiftReplacementAgreement>().Any(a => a.ProposalId == p.ProposalId))
-                .Select(p => new RewardAgreementStamp(p.RevisionId, p.SellerPartyId, p.GiftItemId ?? p.TierGiftId!.Value,
-                    Guid.Empty, p.RequestId, p.ProposalId, p.ProposalVersion, p.TermsFingerprint, false)).ToArrayAsync(token);
-            agreements.AddRange(orphans);
+                .Select(p => new { p.RevisionId, p.SellerPartyId, RowId = p.GiftItemId ?? p.TierGiftId ?? Guid.Empty,
+                    AgreementId = Guid.Empty, p.RequestId, p.ProposalId, p.ProposalVersion, p.TermsFingerprint, Approved = false });
+            var stamps = await rows.Concat(orphans).Take(budget.BoundedTake()).ToArrayAsync(token);
+            budget.ChargeWork(stamps.LongLength);
+            agreements.AddRange(stamps.Select(a => new RewardAgreementStamp(a.RevisionId, a.SellerPartyId, a.RowId,
+                a.AgreementId, a.RequestId, a.ProposalId, a.ProposalVersion, a.TermsFingerprint, a.Approved)));
         }
         return new(suppliers, agreements);
+    }
+
+    // EF-translatable grouped exact pairs, parameterized by captured revision and keys.
+    // No revision × seller/row Cartesian filter followed by client-side authorization.
+    internal static IQueryable<T> ExactPairs<T>(IQueryable<T> query, IEnumerable<(Guid Revision, Guid Key)> pairs,
+        Expression<Func<T, Guid>> revision, Expression<Func<T, Guid>> key)
+    {
+        var parameter = Expression.Parameter(typeof(T), "row");
+        var revisionBody = new ReplaceParameter(revision.Parameters[0], parameter).Visit(revision.Body)!;
+        var keyBody = new ReplaceParameter(key.Parameters[0], parameter).Visit(key.Body)!;
+        Expression predicate = Expression.Constant(false);
+        foreach (var group in pairs.GroupBy(p => p.Revision))
+        {
+            Guid id = group.Key;
+            Guid[] ids = group.Select(p => p.Key).Distinct().ToArray();
+            Expression<Func<Guid>> revisionValue = () => id;
+            Expression<Func<Guid, bool>> contains = value => ids.Contains(value);
+            var match = new ReplaceParameter(contains.Parameters[0], keyBody).Visit(contains.Body)!;
+            predicate = Expression.OrElse(predicate, Expression.AndAlso(Expression.Equal(revisionBody, revisionValue.Body), match));
+        }
+        return query.Where(Expression.Lambda<Func<T, bool>>(predicate, parameter));
+    }
+
+    private sealed class ReplaceParameter(ParameterExpression parameter, Expression replacement) : ExpressionVisitor
+    {
+        protected override Expression VisitParameter(ParameterExpression node) => node == parameter ? replacement : base.VisitParameter(node);
     }
 
     internal static CampaignRewardGiftCommitment? ApplyApproved(CampaignRewardSnapshotTerms terms,
