@@ -319,7 +319,7 @@ public sealed class CampaignRewardShippingCreditPolicyTests
     }
 
     private static ShippingFixture Stage(BenefitInput[] benefits, CampaignRewardShippingSelection? selection = null,
-        Guid[]? matched = null, bool secondSeller = true, long? orderCap = null, bool creditCapApproved = false)
+        Guid[]? matched = null, bool secondSeller = true, long? orderCap = null, bool creditCapApproved = false, bool directCapApproved = false, bool tierApproved = false)
     {
         var seller2 = secondSeller ? OtherSeller : Seller;
         var paid = new[] { StagePurchase(1, Seller), StagePurchase(2, seller2) };
@@ -331,8 +331,11 @@ public sealed class CampaignRewardShippingCreditPolicyTests
                 CampaignCompositionPriority.NoPriority, CampaignCompositionTie.BlockDifferentCommitments,
                 CampaignPricePrecedence.SetPriceFirst, CampaignOverlapRule.DisallowSharedQuantity, 0,
                 [CampaignDiscountFamily.Percentage, CampaignDiscountFamily.Fixed, CampaignDiscountFamily.Tier],
+                TierConsumption: tierApproved ? CampaignTierConsumptionRule.WholeAvailableScopeWithResidualThreshold : CampaignTierConsumptionRule.Unspecified,
                 CreditOrderCap: creditCapApproved ? CampaignCreditOrderCapRule.PreserveDirectThenSinglePercentageCredit
-                    : CampaignCreditOrderCapRule.Unspecified),
+                    : CampaignCreditOrderCapRule.Unspecified,
+                DirectOrderCap: directCapApproved ? CampaignDirectOrderCapRule.UniqueMonetaryBenefitPerPhase
+                    : CampaignDirectOrderCapRule.Unspecified),
             StageBudget(), default);
         var terms = Terms(benefits[0], orderCap);
         terms = terms with { Document = terms.Document with { Benefits = benefits } };
@@ -566,5 +569,64 @@ public sealed class CampaignRewardShippingCreditPolicyTests
         var shared = withinProof with { GrantBindings = [withinProof.GrantBindings[0],
             withinProof.GrantBindings[1] with { Key = withinProof.GrantBindings[0].Key, ProofReference = withinProof.GrantBindings[0].ProofReference }] };
         Assert.Equal(CampaignSelectedDeferredPhaseReason.GrantResourceUnproved, RunDeferred(within, shared).Reason);
+    }
+
+    [Fact]
+    public void Explicit_direct_cap_replay_reprices_goods_shipping_credit_and_points_from_original_baseline()
+    {
+        var cash = Benefit("percentage_off") with { BenefitId = Id(801), PercentageBps = 1000 };
+        var credit = Credit() with { BenefitId = Id(802) };
+        var points = Points(Id(803)) with { LoyaltyIncrementMinor = 100000 };
+        var (blocked, bp) = Deferred(Stage([cash, Shipping("percentage"), credit, points], orderCap: 200000));
+        Assert.Null(RunDeferred(blocked, bp).Preview);
+        var (f, proof) = Deferred(Stage([cash, Shipping("percentage"), credit, points], orderCap: 200000, directCapApproved: true));
+        Assert.NotEqual(blocked.Policy.Fingerprint, f.Policy.Fingerprint);
+        var result = RunDeferred(f, proof);
+        Assert.Equal(CampaignSelectedDeferredPhaseStatus.Prepared, result.Status);
+        var p = result.Preview!;
+        Assert.Equal(9800000L, p.ShippingPhase.GiftPhase.Merchandise.RemainingMinor);
+        Assert.Equal(800000L, p.ShippingPhase.RemainingShippingMinor);
+        Assert.Equal(10600000L, p.ShippingPhase.RemainingDirectPayableMinor);
+        Assert.Empty(Assert.Single(p.ShippingPhase.Shipping).ShipmentSlices);
+        var goods = Assert.Single(p.ShippingPhase.GiftPhase.Merchandise.Steps);
+        Assert.Equal(200000L, goods.DiscountMinor);
+        Assert.Equal(1L, Assert.Single(goods.QuantitySlices).QuantityScaled);
+        var c = p.Deferred.Single(d => d.Credit is not null);
+        Assert.Equal(4800000L, c.Net.NetMinor);
+        Assert.Equal(480000L, c.Credit!.Demand.RequestedMinor);
+        Assert.Equal(0L, c.Credit.AwardMinor);
+        Assert.Empty(c.GrantSlices);
+        Assert.Equal(144L, p.Deferred.Single(d => d.Loyalty is not null).Loyalty!.AwardPoints);
+        var cap = Assert.Single(p.OrderCaps);
+        Assert.True(cap.DirectRecalculated);
+        Assert.True(cap.CreditRecalculated);
+        Assert.Equal(1100000L, cap.RequestedMinor);
+        Assert.Equal(200000L, cap.AwardedMinor);
+        Assert.Equal(200000L, cap.FinalAwards!.Sum(a => a.RequestedMinor));
+    }
+
+    [Fact]
+    public void Direct_cap_replay_reallocates_shipping_and_percentage_tier_but_never_fixed_or_ambiguous_order()
+    {
+        var ship = Stage([Shipping("percentage")], orderCap: 100000, directCapApproved: true);
+        var shipping = RunDeferred(ship).Preview!;
+        Assert.Equal(100000L, Assert.Single(shipping.ShippingPhase.Shipping).Proposal.Calculation!.DiscountMinor);
+        Assert.Equal(700000L, shipping.ShippingPhase.RemainingShippingMinor);
+        var tier = Benefit("percentage_off") with { Form = "tiered", Family = null, ReceiptMode = null,
+            TierBasis = "spend", TierMode = "final", Tiers = [new(Id(11001), "spend", null, null, 1, 10000000,
+                [new(Id(11002), "percentage", 1000, null)], [], [])] };
+        var t = Stage([tier], orderCap: 200000, directCapApproved: true, tierApproved: true);
+        var result = RunDeferred(t);
+        Assert.Equal(CampaignSelectedDeferredPhaseStatus.Prepared, result.Status);
+        var step = Assert.Single(result.Preview!.ShippingPhase.GiftPhase.Merchandise.Steps);
+        Assert.Equal(200000L, step.DiscountMinor);
+        Assert.Equal(200000L, Assert.Single(step.Tier!.Calculation!.ComponentLines).Minor);
+        var cash = Benefit("percentage_off") with { BenefitId = Id(801), PercentageBps = 1000 };
+        var blocked = Stage([cash, Shipping("free")], orderCap: 200000, directCapApproved: true);
+        Assert.Equal(CampaignSelectedDeferredPhaseReason.OrderCapRecalculationUnproved, RunDeferred(blocked).Reason);
+        var ambiguous = Stage([Shipping("percentage", "selected", ["post"]),
+            Shipping("percentage", "selected", ["express"]) with { BenefitId = Id(801) }],
+            matched: [Id(1), Id(2)], secondSeller: false, orderCap: 100000, directCapApproved: true);
+        Assert.Equal(CampaignSelectedDeferredPhaseReason.OrderCapRecalculationUnproved, RunDeferred(ambiguous).Reason);
     }
 }

@@ -38,7 +38,7 @@ public static class CampaignSelectedPlanCalculator
     internal static CampaignSelectedMerchandiseStageResult CalculateForGiftPhase(
         CampaignSelectedMerchandiseBasis? basis, CampaignCompositionAuthorityFacts? authority,
         IReadOnlyList<CampaignSelectedMerchandiseCampaign>? selected, CampaignCompositionPolicySnapshot? policy,
-        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseExecution? execution)
+        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseExecution? execution, CampaignSelectedOrderCapReplay? replay = null)
     {
         execution = null;
         if (basis is null || authority is not { Complete: true, Resources: not null }
@@ -176,6 +176,7 @@ public static class CampaignSelectedPlanCalculator
                         && rules.TierConsumption != CampaignTierConsumptionRule.WholeAvailableScopeWithResidualThreshold))
                     return Unknown(CampaignSelectedMerchandiseStageReason.ResidualQuantityUnproved);
                 if (!TryCalculateStep(basis, job, remaining, quantities, rules, residual, budget, token,
+                    replay?.Ceiling(job.Id, CampaignRewardCostDimension.Merchandise),
                     out var step, out var after, out var reason))
                     return reason == CampaignSelectedMerchandiseStageReason.MissingGateEvidence ? Block(reason) : Unknown(reason);
                 steps.Add(step!);
@@ -200,7 +201,7 @@ public static class CampaignSelectedPlanCalculator
     private static bool TryCalculateStep(CampaignSelectedMerchandiseBasis basis, Work job,
         IReadOnlyDictionary<Guid, long> remaining, CampaignSelectedQuantityFence quantities,
         CampaignCompositionRules rules, bool residual,
-        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseStep? step,
+        ICampaignCompositionWorkBudget budget, CancellationToken token, long? orderCeiling, out CampaignSelectedMerchandiseStep? step,
         out IReadOnlyDictionary<Guid, long>? after, out CampaignSelectedMerchandiseStageReason reason)
     {
         step = null; after = null; reason = CampaignSelectedMerchandiseStageReason.CalculationUnproved;
@@ -230,8 +231,8 @@ public static class CampaignSelectedPlanCalculator
         if (job.Family is CampaignSelectedMerchandiseFamily.Percentage or CampaignSelectedMerchandiseFamily.Fixed)
         {
             budget.ChargeProduct(n, job.Benefit.CombinationItems.Count);
-            cash = CampaignRewardGoodsPolicy.Calculate(job.Benefit, scope.Original,
-                scope.RemainingByLine.Keys.ToArray(), job.Candidate.SellerPartyId, scope.RemainingByLine);
+            cash = CampaignRewardGoodsPolicy.CalculateSelectedDemand(job.Benefit, scope.Original,
+                scope.RemainingByLine.Keys.ToArray(), job.Candidate.SellerPartyId, scope.RemainingByLine, orderCeiling);
             token.ThrowIfCancellationRequested();
             if (cash.Calculation is not { } calc || cash.Status is not (CampaignRewardGoodsStatus.Calculated or CampaignRewardGoodsStatus.NoAward)
                 || cash.BenefitId != job.Benefit.BenefitId || calc.Currency != basis.Money.Currency.Code
@@ -291,7 +292,7 @@ public static class CampaignSelectedPlanCalculator
                 if (components > long.MaxValue / allocationFactor) throw new CampaignCompositionBudgetExceededException();
                 budget.ChargeProduct(n, components * allocationFactor);
                 tier = CampaignRewardTierScopedPolicy.CalculateSelected(job.Benefit, scope.Original,
-                    scope.RemainingByLine.Keys.ToArray(), job.Candidate.SellerPartyId, scope.RemainingByLine);
+                    scope.RemainingByLine.Keys.ToArray(), job.Candidate.SellerPartyId, scope.RemainingByLine, orderCeiling);
                 if (tier.Calculation is not { } calc || tier.Status is not (CampaignRewardGoodsStatus.Calculated or CampaignRewardGoodsStatus.NoAward)
                     || tier.BenefitId != job.Benefit.BenefitId || calc.Currency != basis.Money.Currency.Code
                     || calc.CurrencyScale != basis.Money.Currency.Scale || calc.Tier.EligibleBaseMinor != scope.TotalRemainingMinor) return false;

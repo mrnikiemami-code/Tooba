@@ -23,20 +23,20 @@ internal static class CampaignSelectedDeferredPhase
         token.ThrowIfCancellationRequested();
         try
         {
-            var ship = CampaignSelectedShippingPhase.CalculateForDeferredPhase(basis, authority, selected, policy,
-                giftEvidence, shippingEvidence, budget, token, out var execution);
-            if (ship.Preview is not { } preview || execution is null)
-                return new(ship.Status switch
-                {
-                    CampaignSelectedShippingPhaseStatus.ResourceLimit => CampaignSelectedDeferredPhaseStatus.ResourceLimit,
-                    CampaignSelectedShippingPhaseStatus.PolicyBlocked => CampaignSelectedDeferredPhaseStatus.PolicyBlocked,
-                    CampaignSelectedShippingPhaseStatus.ChoiceRequired => CampaignSelectedDeferredPhaseStatus.ChoiceRequired,
-                    _ => CampaignSelectedDeferredPhaseStatus.IncompleteFacts
-                }, CampaignSelectedDeferredPhaseReason.ShippingStageBlocked, ShippingReason: ship.Reason, GiftReason: ship.GiftReason,
-                    MerchandiseReason: ship.MerchandiseReason);
-            var result = CalculateCore(basis!, selected!, policy!, preview, execution, deferredEvidence, budget, token);
-            if (result.Status == CampaignSelectedDeferredPhaseStatus.Prepared && result.Preview is not null) completed = execution;
-            return result;
+            var replay = policy?.Rules.DirectOrderCap == CampaignDirectOrderCapRule.UniqueMonetaryBenefitPerPhase
+                ? new CampaignSelectedOrderCapReplay() : null;
+            var result = RunPass(basis, authority, selected, policy, giftEvidence, shippingEvidence, deferredEvidence,
+                budget, token, replay, out completed);
+            if (result.Reason != CampaignSelectedDeferredPhaseReason.InternalReplayRequired) return result;
+            // One bounded replay from the original frozen inputs. In particular, never
+            // carry first-pass paid quantities, shipping balances, gift stock or grant slices.
+            if (replay is null || selected is null || !replay.Begin(selected.Count))
+                return Fail(CampaignSelectedDeferredPhaseReason.OrderCapRecalculationUnproved, CampaignSelectedDeferredPhaseStatus.PolicyBlocked);
+            result = RunPass(basis, authority, selected, policy, giftEvidence, shippingEvidence, deferredEvidence,
+                budget, token, replay, out completed);
+            return result.Reason == CampaignSelectedDeferredPhaseReason.InternalReplayRequired
+                ? Fail(CampaignSelectedDeferredPhaseReason.OrderCapRecalculationUnproved, CampaignSelectedDeferredPhaseStatus.PolicyBlocked)
+                : result;
         }
         catch (CampaignCompositionBudgetExceededException)
         {
@@ -45,10 +45,35 @@ internal static class CampaignSelectedDeferredPhase
         }
     }
 
+    private static CampaignSelectedDeferredPhaseResult RunPass(CampaignSelectedMerchandiseBasis? basis,
+        CampaignCompositionAuthorityFacts? authority, IReadOnlyList<CampaignSelectedMerchandiseCampaign>? selected,
+        CampaignCompositionPolicySnapshot? policy, IReadOnlyList<CampaignSelectedGiftOwnerEvidence>? giftEvidence,
+        CampaignSelectedShippingOwnerEvidence? shippingEvidence, IReadOnlyList<CampaignSelectedDeferredOwnerEvidence>? deferredEvidence,
+        ICampaignCompositionWorkBudget budget, CancellationToken token, CampaignSelectedOrderCapReplay? replay,
+        out CampaignSelectedMerchandiseExecution? completed)
+    {
+        completed = null;
+        var ship = CampaignSelectedShippingPhase.CalculateForDeferredPhase(basis, authority, selected, policy,
+            giftEvidence, shippingEvidence, budget, token, out var execution, replay);
+        if (ship.Preview is not { } preview || execution is null)
+            return new(ship.Status switch
+            {
+                CampaignSelectedShippingPhaseStatus.ResourceLimit => CampaignSelectedDeferredPhaseStatus.ResourceLimit,
+                CampaignSelectedShippingPhaseStatus.PolicyBlocked => CampaignSelectedDeferredPhaseStatus.PolicyBlocked,
+                CampaignSelectedShippingPhaseStatus.ChoiceRequired => CampaignSelectedDeferredPhaseStatus.ChoiceRequired,
+                _ => CampaignSelectedDeferredPhaseStatus.IncompleteFacts
+            }, CampaignSelectedDeferredPhaseReason.ShippingStageBlocked, ShippingReason: ship.Reason, GiftReason: ship.GiftReason,
+                MerchandiseReason: ship.MerchandiseReason);
+        var result = CalculateCore(basis!, selected!, policy!, preview, execution, deferredEvidence, budget, token, replay);
+        if (result.Status == CampaignSelectedDeferredPhaseStatus.Prepared && result.Preview is not null) completed = execution;
+        return result;
+    }
+
     private static CampaignSelectedDeferredPhaseResult CalculateCore(CampaignSelectedMerchandiseBasis basis,
         IReadOnlyList<CampaignSelectedMerchandiseCampaign> selected, CampaignCompositionPolicySnapshot policy,
         CampaignSelectedShippingPhasePreview shipping, CampaignSelectedMerchandiseExecution execution,
-        IReadOnlyList<CampaignSelectedDeferredOwnerEvidence>? evidence, ICampaignCompositionWorkBudget budget, CancellationToken token)
+        IReadOnlyList<CampaignSelectedDeferredOwnerEvidence>? evidence, ICampaignCompositionWorkBudget budget, CancellationToken token,
+        CampaignSelectedOrderCapReplay? replay)
     {
         var authority = execution.Authority;
         if (evidence is null) return Fail(CampaignSelectedDeferredPhaseReason.UnprovedDeferredEvidence);
@@ -69,6 +94,8 @@ internal static class CampaignSelectedDeferredPhase
         var steps = new List<CampaignSelectedDeferredStep>();
         var receipts = new List<CampaignSelectedOrderCapReceipt>();
         var spent = new HashSet<CampaignCompositionResourceKey>();
+        var grants = new List<(CampaignSelectedDeferredDraft Draft, CampaignSelectedCreditAward? Credit,
+            IEnumerable<CampaignSelectedDeferredGrantBinding> Bindings)>();
         foreach (var candidate in execution.Candidates)
         {
             token.ThrowIfCancellationRequested();
@@ -132,7 +159,7 @@ internal static class CampaignSelectedDeferredPhase
             // Gift cost and points do not enter its monetary allowance.
             if (!CampaignSelectedOrderCapFence.TryReconcile(candidate, terms, stamp, policy.Rules,
                 goodsByCandidate[candidate.Id], shipByCandidate[candidate.Id], drafts, budget, token,
-                out var receipt, out var creditAwards, out var reason))
+                out var receipt, out var creditAwards, out var reason, replay))
                 return Fail(reason, reason == CampaignSelectedDeferredPhaseReason.OrderCapRecalculationUnproved
                     ? CampaignSelectedDeferredPhaseStatus.PolicyBlocked : CampaignSelectedDeferredPhaseStatus.IncompleteFacts);
             receipts.Add(receipt!);
@@ -141,13 +168,21 @@ internal static class CampaignSelectedDeferredPhase
                 token.ThrowIfCancellationRequested();
                 CampaignSelectedCreditAward? credit = creditAwards.GetValueOrDefault(draft.Id.BenefitId);
                 if ((credit is null) != (draft.Credit is null)) return Fail(CampaignSelectedDeferredPhaseReason.OrderCapUnproved);
-                bool positive = credit?.AwardMinor > 0 || draft.Loyalty?.AwardPoints > 0;
-                if (!CampaignSelectedDeferredGrantFence.TryAllocate(positive, byBenefit![draft.Id.BenefitId],
-                    spent, budget, token, out var slices)) return Fail(CampaignSelectedDeferredPhaseReason.GrantResourceUnproved);
-                steps.Add(new(draft.Id, stamp, draft.Net, credit, draft.Loyalty, slices));
+                budget.ChargePayload(48);
+                grants.Add((draft, credit, byBenefit![draft.Id.BenefitId]));
             }
         }
         if (pending.Count != 0 || proofs.Count != 0) return Fail(CampaignSelectedDeferredPhaseReason.BenefitCoverageUnproved);
+        if (replay is { NeedsReplay: true, IsReplaying: false })
+            return Fail(CampaignSelectedDeferredPhaseReason.InternalReplayRequired);
+        foreach (var (draft, credit, bindings) in grants)
+        {
+            token.ThrowIfCancellationRequested();
+            bool positive = credit?.AwardMinor > 0 || draft.Loyalty?.AwardPoints > 0;
+            if (!CampaignSelectedDeferredGrantFence.TryAllocate(positive, bindings, spent, budget, token, out var slices))
+                return Fail(CampaignSelectedDeferredPhaseReason.GrantResourceUnproved);
+            steps.Add(new(draft.Id, draft.Scope, draft.Net, credit, draft.Loyalty, slices));
+        }
         if (!CampaignSelectedMerchandiseInvariantFence.Matches(execution.Candidates, merch.Steps, [],
             budget, token, shipping.GiftPhase.Gifts, shipping.Shipping, steps))
             return Fail(CampaignSelectedDeferredPhaseReason.InvariantClaimsUnproved);

@@ -32,16 +32,16 @@ public static class CampaignRewardTierScopedPolicy
     /// on an unchanged scope is not a residual quantity proof.</summary>
     internal static CampaignRewardTierProposal CalculateSelected(BenefitInput benefit,
         CampaignRewardPaidMoneyBasis basis, IReadOnlyCollection<Guid> matchedIds, Guid? sellerId,
-        IReadOnlyDictionary<Guid, long> remaining)
+        IReadOnlyDictionary<Guid, long> remaining, long? orderCeiling = null)
     {
         if (benefit.Form != CampaignContractRules.Tiered
             || !CampaignRewardGoodsScope.TryCreate(basis, matchedIds, sellerId, remaining, out var scope)
             || scope is null || scope.OriginalBase != scope.Remaining)
             return Failure(benefit.BenefitId, CampaignRewardGoodsStatus.Blocked, "TIER_SELECTED_BASIS_UNPROVED", QuantityScopeGate);
-        return Calculate(benefit, scope);
+        return Calculate(benefit, scope, orderCeiling);
     }
 
-    private static CampaignRewardTierProposal Calculate(BenefitInput benefit, CampaignRewardGoodsScope? scope)
+    private static CampaignRewardTierProposal Calculate(BenefitInput benefit, CampaignRewardGoodsScope? scope, long? orderCeiling = null)
     {
         var id = benefit.BenefitId;
         if (scope is null) return Failure(id, CampaignRewardGoodsStatus.Blocked, "TIER_PAID_SCOPE_UNPROVED");
@@ -58,7 +58,7 @@ public static class CampaignRewardTierScopedPolicy
                 return Failure(id, CampaignRewardGoodsStatus.Blocked, "TIER_QUANTITY_CONTEXT_UNPROVED", QuantityScopeGate);
             quantity = totalQuantity;
         }
-        if (!CampaignRewardTierPolicy.TryCalculate(benefit, scope.OriginalBase, quantity, out var tier))
+        if (!CampaignRewardTierPolicy.TryCalculateSelectedDemand(benefit, scope.OriginalBase, quantity, orderCeiling, out var tier))
             return Failure(id, CampaignRewardGoodsStatus.Invalid, "TIER_TERMS_OR_MATH_INVALID");
 
         var gifts = tier!.ReachedTiers.SelectMany(t => t.GiftIntents).ToArray();

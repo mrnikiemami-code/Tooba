@@ -23,14 +23,14 @@ internal static class CampaignSelectedGiftPhase
     internal static CampaignSelectedGiftPhaseResult CalculateForShippingPhase(CampaignSelectedMerchandiseBasis? basis,
         CampaignCompositionAuthorityFacts? authority, IReadOnlyList<CampaignSelectedMerchandiseCampaign>? selected,
         CampaignCompositionPolicySnapshot? policy, IReadOnlyList<CampaignSelectedGiftOwnerEvidence>? evidence,
-        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseExecution? completed)
+        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseExecution? completed, CampaignSelectedOrderCapReplay? replay = null)
     {
         completed = null;
         token.ThrowIfCancellationRequested();
         try
         {
             var merchandise = CampaignSelectedPlanCalculator.CalculateForGiftPhase(basis, authority, selected,
-                policy, budget, token, out var execution);
+                policy, budget, token, out var execution, replay);
             if (merchandise.Preview is not { } preview || execution is null)
                 return new(merchandise.Status switch
                 {

@@ -35,15 +35,20 @@ public static partial class CampaignRewardGoodsPolicy
         IReadOnlyCollection<Guid> matchedIds, Guid? sellerId, IReadOnlyDictionary<Guid, long>? remaining = null) =>
         Calculate(benefit, CreateScope(basis, matchedIds, sellerId, remaining));
 
+    internal static CampaignRewardGoodsProposal CalculateSelectedDemand(BenefitInput benefit, CampaignRewardPaidMoneyBasis basis,
+        IReadOnlyCollection<Guid> matchedIds, Guid? sellerId, IReadOnlyDictionary<Guid, long> remaining, long? orderCeiling) =>
+        Calculate(benefit, CreateScope(basis, matchedIds, sellerId, remaining), orderCeiling);
+
     private static CampaignRewardGoodsScope? CreateScope(CampaignRewardPaidMoneyBasis? basis,
         IReadOnlyCollection<Guid> matchedIds, Guid? sellerId, IReadOnlyDictionary<Guid, long>? remaining) =>
         basis is not null && CampaignRewardGoodsScope.TryCreate(basis, matchedIds, sellerId, remaining, out var scope)
             ? scope : null;
 
-    private static CampaignRewardGoodsProposal Calculate(BenefitInput benefit, CampaignRewardGoodsScope? scope)
+    private static CampaignRewardGoodsProposal Calculate(BenefitInput benefit, CampaignRewardGoodsScope? scope, long? orderCeiling = null)
     {
         var id = benefit.BenefitId;
-        if (!TryTerms(benefit, out var cap))
+        if (!TryTerms(benefit, out var cap) || orderCeiling is long ceiling
+            && (benefit.Family != "percentage_off" || !CampaignRewardMath.IsMinor(ceiling)))
             return Failure(id, CampaignRewardGoodsStatus.Invalid, "CASH_TERMS_INVALID");
         if (scope is null)
             return Failure(id, CampaignRewardGoodsStatus.Blocked, "CASH_PAID_SCOPE_UNPROVED");
@@ -88,7 +93,7 @@ public static partial class CampaignRewardGoodsPolicy
         }
         else if (!perUnit && !TryWhole(benefit.AmountMinor!.Value, out raw)) return InvalidMath(id);
 
-        return Finish(id, scope, raw, consumedBase, cap, groupCapped, null, portions, []);
+        return Finish(id, scope, raw, consumedBase, cap, groupCapped, null, portions, [], orderCeiling: orderCeiling);
     }
 
     private static bool TryTerms(BenefitInput b, out long? cap)
@@ -124,7 +129,8 @@ public static partial class CampaignRewardGoodsPolicy
     private static CampaignRewardGoodsProposal Finish(Guid id, CampaignRewardGoodsScope scope,
         CampaignRewardFraction raw, CampaignRewardFraction consumedBase, long? cap, bool groupCapped,
         long? repetitions, IReadOnlyList<Portion> portions, IReadOnlyList<string> executionGates,
-        bool moneyCapReducedRepetitions = false, long? availableRepetitions = null, bool repeatCapApplied = false)
+        bool moneyCapReducedRepetitions = false, long? availableRepetitions = null, bool repeatCapApplied = false,
+        long? orderCeiling = null)
     {
         if (!raw.TryCompare(consumedBase, out var baseComparison)
             || !TryMin(raw, consumedBase, out var bounded)
@@ -137,6 +143,8 @@ public static partial class CampaignRewardGoodsPolicy
                 || !TryMin(bounded, capFraction, out bounded)) return InvalidMath(id);
             capApplied |= comparison > 0;
         }
+        if (orderCeiling is long selectedLimit && (!TryWhole(selectedLimit, out var selectedCap)
+            || !TryMin(bounded, selectedCap, out bounded))) return InvalidMath(id);
         // Exactly one award quantization. Group/line ceiling below is allocation capacity, not
         // rounding of an additional award. The allocator must conserve this exact integer.
         if (!CampaignRewardMath.TryRoundAward(bounded, out var discount)

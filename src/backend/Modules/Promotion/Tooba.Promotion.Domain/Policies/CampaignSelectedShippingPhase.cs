@@ -16,14 +16,14 @@ internal static class CampaignSelectedShippingPhase
         CampaignCompositionAuthorityFacts? authority, IReadOnlyList<CampaignSelectedMerchandiseCampaign>? selected,
         CampaignCompositionPolicySnapshot? policy, IReadOnlyList<CampaignSelectedGiftOwnerEvidence>? giftEvidence,
         CampaignSelectedShippingOwnerEvidence? shippingEvidence, ICampaignCompositionWorkBudget budget, CancellationToken token,
-        out CampaignSelectedMerchandiseExecution? completed)
+        out CampaignSelectedMerchandiseExecution? completed, CampaignSelectedOrderCapReplay? replay = null)
     {
         completed = null;
         token.ThrowIfCancellationRequested();
         try
         {
             var gifts = CampaignSelectedGiftPhase.CalculateForShippingPhase(basis, authority, selected, policy,
-                giftEvidence, budget, token, out var execution);
+                giftEvidence, budget, token, out var execution, replay);
             if (gifts.Preview is not { } preview || execution is null)
                 return new(gifts.Status switch
                 {
@@ -35,7 +35,7 @@ internal static class CampaignSelectedShippingPhase
             var shipping = CampaignSelectedShippingBasisFence.Prepare(basis!, execution.Authority, policy!, shippingEvidence,
                 budget, token);
             if (shipping is null) return Fail(CampaignSelectedShippingPhaseReason.UnprovedShippingBasis);
-            var result = CalculateCore(selected!, preview, execution, shipping, budget, token);
+            var result = CalculateCore(selected!, preview, execution, shipping, budget, token, replay);
             if (result.Status == CampaignSelectedShippingPhaseStatus.Prepared && result.Preview is not null) completed = execution;
             return result;
         }
@@ -48,7 +48,7 @@ internal static class CampaignSelectedShippingPhase
 
     private static CampaignSelectedShippingPhaseResult CalculateCore(IReadOnlyList<CampaignSelectedMerchandiseCampaign> selected,
         CampaignSelectedGiftPhasePreview gifts, CampaignSelectedMerchandiseExecution execution,
-        CampaignSelectedShippingBasis shipping, ICampaignCompositionWorkBudget budget, CancellationToken token)
+        CampaignSelectedShippingBasis shipping, ICampaignCompositionWorkBudget budget, CancellationToken token, CampaignSelectedOrderCapReplay? replay)
     {
         var authority = execution.Authority;
         var selection = shipping.Selection;
@@ -89,7 +89,7 @@ internal static class CampaignSelectedShippingPhase
                 }
                 CampaignCompositionInputFreeze.ChargeSort(selection.Groups.Count, budget);
                 var proposal = CampaignRewardShippingPolicy.CalculateSelectedDemand(terms, benefit, stamp, authority.Currency.Scale,
-                    authority.EvaluatedAt, shipping.PaidSellers, selection);
+                    authority.EvaluatedAt, shipping.PaidSellers, selection, replay?.Ceiling(id, CampaignRewardCostDimension.Shipping));
                 token.ThrowIfCancellationRequested();
                 if (proposal.Status is not (CampaignRewardDeferredStatus.Calculated or CampaignRewardDeferredStatus.NoAward)
                     || proposal.BenefitId != benefit.BenefitId || proposal.Calculation is not { } calc

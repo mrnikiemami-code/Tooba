@@ -38,6 +38,11 @@ public enum CampaignGiftConsumptionRule { Unspecified = 0, WholeAvailableScope =
 /// when the aggregate order cap is exceeded. Not a general monetary priority or a default.</summary>
 public enum CampaignCreditOrderCapRule { Unspecified = 0, PreserveDirectThenSinglePercentageCredit = 1 }
 
+/// <summary>Explicit owner approval for one baseline replay in the existing phase order.
+/// Each capped campaign must have at most one monetary demand per phase; no ID priority.
+/// Only percentage-only applications are divisible, and ceilings are never redistributed.</summary>
+public enum CampaignDirectOrderCapRule { Unspecified = 0, UniqueMonetaryBenefitPerPhase = 1 }
+
 /// <summary>Explicit typed parameters requiring an owner approval. No default commercial values.</summary>
 public sealed record CampaignCompositionRules(CampaignCompetitionScope CompetitionScope, int MaximumStack,
     CampaignCompositionObjective Objective, CampaignCompositionPriority Priority, CampaignCompositionTie Tie,
@@ -46,7 +51,8 @@ public sealed record CampaignCompositionRules(CampaignCompetitionScope Competiti
     CampaignResidualQuantityRule ResidualQuantity = CampaignResidualQuantityRule.Unspecified,
     CampaignTierConsumptionRule TierConsumption = CampaignTierConsumptionRule.Unspecified,
     CampaignGiftConsumptionRule GiftConsumption = CampaignGiftConsumptionRule.Unspecified,
-    CampaignCreditOrderCapRule CreditOrderCap = CampaignCreditOrderCapRule.Unspecified);
+    CampaignCreditOrderCapRule CreditOrderCap = CampaignCreditOrderCapRule.Unspecified,
+    CampaignDirectOrderCapRule DirectOrderCap = CampaignDirectOrderCapRule.Unspecified);
 
 /// <summary>A versioned owner approval identity and exact scope, supplied by the future server policy catalog.</summary>
 public sealed record CampaignPolicyIdentity(long Version, string Fingerprint);

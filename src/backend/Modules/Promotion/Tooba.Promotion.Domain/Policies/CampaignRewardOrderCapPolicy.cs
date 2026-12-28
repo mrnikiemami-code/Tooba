@@ -27,7 +27,7 @@ public static class CampaignRewardOrderCapPolicy
     // Conservative protection: a mixed/fixed tier is not re-written as a percent
     // award. S14 may recompute a different set of complete applications with its
     // actual selected context, but this policy cannot fragment one.
-    private static bool IsDivisible(BenefitInput benefit, CampaignRewardCostDimension dimension) =>
+    internal static bool IsDivisible(BenefitInput benefit, CampaignRewardCostDimension dimension) =>
         dimension switch
         {
             CampaignRewardCostDimension.Merchandise => benefit.Form == CampaignContractRules.Tiered

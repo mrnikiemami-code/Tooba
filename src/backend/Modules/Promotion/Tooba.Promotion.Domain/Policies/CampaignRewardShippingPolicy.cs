@@ -67,16 +67,17 @@ public static class CampaignRewardShippingPolicy
     // Never pre-truncate a protected free/fixed shipping application per benefit.
     internal static CampaignRewardShippingProposal CalculateSelectedDemand(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, DateTimeOffset at,
-        IReadOnlyDictionary<Guid, Guid>? authorizedPaidSellers, CampaignRewardShippingSelection? selection)
-        => CalculateCore(terms, benefit, stamp, ownerCurrencyScale, at, authorizedPaidSellers, selection, false);
+        IReadOnlyDictionary<Guid, Guid>? authorizedPaidSellers, CampaignRewardShippingSelection? selection, long? orderCeiling = null)
+        => CalculateCore(terms, benefit, stamp, ownerCurrencyScale, at, authorizedPaidSellers, selection, false, orderCeiling);
 
     private static CampaignRewardShippingProposal CalculateCore(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, DateTimeOffset at,
-        IReadOnlyDictionary<Guid, Guid>? authorizedPaidSellers, CampaignRewardShippingSelection? selection, bool independentOrderCap)
+        IReadOnlyDictionary<Guid, Guid>? authorizedPaidSellers, CampaignRewardShippingSelection? selection, bool independentOrderCap, long? orderCeiling = null)
     {
         CampaignRewardShippingProposal Result(CampaignRewardDeferredStatus status, string reason,
             CampaignRewardShippingCalculation? value = null) => new(stamp, benefit.BenefitId, status, reason, value, Gates);
-        if (!ValidTerms(benefit) || terms.Document.Benefits.Count(b => b.BenefitId == benefit.BenefitId) != 1
+        if (orderCeiling is long ceiling && (!CampaignRewardMath.IsMinor(ceiling) || benefit.ShippingDiscountKind != "percentage")
+            || !ValidTerms(benefit) || terms.Document.Benefits.Count(b => b.BenefitId == benefit.BenefitId) != 1
             || !terms.Document.Benefits.Contains(benefit)
             || !CampaignRewardDeferredBasisPolicy.TryMoneyCaps(terms, benefit, out var cap, out var orderCap))
             return Result(CampaignRewardDeferredStatus.Invalid, "SHIPPING_TERMS_INVALID");
@@ -140,6 +141,7 @@ public static class CampaignRewardShippingPolicy
         // Independent upper bound only; the aggregate order cap is reconciled once
         // across the actual selected plan in S14, not charged here.
         if (independentOrderCap && orderCap is long order) award = Math.Min(award, order);
+        if (orderCeiling is long selectedLimit) award = Math.Min(award, selectedLimit);
 
         var inputs = new List<CampaignRewardAllocationInput>(eligible.Count);
         foreach (var group in eligible)

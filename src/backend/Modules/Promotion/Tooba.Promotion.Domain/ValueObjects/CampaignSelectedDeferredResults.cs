@@ -35,7 +35,8 @@ internal sealed record CampaignSelectedOrderCapEvaluation(CampaignRewardOrderCap
     long? OrderCapMinor, long? RequestedMinor, IReadOnlyList<CampaignRewardOrderCapAllowance> Allowances);
 
 internal sealed record CampaignSelectedOrderCapReceipt(CampaignCompositionCandidateId CandidateId, long? LimitMinor,
-    long RequestedMinor, long AwardedMinor, bool CreditRecalculated, IReadOnlyList<CampaignRewardOrderCapAllowance> Allowances);
+    long RequestedMinor, long AwardedMinor, bool CreditRecalculated, IReadOnlyList<CampaignRewardOrderCapAllowance> Allowances,
+    bool DirectRecalculated = false, IReadOnlyList<CampaignRewardOrderCapDemand>? FinalAwards = null);
 
 internal enum CampaignSelectedDeferredPhaseStatus { IncompleteFacts, PolicyBlocked, ChoiceRequired, ResourceLimit, Prepared }
 
@@ -43,7 +44,7 @@ internal enum CampaignSelectedDeferredPhaseReason
 {
     ShippingStageBlocked, UnprovedDeferredNet, UnprovedDeferredEvidence, DeferredTermsUnproved, MissingGateEvidence,
     OrderCapUnproved, OrderCapRecalculationUnproved, GrantResourceUnproved, BenefitCoverageUnproved,
-    InvariantClaimsUnproved, ResourceExhausted, Prepared
+    InvariantClaimsUnproved, ResourceExhausted, Prepared, InternalReplayRequired
 }
 
 /// <summary>All authored benefit arithmetic and aggregate caps reconciled for supported cases.
