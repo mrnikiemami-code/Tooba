@@ -315,4 +315,151 @@ public sealed class CampaignRewardGoodsPolicyTests
         Assert.Equal(CampaignSelectedMerchandiseStatus.NotRequired,
             Run(projection with { Partitions = [partition with { Candidates = [] }] }, [paid, other]).Status);
     }
+
+    private static CampaignCompositionPolicySnapshot StagePolicy(bool fixedFirst = false) =>
+        CampaignCompositionPolicySnapshotFactory.Create(1, SelectedScope, "TEST-ONLY-APPROVAL", At.AddDays(-1), At.AddDays(1),
+            new(CampaignCompetitionScope.CurrencyPartition, 4, CampaignCompositionObjective.MaximizeDirectPayableReduction,
+                CampaignCompositionPriority.NoPriority, CampaignCompositionTie.BlockDifferentCommitments,
+                CampaignPricePrecedence.SetPriceFirst, CampaignOverlapRule.DisallowSharedQuantity, 0,
+                fixedFirst ? [CampaignDiscountFamily.Fixed, CampaignDiscountFamily.Percentage, CampaignDiscountFamily.Tier]
+                    : [CampaignDiscountFamily.Percentage, CampaignDiscountFamily.Fixed, CampaignDiscountFamily.Tier]),
+            SelectedBudget(), default);
+
+    private static CampaignCompositionAuthorityFacts StageAuthority(CampaignSelectedMerchandiseBasis basis,
+        CampaignCompositionPolicySnapshot policy) =>
+        new(true, basis.Scope, basis.CartId, basis.CartVersion, basis.Money.Currency, basis.EvaluatedAt,
+            new string('b', 64), basis.Money.TotalMinor, policy.Identity, basis.Money.Groups.SelectMany(g =>
+                g.Lines.Select(l => new CampaignCompositionResourceAuthority(
+                    new(CampaignCompositionResourceKind.PaidLine, g.Key.SellerId, l.LineId,
+                        g.Key.Bundle?.BundleId, g.Key.Bundle?.BundleRevision), g.Key.QuantityPrecision,
+                    l.ScaledQuantity, "TEST-ONLY-LINE", []))).ToArray());
+
+    private sealed class StageVerifier(string gate) : ICampaignExecutionGateVerifier
+    {
+        public string GateId => gate;
+        public CampaignGateEvidence? Verify(CampaignGateContext c, CampaignCompositionPolicySnapshot policy,
+            CancellationToken token) => new(gate, c.CampaignId, c.RevisionId, c.CommercialRevision, c.Scope,
+                policy.Identity, "TEST-ONLY-PROOF", policy.EffectiveFrom, policy.EffectiveTo);
+    }
+
+    private static CampaignSelectedMerchandiseCampaign StageCampaign(int number, CampaignSelectedMerchandiseBasis basis,
+        CampaignCompositionPolicySnapshot policy, Guid line, BenefitInput[] benefits,
+        IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof>? proofs = null)
+    {
+        var id = new CampaignCompositionCandidateId(Id(10000 + number), Id(11000 + number));
+        // Test-only evidence. No verifier or approved policy is registered in production.
+        var gateIds = CampaignExecutionGateCatalog.AlwaysRequired.Concat(CampaignExecutionGateCatalog.OwnerGates)
+            .Concat(CampaignExecutionGateCatalog.LocalProofGates).Distinct(StringComparer.Ordinal).ToArray();
+        var gates = CampaignExecutionGatePolicy.Evaluate(new(id.CampaignId, id.RevisionId, 1, basis.Scope,
+            policy.Identity, basis.EvaluatedAt), policy, gateIds, gateIds.Select(g => new StageVerifier(g)).ToArray(),
+            SelectedBudget(), default);
+        var candidate = new CampaignCompositionCandidate(id, 1, new string('a', 64), basis.Money.Currency,
+            Seller, true, benefits.Select(b => b.BenefitId).ToArray(), [line], [Seller], true, [], gateIds, gates);
+        var terms = new CampaignRewardSnapshotTerms(1, 1, id.CampaignId, id.RevisionId, Seller,
+            candidate.TermsFingerprint, Id(12000 + number), Id(13000 + number), 1, 0,
+            new("IRR", null, benefits, [], null), false, []);
+        return new(candidate, terms, proofs ?? new Dictionary<Guid, CampaignRewardSetPriceMatrixProof>());
+    }
+
+    private static (BenefitInput Benefit, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof> Proofs)
+        UnitPrice(EligibilityPurchase p, long special, long? cap = null)
+    {
+        var benefitId = Id(15000);
+        var offer = p.OfferId!.Value;
+        var target = new SetPriceTargetInput(Id(15001), offer, special, "IRR");
+        var binding = CampaignScopedPriceMatrix.RequireExactTargets(true,
+            [new ScopedPriceOfferFact(offer, Seller, (long)p.SalePrice!.Value, "IRR")], [target], "IR", "IRR", Seller);
+        var benefit = Cash(bps: 0) with { BenefitId = benefitId, Family = "set_price", PercentageBps = null,
+            SetPriceVariant = "unit", SetPriceTargets = [target], SetPriceScopeMode = "items", SetPriceScopeBinding = binding,
+            Caps = cap.HasValue ? [new(benefitId, "money", cap.Value)] : [] };
+        return (benefit, new Dictionary<Guid, CampaignRewardSetPriceMatrixProof>
+            { [benefitId] = new("IR", "IRR", true, [new(offer, Seller)], []) });
+    }
+
+    [Fact]
+    public void Selected_stage_applies_policy_family_order_and_native_quantity_without_summing_proposals()
+    {
+        var p = Purchase(1, 1, 2, 500);
+        var q = Purchase(2, 2, 1, 1000);
+        var r = Purchase(3, 3, 1, 1000);
+        var whole = PrepareSelected([p, q, r]).Basis!;
+        var policy = StagePolicy(fixedFirst: true);
+        var authority = StageAuthority(whole, policy);
+        var (unit, proof) = UnitPrice(p, 400, 100);
+        var set = StageCampaign(1, whole, policy, p.LineId, [unit], proof);
+        var percent = StageCampaign(2, whole, policy, q.LineId, [Cash(bps: 1000)]);
+        var fixedAmount = StageCampaign(3, whole, policy, r.LineId, [Cash("total", 70)]);
+        var result = CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority,
+            [percent, fixedAmount, set], policy, SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedMerchandiseStageStatus.Prepared, result.Status);
+        var preview = result.Preview!;
+        Assert.Equal(new[] { CampaignSelectedMerchandiseFamily.SetPrice, CampaignSelectedMerchandiseFamily.Fixed,
+            CampaignSelectedMerchandiseFamily.Percentage }, preview.Steps.Select(s => s.Family));
+        Assert.Equal(2730L, preview.RemainingMinor);
+        Assert.Equal(900L, preview.RemainingByLine[p.LineId]);
+        var first = preview.Steps[0];
+        Assert.Equal(100L, first.DiscountMinor);
+        Assert.Equal(1L, Assert.Single(first.QuantitySlices).QuantityScaled);
+        Assert.Equal(0L, Assert.Single(first.QuantitySlices).OffsetScaled);
+        Assert.Equal(400L, Assert.Single(first.SetPrice!.Calculation!.Groups).Selection.SpecialUnitMinor);
+        var shuffled = CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority,
+            [set, fixedAmount, percent], policy, SelectedBudget(), default).Preview!;
+        Assert.Equal(preview.RemainingMinor, shuffled.RemainingMinor);
+        Assert.Equal(preview.Steps.Select(s => s.Id), shuffled.Steps.Select(s => s.Id));
+    }
+
+    [Fact]
+    public void Selected_stage_never_uses_id_order_or_reuses_unproved_partial_quantity()
+    {
+        var p = Purchase(1, 1, 2, 500);
+        var whole = PrepareSelected([p]).Basis!;
+        var policy = StagePolicy();
+        var authority = StageAuthority(whole, policy);
+        var a = StageCampaign(1, whole, policy, p.LineId, [Cash(bps: 1000)]);
+        var b = StageCampaign(2, whole, policy, p.LineId, [Cash(bps: 2000)]);
+        var same = CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority, [b, a], policy, SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedMerchandiseStageReason.SameFamilyOrderUnproved, same.Reason);
+        Assert.Null(same.Preview);
+        var (unit, proof) = UnitPrice(p, 400, 100);
+        var set = StageCampaign(3, whole, policy, p.LineId, [unit], proof);
+        var overlap = CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority, [a, set], policy, SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedMerchandiseStageReason.ResidualQuantityUnproved, overlap.Reason);
+        Assert.Null(overlap.Preview);
+        var zero = StageCampaign(4, whole, policy, p.LineId, [Cash(bps: 0)]);
+        var fixedAmount = StageCampaign(5, whole, policy, p.LineId, [Cash("total", 50)]);
+        var valid = CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority,
+            [fixedAmount, zero], policy, SelectedBudget(), default).Preview!;
+        Assert.Equal(950L, valid.RemainingMinor);
+        Assert.Empty(valid.Steps[0].QuantitySlices); // zero award never consumes quantity
+    }
+
+    [Fact]
+    public void Selected_stage_missing_authority_tier_quantity_or_budget_produces_no_preview()
+    {
+        var p = Purchase(1, 1, 1, 1000);
+        var whole = PrepareSelected([p]).Basis!;
+        var policy = StagePolicy();
+        var authority = StageAuthority(whole, policy);
+        var a = StageCampaign(1, whole, policy, p.LineId, [Cash(bps: 1000)]);
+        CampaignSelectedMerchandiseStageResult Run(CampaignSelectedMerchandiseCampaign c, CampaignCompositionAuthorityFacts auth) =>
+            CampaignSelectedPlanCalculator.CalculateMerchandise(whole, auth, [c], policy, SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedMerchandiseStageReason.MissingOrStalePolicy,
+            Run(a, authority with { CurrentApprovedPolicy = null }).Reason);
+        Assert.Equal(CampaignSelectedMerchandiseStageReason.MissingGateEvidence,
+            Run(a with { Candidate = a.Candidate with { Gates = null } }, authority).Reason);
+        Assert.Null(Run(a, authority with { Resources = [] }).Preview);
+        Assert.Null(Run(a with { Terms = a.Terms with { TermsFingerprint = new string('c', 64) } }, authority).Preview);
+        var tier = Cash(bps: 0) with { Family = null, Form = CampaignContractRules.Tiered, TierBasis = "spend",
+            TierMode = "final", ReceiptMode = null, PercentageBps = null,
+            Tiers = [new(Id(16000), "spend", null, null, 1, 2000,
+                [new(Id(16001), "percentage", 1000, null)], [], [])] };
+        var tierCampaign = StageCampaign(2, whole, policy, p.LineId, [tier]);
+        Assert.Equal(CampaignSelectedMerchandiseStageReason.QuantityUnproved, Run(tierCampaign, authority).Reason);
+        Assert.Null(Run(tierCampaign, authority).Preview);
+        var exhausted = CampaignSelectedPlanCalculator.CalculateMerchandise(whole, authority, [a], policy, SelectedBudget(1), default);
+        Assert.Equal(CampaignSelectedMerchandiseStageStatus.ResourceLimit, exhausted.Status);
+        Assert.Null(exhausted.Preview);
+        Assert.ThrowsAny<OperationCanceledException>(() => CampaignSelectedPlanCalculator.CalculateMerchandise(
+            whole, authority, [a], policy, SelectedBudget(), new CancellationToken(true)));
+    }
 }

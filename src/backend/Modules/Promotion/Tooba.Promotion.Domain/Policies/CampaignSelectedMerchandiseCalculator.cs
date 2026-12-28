@@ -127,33 +127,9 @@ public static class CampaignSelectedMerchandiseCalculator
             || (proposal.Status == CampaignRewardGoodsStatus.NoAward) != (calc.DiscountMinor == 0)
             || !CampaignRewardMath.TrySubtractMinor(calc.PreBenefitMinor, calc.DiscountMinor, out var post)
             || post != calc.PostBenefitMinor) return false;
-        var expected = new Dictionary<Guid, (CampaignRewardPaidGroupKey Key, CampaignRewardPaidMoneyLine Line)>();
-        foreach (var group in scope.Original.Groups)
-            foreach (var line in group.Lines)
-                expected.Add(line.LineId, (group.Key, line));
-        if (!CampaignRewardMath.TrySumMinor(frozen.Values, out var priorTotal)) return false;
-        long discount = 0, after = 0;
-        foreach (var row in calc.Lines)
-        {
-            token.ThrowIfCancellationRequested();
-            budget.ChargeWork(1);
-            if (!expected.Remove(row.LineId, out var match) || row.SellerId != match.Key.SellerId
-                || row.PriceId != match.Key.Price.PriceId || row.OfferId != match.Key.OfferId
-                || row.ProductId != match.Key.ProductId || row.Bundle != match.Key.Bundle
-                || row.QuantityPrecision != match.Key.QuantityPrecision || row.MatchedQuantityScaled != match.Line.ScaledQuantity
-                || row.ConsumedQuantityScaled < 0 || row.ConsumedQuantityScaled > match.Line.ScaledQuantity
-                || (row.ConsumedQuantityScaled == 0 && row.DiscountMinor != 0)
-                || row.OriginalBaseMinor != match.Line.BaseMinor || row.PreBenefitMinor != frozen[row.LineId]
-                || !CampaignRewardMath.TrySubtractMinor(row.PreBenefitMinor, row.DiscountMinor, out var remaining)
-                || remaining != row.RemainingMinor || !CampaignRewardMath.TryAddMinor(discount, row.DiscountMinor, out discount)
-                || !CampaignRewardMath.TryAddMinor(after, remaining, out after)) return false;
-            frozen[row.LineId] = remaining;
-        }
-        if (expected.Count != 0 || discount != calc.DiscountMinor || after != calc.PostBenefitMinor
-            || !CampaignRewardMath.TrySumMinor(frozen.Values, out var total)
-            || !CampaignRewardMath.TrySubtractMinor(priorTotal, discount, out var conserved) || total != conserved)
-            return false;
-        result = new(proposal, new ReadOnlyDictionary<Guid, long>(frozen), total);
+        if (!CampaignSelectedMerchandiseMoneyFence.TryApply(scope, frozen, calc.Lines, calc.DiscountMinor,
+            calc.PostBenefitMinor, budget, token, out var remaining, out var total)) return false;
+        result = new(proposal, remaining!, total);
         return true;
     }
 }

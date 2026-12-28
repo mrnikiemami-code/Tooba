@@ -180,7 +180,7 @@ public static class CampaignCompositionPolicy
         return true;
     }
 
-    private static bool GatesMatch(CampaignCompositionCandidate candidate, CampaignCompositionAuthorityFacts basis,
+    internal static bool GatesMatch(CampaignCompositionCandidate candidate, CampaignCompositionAuthorityFacts basis,
         CampaignCompositionPolicySnapshot policy, ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
         if (candidate.Gates is not { AllSatisfied: true } gates) return false;

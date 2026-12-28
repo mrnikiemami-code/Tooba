@@ -27,6 +27,20 @@ public static class CampaignRewardTierScopedPolicy
         return Array.AsReadOnly(supported.Select(b => Calculate(b, scope)).ToArray());
     }
 
+    /// <summary>Selected tier adapter. A changed amount may affect reach, component caps
+    /// and gift obligations. Until threshold-versus-residual and actual quantity consumption
+    /// are proved, do not reinterpret the independent tier results or choose another tier.</summary>
+    internal static CampaignRewardTierProposal CalculateSelected(BenefitInput benefit,
+        CampaignRewardPaidMoneyBasis basis, IReadOnlyCollection<Guid> matchedIds, Guid? sellerId,
+        IReadOnlyDictionary<Guid, long> remaining)
+    {
+        if (benefit.Form != CampaignContractRules.Tiered
+            || !CampaignRewardGoodsScope.TryCreate(basis, matchedIds, sellerId, remaining, out var scope)
+            || scope is null || scope.OriginalBase != scope.Remaining)
+            return Failure(benefit.BenefitId, CampaignRewardGoodsStatus.Blocked, "TIER_SELECTED_BASIS_UNPROVED", QuantityScopeGate);
+        return Calculate(benefit, scope);
+    }
+
     private static CampaignRewardTierProposal Calculate(BenefitInput benefit, CampaignRewardGoodsScope? scope)
     {
         var id = benefit.BenefitId;

@@ -1,0 +1,276 @@
+using Tooba.Promotion.Domain.ValueObjects;
+
+namespace Tooba.Promotion.Domain.Policies;
+
+/// <summary>Ordered S14 merchandise stage, on the complete frozen basis. Deliberately
+/// NOT ICampaignCompositionRepricer: no complete economic result until all downstream
+/// dimensions, caps, resource proof, cost/funding and final selected-plan fence exist.</summary>
+public static class CampaignSelectedPlanCalculator
+{
+    private sealed record Work(CampaignCompositionCandidate Candidate, BenefitInput Benefit,
+        CampaignSelectedMerchandiseFamily Family, CampaignRewardSetPriceMatrixProof? SetPriceProof,
+        IReadOnlySet<string> VerifiedGates)
+    {
+        internal CampaignSelectedBenefitId Id => new(Candidate.Id, Benefit.BenefitId);
+    }
+
+    /// <summary>Pure diagnostic stage. No guessed policy, priority or fallback on blocked work.
+    /// Every authored benefit is classified; unresolved economic families prevent a partial winner.</summary>
+    public static CampaignSelectedMerchandiseStageResult CalculateMerchandise(
+        CampaignSelectedMerchandiseBasis? basis, CampaignCompositionAuthorityFacts? authority,
+        IReadOnlyList<CampaignSelectedMerchandiseCampaign>? selected, CampaignCompositionPolicySnapshot? policy,
+        ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        try { return CalculateCore(basis, authority, selected, policy, budget, token); }
+        catch (CampaignCompositionBudgetExceededException)
+        {
+            token.ThrowIfCancellationRequested();
+            return new(CampaignSelectedMerchandiseStageStatus.ResourceLimit, CampaignSelectedMerchandiseStageReason.ResourceExhausted);
+        }
+    }
+
+    private static CampaignSelectedMerchandiseStageResult CalculateCore(
+        CampaignSelectedMerchandiseBasis? basis, CampaignCompositionAuthorityFacts? authority,
+        IReadOnlyList<CampaignSelectedMerchandiseCampaign>? selected, CampaignCompositionPolicySnapshot? policy,
+        ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        if (basis is null || authority is not { Complete: true, Resources: not null }
+            || authority.Scope != basis.Scope || authority.CartId != basis.CartId || authority.CartVersion != basis.CartVersion
+            || authority.EvaluatedAt != basis.EvaluatedAt || authority.Currency != basis.Money.Currency
+            || !CampaignCanonicalWriter.IsFingerprint(authority.BaselineFingerprint)
+            || !CampaignRewardMath.IsMinor(authority.OriginalDirectPayableMinor)
+            || authority.OriginalDirectPayableMinor < basis.Money.TotalMinor || selected is not { Count: > 0 })
+            return Unknown(CampaignSelectedMerchandiseStageReason.UnprovedInput);
+        if (policy is null || !policy.IsCurrent(authority.CurrentApprovedPolicy, basis.Scope, basis.EvaluatedAt))
+            return Block(CampaignSelectedMerchandiseStageReason.MissingOrStalePolicy);
+        var rules = policy.Rules;
+        if (rules.PricePrecedence != CampaignPricePrecedence.SetPriceFirst || rules.Overlap != CampaignOverlapRule.DisallowSharedQuantity
+            || rules.MerchandiseOrder is not { Count: 3 } || selected.Count > rules.MaximumStack)
+            return Block(CampaignSelectedMerchandiseStageReason.MissingOrStalePolicy);
+
+        budget.ChargeWork(selected.Count);
+        var sources = new Dictionary<CampaignCompositionCandidateId, CampaignSelectedMerchandiseCampaign>();
+        foreach (var source in selected)
+        {
+            token.ThrowIfCancellationRequested();
+            if (source?.Candidate?.Id is not { } id || !sources.TryAdd(id, source))
+                return Unknown(CampaignSelectedMerchandiseStageReason.UnprovedInput);
+        }
+        if (!CampaignCompositionInputFreeze.TryFreeze(new(true, selected.Select(s => s.Candidate).ToArray()),
+            authority, budget, token, out var frozenAuthority, out var candidates))
+            return Unknown(CampaignSelectedMerchandiseStageReason.UnprovedInput);
+        var graph = CampaignCompositionConflictGraph.Build(candidates, budget, token);
+        var path = new List<int>();
+        for (var i = 0; i < candidates.Length; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!graph.CanAppend(i, path, budget, token))
+                return Block(CampaignSelectedMerchandiseStageReason.IncompatibleCampaigns);
+            path.Add(i);
+            if (!CampaignCompositionPolicy.GatesMatch(candidates[i], frozenAuthority, policy, budget, token))
+                return Block(CampaignSelectedMerchandiseStageReason.MissingGateEvidence);
+        }
+        var quantities = CampaignSelectedQuantityFence.Create(basis, frozenAuthority, budget, token);
+        if (quantities is null) return Unknown(CampaignSelectedMerchandiseStageReason.QuantityUnproved);
+
+        var order = new List<CampaignSelectedMerchandiseFamily> { CampaignSelectedMerchandiseFamily.SetPrice };
+        foreach (var family in rules.MerchandiseOrder)
+        {
+            if (family == CampaignDiscountFamily.Percentage) order.Add(CampaignSelectedMerchandiseFamily.Percentage);
+            else if (family == CampaignDiscountFamily.Fixed) order.Add(CampaignSelectedMerchandiseFamily.Fixed);
+            else if (family == CampaignDiscountFamily.Tier) order.Add(CampaignSelectedMerchandiseFamily.Tier);
+            else return Block(CampaignSelectedMerchandiseStageReason.MissingOrStalePolicy);
+        }
+        if (order.Distinct().Count() != 4) return Block(CampaignSelectedMerchandiseStageReason.MissingOrStalePolicy);
+        var work = order.ToDictionary(f => f, _ => new List<Work>());
+        var deferred = new List<CampaignSelectedBenefitId>();
+        foreach (var candidate in candidates)
+        {
+            token.ThrowIfCancellationRequested();
+            var source = sources[candidate.Id];
+            var terms = source.Terms;
+            if (terms is null || terms.Document is not { Benefits: not null } document
+                || terms.CampaignId != candidate.Id.CampaignId || terms.RevisionId != candidate.Id.RevisionId
+                || terms.SellerPartyId != candidate.SellerPartyId || terms.TermsFingerprint != candidate.TermsFingerprint
+                || document.Currency != basis.Money.Currency.Code || terms.CurrencyScale != basis.Money.Currency.Scale
+                || terms.PromotionId == Guid.Empty || terms.PromotionVersionId == Guid.Empty || terms.RuleVersion <= 0
+                || source.SetPriceProofs is null || terms.HasCoupon || document.Limits?.ClaimPolicy == "code"
+                || document.Benefits.Count != candidate.BenefitIds.Count)
+                return Unknown(CampaignSelectedMerchandiseStageReason.UnprovedInput);
+            budget.ChargeWork((long)document.Benefits.Count + candidate.BenefitIds.Count + source.SetPriceProofs.Count);
+            var expected = candidate.BenefitIds.ToHashSet();
+            var verifiedGates = candidate.Gates!.Decisions.Select(d => d.GateId).ToHashSet(StringComparer.Ordinal);
+            foreach (var b in document.Benefits)
+            {
+                token.ThrowIfCancellationRequested();
+                if (b is null || !expected.Remove(b.BenefitId) || b.Tiers is null || b.Caps is null
+                    || b.SetPriceTargets is null || b.GiftItems is null || b.CombinationItems is null
+                    || b.Tiers.Any(t => t is null || t.Components is null || t.Gifts is null || t.Caps is null))
+                    return Unknown(CampaignSelectedMerchandiseStageReason.UnprovedInput);
+                CampaignSelectedMerchandiseFamily? family = null;
+                if (CampaignRewardSetPriceScopedPolicy.Supports(b)) family = CampaignSelectedMerchandiseFamily.SetPrice;
+                else if (CampaignRewardGoodsPolicy.Supports(b)) family = b.Family == "percentage_off"
+                    ? CampaignSelectedMerchandiseFamily.Percentage : CampaignSelectedMerchandiseFamily.Fixed;
+                else if (b.Form == CampaignContractRules.Tiered) family = CampaignSelectedMerchandiseFamily.Tier;
+                else if (CampaignRewardEconomicBundlePolicy.Supports(b)) // whole-pack adapter is still required
+                    return Unknown(CampaignSelectedMerchandiseStageReason.UnsupportedMerchandiseFamily);
+                if (CampaignRewardGiftPolicy.Supports(b) || CampaignRewardGiftPolicy.SupportsChoice(b)
+                    || CampaignRewardShippingPolicy.Supports(b) || CampaignRewardCreditPolicy.Supports(b)
+                    || CampaignRewardLoyaltyPolicy.Supports(b))
+                {
+                    budget.ChargePayload(48);
+                    deferred.Add(new(candidate.Id, b.BenefitId));
+                }
+                else if (!family.HasValue)
+                    return Unknown(CampaignSelectedMerchandiseStageReason.UnsupportedMerchandiseFamily);
+                if (family is { } f)
+                {
+                    budget.ChargePayload(96);
+                    work[f].Add(new(candidate, b, f, source.SetPriceProofs.GetValueOrDefault(b.BenefitId), verifiedGates));
+                }
+            }
+            var priceIds = document.Benefits.Where(CampaignRewardSetPriceScopedPolicy.Supports).Select(b => b.BenefitId).ToHashSet();
+            if (expected.Count != 0 || source.SetPriceProofs.Keys.Any(id => !priceIds.Contains(id)))
+                return Unknown(CampaignSelectedMerchandiseStageReason.UnprovedInput);
+        }
+
+        IReadOnlyDictionary<Guid, long> remaining = CampaignSelectedMerchandiseCalculator.InitialRemaining(basis, budget, token);
+        var steps = new List<CampaignSelectedMerchandiseStep>();
+        foreach (var family in order)
+        {
+            token.ThrowIfCancellationRequested();
+            var phase = work[family];
+            // There is no approved intra-family economic priority. Stable IDs are
+            // safe only after proving disjoint read scopes; never award first by ID.
+            var phaseLines = new HashSet<Guid>();
+            foreach (var job in phase)
+            {
+                budget.ChargeWork(job.Candidate.MatchedLineIds.Count);
+                budget.ChargePayload(16L * job.Candidate.MatchedLineIds.Count);
+                foreach (var line in job.Candidate.MatchedLineIds)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (!phaseLines.Add(line)) return Block(CampaignSelectedMerchandiseStageReason.SameFamilyOrderUnproved);
+                }
+            }
+            CampaignCompositionInputFreeze.ChargeSort(phase.Count, budget);
+            foreach (var job in phase.OrderBy(j => j.Id.CandidateId.CampaignId.ToString("N"), StringComparer.Ordinal)
+                .ThenBy(j => j.Id.CandidateId.RevisionId.ToString("N"), StringComparer.Ordinal)
+                .ThenBy(j => j.Id.BenefitId.ToString("N"), StringComparer.Ordinal))
+            {
+                token.ThrowIfCancellationRequested();
+                if (!quantities.IsUntouched(job.Candidate.MatchedLineIds, budget))
+                    return Unknown(CampaignSelectedMerchandiseStageReason.ResidualQuantityUnproved);
+                if (!TryCalculateStep(basis, job, remaining, quantities, budget, token, out var step, out var after, out var reason))
+                    return reason == CampaignSelectedMerchandiseStageReason.MissingGateEvidence ? Block(reason) : Unknown(reason);
+                steps.Add(step!);
+                remaining = after!;
+            }
+        }
+        if (!CampaignRewardMath.TrySumMinor(remaining.Values, out var net)
+            || !CampaignRewardMath.TrySumMinor(steps.Select(s => s.DiscountMinor), out var totalDiscount)
+            || !CampaignRewardMath.TrySubtractMinor(basis.Money.TotalMinor, totalDiscount, out var expectedNet)
+            || net != expectedNet) return Unknown(CampaignSelectedMerchandiseStageReason.CalculationUnproved);
+        CampaignCompositionInputFreeze.ChargeSort(deferred.Count, budget);
+        return new(CampaignSelectedMerchandiseStageStatus.Prepared, CampaignSelectedMerchandiseStageReason.MerchandisePrepared,
+            new(basis.MerchandiseFingerprint, authority.BaselineFingerprint, policy.Identity,
+                Array.AsReadOnly(candidates.Select(c => c.Id).ToArray()), basis.Money.TotalMinor, net, remaining, steps.AsReadOnly(),
+                Array.AsReadOnly(deferred.OrderBy(d => d.CandidateId.CampaignId).ThenBy(d => d.CandidateId.RevisionId)
+                    .ThenBy(d => d.BenefitId).ToArray())));
+    }
+
+    private static bool TryCalculateStep(CampaignSelectedMerchandiseBasis basis, Work job,
+        IReadOnlyDictionary<Guid, long> remaining, CampaignSelectedQuantityFence quantities,
+        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseStep? step,
+        out IReadOnlyDictionary<Guid, long>? after, out CampaignSelectedMerchandiseStageReason reason)
+    {
+        step = null; after = null; reason = CampaignSelectedMerchandiseStageReason.CalculationUnproved;
+        CampaignRewardGoodsProposal? cash = null;
+        CampaignRewardSetPriceProposal? set = null;
+        CampaignRewardTierProposal? tier = null;
+        IReadOnlyList<CampaignRewardGoodsLine> lines;
+        IReadOnlyList<string> gates;
+        long discount;
+        if (job.Family is CampaignSelectedMerchandiseFamily.Percentage or CampaignSelectedMerchandiseFamily.Fixed)
+        {
+            if (!CampaignSelectedMerchandiseCalculator.TryRecalculateCash(basis, job.Candidate, job.Benefit,
+                remaining, budget, token, out var result) || result?.Proposal.Calculation is not { } calculated) return false;
+            cash = result.Proposal;
+            lines = calculated.Lines; gates = cash.ExecutionGates; discount = calculated.DiscountMinor;
+            after = result.RemainingByLine;
+        }
+        else
+        {
+            if (!CampaignSelectedMerchandiseCalculator.TryProject(basis, job.Candidate, remaining, budget, token, out var scope)
+                || scope is null) return false;
+            var n = scope.RemainingByLine.Count;
+            budget.ChargeProduct(n, 12L * (1 + (int)Math.Ceiling(Math.Log2(n))));
+            long post;
+            if (job.Family == CampaignSelectedMerchandiseFamily.SetPrice)
+            {
+                CampaignCompositionInputFreeze.ChargeSort(job.Benefit.SetPriceTargets.Count, budget);
+                CampaignCompositionInputFreeze.ChargeSort(job.SetPriceProof?.Offers.Count ?? 0, budget);
+                CampaignCompositionInputFreeze.ChargeSort(job.SetPriceProof?.Bundles.Count ?? 0, budget);
+                set = CampaignRewardSetPriceScopedPolicy.CalculateSelected(job.Benefit, scope.Original,
+                    scope.RemainingByLine.Keys.ToArray(), job.Candidate.SellerPartyId, basis.Scope.Market,
+                    basis.Money.Currency.Code!, job.SetPriceProof, scope.RemainingByLine);
+                if (set.Calculation is not { } calc || set.Status is not (CampaignRewardGoodsStatus.Calculated or CampaignRewardGoodsStatus.NoAward)
+                    || set.BenefitId != job.Benefit.BenefitId || calc.Currency != basis.Money.Currency.Code
+                    || calc.CurrencyScale != basis.Money.Currency.Scale || calc.EligibleBaseMinor != scope.TotalRemainingMinor
+                    || (set.Status == CampaignRewardGoodsStatus.NoAward) != (calc.DiscountMinor == 0)) return false;
+                lines = calc.Lines; gates = set.ExecutionGates; discount = calc.DiscountMinor; post = calc.PostBenefitMinor;
+            }
+            else
+            {
+                long components = 0;
+                foreach (var t in job.Benefit.Tiers)
+                {
+                    token.ThrowIfCancellationRequested();
+                    budget.ChargeWork(1L + t.Components.Count + t.Gifts.Count + t.Caps.Count);
+                    components += t.Components.Count;
+                }
+                var allocationFactor = 1 + (long)Math.Ceiling(Math.Log2(n));
+                if (components > long.MaxValue / allocationFactor) throw new CampaignCompositionBudgetExceededException();
+                budget.ChargeProduct(n, components * allocationFactor);
+                tier = CampaignRewardTierScopedPolicy.CalculateSelected(job.Benefit, scope.Original,
+                    scope.RemainingByLine.Keys.ToArray(), job.Candidate.SellerPartyId, scope.RemainingByLine);
+                if (tier.Calculation is not { } calc || tier.Status is not (CampaignRewardGoodsStatus.Calculated or CampaignRewardGoodsStatus.NoAward)
+                    || tier.BenefitId != job.Benefit.BenefitId || calc.Currency != basis.Money.Currency.Code
+                    || calc.CurrencyScale != basis.Money.Currency.Scale || calc.Tier.EligibleBaseMinor != scope.TotalRemainingMinor) return false;
+                // S13 tier line shares prove money, not physical consumption. Never
+                // promote a positive monetary tier into a made-up full-line claim.
+                if (calc.Tier.ProposedMoneyMinor != 0)
+                {
+                    reason = CampaignSelectedMerchandiseStageReason.QuantityUnproved;
+                    return false;
+                }
+                lines = Array.AsReadOnly(calc.Lines.Select(l => new CampaignRewardGoodsLine(l.LineId, l.SellerId,
+                    l.PriceId, l.OfferId, l.ProductId, l.Bundle, l.QuantityPrecision, l.MatchedQuantityScaled, 0,
+                    l.BasisMinor, l.BasisMinor, l.DiscountMinor, l.PostBenefitMinor)).ToArray());
+                gates = tier.ExecutionGates; discount = 0; post = calc.PostBenefitMinor;
+            }
+            if (!CampaignSelectedMerchandiseMoneyFence.TryApply(scope, remaining, lines, discount, post,
+                budget, token, out after, out _)) return false;
+        }
+        budget.ChargeWork(gates.Count);
+        if (!gates.All(job.VerifiedGates.Contains))
+        {
+            reason = CampaignSelectedMerchandiseStageReason.MissingGateEvidence;
+            return false;
+        }
+        if (!quantities.TryRecord(lines, discount, budget, token, out var slices))
+        {
+            reason = CampaignSelectedMerchandiseStageReason.QuantityUnproved;
+            return false;
+        }
+        step = new(job.Id, job.Family, discount, lines, slices, cash, set, tier);
+        return true;
+    }
+
+    private static CampaignSelectedMerchandiseStageResult Unknown(CampaignSelectedMerchandiseStageReason reason) =>
+        new(CampaignSelectedMerchandiseStageStatus.IncompleteFacts, reason);
+
+    private static CampaignSelectedMerchandiseStageResult Block(CampaignSelectedMerchandiseStageReason reason) =>
+        new(CampaignSelectedMerchandiseStageStatus.PolicyBlocked, reason);
+}

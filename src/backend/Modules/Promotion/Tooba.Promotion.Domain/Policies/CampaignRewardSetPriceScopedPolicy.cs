@@ -33,6 +33,19 @@ public static class CampaignRewardSetPriceScopedPolicy
             currency, proofs.GetValueOrDefault(b.BenefitId))).ToArray());
     }
 
+    /// <summary>Recalculate on a selected scope. Native promised unit price is protected:
+    /// a targeted economic group with a changed balance needs an exact residual quantity/price proof,
+    /// not a discounted-unit approximation. Non-target line balances are conserved.</summary>
+    internal static CampaignRewardSetPriceProposal CalculateSelected(BenefitInput benefit,
+        CampaignRewardPaidMoneyBasis basis, IReadOnlyCollection<Guid> matchedIds, Guid? sellerId,
+        string market, string currency, CampaignRewardSetPriceMatrixProof? proof,
+        IReadOnlyDictionary<Guid, long> remaining)
+    {
+        if (!Supports(benefit) || !CampaignRewardGoodsScope.TryCreate(basis, matchedIds, sellerId, remaining, out var scope))
+            return Failure(benefit.BenefitId, CampaignRewardGoodsStatus.Blocked, "SETPRICE_PAID_SCOPE_UNPROVED");
+        return Calculate(benefit, scope, sellerId, market, currency, proof);
+    }
+
     private static CampaignRewardSetPriceProposal Calculate(BenefitInput b, CampaignRewardGoodsScope? scope,
         Guid? seller, string market, string currency, CampaignRewardSetPriceMatrixProof? proof)
     {
@@ -55,6 +68,8 @@ public static class CampaignRewardSetPriceScopedPolicy
             var targetKey = key.Bundle is { } pack ? ("bundle", pack.BundleId, pack.BundleRevision)
                 : ("offer", key.OfferId!.Value, 0L);
             if (!targets.TryGetValue(targetKey, out var target)) continue; // Never expand Items.
+            if (group.Remaining != group.Paid.BaseMinor)
+                return Failure(id, CampaignRewardGoodsStatus.Blocked, "SETPRICE_RESIDUAL_QUANTITY_UNPROVED", QuantityGate);
             if (key.Bundle is { } bundle)
             {
                 if (!bundleOwners.TryGetValue(bundle, out var bundleOwner) || bundleOwner.SellerId != key.SellerId
@@ -115,7 +130,7 @@ public static class CampaignRewardSetPriceScopedPolicy
         }
         if (!CampaignRewardMath.TryRoundAward(raw, out var discount)
             || moneyCap is long cap && discount > cap
-            || !CampaignRewardMath.TrySubtractMinor(scope.OriginalBase, discount, out var post)
+            || !CampaignRewardMath.TrySubtractMinor(scope.Remaining, discount, out var post)
             || !TryAllocateLines(scope, selections, discount, out var lines))
             return Failure(id, CampaignRewardGoodsStatus.Blocked, "SETPRICE_ALLOCATION_CAPACITY_UNPROVED");
 
@@ -138,7 +153,7 @@ public static class CampaignRewardSetPriceScopedPolicy
             lines = Array.AsReadOnly(lines.Select(l => l with { ConsumedQuantityScaled = 0 }).ToArray());
         }
         return new(id, discount > 0 ? CampaignRewardGoodsStatus.Calculated : CampaignRewardGoodsStatus.NoAward,
-            reason, new(scope.Currency.Code!, scope.Currency.Scale, scope.OriginalBase, discount, post, raw,
+            reason, new(scope.Currency.Code!, scope.Currency.Scale, scope.Remaining, discount, post, raw,
                 moneyCap, quantityCap, Array.AsReadOnly(groups), lines, requestedRaw),
             Array.AsReadOnly(gates.ToArray()));
     }
@@ -263,7 +278,7 @@ public static class CampaignRewardSetPriceScopedPolicy
         }
         if (!CampaignRewardMath.TrySumMinor(output.Select(l => l.DiscountMinor), out var total) || total != discount
             || !CampaignRewardMath.TrySumMinor(output.Select(l => l.RemainingMinor), out var post)
-            || post != scope.OriginalBase - discount) return false;
+            || post != scope.Remaining - discount) return false;
         lines = Array.AsReadOnly(output.OrderBy(l => l.LineId).ToArray());
         return true;
     }
