@@ -161,6 +161,12 @@ public sealed class CampaignCartPriceIntegrityTests : IAsyncLifetime
         var type = await merchDir.EnsureAmazingTypeSeededAsync(CancellationToken.None);
 
         var names = new Dictionary<string, string> { ["fa-IR"] = "کالای کمپین سبد" };
+        var rootCategory = await catalogDir.CreateCategoryAsync(null,
+            new Dictionary<string, string> { ["fa-IR"] = "دسته ریشه کمپین سبد" }, CancellationToken.None);
+        var midCategory = await catalogDir.CreateCategoryAsync(rootCategory.CategoryId,
+            new Dictionary<string, string> { ["fa-IR"] = "دسته میانی کمپین سبد" }, CancellationToken.None);
+        var leafCategory = await catalogDir.CreateCategoryAsync(midCategory.CategoryId,
+            new Dictionary<string, string> { ["fa-IR"] = "دسته برگ کمپین سبد" }, CancellationToken.None);
         var product = await catalogDir.CreateProductAsync(
             CatalogProductKind.PhysicalGood,
             "cart-camp-item",
@@ -178,6 +184,9 @@ public sealed class CampaignCartPriceIntegrityTests : IAsyncLifetime
             "black",
             new Dictionary<string, string> { ["fa-IR"] = "سیاه" },
             CancellationToken.None);
+        await catalogDir.BindCategoryAttributeAsync(leafCategory.CategoryId, colorId, 10,
+            new CategoryAttributeAssignmentFlags(false, true, true, false), CancellationToken.None);
+        await catalogDir.AssignCategoryAsync(product.ProductId, leafCategory.CategoryId, CancellationToken.None);
         var variant = await catalogDir.CreateVariantAsync(
             product.ProductId,
             "CCP-1",
