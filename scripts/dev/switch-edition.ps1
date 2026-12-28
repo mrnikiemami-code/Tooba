@@ -6,12 +6,18 @@ param(
     [switch]$AdoptLegacy,
     [string]$AdoptMarketplaceOid,
     [string]$ExpectedMarketplaceSystemId,
+    [switch]$ProvisionMarketplaceMerchandising,
+    [string]$MerchandisingExpectedOid,
+    [string]$MerchandisingExpectedSystemId,
     [switch]$NoBrowser,
     [string]$SystemId,
     [string]$RunId
 )
 $ErrorActionPreference='Stop'
 if($Action -ne 'Prepare' -and ($AdoptMarketplaceOid -or $ExpectedMarketplaceSystemId)){throw 'Marketplace adoption is Prepare-only.'}
+if($ProvisionMarketplaceMerchandising){
+    if($Action -ne 'Prepare' -or $MerchandisingExpectedOid -notmatch '^\d+$' -or $MerchandisingExpectedSystemId -notmatch '^\d+$'){throw 'Marketplace merchandising provisioning requires Prepare and explicit DEV PostgreSQL identity.'}
+}elseif($MerchandisingExpectedOid -or $MerchandisingExpectedSystemId){throw 'Marketplace merchandising identity parameters require explicit provisioning.'}
 Set-StrictMode -Version Latest
 $Root=(Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Content=Join-Path $Root 'src\backend\Host\Tooba.Host'
@@ -22,6 +28,8 @@ $Exe=Join-Path $HostOut 'Tooba.Host.exe'
 $Dll=Join-Path $HostOut 'Tooba.Host.dll'
 $Runner=Join-Path $RunnerOut 'Tooba.MigrationRunner.dll'
 $Manifest=Join-Path $Work 'prepared.json'
+$MarketplaceStoreManifest=Join-Path $Work 'marketplace-merchandising.json'
+$ExplicitMarketplaceStoreId=[Environment]::GetEnvironmentVariable('Tooba__StoreCommerce__MerchandisingStoreId','Process')
 $State=Join-Path $Work 'active.json'
 $Container='postgres-db'
 $Base='http://127.0.0.1:5088'
@@ -97,6 +105,46 @@ function Get-Connections {
     }
     return $refs
 }
+# This is DEV control-plane provisioning, never a fallback in the product or a shared store identity.
+function Read-MarketplaceMerchandisingStore([string]$PgId){
+    if(-not(Test-Path -LiteralPath $MarketplaceStoreManifest)){return $null}
+    $identity=Read-Json $MarketplaceStoreManifest
+    $value=[Guid]::Empty
+    if($identity.systemId -ne $PgId -or $identity.database -ne 'tooba_marketplace' -or
+        $identity.databaseOid -ne (Marketplace-Oid) -or $identity.deploymentId -ne $Profiles.Marketplace.Deployment -or
+        -not [Guid]::TryParse([string]$identity.storeId,[ref]$value) -or $value -eq [Guid]::Empty){
+        throw 'Marketplace merchandising provisioning identity mismatch.'
+    }
+    return $value.ToString('D')
+}
+function Assert-MarketplaceMerchandisingConfiguration([string]$StoreId){
+    $configured=@($ExplicitMarketplaceStoreId)
+    foreach($name in @('appsettings.json','appsettings.Development.json')){
+        $cfg=Read-Json (Join-Path $Content $name)
+        $configured+=Property-Value (Property-Value (Property-Value $cfg 'Tooba') 'StoreCommerce') 'MerchandisingStoreId'
+    }
+    foreach($candidate in $configured){
+        if([string]::IsNullOrWhiteSpace([string]$candidate)){continue}
+        $parsed=[Guid]::Empty
+        if(-not [Guid]::TryParse([string]$candidate,[ref]$parsed) -or $parsed -eq [Guid]::Empty -or
+            [string]::IsNullOrEmpty($StoreId) -or $parsed.ToString('D') -ne $StoreId){
+            throw 'Existing Marketplace merchandising configuration must be reconciled by its owner; no overwrite.'
+        }
+    }
+}
+function Provision-MarketplaceMerchandisingStore([string]$PgId,[string]$Oid){
+    $existing=Read-MarketplaceMerchandisingStore $PgId
+    Assert-MarketplaceMerchandisingConfiguration $existing
+    if($existing){return}
+    # New identity only for approved empty merchandising scope after migration and verified backup.
+    if((Sql 'tooba_marketplace' 'SELECT EXISTS (SELECT 1 FROM promotion.merchandising_campaigns)') -ne 'f'){
+        throw 'Marketplace merchandising data already exists without a provisioned StoreId; refusing another identity.'
+    }
+    if((Marketplace-Oid) -ne $Oid){throw 'Marketplace DB identity changed during StoreId provisioning.'}
+    $storeId=[Guid]::NewGuid().ToString('D')
+    Write-Json $MarketplaceStoreManifest @{systemId=$PgId;database='tooba_marketplace';databaseOid=$Oid;deploymentId=$Profiles.Marketplace.Deployment;storeId=$storeId;createdAt=(Get-Date).ToString('o')}
+    Write-Host 'Marketplace DEV merchandising StoreId provisioned; persistent local control-plane identity.'
+}
 function Set-Profile([string]$Name,[string]$PgId,[string]$LaunchId=''){
     $refs=Get-Connections
     Get-ChildItem Env: | Where-Object {
@@ -144,6 +192,13 @@ function Set-Profile([string]$Name,[string]$PgId,[string]$LaunchId=''){
         $env:Tooba__StoreCommerce__Market='IR'
         $env:Tooba__StoreCommerce__DefaultCurrency='IRR'
         $env:Tooba__StoreCommerce__SalesChannel='Marketplace'
+        $provisionedStoreId=Read-MarketplaceMerchandisingStore $PgId
+        if($provisionedStoreId){
+            Assert-MarketplaceMerchandisingConfiguration $provisionedStoreId
+            $env:Tooba__StoreCommerce__MerchandisingStoreId=$provisionedStoreId
+        }elseif($ExplicitMarketplaceStoreId){
+            $env:Tooba__StoreCommerce__MerchandisingStoreId=$ExplicitMarketplaceStoreId
+        }
         $env:Tooba__Media__LocalRoot=(Join-Path $Content 'App_Data\marketplace\media')
         $env:Tooba__Development__MarketplaceReferenceData__Enabled='true'
         $env:Tooba__Development__MarketplaceSellableSeed__Enabled='true'
@@ -151,6 +206,7 @@ function Set-Profile([string]$Name,[string]$PgId,[string]$LaunchId=''){
         $env:Tooba__Development__MarketplaceAdmin__Enabled='true'
         $env:Tooba__Development__MarketplaceAdmin__Identifier='admin-actor@tooba.local'
     }else{
+        [Environment]::SetEnvironmentVariable('Tooba__StoreCommerce__MerchandisingStoreId',$null,'Process')
         $env:Tooba__Messaging__ConnectionReference='messaging'
         $env:Tooba__Media__LocalRoot=(Join-Path $Content 'App_Data\media')
     }
@@ -186,6 +242,17 @@ function Assert-Prepared([string]$PgId){
 }
 function Prepare([string]$PgId){
     Get-Connections | Out-Null
+    if($ProvisionMarketplaceMerchandising){
+        $marker=Join-Path $Work 'marketplace-provisioning.json'
+        if($MerchandisingExpectedSystemId -ne $PgId -or $MerchandisingExpectedOid -ne (Marketplace-Oid) -or
+            -not(Test-Path -LiteralPath $marker)){
+            throw 'Marketplace merchandising provisioning requires the previously verified DEV database.'
+        }
+        $provisioning=Read-Json $marker
+        if($provisioning.systemId -ne $PgId -or $provisioning.database -ne 'tooba_marketplace' -or
+            $provisioning.databaseOid -ne $MerchandisingExpectedOid){throw 'Marketplace ownership marker mismatch.'}
+        Assert-MarketplaceMerchandisingConfiguration (Read-MarketplaceMerchandisingStore $PgId)
+    }
     $old=if(Test-Path -LiteralPath $Manifest){Read-Json $Manifest}else{$null}
     if($null -ne $old -and $old.systemId -ne $PgId){throw 'Existing preparation belongs to another server.'}
     foreach($owner in @(Port-Owners)){
@@ -228,6 +295,7 @@ function Prepare([string]$PgId){
     Migrations 'Marketplace' 'apply' $PgId
     Migrations 'Marketplace' 'status' $PgId
     if((Marketplace-Oid) -ne $oid){throw 'Marketplace identity changed during commissioning.'}
+    if($ProvisionMarketplaceMerchandising){Provision-MarketplaceMerchandisingStore $PgId $oid}
     Write-Json $Manifest @{systemId=$PgId;marketplaceOid=$oid;hostSha=(File-Hash $Dll);runnerSha=(File-Hash $Runner);alphaBackup=$alpha;marketplaceBackup=$mp;preparedAt=(Get-Date).ToString('o')}
     Write-Host 'PREPARED: build/database only; runtime acceptance still required.'
 }
