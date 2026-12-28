@@ -90,6 +90,7 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<IPromotionEvaluator>(sp => sp.GetRequiredService<IPromotionDirectory>());
         services.AddScoped<ICheckoutPromotionPort, CheckoutPromotionAdapter>();
         services.AddScoped<Tooba.Promotion.Contracts.Checkout.V2.IPromotionEvaluationV2, PromotionEvaluationV2Adapter>();
+        services.AddScoped<IPromotionCheckoutOwnershipReader, PromotionCheckoutOwnershipReader>();
         services.AddScoped<IMerchandisingCampaignDirectory, MerchandisingCampaignDirectory>();
         services.AddScoped<IMerchandisingCampaignQuery, MerchandisingCampaignQuery>();
         services.AddScoped<IMerchandisingStoreScope, MerchandisingStoreScope>();

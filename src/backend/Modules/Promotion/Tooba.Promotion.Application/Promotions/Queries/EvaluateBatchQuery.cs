@@ -23,9 +23,9 @@ public sealed class EvaluateBatchQueryHandler(ICampaignCardAssessmentReader read
             token.ThrowIfCancellationRequested();
             var authenticated = user.IsAuthenticated;
             var buyer = user.UserId;
-            if (request.Input?.OfferIds is not { Count: >= 1 and <= 40 } input
-                || authenticated != buyer.HasValue || buyer == Guid.Empty)
+            if (request.Input?.OfferIds is not { Count: >= 1 and <= 40 } input)
                 throw InvalidRequest();
+            if (authenticated != buyer.HasValue || buyer == Guid.Empty) throw Unavailable();
 
             // Freeze the caller's list before any await. Result order belongs to this snapshot.
             var ids = input.Take(41).ToArray();
@@ -34,7 +34,7 @@ public sealed class EvaluateBatchQueryHandler(ICampaignCardAssessmentReader read
 
             var read = await reader.ReadForAssessmentAsync(Array.AsReadOnly(ids), buyer, token);
             token.ThrowIfCancellationRequested();
-            if (authenticated != user.IsAuthenticated || buyer != user.UserId) throw InvalidRequest();
+            if (authenticated != user.IsAuthenticated || buyer != user.UserId) throw Unavailable();
             if (read.ResourceLimited)
                 return new CardBatchAssessment(true, []);
             if (read.Preview is not { } preview || preview.Cards.Count != ids.Length
@@ -56,7 +56,10 @@ public sealed class EvaluateBatchQueryHandler(ICampaignCardAssessmentReader read
         });
 
     private static ContractOperationException InvalidRequest() =>
-        new(PromotionErrorCodes.CampaignValidation);
+        new(PromotionErrorCodes.CheckoutV2Invalid);
+
+    private static ContractOperationException Unavailable() =>
+        new(PromotionErrorCodes.CheckoutV2Unavailable);
 
     private static CardBatchAssessment Incomplete(Guid[] ids) =>
         new(false, Array.AsReadOnly(ids.Select(id => new CardAssessment(id, CardAssessmentStatus.IncompleteFacts)).ToArray()));

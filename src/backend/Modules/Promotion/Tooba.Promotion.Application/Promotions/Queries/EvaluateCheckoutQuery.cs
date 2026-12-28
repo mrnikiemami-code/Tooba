@@ -5,6 +5,7 @@ using Tooba.BuildingBlocks.Security;
 using Tooba.Promotion.Application.Composition;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Checkout.V2;
+using Tooba.Promotion.Application.Validation;
 using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Promotion.Application.Promotions.Queries;
@@ -29,19 +30,27 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignRewardBatchReader read
             var authenticated = user.IsAuthenticated;
             var buyer = user.UserId;
             if (input is null || input.CartId == Guid.Empty || input.ExpectedCartVersion <= 0
-                || input.GuestSecret is { Length: > 256 } || authenticated != buyer.HasValue
-                || buyer == Guid.Empty || (!authenticated && string.IsNullOrWhiteSpace(input.GuestSecret)))
+                || input.GuestSecret is { Length: > 256 } || !PromotionCheckoutV2Validation.ValidPayment(input.Payment))
                 throw InvalidRequest();
+            if (authenticated != buyer.HasValue || buyer == Guid.Empty
+                || (!authenticated && string.IsNullOrWhiteSpace(input.GuestSecret)))
+                throw Unavailable();
 
-            var batch = await reader.ReadAsync(input.CartId, buyer, input.GuestSecret, null, token);
+            var payment = input.Payment is { } choice
+                ? new CampaignSelectedPaymentMethod(input.CartId, input.ExpectedCartVersion, choice.Currency, choice.MethodId)
+                : null;
+            var batch = await reader.ReadAsync(input.CartId, buyer, input.GuestSecret, payment, token);
             token.ThrowIfCancellationRequested();
             if (authenticated != user.IsAuthenticated || buyer != user.UserId || batch.Eligibility.CartId != input.CartId)
-                throw InvalidRequest();
+                throw Unavailable();
             return new CheckoutAssessment(Assess(input, batch, token));
         });
 
     private static ContractOperationException InvalidRequest() =>
-        new(PromotionErrorCodes.CampaignValidation);
+        new(PromotionErrorCodes.CheckoutV2Invalid);
+
+    private static ContractOperationException Unavailable() =>
+        new(PromotionErrorCodes.CheckoutV2Unavailable);
 
     private static CheckoutAssessmentStatus Assess(CheckoutAssessmentRequest input,
         CampaignRewardBatchPreparation batch, CancellationToken token)
@@ -57,14 +66,23 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignRewardBatchReader read
 
         // The full S13 batch maps each verified decision in order. A targeted or
         // truncated projection cannot establish that no campaign is eligible.
+        var seen = new HashSet<(string Currency, Guid RevisionId)>();
+        var paymentProved = input.Payment is null;
         var positive = false;
         for (var i = 0; i < decisions.Count; i++)
         {
             token.ThrowIfCancellationRequested();
             var candidate = batch.Candidates[i];
             var decision = decisions[i];
-            if (decision != candidate.Eligibility || decision.Eligible is null)
+            if (decision != candidate.Eligibility || decision.Eligible is null || decision.CampaignId == Guid.Empty
+                || decision.RevisionId == Guid.Empty || decision.CampaignRevision <= 0
+                || decision.Currency is not { Length: 3 } || decision.Currency.Any(c => c is < 'A' or > 'Z')
+                || !seen.Add((decision.Currency, decision.RevisionId)))
                 return CheckoutAssessmentStatus.IncompleteFacts;
+            if (input.Payment is { } choice && decision.Currency == choice.Currency
+                && decision.SourceVersions.Any(s => s.Authority == CampaignSelectionAuthorities.Payment
+                    && s.NodeId != Guid.Empty && s.Reference == choice.MethodId.ToString("D")))
+                paymentProved = true;
             if (decision.Eligible == false)
             {
                 if (candidate.Status != "NOT_ELIGIBLE") return CheckoutAssessmentStatus.IncompleteFacts;
@@ -75,6 +93,9 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignRewardBatchReader read
                 return CheckoutAssessmentStatus.IncompleteFacts;
             positive = true;
         }
+        // The S12 owner stamps are rechecked at FinalizeCartAsync. An explicit choice without
+        // a stamp is unproved (even if no rule needed the choice). No quote is issued here.
+        if (!paymentProved) return CheckoutAssessmentStatus.IncompleteFacts;
         return positive ? CheckoutAssessmentStatus.PolicyBlocked : CheckoutAssessmentStatus.NoEligible;
     }
 }

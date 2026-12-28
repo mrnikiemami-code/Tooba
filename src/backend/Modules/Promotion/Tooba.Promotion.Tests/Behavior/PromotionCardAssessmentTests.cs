@@ -84,7 +84,7 @@ public sealed class PromotionCardAssessmentTests
         {
             var result = await handler.Handle(new(new(ids)), default);
             Assert.True(result.IsFailure);
-            Assert.Equal(PromotionErrorCodes.CampaignValidation, result.FirstError.Code);
+            Assert.Equal(PromotionErrorCodes.CheckoutV2Invalid, result.FirstError.Code);
         }
         user.IsAuthenticated = false; // Do not silently use a residual authenticated user ID.
         Assert.True((await handler.Handle(new(new([id])), default)).IsFailure);

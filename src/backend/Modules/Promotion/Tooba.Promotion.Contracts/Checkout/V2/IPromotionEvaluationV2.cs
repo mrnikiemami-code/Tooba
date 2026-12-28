@@ -3,9 +3,12 @@ using Tooba.BuildingBlocks.Results;
 
 namespace Tooba.Promotion.Contracts.Checkout.V2;
 
+/// <summary>انتخاب صریح متقاضی برای ارز همان سبد. این شناسه مجوز یا مدرک پرداخت نیست.</summary>
+public sealed record CheckoutPaymentSelection(string Currency, Guid MethodId);
+
 /// <summary>درخواست درون‌پردازه‌ای بررسی نسخه سبد. هویت خریدار از نشست سرور گرفته می‌شود.</summary>
 public sealed record CheckoutAssessmentRequest(Guid CartId, int ExpectedCartVersion,
-    [property: JsonIgnore] string? GuestSecret = null)
+    [property: JsonIgnore] string? GuestSecret = null, CheckoutPaymentSelection? Payment = null)
 {
     /// <inheritdoc />
     public override string ToString() => nameof(CheckoutAssessmentRequest);

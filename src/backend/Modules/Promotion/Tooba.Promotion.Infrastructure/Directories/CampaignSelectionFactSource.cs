@@ -11,8 +11,8 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed class CampaignSelectionFactSource(ICurrentCommerceContext commerce, ICurrentStoreCommerceContext storeCommerce,
     IPromotionShippingSelectionReader shipping, IPromotionPaymentMethodSelectionReader payment) : IEligibilityContextFactSource
 {
-    internal const string ShippingAuthority = "order.shipping-selection";
-    internal const string PaymentAuthority = "payment.selectable-method";
+    internal const string ShippingAuthority = CampaignSelectionAuthorities.Shipping;
+    internal const string PaymentAuthority = CampaignSelectionAuthorities.Payment;
     public IReadOnlySet<string> Facts { get; } = new HashSet<string>(StringComparer.Ordinal) { "shipping_method", "payment_method" };
 
     public async Task<IReadOnlyDictionary<EligibilityFactKey, EligibilityFactValue>> ReadAsync(

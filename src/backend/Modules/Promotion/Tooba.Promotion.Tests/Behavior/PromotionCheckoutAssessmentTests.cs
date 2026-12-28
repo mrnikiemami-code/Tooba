@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Tooba.BuildingBlocks;
+using Tooba.Cart.Contracts.Errors;
 using Microsoft.Extensions.DependencyInjection;
 using Tooba.BuildingBlocks.Security;
 using Tooba.Promotion.Application.Promotions.Ports;
@@ -26,6 +28,8 @@ public sealed class PromotionCheckoutAssessmentTests
         internal Guid? Buyer;
         internal string? Secret;
         internal Action? DuringRead;
+        internal CampaignSelectedPaymentMethod? Payment;
+        internal string? Fault;
         internal CampaignRewardBatchPreparation Batch = new(
             new(Cart, 7, DateTimeOffset.UnixEpoch, "IR", "Marketplace", []), []);
 
@@ -33,11 +37,12 @@ public sealed class PromotionCheckoutAssessmentTests
             string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment, CancellationToken token)
         {
             Assert.Equal(Cart, cartId);
-            Assert.Null(selectedPayment);
+            Payment = selectedPayment;
             Calls++;
             Buyer = authenticatedUserId;
             Secret = guestSecret;
             DuringRead?.Invoke();
+            if (Fault is { } code) throw new SemanticException(new SemanticError(code));
             return Task.FromResult(Batch);
         }
     }
@@ -84,7 +89,7 @@ public sealed class PromotionCheckoutAssessmentTests
         var handler = new EvaluateCheckoutQueryHandler(reader, user);
         foreach (var input in new CheckoutAssessmentRequest[]
             { new(Guid.Empty, 7), new(Cart, 0), new(Cart, 7, new string('x', 257)) })
-            Assert.Equal(PromotionErrorCodes.CampaignValidation,
+            Assert.Equal(PromotionErrorCodes.CheckoutV2Invalid,
                 (await handler.Handle(new(input), default)).FirstError.Code);
         user.UserId = null;
         Assert.True((await handler.Handle(new(new(Cart, 7)), default)).IsFailure);
@@ -131,5 +136,56 @@ public sealed class PromotionCheckoutAssessmentTests
             reader.Batch = reader.Batch with { Candidates = [new(decision, eligible == false ? "NOT_ELIGIBLE" : "UNKNOWN", null, null)] };
             Assert.Equal(eligible == false ? CheckoutAssessmentStatus.NoEligible : CheckoutAssessmentStatus.IncompleteFacts, await Read());
         }
+    }
+
+    [Fact]
+    public async Task Payment_selection_is_scoped_to_the_expected_cart_and_requires_owner_stamp()
+    {
+        var reader = new Reader();
+        var handler = new EvaluateCheckoutQueryHandler(reader, new Principal());
+        var method = Guid.NewGuid();
+        var request = new EvaluateCheckoutQuery(new(Cart, 7, Payment: new("IRR", method)));
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, (await handler.Handle(request, default)).Value.Status);
+        Assert.Equal(new CampaignSelectedPaymentMethod(Cart, 7, "IRR", method), reader.Payment);
+        var decision = new CampaignCartEligibilityDecision("IRR", Guid.NewGuid(), Guid.NewGuid(), 1,
+            Guid.NewGuid(), Guid.NewGuid(), 1, new string('a', 64), false, "TEST", [], [], [],
+            [new(Guid.NewGuid(), CampaignSelectionAuthorities.Payment, method.ToString("D"), null)]);
+        reader.Batch = new(reader.Batch.Eligibility with { Decisions = [decision] },
+            [new(decision, "NOT_ELIGIBLE", null, null)]);
+        Assert.Equal(CheckoutAssessmentStatus.NoEligible, (await handler.Handle(request, default)).Value.Status);
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts,
+            (await handler.Handle(new(new(Cart, 7, Payment: new("USD", method))), default)).Value.Status);
+        reader.Batch = new(reader.Batch.Eligibility with { Decisions = [decision, decision] },
+            [new(decision, "NOT_ELIGIBLE", null, null), new(decision, "NOT_ELIGIBLE", null, null)]);
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, (await handler.Handle(request, default)).Value.Status);
+        var calls = reader.Calls;
+        Assert.True((await handler.Handle(new(new(Cart, 7, Payment: new("irr", method))), default)).IsFailure);
+        Assert.True((await handler.Handle(new(new(Cart, 7, Payment: new("IRR", Guid.Empty))), default)).IsFailure);
+        Assert.Equal(calls, reader.Calls);
+    }
+
+    [Fact]
+    public async Task Port_collapses_owner_denials_but_preserves_unknown_errors_and_reprice()
+    {
+        var reader = new Reader();
+        var services = new ServiceCollection();
+        services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<EvaluateCheckoutQuery>());
+        services.AddSingleton<ICampaignRewardBatchReader>(reader);
+        services.AddSingleton<ICurrentAuthenticatedUser>(new Principal());
+        services.AddScoped<IPromotionEvaluationV2, PromotionEvaluationV2Adapter>();
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var port = scope.ServiceProvider.GetRequiredService<IPromotionEvaluationV2>();
+        foreach (var code in new[] { CartErrorCodes.Missing, CartErrorCodes.AccessDenied, CartErrorCodes.GuestInvalid,
+            CartErrorCodes.Expired, CartErrorCodes.AuthenticationRequired })
+        {
+            reader.Fault = code;
+            Assert.Equal(PromotionErrorCodes.CheckoutV2Unavailable,
+                (await port.AssessCartAsync(new(Cart, 7), default)).FirstError.Code);
+        }
+        reader.Fault = CartErrorCodes.VersionConflict;
+        Assert.Equal(CheckoutAssessmentStatus.RepriceRequired, (await port.AssessCartAsync(new(Cart, 7), default)).Value.Status);
+        reader.Fault = CartErrorCodes.CommerceContextUnavailable;
+        Assert.Equal(reader.Fault, (await port.AssessCartAsync(new(Cart, 7), default)).FirstError.Code);
     }
 }
