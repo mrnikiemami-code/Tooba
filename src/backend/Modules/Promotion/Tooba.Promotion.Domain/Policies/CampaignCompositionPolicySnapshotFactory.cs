@@ -1,0 +1,50 @@
+using Tooba.Promotion.Domain.ValueObjects;
+
+namespace Tooba.Promotion.Domain.Policies;
+
+/// <summary>Canonical construction of explicit policy snapshots. This validates material only;
+/// a snapshot is current only when matched to an independently resolved approved identity.</summary>
+public static class CampaignCompositionPolicySnapshotFactory
+{
+    public static CampaignCompositionPolicySnapshot Create(long version, CampaignPolicyScope scope,
+        string approvalReference, DateTimeOffset effectiveFrom, DateTimeOffset effectiveTo,
+        CampaignCompositionRules rules, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (version <= 0 || scope is null || !scope.IsValid || string.IsNullOrWhiteSpace(approvalReference)
+            || effectiveFrom >= effectiveTo || rules is null || rules.MaximumStack <= 0 || rules.PayableFloorMinor < 0
+            || rules.CompetitionScope != CampaignCompetitionScope.CurrencyPartition
+            || rules.Objective != CampaignCompositionObjective.MaximizeDirectPayableReduction
+            || rules.Priority != CampaignCompositionPriority.NoPriority
+            || rules.Tie != CampaignCompositionTie.BlockDifferentCommitments
+            || rules.PricePrecedence != CampaignPricePrecedence.SetPriceFirst
+            || rules.Overlap != CampaignOverlapRule.DisallowSharedQuantity
+            || rules.MerchandiseOrder is not { Count: 3 })
+            CampaignCanonicalWriter.Invalid();
+
+        budget.ChargeWork(3);
+        var ordered = rules.MerchandiseOrder.Take(4).ToArray();
+        if (ordered.Length != 3 || ordered.Distinct().Count() != 3
+            || ordered.Any(x => x is not (CampaignDiscountFamily.Percentage or CampaignDiscountFamily.Fixed or CampaignDiscountFamily.Tier)))
+            CampaignCanonicalWriter.Invalid();
+        var frozen = rules with { MerchandiseOrder = Array.AsReadOnly(ordered) };
+
+        using var writer = new CampaignCanonicalWriter("tooba.promotion.policy", budget, token);
+        writer.Number(version);
+        writer.Scope(scope);
+        writer.Text(approvalReference);
+        writer.Time(effectiveFrom);
+        writer.Time(effectiveTo);
+        writer.Number((int)frozen.CompetitionScope);
+        writer.Number(frozen.MaximumStack);
+        writer.Number((int)frozen.Objective);
+        writer.Number((int)frozen.Priority);
+        writer.Number((int)frozen.Tie);
+        writer.Number((int)frozen.PricePrecedence);
+        writer.Number((int)frozen.Overlap);
+        writer.Number(frozen.PayableFloorMinor);
+        writer.OrderedCount(ordered.Length);
+        foreach (var family in ordered) writer.Number((int)family);
+        return new(version, scope, approvalReference, effectiveFrom, effectiveTo, frozen, writer.Complete());
+    }
+}

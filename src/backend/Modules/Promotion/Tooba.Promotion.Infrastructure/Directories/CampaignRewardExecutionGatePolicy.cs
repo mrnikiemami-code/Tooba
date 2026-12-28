@@ -9,15 +9,10 @@ internal static class CampaignRewardExecutionGatePolicy
 {
     internal static IReadOnlyList<string> FromTerms(CampaignRewardSnapshotTerms terms, bool marketplace)
     {
-        var gates = new SortedSet<string>(CampaignContractRules.ActivationBlockers(terms.Document), StringComparer.Ordinal)
-        {
-            // Even one independent proposal is not an accepted selected plan,
-            // an economic reservation, a tax calculation or a return allocation.
-            "GATE-COMPOSITION-CONFLICT",
-            "GATE-BUDGET-FUNDING-RESIDUAL-REFUND",
-            "GATE-TAX-ORDERING",
-            "GATE-REFUND-ALLOCATION"
-        };
+        var gates = new SortedSet<string>(CampaignContractRules.ActivationBlockers(terms.Document), StringComparer.Ordinal);
+        // Even one independent proposal is not an accepted selected plan,
+        // an economic reservation, a tax calculation or a return allocation.
+        gates.UnionWith(CampaignExecutionGateCatalog.AlwaysRequired);
         if (marketplace && terms.SellerPartyId is null)
             gates.Add("GATE-PARTICIPATION-LIFECYCLE-EDGES");
 

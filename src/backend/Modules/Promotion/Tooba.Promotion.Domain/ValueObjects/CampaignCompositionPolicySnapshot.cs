@@ -1,0 +1,64 @@
+using Tooba.BuildingBlocks;
+
+namespace Tooba.Promotion.Domain.ValueObjects;
+
+/// <summary>Exact stable owner namespace; store identity is required, never guessed from Host or locale.</summary>
+public sealed record CampaignPolicyScope(string DeploymentId, ToobaEdition Edition, string? TenantId,
+    Guid StoreId, string Market)
+{
+    public bool IsValid => !string.IsNullOrWhiteSpace(DeploymentId) && StoreId != Guid.Empty
+        && !string.IsNullOrWhiteSpace(Market) && (Edition switch
+        {
+            ToobaEdition.Marketplace => TenantId is null,
+            ToobaEdition.SingleStore => !string.IsNullOrWhiteSpace(TenantId),
+            _ => false
+        });
+}
+
+// These are the currently modelled rule choices. Unspecified is never an approved default.
+// No production approval or configuration is supplied by this model.
+public enum CampaignCompetitionScope { Unspecified = 0, CurrencyPartition = 1 }
+public enum CampaignCompositionObjective { Unspecified = 0, MaximizeDirectPayableReduction = 1 }
+public enum CampaignCompositionPriority { Unspecified = 0, NoPriority = 1 }
+public enum CampaignCompositionTie { Unspecified = 0, BlockDifferentCommitments = 1 }
+public enum CampaignPricePrecedence { Unspecified = 0, SetPriceFirst = 1 }
+public enum CampaignOverlapRule { Unspecified = 0, DisallowSharedQuantity = 1 }
+public enum CampaignDiscountFamily { Unspecified = 0, Percentage = 1, Fixed = 2, Tier = 3 }
+
+/// <summary>Explicit typed parameters requiring an owner approval. No default commercial values.</summary>
+public sealed record CampaignCompositionRules(CampaignCompetitionScope CompetitionScope, int MaximumStack,
+    CampaignCompositionObjective Objective, CampaignCompositionPriority Priority, CampaignCompositionTie Tie,
+    CampaignPricePrecedence PricePrecedence, CampaignOverlapRule Overlap, long PayableFloorMinor,
+    IReadOnlyList<CampaignDiscountFamily> MerchandiseOrder);
+
+/// <summary>A versioned owner approval identity and exact scope, supplied by the future server policy catalog.</summary>
+public sealed record CampaignPolicyIdentity(long Version, string Fingerprint);
+
+/// <summary>Versioned immutable snapshot. Created only via validation and explicit canonical fingerprinting.</summary>
+public sealed class CampaignCompositionPolicySnapshot
+{
+    internal CampaignCompositionPolicySnapshot(long version, CampaignPolicyScope scope, string approvalReference,
+        DateTimeOffset effectiveFrom, DateTimeOffset effectiveTo, CampaignCompositionRules rules, string fingerprint)
+    {
+        Version = version;
+        Scope = scope;
+        ApprovalReference = approvalReference;
+        EffectiveFrom = effectiveFrom;
+        EffectiveTo = effectiveTo;
+        Rules = rules;
+        Fingerprint = fingerprint;
+    }
+
+    public long Version { get; }
+    public CampaignPolicyScope Scope { get; }
+    public string ApprovalReference { get; }
+    public DateTimeOffset EffectiveFrom { get; }
+    public DateTimeOffset EffectiveTo { get; }
+    public CampaignCompositionRules Rules { get; }
+    public string Fingerprint { get; }
+    public CampaignPolicyIdentity Identity => new(Version, Fingerprint);
+
+    public bool IsCurrent(CampaignPolicyIdentity? current, CampaignPolicyScope scope, DateTimeOffset now) =>
+        current is not null && current.Version == Version && current.Fingerprint == Fingerprint
+        && Scope == scope && now >= EffectiveFrom && now < EffectiveTo;
+}

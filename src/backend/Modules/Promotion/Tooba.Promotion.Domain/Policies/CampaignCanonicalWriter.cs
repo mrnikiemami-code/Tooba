@@ -1,0 +1,138 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Tooba.BuildingBlocks;
+using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.ValueObjects;
+
+namespace Tooba.Promotion.Domain.Policies;
+
+/// <summary>One invocation shares the existing S13 technical work/byte budget across preparation and composition.</summary>
+public interface ICampaignCompositionWorkBudget
+{
+    void ChargeWork(long amount);
+    void ChargePayload(long bytes);
+    void ChargeProduct(long left, long right);
+}
+
+/// <summary>Canonical v1 typed UTF-8 token encoding. Field order is defined by each domain-specific writer.
+/// Strings use a byte-length prefix. Null, empty, zero, and each token type have distinct encodings.
+/// No ambient culture, current clock, serializers, runtime object types or delimiter escaping.</summary>
+internal sealed class CampaignCanonicalWriter : IDisposable
+{
+    private static readonly UTF8Encoding Utf8 = new(false, true);
+    private readonly IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+    private readonly ICampaignCompositionWorkBudget budget;
+    private readonly CancellationToken token;
+    private bool completed;
+
+    internal CampaignCanonicalWriter(string domain, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        this.budget = budget ?? throw new ArgumentNullException(nameof(budget));
+        this.token = token;
+        Text(domain);
+        Number(1); // Canonical schema version.
+    }
+
+    internal void Text(string? value)
+    {
+        token.ThrowIfCancellationRequested();
+        if (value is null) { Bytes("N\n"); return; }
+        // Count and charge before encoding the value. No unbounded aggregate JSON buffer.
+        var length = Utf8.GetByteCount(value);
+        Bytes("S" + length.ToString(CultureInfo.InvariantCulture) + ":");
+        Bytes(value, length);
+        Bytes("\n");
+    }
+
+    internal void Number(long? value) =>
+        Bytes(value is null ? "N\n" : "I" + value.Value.ToString(CultureInfo.InvariantCulture) + "\n");
+
+    internal void Flag(bool value) => Bytes(value ? "B1\n" : "B0\n");
+
+    internal void Id(Guid? value)
+    {
+        if (value == Guid.Empty) Invalid();
+        Bytes(value is null ? "N\n" : "G" + value.Value.ToString("N") + "\n");
+    }
+
+    internal void Time(DateTimeOffset? value)
+    {
+        // PostgreSQL timestamp precision is one microsecond. Require the material to
+        // already use that precision; never silently round an accepted expiry.
+        if (value is { } date && date.UtcTicks % 10 != 0) Invalid();
+        Bytes(value is null ? "N\n" : "T" + (value.Value.UtcTicks / 10).ToString(CultureInfo.InvariantCulture) + "\n");
+    }
+
+    internal void Quantity(decimal value, int precision)
+    {
+        if (!CampaignQuantity.TryToScaled(value, precision, out var scaled, allowZero: true)) Invalid();
+        Number(precision);
+        Number(scaled);
+    }
+
+    internal void Scope(CampaignPolicyScope scope)
+    {
+        if (!scope.IsValid) Invalid();
+        Text(scope.DeploymentId);
+        Number(scope.Edition == ToobaEdition.Marketplace ? 1 : 2);
+        Text(scope.TenantId);
+        Id(scope.StoreId);
+        Text(scope.Market);
+    }
+
+    internal T[] SortedUnique<T, TKey>(IReadOnlyList<T> rows, Func<T, TKey> key, IComparer<TKey> comparer)
+        where TKey : notnull
+    {
+        if (rows is null) Invalid();
+        token.ThrowIfCancellationRequested();
+        // Charge a worst-case sort allowance before copying or creating keys.
+        var n = rows.Count;
+        var comparisons = n <= 1 ? 1 : 2 * (1 + (int)Math.Ceiling(Math.Log2(n)));
+        budget.ChargeProduct(n, comparisons);
+        var sorted = rows.ToArray();
+        if (sorted.Length != n || sorted.Any(x => x is null)) Invalid();
+        Array.Sort(sorted, (a, b) => comparer.Compare(key(a), key(b)));
+        // Array.Sort wraps comparer exceptions; preserve cancellation at its boundaries.
+        token.ThrowIfCancellationRequested();
+        for (var i = 1; i < sorted.Length; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (comparer.Compare(key(sorted[i - 1]), key(sorted[i])) == 0) Invalid();
+        }
+        Number(n);
+        return sorted;
+    }
+
+    internal void OrderedCount(int count)
+    {
+        if (count < 0) Invalid();
+        budget.ChargeWork(count);
+        Number(count);
+    }
+
+    internal string Complete()
+    {
+        token.ThrowIfCancellationRequested();
+        if (completed) throw new InvalidOperationException("promotion.canonical_writer_completed");
+        completed = true;
+        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+    }
+
+    private void Bytes(string value, int? byteCount = null)
+    {
+        token.ThrowIfCancellationRequested();
+        if (completed) throw new InvalidOperationException("promotion.canonical_writer_completed");
+        budget.ChargeWork(1);
+        budget.ChargePayload(byteCount ?? Utf8.GetByteCount(value));
+        hash.AppendData(Utf8.GetBytes(value));
+    }
+
+    internal static bool IsFingerprint(string? value) => value is { Length: 64 }
+        && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
+
+    [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+    internal static void Invalid() => throw new ContractOperationException(PromotionErrorCodes.CheckoutV2Invalid);
+
+    public void Dispose() => hash.Dispose();
+}
