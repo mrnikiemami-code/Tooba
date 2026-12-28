@@ -337,7 +337,7 @@ public static class CampaignSelectedPlanCalculator
         // Later gifts must use reached intents from this scope, never the independent S13 tier
         // or the scope after later merchandise phases.
         step = new(job.Id, job.Family, discount, lines, slices, cash, set, tier, pack,
-            tier is not null && CampaignRewardGiftPolicy.Supports(job.Benefit) ? scope : null);
+            tier is not null && CampaignRewardGiftPolicy.Supports(job.Benefit) ? scope : null, scope);
         return true;
     }
 

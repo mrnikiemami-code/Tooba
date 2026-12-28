@@ -629,4 +629,86 @@ public sealed class CampaignRewardShippingCreditPolicyTests
             matched: [Id(1), Id(2)], secondSeller: false, orderCap: 100000, directCapApproved: true);
         Assert.Equal(CampaignSelectedDeferredPhaseReason.OrderCapRecalculationUnproved, RunDeferred(ambiguous).Reason);
     }
+
+    private static (ShippingFixture Fixture, CampaignSelectedFundingOwnerEvidence Proof) Fund(ShippingFixture f,
+        long? budgetCap = null, long? sellerCap = null, long? sellerException = null)
+    {
+        var plan = new FundingPlanInput(Id(18001), "campaign_default", null, "seller",
+            [new(Id(18002), "seller", null, null)]);
+        var terms = f.Source.Terms;
+        var limits = terms.Document.Limits! with
+        {
+            BudgetMode = budgetCap.HasValue ? "limited" : "unlimited",
+            BudgetCapMinor = budgetCap,
+            FunderLimits = sellerException.HasValue
+                ? [new(Id(18003), "seller", null, sellerCap), new(Id(18004), "seller", Seller, sellerException)]
+                : sellerCap.HasValue ? [new(Id(18003), "seller", null, sellerCap)] : []
+        };
+        f = f with { Source = f.Source with { Terms = terms with
+            { Document = terms.Document with { FundingPlans = [plan], Limits = limits } } } };
+        var c = f.Source.Candidate;
+        var proof = new CampaignSelectedFundingOwnerEvidence(c.Id, c.CommercialRevision, c.TermsFingerprint,
+            f.Source.PayloadHash!, f.Basis.Scope, f.Basis.CartId, f.Basis.CartVersion, At, f.Basis.Money.Currency,
+            f.Authority.BaselineFingerprint, f.Policy.Identity, 1,
+            c.Gates!.Decisions.Single(g => g.GateId == "GATE-BUDGET-FUNDING-RESIDUAL-REFUND").ProofReference!, []);
+        return (f, proof);
+    }
+
+    private static CampaignSelectedCostPhaseResult Cost(ShippingFixture f, CampaignSelectedFundingOwnerEvidence proof,
+        params CampaignSelectedDeferredOwnerEvidence[] deferred) =>
+        CampaignSelectedCostPhase.Calculate(f.Basis, f.Authority, [f.Source], f.Policy, [], f.Evidence, deferred, [proof],
+            StageBudget(), default);
+
+    [Fact]
+    public void Actual_selected_cost_and_funding_combines_all_benefits_once_per_provider()
+    {
+        var cash = Benefit("percentage_off") with { BenefitId = Id(801), PercentageBps = 1000 };
+        var credit = Credit() with { BenefitId = Id(802) };
+        var (stage, deferred) = Deferred(Stage([Shipping("percentage"), cash, credit]));
+        var (f, proof) = Fund(stage, budgetCap: 1100000, sellerCap: 1000000, sellerException: 1100000);
+        var result = Cost(f, proof, deferred);
+        Assert.Equal(CampaignSelectedCostPhaseStatus.Prepared, result.Status);
+        var p = result.Preview!;
+        Assert.Equal(1100000L, p.TotalCostMinor);
+        var campaign = Assert.Single(p.Campaigns);
+        Assert.Equal(1100000L, campaign.TotalCostMinor);
+        var provider = Assert.Single(campaign.Funders);
+        Assert.Equal(Seller, provider.ProviderPartyId);
+        Assert.Equal(1100000L, provider.Minor);
+        Assert.Equal(Id(18004), provider.AuthoredLimit.LimitId);
+        Assert.Equal(3, campaign.Benefits.Count);
+        Assert.Equal(1100000L, campaign.Benefits.SelectMany(b => b.Funding.Shares).Sum(s => s.Minor));
+        var direct = campaign.Benefits.Single(b => b.Cost.Id.BenefitId == cash.BenefitId);
+        Assert.Equal(500000L, direct.Cost.Vector.MerchandiseMinor);
+        Assert.Equal(Id(1), Assert.Single(direct.Cost.Portions).LineId);
+        var shipment = campaign.Benefits.Single(b => b.Cost.Id.BenefitId == Id(800));
+        Assert.Equal(Id(10), Assert.Single(shipment.Cost.Portions).Shipping!.GroupId);
+        Assert.Equal(450000L, campaign.Benefits.Single(b => b.Cost.Id.BenefitId == credit.BenefitId).Cost.Vector.DeferredCreditMinor);
+        var (budget, budgetProof) = Fund(stage, budgetCap: 1000000);
+        Assert.Equal(CampaignSelectedCostPhaseReason.AuthoredBudgetExceeded, Cost(budget, budgetProof, deferred).Reason);
+        var (funder, funderProof) = Fund(stage, sellerCap: 1000000);
+        Assert.Equal(CampaignSelectedCostPhaseReason.AuthoredFunderLimitExceeded, Cost(funder, funderProof, deferred).Reason);
+        Assert.Null(Cost(f, proof with { FundingProofReference = "STALE" }, deferred).Preview);
+    }
+
+    [Fact]
+    public void Selected_funding_after_replay_keeps_tier_component_attribution_and_unknown_point_value_blocks()
+    {
+        var tier = Benefit("percentage_off") with { Form = "tiered", Family = null, ReceiptMode = null,
+            TierBasis = "spend", TierMode = "final", Tiers = [new(Id(11001), "spend", null, null, 1, 10000000,
+                [new(Id(11002), "percentage", 1000, null)], [], [])] };
+        var (f, proof) = Fund(Stage([tier], orderCap: 200000, directCapApproved: true, tierApproved: true));
+        var result = Cost(f, proof);
+        Assert.Equal(CampaignSelectedCostPhaseStatus.Prepared, result.Status);
+        var p = result.Preview!;
+        Assert.Equal(200000L, p.TotalCostMinor);
+        var row = Assert.Single(Assert.Single(Assert.Single(p.Campaigns).Benefits).Cost.Portions);
+        Assert.Equal(Id(11001), row.TierId);
+        Assert.Equal(Id(11002), row.ComponentId);
+        Assert.Equal(200000L, row.Minor);
+        var (stage, deferred) = Deferred(Stage([Points(Id(803))]));
+        var (points, pointProof) = Fund(stage);
+        Assert.Equal(CampaignSelectedCostPhaseReason.PointsValuationUnproved, Cost(points, pointProof, deferred).Reason);
+        Assert.Null(Cost(points, pointProof, deferred).Preview);
+    }
 }
