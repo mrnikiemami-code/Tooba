@@ -14,6 +14,7 @@ public static class CampaignRewardCostPolicy
             new(amount, amount == 0 ? CampaignRewardDeferredStatus.NoAward : CampaignRewardDeferredStatus.Calculated, portions ?? []);
     }
 
+    /// <summary>Projects independent reward results into one exact cost proposal per benefit.</summary>
     public static IReadOnlyList<CampaignRewardCostProposal> ProjectIndependent(CampaignRewardSnapshotTerms terms,
         CampaignRewardScopeStamp stamp, CampaignRewardCandidateFacts facts, bool marketplace,
         CampaignRewardLimitProposal limits, CampaignRewardCostSources sources)

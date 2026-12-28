@@ -14,9 +14,11 @@ public static partial class CampaignRewardGoodsPolicy
     private sealed record Portion(CampaignRewardGoodsScope.Group Group, long Capacity,
         CampaignRewardFraction Weight, IReadOnlyList<LinePortion> Lines);
 
+    /// <summary>Checks whether the benefit is a single-form goods cash discount.</summary>
     public static bool Supports(BenefitInput benefit) =>
         benefit.Form == "single" && benefit.Family is "percentage_off" or "fixed_amount_off";
 
+    /// <summary>Calculates independent goods cash proposals over the proven paid scope.</summary>
     public static IReadOnlyList<CampaignRewardGoodsProposal> CalculateIndependent(
         IReadOnlyList<BenefitInput> benefits, CampaignRewardPaidMoneyBasis? basis,
         IReadOnlyCollection<Guid> matchedIds, Guid? sellerId)

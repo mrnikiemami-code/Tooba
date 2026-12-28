@@ -9,8 +9,10 @@ public static class CampaignRewardCreditPolicy
     private static readonly IReadOnlyList<string> Gates = Array.AsReadOnly(new[]
         { "GATE-COMPOSITION-CONFLICT", "GATE-CREDIT-REDEMPTION-RELEASE" });
 
+    /// <summary>Checks whether the benefit is a single-form cashback benefit.</summary>
     public static bool Supports(BenefitInput b) => b.Form == "single" && b.Family == "cashback";
 
+    /// <summary>Prepares an independently valued deferred credit proposal for each supported benefit.</summary>
     public static IReadOnlyList<CampaignRewardCreditProposal> PrepareIndependent(CampaignRewardSnapshotTerms terms,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, CampaignRewardPaidMoneyBasis? paid) =>
         Array.AsReadOnly(terms.Document.Benefits.Where(Supports).OrderBy(b => b.BenefitId)
@@ -33,6 +35,7 @@ public static class CampaignRewardCreditPolicy
             _ => false
         });
 
+    /// <summary>Calculates one deferred credit proposal from proven terms and selected net merchandise.</summary>
     public static CampaignRewardCreditProposal Calculate(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, CampaignRewardPaidMoneyBasis? paid,
         CampaignRewardSelectedNetBasis? selected)

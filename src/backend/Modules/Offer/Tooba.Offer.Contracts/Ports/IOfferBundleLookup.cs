@@ -64,12 +64,16 @@ public interface IOfferBundleLookup
 /// by the consumer. Exact revision/owner/channel validation remains mandatory on use.</summary>
 public interface IBundleOwnerReadSession
 {
+    /// <summary>Resolves immutable bundle definitions for the requested revisions; missing keys are omitted.</summary>
     Task<IReadOnlyDictionary<BundleRevisionKey, BundleDefinitionReference>> ReadDefinitionsAsync(
         IReadOnlyCollection<BundleRevisionKey> keys, CancellationToken token);
+    /// <summary>Reads owner identity and capability facts for the requested offers.</summary>
     Task<IReadOnlyDictionary<Guid, OfferIdentityCapabilityFact>> ReadOfferFactsAsync(
         IReadOnlyCollection<Guid> ids, CancellationToken token);
+    /// <summary>Reads stocked component proofs for the requested offers.</summary>
     Task<IReadOnlyDictionary<Guid, BundleSaleComponentProof>> ReadStockedComponentsAsync(
         IReadOnlyCollection<Guid> ids, CancellationToken token);
+    /// <summary>Reads owner sale proofs for the requested bundle revisions in one currency.</summary>
     Task<IReadOnlyDictionary<BundleRevisionKey, BundleSaleProof>> ReadSaleProofsAsync(
         IReadOnlyCollection<BundleRevisionKey> keys, string currency, CancellationToken token);
 }

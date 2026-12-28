@@ -8,6 +8,7 @@ public static class CampaignRewardLimitPolicy
     private static readonly IReadOnlyList<string> Gates = Array.AsReadOnly(new[]
         { "GATE-BUDGET-FUNDING-RESIDUAL-REFUND", "GATE-COMPOSITION-CONFLICT" });
 
+    /// <summary>Projects the immutable authored limits for the exact term scope.</summary>
     public static CampaignRewardLimitProposal Prepare(CampaignRewardSnapshotTerms terms, CampaignRewardScopeStamp scope)
     {
         if (!CampaignRewardDeferredBasisPolicy.MatchesTerms(scope, terms)
@@ -16,6 +17,7 @@ public static class CampaignRewardLimitPolicy
         return new(scope, CampaignRewardDeferredStatus.Calculated, "AUTHORED_LIMITS_NOT_ADMITTED", limits, Gates);
     }
 
+    /// <summary>Validates and copies authored limit metadata without reading usage.</summary>
     public static bool TryRead(LimitsInput? input, out CampaignRewardLimitMetadata? limits)
     {
         limits = null;

@@ -14,9 +14,11 @@ public static class CampaignRewardSetPriceScopedPolicy
     private sealed record Portion(Guid Id, long Quantity, long Capacity, CampaignRewardFraction Raw);
     private sealed record Selected(CampaignRewardSetPriceGroup Result, Portion Group, long PromisedSaving, IReadOnlyList<Portion> Lines);
 
+    /// <summary>Checks whether the benefit is a single-form unit special-price benefit.</summary>
     public static bool Supports(BenefitInput b) =>
         b.Form == "single" && b.Family == "set_price" && b.SetPriceVariant == "unit";
 
+    /// <summary>Calculates independent unit set-price proposals over the proven paid scope.</summary>
     public static IReadOnlyList<CampaignRewardSetPriceProposal> CalculateIndependent(
         IReadOnlyList<BenefitInput> benefits, CampaignRewardPaidMoneyBasis? basis,
         IReadOnlyCollection<Guid> matchedIds, Guid? sellerId, string market, string currency,

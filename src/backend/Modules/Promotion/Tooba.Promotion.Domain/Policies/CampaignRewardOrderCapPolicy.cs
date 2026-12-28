@@ -39,6 +39,7 @@ public static class CampaignRewardOrderCapPolicy
             _ => false
         };
 
+    /// <summary>Evaluates the authored per-order monetary cap across a trusted selected plan.</summary>
     public static CampaignRewardOrderCapProposal ApplyOrderCap(CampaignRewardSnapshotTerms terms,
         CampaignRewardScopeStamp scope, CampaignRewardOrderCapSelection? selected)
     {

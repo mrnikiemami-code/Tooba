@@ -3,8 +3,13 @@ using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
 
+/// <summary>Capacity and exact weight for one allocation target.</summary>
 public readonly record struct CampaignRewardAllocationInput(Guid Id, long CapacityMinor, CampaignRewardFraction Weight);
+
+/// <summary>Frozen allocated minor amount for one target identity.</summary>
 public readonly record struct CampaignRewardAllocation(Guid Id, long Minor);
+
+/// <summary>Ordered basis-point share for one funding allocation identity.</summary>
 public readonly record struct CampaignRewardFundingShare(Guid AllocationId, int AllocationOrder, int ShareBps);
 
 /// <summary>Pure monetary apportionment. One capped, exact weighted policy, with canonical
@@ -14,6 +19,7 @@ public static class CampaignRewardAllocator
     private const int MaxWeightBits = 4096;
     private sealed record Row(Guid Id, long Capacity, BigInteger Weight);
 
+    /// <summary>Apportions an exact minor amount across capped weighted targets with deterministic remainder ordering.</summary>
     public static bool TryAllocate(long amount, IReadOnlyList<CampaignRewardAllocationInput> inputs,
         out IReadOnlyList<CampaignRewardAllocation> allocations)
     {

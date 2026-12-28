@@ -9,14 +9,17 @@ public static partial class CampaignRewardGiftPolicy
     private static readonly IReadOnlyList<string> ChoiceGates = Array.AsReadOnly(new[]
     { "GATE-COMPOSITION-CONFLICT", "GATE-GIFT-CHOICE-SCOPE", "GATE-GIFT-SUPPLY-VALUATION-CONTRACT" });
 
+    /// <summary>Checks whether the benefit is a single-form gift-choice benefit.</summary>
     public static bool SupportsChoice(BenefitInput b) => b.Form == "single" && b.Family == "gift_choice";
 
+    /// <summary>Checks that the requested choice targets the exact campaign revision and supported benefit.</summary>
     public static bool MatchesChoiceTarget(CampaignRewardSnapshotTerms terms, CampaignRewardGiftChoiceRequest request) =>
         request.CampaignId != Guid.Empty && request.RevisionId != Guid.Empty && request.BenefitId != Guid.Empty
         && request.CampaignId == terms.CampaignId && request.RevisionId == terms.RevisionId
         && request.TermsFingerprint == terms.TermsFingerprint
         && terms.Document.Benefits.Count(b => b.BenefitId == request.BenefitId && SupportsChoice(b)) == 1;
 
+    /// <summary>Calculates choice options or verifies the selected gift row for each supported choice benefit.</summary>
     public static IReadOnlyList<CampaignRewardGiftChoiceProposal> CalculateChoices(CampaignRewardSnapshotTerms terms,
         CampaignRewardCandidateFacts facts, IReadOnlyCollection<Guid> matchedIds, bool marketplace, string market,
         int channel, CampaignRewardGiftChoiceRequest? request = null)
