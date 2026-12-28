@@ -1,3 +1,4 @@
+using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Domain.ValueObjects;
 
@@ -10,7 +11,7 @@ internal static class CampaignCompositionPartitionProjection
     internal static CampaignCompositionBatchProjection? Project(PreparedCartEligibility prepared,
         CampaignCartEligibilityPreview preview, IReadOnlyList<CampaignRewardCandidatePreparation> candidates,
         CampaignCompositionEvidence? evidence, IReadOnlyDictionary<string, int>? currencyScales,
-        CampaignRewardWorkBudget budget, CancellationToken token)
+        CampaignRewardWorkBudget budget, CancellationToken token, QuantityRoundingMode? ownerRounding = null)
     {
         token.ThrowIfCancellationRequested();
         if (prepared.Cart.CartId != preview.CartId || prepared.Cart.Version != preview.CartVersion
@@ -30,7 +31,9 @@ internal static class CampaignCompositionPartitionProjection
         CampaignPolicyScope? scope = prepared.Store.MerchandisingStoreId is Guid store
             ? new(prepared.Context.Edition.DeploymentId, prepared.Context.Edition.Edition,
                 prepared.Context.Tenant?.TenantId.Value, store, preview.Market) : null;
-        return Build(preview, candidates, evidence!, paid, currencyScales, scope, budget, token);
+        var projection = Build(preview, candidates, evidence!, paid, currencyScales, scope, budget, token);
+        return projection is null ? null : CampaignSelectedMerchandiseProjection.Prepare(projection,
+            prepared.PaidPurchases, candidates, ownerRounding, budget, token);
     }
 
     // Only callers with IsComplete and the final Cart/Promotion owner fence may use this mapper.

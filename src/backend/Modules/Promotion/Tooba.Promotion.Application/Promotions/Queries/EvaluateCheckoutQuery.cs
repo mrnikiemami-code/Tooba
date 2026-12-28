@@ -7,6 +7,7 @@ using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Application.Validation;
 using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Application.Promotions.Queries;
 
@@ -154,6 +155,19 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignFullRewardBatchReader 
                 && c.CartVersion == input.ExpectedCartVersion && composition.Currencies.Contains(c.Currency)
                 && c.Options.Count is >= 1 and <= 20)
                 ? CheckoutAssessmentStatus.ChoiceRequired : CheckoutAssessmentStatus.IncompleteFacts;
-        return positive ? CheckoutAssessmentStatus.PolicyBlocked : CheckoutAssessmentStatus.NoEligible;
+        if (!positive) return CheckoutAssessmentStatus.NoEligible;
+        // ChoiceRequired remains a safe identity-only diagnostic. A positive batch
+        // without a whole-partition merchandise basis cannot establish a final evaluation.
+        foreach (var partition in batch.CompositionProjection!.Partitions)
+        {
+            token.ThrowIfCancellationRequested();
+            if (partition.Candidates.Count == 0) continue;
+            if (partition.MerchandisePreparation is not { Status: CampaignSelectedMerchandiseStatus.Prepared, Basis: { } basis }
+                || basis.CartId != batch.Eligibility.CartId || basis.CartVersion != batch.Eligibility.CartVersion
+                || basis.EvaluatedAt != batch.Eligibility.EvaluatedAt || basis.Scope != batch.CompositionProjection.Scope
+                || basis.Money.Currency.Code != partition.Currency || basis.Money.Currency.Scale != partition.CurrencyScale)
+                return CheckoutAssessmentStatus.IncompleteFacts;
+        }
+        return CheckoutAssessmentStatus.PolicyBlocked;
     }
 }

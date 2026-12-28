@@ -341,7 +341,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             try
             {
                 compositionProjection = CampaignCompositionPartitionProjection.Project(prepared, verified, candidates,
-                    composition, facts.CurrencyScales, budget, token);
+                    composition, facts.CurrencyScales, budget, token, facts.OwnerRoundingMode);
                 if (compositionProjection is null)
                     return new(verified with { Decisions = [] }, [], RequestStatus: "COMPOSITION_INPUT_UNPROVED");
                 choiceRequirements = CampaignCompositionChoiceProjection.Project(verified, candidates, budget, token);

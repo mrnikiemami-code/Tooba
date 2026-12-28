@@ -26,7 +26,8 @@ public sealed record CampaignCompositionPartitionInput(string Currency, int? Cur
     IReadOnlyList<CampaignCompositionShippingGroup> ShippingGroups,
     IReadOnlyList<CampaignCompositionCandidateSeed> Candidates,
     IReadOnlyList<Guid> NegativeRevisionIds,
-    IReadOnlyList<CampaignCompositionResourceSeed>? ResourceSeeds);
+    IReadOnlyList<CampaignCompositionResourceSeed>? ResourceSeeds,
+    CampaignSelectedMerchandisePreparation? MerchandisePreparation = null);
 
 /// <summary>Projection داخلی پس از final fence؛ نه AuthorityFacts و نه مجوز اجرای موتور ترکیب.
 /// همه ارزها حتی پارتیشن بدون نامزد حفظ می‌شوند؛ Scope فاقد StoreId معتبر، null است.</summary>

@@ -1,6 +1,8 @@
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Infrastructure.Directories;
+using Tooba.Promotion.Application.Promotions.Ports;
 using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
@@ -182,5 +184,135 @@ public sealed class CampaignRewardGoodsPolicyTests
         var result = CampaignRewardGoodsPolicy.Calculate(combo, crossSeller, [Id(1), Id(2)], sellerId: null);
         Assert.Equal(CampaignRewardGoodsStatus.Blocked, result.Status);
         Assert.Null(result.Calculation);
+    }
+
+    private static CampaignPolicyScope SelectedScope => new("fixture", ToobaEdition.Marketplace, null, Id(901), "IR");
+    private static CampaignRewardWorkBudget SelectedBudget(long work = 100000) => new(new(work, 1000000));
+    private static CampaignSelectedMerchandisePreparation PrepareSelected(EligibilityPurchase[] lines,
+        QuantityRoundingMode? mode = QuantityRoundingMode.Nearest, int? scale = 0) =>
+        CampaignSelectedMerchandiseBasisCompiler.Prepare(SelectedScope, Id(900), 7, At, "IRR", scale, mode,
+            lines, SelectedBudget(), default);
+
+    private static CampaignCompositionCandidate SelectedCandidate(CampaignSelectedMerchandiseBasis basis,
+        params Guid[] matched) => new(new(Id(9010), Id(9011)), 1, new string('a', 64),
+            basis.Money.Currency, Seller, false, [Benefit], matched, [Seller], false, [], [], null);
+
+    [Fact]
+    public void Selected_partition_rounds_once_and_subsets_preserve_allocated_original()
+    {
+        var first = Purchase(1, 1, 0.5m, 3, precision: 1, step: 0.1m);
+        var second = Purchase(2, 1, 0.5m, 3, precision: 1, step: 0.1m);
+        Assert.Equal(4L, Basis(first).TotalMinor + Basis(second).TotalMinor); // independent S13
+        var prepared = PrepareSelected([first, second]);
+        Assert.Equal(CampaignSelectedMerchandiseStatus.Prepared, prepared.Status);
+        var whole = prepared.Basis!;
+        Assert.Equal(3L, whole.Money.TotalMinor);
+        Assert.Equal(whole.MerchandiseFingerprint, PrepareSelected([second, first]).Basis!.MerchandiseFingerprint);
+        var remaining = CampaignSelectedMerchandiseCalculator.InitialRemaining(whole, SelectedBudget(), default);
+        var candidates = new[] { SelectedCandidate(whole, first.LineId), SelectedCandidate(whole, second.LineId) };
+        var amounts = new List<long>();
+        foreach (var c in candidates)
+        {
+            Assert.True(CampaignSelectedMerchandiseCalculator.TryProject(whole, c, remaining,
+                SelectedBudget(), default, out var scope));
+            amounts.Add(scope!.Original.TotalMinor);
+            Assert.Single(scope.Original.Groups.Single().Lines);
+        }
+        Assert.Equal(new long[] { 2, 1 }, amounts);
+        Assert.Equal(whole.Money.TotalMinor, amounts.Sum());
+        Assert.True(CampaignSelectedMerchandiseCalculator.TryRecalculateCash(whole, candidates[1], Cash(bps: 10000),
+            remaining, SelectedBudget(), default, out var cash));
+        Assert.Equal(1L, cash!.Proposal.Calculation!.DiscountMinor); // not independently-rounded 2
+        Assert.Equal(2L, cash.TotalRemainingMinor);
+        Assert.Equal(2L, cash.RemainingByLine[first.LineId]);
+        Assert.Equal(1L, remaining[second.LineId]); // source remains immutable
+    }
+
+    [Fact]
+    public void Selected_cash_recalculation_uses_remaining_not_original_and_preserves_unmatched_money()
+    {
+        var paid = Purchase(1, 1, 1, 1000);
+        var unmatched = Purchase(2, 2, 1, 100);
+        var whole = PrepareSelected([paid, unmatched]).Basis!;
+        // Fixture of a prior 200-minor reduction; this arithmetic adapter does not
+        // establish whether the prior step is allowed or whether its quantity overlaps.
+        var remaining = new Dictionary<Guid, long> { [paid.LineId] = 800, [unmatched.LineId] = 100 };
+        var candidate = SelectedCandidate(whole, paid.LineId);
+        Assert.True(CampaignSelectedMerchandiseCalculator.TryRecalculateCash(whole, candidate, Cash(bps: 1000),
+            remaining, SelectedBudget(), default, out var result));
+        var calc = result!.Proposal.Calculation!;
+        Assert.Equal(1000L, calc.OriginalEligibleBaseMinor);
+        Assert.Equal(800L, calc.PreBenefitMinor);
+        Assert.Equal(80L, calc.DiscountMinor);
+        Assert.Equal(720L, calc.PostBenefitMinor);
+        Assert.Equal(820L, result.TotalRemainingMinor);
+        Assert.Equal(100L, result.RemainingByLine[unmatched.LineId]);
+        Assert.Equal(800L, remaining[paid.LineId]);
+        Assert.False(CampaignSelectedMerchandiseCalculator.TryRecalculateCash(whole,
+            candidate with { BenefitIds = [Id(42)] }, Cash(bps: 1000), remaining, SelectedBudget(), default, out _));
+        Assert.False(CampaignSelectedMerchandiseCalculator.TryProject(whole,
+            candidate with { AuthorizedPaidSellers = [Id(42)] }, remaining, SelectedBudget(), default, out _));
+        Assert.False(CampaignSelectedMerchandiseCalculator.TryProject(whole,
+            candidate with { MatchedLineIds = [paid.LineId, Id(42)] }, remaining, SelectedBudget(), default, out _));
+        Assert.False(CampaignSelectedMerchandiseCalculator.TryProject(whole, candidate,
+            new Dictionary<Guid, long> { [paid.LineId] = 800 }, SelectedBudget(), default, out _));
+        remaining[unmatched.LineId] = 101;
+        Assert.False(CampaignSelectedMerchandiseCalculator.TryProject(whole, candidate,
+            remaining, SelectedBudget(), default, out _));
+    }
+
+    [Fact]
+    public void Selected_basis_binds_price_and_scope_and_missing_owner_facts_never_become_zero()
+    {
+        var p = Purchase(1, 1, 0.5m, 3, precision: 1, step: 0.1m);
+        var original = PrepareSelected([p]).Basis!;
+        var changed = p with { RewardFacts = p.RewardFacts! with { Price = p.RewardFacts!.Price! with { OwnerVersion = "v2" } } };
+        Assert.NotEqual(original.MerchandiseFingerprint, PrepareSelected([changed]).Basis!.MerchandiseFingerprint);
+        Assert.Equal(CampaignSelectedMerchandiseStatus.MissingRounding, PrepareSelected([p], mode: null).Status);
+        Assert.Equal(CampaignSelectedMerchandiseStatus.MissingCurrency, PrepareSelected([p], scale: null).Status);
+        Assert.Equal(CampaignSelectedMerchandiseStatus.UnprovedPaidBasis, PrepareSelected([p with { RewardFacts = null }]).Status);
+        Assert.Equal(CampaignSelectedMerchandiseStatus.UnprovedPaidBasis, PrepareSelected([p, p]).Status);
+        Assert.Equal(CampaignSelectedMerchandiseStatus.UnprovedPaidBasis,
+            PrepareSelected([p with { MerchandiseAmount = 0 }]).Status);
+        Assert.Equal(CampaignSelectedMerchandiseStatus.MissingScope,
+            CampaignSelectedMerchandiseBasisCompiler.Prepare(null, Id(900), 7, At, "IRR", 0,
+                QuantityRoundingMode.Nearest, [p], SelectedBudget(), default).Status);
+        Assert.Throws<CampaignRewardResourceLimitException>(() =>
+            CampaignSelectedMerchandiseBasisCompiler.Prepare(SelectedScope, Id(900), 7, At, "IRR", 0,
+                QuantityRoundingMode.Nearest, [p], SelectedBudget(1), default));
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            CampaignSelectedMerchandiseBasisCompiler.Prepare(SelectedScope, Id(900), 7, At, "IRR", 0,
+                QuantityRoundingMode.Nearest, [p], SelectedBudget(), new CancellationToken(true)));
+    }
+
+    [Fact]
+    public void Final_projection_uses_every_paid_line_and_distinguishes_no_candidate_from_unproved_basis()
+    {
+        var paid = Purchase(1, 1, 1, 1000);
+        var other = Purchase(2, 2, 1, 200);
+        var h = new CampaignCompositionRevisionHeader(Id(91), Id(90), 1, new string('a', 64),
+            "IRR", Seller, "IR", false, false, At, null, At, At, At, null);
+        var d = new CampaignCartEligibilityDecision("IRR", h.CampaignId, h.RevisionId, 1, Id(91), Id(92), 1,
+            h.TermsFingerprint, true, "TEST", [paid.LineId], [CampaignCartEligibilityReader.MapPurchase(paid)], [], []);
+        var seed = new CampaignCompositionCandidateSeed(new(d.CampaignId, d.RevisionId), h, new string('b', 64),
+            [Benefit], d.LineIds, [Seller], [], [], [], []);
+        var candidate = new CampaignRewardCandidatePreparation(d, "TEST", null, null,
+            new(0, QuantityRoundingMode.Nearest, [paid.RewardFacts!], []));
+        var partition = new CampaignCompositionPartitionInput("IRR", 0,
+            [new(CampaignCartEligibilityReader.MapPurchase(paid), paid.RewardFacts),
+                new(CampaignCartEligibilityReader.MapPurchase(other), other.RewardFacts)], [], [seed], [], null);
+        var projection = new CampaignCompositionBatchProjection(Id(900), 7, At, SelectedScope, [partition]);
+        CampaignSelectedMerchandisePreparation Run(CampaignCompositionBatchProjection input,
+            EligibilityPurchase[] rows, QuantityRoundingMode? mode = QuantityRoundingMode.Nearest) =>
+            CampaignSelectedMerchandiseProjection.Prepare(input,
+                new Dictionary<string, IReadOnlyList<EligibilityPurchase>> { ["IRR"] = rows },
+                [candidate], mode, SelectedBudget(), default).Partitions.Single().MerchandisePreparation!;
+        Assert.Equal(1200L, Run(projection, [paid, other]).Basis!.Money.TotalMinor);
+        Assert.Equal(CampaignSelectedMerchandiseStatus.UnprovedPaidBasis, Run(projection, [paid]).Status);
+        Assert.Equal(CampaignSelectedMerchandiseStatus.UnprovedPaidBasis,
+            Run(projection, [paid, other with { Quantity = 2 }]).Status);
+        Assert.Equal(CampaignSelectedMerchandiseStatus.MissingRounding, Run(projection, [paid, other], null).Status);
+        Assert.Equal(CampaignSelectedMerchandiseStatus.NotRequired,
+            Run(projection with { Partitions = [partition with { Candidates = [] }] }, [paid, other]).Status);
     }
 }

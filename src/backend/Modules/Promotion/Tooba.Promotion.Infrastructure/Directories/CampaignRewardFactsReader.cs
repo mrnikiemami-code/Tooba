@@ -9,7 +9,8 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed record RewardFactRead(IReadOnlyDictionary<Guid, CampaignRewardCandidateFacts> Candidates, RewardGiftRead? GiftRead = null,
     RewardPartnerRead? PartnerRead = null, RewardSupplyRead? Supply = null,
     IReadOnlyDictionary<Guid, IReadOnlyList<CampaignRewardTierProposal>>? Tiers = null,
-    IReadOnlyDictionary<string, int>? CurrencyScales = null);
+    IReadOnlyDictionary<string, int>? CurrencyScales = null,
+    QuantityRoundingMode? OwnerRoundingMode = null);
 
 // Owner facts are request-local and intentionally not part of the immutable snapshot cache.
 internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currencies, ICatalogCheckoutLookup catalog,
@@ -180,7 +181,8 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
                 ExecutionGates = executionGates.Order(StringComparer.Ordinal).ToArray(), EligiblePartnerIds = eligiblePartners };
         }
         Check();
-        return new(result, giftRead, partnerRead, supply, tierProposals, fullChoices is not null ? scales : null);
+        return new(result, giftRead, partnerRead, supply, tierProposals,
+            fullChoices is not null ? scales : null, fullChoices is not null ? rounding : null);
     }
 
     // Optional alternatives are independently filtered by the choice policy. Their

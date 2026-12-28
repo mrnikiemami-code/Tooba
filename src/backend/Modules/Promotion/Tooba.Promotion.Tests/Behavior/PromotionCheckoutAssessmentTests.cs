@@ -294,6 +294,12 @@ public sealed class PromotionCheckoutAssessmentTests
         var response = await handler.Handle(new(new(Cart, 7)), default);
         Assert.Equal(CheckoutAssessmentStatus.ChoiceRequired, response.Value.Status);
         Assert.Equal(selection, Assert.Single(Assert.Single(response.Value.GiftChoices!).Options).Selection);
+        // The safe option carries no money. Without that diagnostic, a positive
+        // projection lacking the whole-partition monetary basis must be incomplete.
+        reader.Batch = reader.Batch with { ChoiceRequirements = [] };
+        response = await handler.Handle(new(new(Cart, 7)), default);
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, response.Value.Status);
+        Assert.Null(response.Value.GiftChoices);
         reader.Batch = reader.Batch with { ChoiceRequirements = [requirement with { CartVersion = 8 }] };
         response = await handler.Handle(new(new(Cart, 7)), default);
         Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, response.Value.Status);
