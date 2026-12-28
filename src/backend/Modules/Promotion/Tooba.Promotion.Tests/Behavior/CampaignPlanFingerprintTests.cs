@@ -162,4 +162,17 @@ public sealed class CampaignPlanFingerprintTests
             1, commit.OrderIntentId, commit.OrderId, commit.FinalOrderEventId, PromotionClaimReleaseReason.CheckoutCancelled);
         Assert.NotEqual(Commit(commit), CampaignClaimIntentHash.Release(h.Scope, "fixture-order", h.Subject, release, Budget(), default));
     }
+
+    [Fact]
+    public void Canonical_writer_stack_and_pooled_utf8_paths_preserve_v1_bytes()
+    {
+        const string domain = "canonical-fixture";
+        var large = new string('ش', 300);
+        using var writer = new CampaignCanonicalWriter(domain, Budget(), default);
+        writer.Text("a"); writer.Text(large); writer.Number(42); writer.Text(null); writer.Flag(true);
+        var encoded = "S17:canonical-fixture\nI1\nS1:a\nS600:" + large + "\nI42\nN\nB1\n";
+        var expected = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(encoded))).ToLowerInvariant();
+        Assert.Equal(expected, writer.Complete());
+    }
 }

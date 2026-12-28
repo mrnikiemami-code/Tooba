@@ -37,11 +37,11 @@ public static class CampaignSelectedMerchandiseBasisCompiler
         if (!CampaignRewardPaidBasisCompiler.TryCompile(currency, ownerRounding.Value, ownerRounding.Value,
             at, purchases, out var money, out _) || money is null) return Unproved();
         token.ThrowIfCancellationRequested();
-        // This digest is deliberately request-local merchandise material, not PlanFingerprint
-        // or the entire composition baseline. Preserve UTC ticks losslessly here; accepted
-        // persisted plan material uses the separate canonical microsecond contract.
-        using var w = new CampaignCanonicalWriter("promotion.selected-merchandise-basis", budget, token);
-        w.Scope(scope); w.Id(cartId); w.Number(cartVersion); w.Number(at.UtcTicks);
+        // Hash the complete paid material once. The invocation stamp remains clock-bound,
+        // but the reusable material digest is independent of evaluation time and retry.
+        // This is not the accepted plan; source validity/TTL and ownership still need binding.
+        using var w = new CampaignCanonicalWriter("tooba.promotion.selected-merchandise-material", budget, token);
+        w.Scope(scope); w.Id(cartId); w.Number(cartVersion);
         w.Text(currency.Code); w.Number(currency.Scale); w.Number((int)ownerRounding.Value);
         w.Number(money.TotalMinor); w.OrderedCount(money.Groups.Count);
         foreach (var group in money.Groups)
@@ -69,9 +69,11 @@ public static class CampaignSelectedMerchandiseBasisCompiler
                 w.Id(line.LineId); w.Number(line.ScaledQuantity); w.Number(line.BaseMinor);
             }
         }
-        var fingerprint = w.Complete();
+        var stable = w.Complete();
+        using var invocation = new CampaignCanonicalWriter("tooba.promotion.selected-merchandise-invocation", budget, token);
+        invocation.Text(stable); invocation.Number(at.UtcTicks);
         return new(CampaignSelectedMerchandiseStatus.Prepared,
-            new(scope, cartId, cartVersion, at, ownerRounding.Value, money, fingerprint));
+            new(scope, cartId, cartVersion, at, ownerRounding.Value, money, invocation.Complete(), stable));
     }
 
     private static CampaignSelectedMerchandisePreparation Unproved() =>

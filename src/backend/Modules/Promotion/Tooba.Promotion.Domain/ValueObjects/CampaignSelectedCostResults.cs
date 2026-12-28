@@ -12,7 +12,8 @@ internal sealed record CampaignSelectedFundingOwnerEvidence(CampaignCompositionC
     DateTimeOffset EvaluatedAt, CampaignRewardCurrency Currency, string BaselineFingerprint, CampaignPolicyIdentity Policy,
     int SalesChannel, string FundingProofReference, IReadOnlyList<Guid> EligiblePartnerIds);
 
-internal sealed record CampaignSelectedBenefitFunding(CampaignSelectedBenefitCost Cost, CampaignRewardProvisionalFunding Funding);
+internal sealed record CampaignSelectedBenefitFunding(CampaignSelectedBenefitCost Cost, CampaignRewardProvisionalFunding Funding,
+    FundingPlanInput AuthoredPlan);
 
 internal sealed record CampaignSelectedFunderCost(string PartyType, Guid? ProviderPartyId, long Minor,
     CampaignRewardFunderLimitMatch AuthoredLimit);

@@ -10,14 +10,17 @@ internal sealed class CampaignSelectedQuantityFence
     private readonly Dictionary<Guid, (CampaignRewardPaidGroupKey Group, CampaignRewardPaidMoneyLine Line,
         CampaignCompositionResourceAuthority Resource)> lines;
     private readonly ILookup<CampaignCompositionResourceKey, CampaignCompositionResourceAuthority> components;
+    private readonly IReadOnlyDictionary<CampaignCompositionResourceKey, CampaignCompositionResourceAuthority> resources;
     private readonly Dictionary<Guid, long> used = new();
 
     private CampaignSelectedQuantityFence(Dictionary<Guid, (CampaignRewardPaidGroupKey, CampaignRewardPaidMoneyLine,
         CampaignCompositionResourceAuthority)> lines,
-        ILookup<CampaignCompositionResourceKey, CampaignCompositionResourceAuthority> components)
+        ILookup<CampaignCompositionResourceKey, CampaignCompositionResourceAuthority> components,
+        IReadOnlyDictionary<CampaignCompositionResourceKey, CampaignCompositionResourceAuthority> resources)
     {
         this.lines = lines;
         this.components = components;
+        this.resources = resources;
     }
 
     internal static CampaignSelectedQuantityFence? Create(CampaignSelectedMerchandiseBasis basis,
@@ -46,7 +49,7 @@ internal sealed class CampaignSelectedQuantityFence
                 if (k.Bundle is not null && !components[key].Any()) return null;
             }
         if (authority.Resources.Count(r => r.Key.Kind == CampaignCompositionResourceKind.PaidLine) != lines.Count) return null;
-        return new(lines, components);
+        return new(lines, components, resources);
     }
 
     internal bool IsUntouched(IReadOnlyList<Guid> matched, ICampaignCompositionWorkBudget budget)
@@ -56,6 +59,11 @@ internal sealed class CampaignSelectedQuantityFence
     }
 
     internal long Consumed(Guid lineId) => used.GetValueOrDefault(lineId);
+
+    // Keep the exact authority index already built for the ledger: no re-index of
+    // the full cart in the commitment writer.
+    internal CampaignCompositionResourceAuthority? FindResource(CampaignCompositionResourceKey key) =>
+        resources.GetValueOrDefault(key);
 
     internal bool TryRecord(IReadOnlyList<CampaignRewardGoodsLine> rows, long discount, bool residualProved,
         ICampaignCompositionWorkBudget budget, CancellationToken token, out IReadOnlyList<CampaignSelectedQuantitySlice> slices)

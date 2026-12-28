@@ -38,7 +38,8 @@ internal enum CampaignSelectedCapacityPhaseReason
 /// stable plan fingerprint or runtime admission until all final material and owner fences are complete.</summary>
 internal sealed record CampaignSelectedCapacityPhasePreview(CampaignSelectedCostPhasePreview Calculation,
     CampaignCompositionCapacitySnapshot Capacity, IReadOnlyList<CampaignCompositionAdditionalDemand> AdditionalDemands,
-    IReadOnlyList<CampaignSelectedCapacityMovement> Movements, bool HasGrant);
+    IReadOnlyList<CampaignSelectedCapacityMovement> Movements, bool HasGrant,
+    IReadOnlyList<CampaignCompositionCapacityEntry> UsedEntries);
 
 internal sealed record CampaignSelectedCapacityPhaseResult(CampaignSelectedCapacityPhaseStatus Status,
     CampaignSelectedCapacityPhaseReason Reason, CampaignSelectedCapacityPhasePreview? Preview = null,

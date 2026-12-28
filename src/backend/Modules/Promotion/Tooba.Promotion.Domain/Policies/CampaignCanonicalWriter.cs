@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -143,8 +144,26 @@ internal sealed class CampaignCanonicalWriter : IDisposable
         token.ThrowIfCancellationRequested();
         if (completed) throw new InvalidOperationException("promotion.canonical_writer_completed");
         budget.ChargeWork(1);
-        budget.ChargePayload(byteCount ?? Utf8.GetByteCount(value));
-        hash.AppendData(Utf8.GetBytes(value));
+        int count = byteCount ?? Utf8.GetByteCount(value);
+        budget.ChargePayload(count);
+        // Most canonical tokens are short IDs, integers and digests. Encode directly
+        // into a fixed-size stack buffer instead of allocating a byte[] per token.
+        // Large owner references use one bounded rental, returned even on failure.
+        const int stackLimit = 256;
+        if (count <= stackLimit)
+        {
+            Span<byte> bytes = stackalloc byte[stackLimit];
+            int written = Utf8.GetBytes(value.AsSpan(), bytes);
+            hash.AppendData(bytes[..written]);
+            return;
+        }
+        var rented = ArrayPool<byte>.Shared.Rent(count);
+        try
+        {
+            int written = Utf8.GetBytes(value.AsSpan(), rented.AsSpan(0, count));
+            hash.AppendData(rented.AsSpan(0, written));
+        }
+        finally { ArrayPool<byte>.Shared.Return(rented, clearArray: true); }
     }
 
     internal static bool IsFingerprint(string? value) => value is { Length: 64 }

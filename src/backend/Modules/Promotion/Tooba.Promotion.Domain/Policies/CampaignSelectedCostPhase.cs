@@ -113,6 +113,7 @@ internal static class CampaignSelectedCostPhase
             }
             var plans = CampaignRewardFundingPlanIndex.Create(terms);
             var funded = new List<CampaignSelectedBenefitFunding>();
+            var frozenPlans = new Dictionary<Guid, FundingPlanInput>();
             var gates = candidate.Gates!.Decisions.Select(g => g.GateId).ToHashSet(StringComparer.Ordinal);
             var providers = new Dictionary<(string Kind, Guid? Provider), (long Amount, CampaignRewardFunderLimitMatch Limit)>();
             long costTotal = 0, direct = 0, gift = 0, credit = 0, fundedTotal = 0;
@@ -158,7 +159,15 @@ internal static class CampaignSelectedCostPhase
                         return Fail(CampaignSelectedCostPhaseReason.FundingTotalUnproved);
                     providers[key] = (sum, current.Limit);
                 }
-                funded.Add(new(cost, funding));
+                if (plan is null || funding.PlanId != plan.PlanId)
+                    return Fail(CampaignSelectedCostPhaseReason.FundingTotalUnproved);
+                if (!frozenPlans.TryGetValue(plan.PlanId, out var frozenPlan))
+                {
+                    budget.ChargeWork(plan.Allocations.Count);
+                    frozenPlan = plan with { Allocations = Array.AsReadOnly(plan.Allocations.ToArray()) };
+                    frozenPlans.Add(plan.PlanId, frozenPlan);
+                }
+                funded.Add(new(cost, funding, frozenPlan));
             }
             if (limits.BudgetCapMinor is long budgetCap && costTotal > budgetCap)
                 return Fail(CampaignSelectedCostPhaseReason.AuthoredBudgetExceeded, CampaignSelectedCostPhaseStatus.PolicyBlocked);

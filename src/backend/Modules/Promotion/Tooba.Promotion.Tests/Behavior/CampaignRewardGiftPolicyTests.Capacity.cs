@@ -61,5 +61,15 @@ public sealed partial class CampaignRewardGiftPolicyTests
         Assert.Equal(CampaignSelectedCapacityPhaseReason.SupplyEvidenceUnproved, Run(supply with { BaselineDemand = 1 }).Reason);
         Assert.Equal(CampaignSelectedCapacityPhaseReason.SupplyEvidenceUnproved, Run(supply with { AvailableUnits = 1 }).Reason);
         Assert.Equal(CampaignSelectedCapacityPhaseReason.CapacitySnapshotUnproved, Run(supply with { OwnerVersion = null }).Reason);
+
+        CampaignSelectedPlanFenceResult Full(CampaignCompositionCapacityEntry row) =>
+            CampaignSelectedPlanFence.Calculate(whole, authority, [source], policy, [giftEvidence], shipping, [], [funding],
+                new(true, authority.BaselineFingerprint, whole.Money.Currency, [row]), owner, SelectedBudget(), default);
+        var selected = Full(supply);
+        Assert.Equal(CampaignSelectedPlanFenceStatus.Prepared, selected.Status);
+        var changed = Full(supply with { OwnerVersion = 7 });
+        Assert.Equal(CampaignSelectedPlanFenceStatus.Prepared, changed.Status);
+        Assert.NotEqual(selected.Receipt!.CommitmentFingerprint, changed.Receipt!.CommitmentFingerprint);
+        Assert.Null(Full(supply with { AvailableUnits = 1 }).Receipt);
     }
 }

@@ -11,6 +11,14 @@ internal sealed class CampaignCompositionCapacityPolicy
     private readonly IReadOnlyDictionary<CampaignCompositionCapacityKey, CampaignCompositionCapacityEntry> entries;
     internal CampaignCompositionCapacitySnapshot Snapshot { get; }
 
+    // The index is already frozen and validated. Reuse the exact snapshot instance
+    // within one search invocation; a record clone with changed facts is never a cache hit.
+    internal bool Matches(CampaignCompositionCapacitySnapshot? snapshot, CampaignCompositionAuthorityFacts authority) =>
+        ReferenceEquals(Snapshot, snapshot) && Snapshot.BaselineFingerprint == authority.BaselineFingerprint
+        && Snapshot.Currency == authority.Currency;
+
+    internal CampaignCompositionCapacityEntry? Find(CampaignCompositionCapacityKey key) => entries.GetValueOrDefault(key);
+
     private CampaignCompositionCapacityPolicy(CampaignCompositionCapacitySnapshot snapshot,
         IReadOnlyDictionary<CampaignCompositionCapacityKey, CampaignCompositionCapacityEntry> entries)
     {

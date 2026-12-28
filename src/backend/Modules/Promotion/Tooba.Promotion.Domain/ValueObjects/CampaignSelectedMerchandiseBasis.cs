@@ -20,7 +20,7 @@ public sealed class CampaignSelectedMerchandiseBasis
 {
     internal CampaignSelectedMerchandiseBasis(CampaignPolicyScope scope, Guid cartId, int cartVersion,
         DateTimeOffset evaluatedAt, QuantityRoundingMode ownerRounding,
-        CampaignRewardPaidMoneyBasis money, string merchandiseFingerprint)
+        CampaignRewardPaidMoneyBasis money, string merchandiseFingerprint, string stableMaterialFingerprint)
     {
         Scope = scope;
         CartId = cartId;
@@ -29,6 +29,7 @@ public sealed class CampaignSelectedMerchandiseBasis
         OwnerRounding = ownerRounding;
         Money = money;
         MerchandiseFingerprint = merchandiseFingerprint;
+        StableMaterialFingerprint = stableMaterialFingerprint;
     }
 
     public CampaignPolicyScope Scope { get; }
@@ -38,6 +39,8 @@ public sealed class CampaignSelectedMerchandiseBasis
     public QuantityRoundingMode OwnerRounding { get; }
     public CampaignRewardPaidMoneyBasis Money { get; }
     public string MerchandiseFingerprint { get; }
+    /// <summary>Canonical paid price/quantity material without evaluation time. Acceptance must still bind owner validity.</summary>
+    internal string StableMaterialFingerprint { get; }
 }
 
 /// <summary>Prepared تنها وضعیت دارای مبنای مالی کالاست؛ نبود داده به‌معنای صفر نیست.</summary>
