@@ -36,6 +36,7 @@ public interface ICampaignRewardBatchReader
 /// and never uses a preview as current authority. S15 owns public selection transport.</summary>
 public interface ICampaignRewardGiftChoiceBatchReader
 {
+    /// <summary>Re-evaluates the specified choice using current authorized cart and immutable campaign facts.</summary>
     Task<CampaignRewardBatchPreparation> ReadWithGiftChoiceAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment,
         CampaignRewardGiftChoiceRequest request, CancellationToken token);

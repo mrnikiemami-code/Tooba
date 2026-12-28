@@ -14,6 +14,7 @@ public static class CampaignRewardCostPolicy
             new(amount, amount == 0 ? CampaignRewardDeferredStatus.NoAward : CampaignRewardDeferredStatus.Calculated, portions ?? []);
     }
 
+    /// <summary>Projects independent attributed cost and provisional funding without an award.</summary>
     public static IReadOnlyList<CampaignRewardCostProposal> ProjectIndependent(CampaignRewardSnapshotTerms terms,
         CampaignRewardScopeStamp stamp, CampaignRewardCandidateFacts facts, bool marketplace,
         CampaignRewardLimitProposal limits, CampaignRewardCostSources sources)

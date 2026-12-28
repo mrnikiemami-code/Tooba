@@ -11,6 +11,7 @@ public sealed record CampaignRewardEconomicBundleProof(ScopedBundleKey Key, Guid
     IReadOnlyList<CampaignRewardEconomicBundleComponent> Components,
     IReadOnlyDictionary<Guid, decimal>? FullPaidOfferDemand);
 
+/// <summary>Exact paid component consumption and allocated savings.</summary>
 public sealed record CampaignRewardEconomicBundleConsumption(Guid OfferId, Guid PriceId, int QuantityPrecision,
     long RequiredQuantityScaled, long ConsumedQuantityScaled, CampaignRewardFraction RawBaseMinor,
     long DiscountMinor);
@@ -24,8 +25,10 @@ public sealed record CampaignRewardEconomicBundleCalculation(ScopedBundleKey Key
     long DiscountMinor, long PostBenefitMinor, long? CountCap, long? MoneyCapMinor,
     IReadOnlyList<CampaignRewardEconomicBundleConsumption> Components, IReadOnlyList<CampaignRewardGoodsLine> Lines);
 
+/// <summary>Independent bundle result with a calculation only when available and valid.</summary>
 public sealed record CampaignRewardEconomicBundleProposal(Guid BenefitId, CampaignRewardGoodsStatus Status,
     string Reason, CampaignRewardEconomicBundleCalculation? Calculation, IReadOnlyList<string> ExecutionGates)
 {
+    /// <summary>True because the independent proposal is not an admitted selected plan.</summary>
     public bool RequiresComposition => true;
 }

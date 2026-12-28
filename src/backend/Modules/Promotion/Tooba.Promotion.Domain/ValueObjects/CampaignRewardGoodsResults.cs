@@ -1,7 +1,17 @@
 namespace Tooba.Promotion.Domain.ValueObjects;
 
 /// <summary>Calculation outcome, separate from S12 eligibility and S14 admission.</summary>
-public enum CampaignRewardGoodsStatus { Calculated, NoAward, Blocked, Invalid }
+public enum CampaignRewardGoodsStatus
+{
+    /// <summary>Valid independent calculation exists.</summary>
+    Calculated,
+    /// <summary>Proved conditions yield no award.</summary>
+    NoAward,
+    /// <summary>Required owner evidence is unresolved.</summary>
+    Blocked,
+    /// <summary>Terms or calculation are invalid.</summary>
+    Invalid,
+}
 
 /// <summary>Exact paid-line provenance. Quantities use QuantityPrecision, never a count of lines.
 /// Covered quantities are calculation evidence only, not a stock or exclusivity claim.</summary>
@@ -23,5 +33,6 @@ public sealed record CampaignRewardGoodsCalculation(string Currency, int Currenc
 public sealed record CampaignRewardGoodsProposal(Guid BenefitId, CampaignRewardGoodsStatus Status,
     string Reason, CampaignRewardGoodsCalculation? Calculation, IReadOnlyList<string> ExecutionGates)
 {
+    /// <summary>True because the independent proposal is not an admitted selected plan.</summary>
     public bool RequiresComposition => true;
 }

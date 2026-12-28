@@ -5,7 +5,20 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 public sealed record CampaignRewardScopeStamp(Guid CartId, int CartVersion, Guid CampaignId,
     Guid RevisionId, string TermsFingerprint, string Currency, int CurrencyScale, IReadOnlyList<Guid> MatchedLineIds);
 
-public enum CampaignRewardDeferredStatus { Invalid, Blocked, PendingNetBasis, NoAward, Calculated }
+/// <summary>Independent deferred reward outcomes.</summary>
+public enum CampaignRewardDeferredStatus
+{
+    /// <summary>Terms or arithmetic are invalid.</summary>
+    Invalid,
+    /// <summary>Required scope or evidence is unresolved.</summary>
+    Blocked,
+    /// <summary>Final selected net basis is unavailable.</summary>
+    PendingNetBasis,
+    /// <summary>Proved calculation yields zero award.</summary>
+    NoAward,
+    /// <summary>Valid independent calculation exists.</summary>
+    Calculated,
+}
 
 /// <summary>Server-only selected group charge evidence. The owner must supply the actual
 /// tax-exclusive customer shipping charge (not a carrier rate or total expenses).
@@ -15,6 +28,7 @@ public sealed record CampaignRewardShippingCharge(Guid CartId, int CartVersion, 
     Guid FulfillmentOwnerId, string FulfillmentOwnerKind, string CaptureId, long CaptureRevision,
     string QuoteId, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil, long ChargeMinor);
 
+/// <summary>Selected fulfillment group and optional owner charge evidence.</summary>
 public sealed record CampaignRewardShippingGroup(Guid GroupId, Guid SellerId, string MethodCode,
     IReadOnlyList<Guid> PaidLineIds, CampaignRewardShippingCharge? Charge,
     Guid? FulfillmentOwnerId = null, string? FulfillmentOwnerKind = null);
@@ -27,13 +41,16 @@ public sealed record CampaignRewardShippingSelection(Guid CartId, int CartVersio
     string Currency, bool Complete, IReadOnlyList<CampaignRewardShippingGroup> Groups,
     IReadOnlyList<Guid>? NonShippablePaidLineIds = null);
 
+/// <summary>Proposed discount attributed to one verified charge.</summary>
 public sealed record CampaignRewardShippingAllocation(CampaignRewardShippingCharge Charge,
     IReadOnlyList<Guid> PaidLineIds, long DiscountMinor);
 
+/// <summary>Bounded shipping basis, discount and group allocations.</summary>
 public sealed record CampaignRewardShippingCalculation(long EligibleChargeMinor, long DiscountMinor,
     long? BenefitCapMinor, long? CampaignOrderCapMinor,
     IReadOnlyList<CampaignRewardShippingAllocation> Groups);
 
+/// <summary>Independent shipping result bound to the exact scope.</summary>
 public sealed record CampaignRewardShippingProposal(CampaignRewardScopeStamp Scope, Guid BenefitId,
     CampaignRewardDeferredStatus Status, string Reason, CampaignRewardShippingCalculation? Calculation,
     IReadOnlyList<string> ExecutionGates);
@@ -51,9 +68,11 @@ public sealed record CampaignRewardSelectedNetBasis(CampaignRewardScopeStamp Sco
     Guid SelectedPlanId, string SelectedPlanFingerprint, IReadOnlyList<CampaignRewardSelectedNetLine> Lines,
     long? RemainingCampaignOrderCapMinor);
 
+/// <summary>Verified paid-line base, direct discount and net amount.</summary>
 public sealed record CampaignRewardNetMerchandiseLine(Guid LineId, Guid SellerId, Guid PriceId,
     long BaseMinor, long DirectDiscountMinor, long NetMinor);
 
+/// <summary>Selected-plan aggregate and line-level net provenance.</summary>
 public sealed record CampaignRewardNetMerchandise(Guid SelectedPlanId, string SelectedPlanFingerprint,
     long BaseMinor, long DirectDiscountMinor, long NetMinor, IReadOnlyList<CampaignRewardNetMerchandiseLine> Lines);
 
@@ -63,6 +82,7 @@ public sealed record CampaignRewardCreditCalculation(CampaignRewardNetMerchandis
     long DeferredCreditMinor, long? BenefitCapMinor, long? CampaignOrderCapMinor,
     long? RemainingCampaignOrderCapMinor, string ExpiryKind, int? ExpiryDays);
 
+/// <summary>Independent deferred credit and selected net evidence when proved.</summary>
 public sealed record CampaignRewardCreditProposal(CampaignRewardScopeStamp Scope, Guid BenefitId,
     CampaignRewardDeferredStatus Status, string Reason, CampaignRewardCreditCalculation? Calculation,
     IReadOnlyList<string> ExecutionGates);

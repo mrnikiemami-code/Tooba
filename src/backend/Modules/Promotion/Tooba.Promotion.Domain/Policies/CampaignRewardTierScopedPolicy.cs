@@ -12,6 +12,7 @@ public static class CampaignRewardTierScopedPolicy
     // diagnostic and cannot take the place of that proof for quantity execution.
     private const string QuantityScopeGate = "GATE-TIER-QUANTITY-SCOPE-PROOF";
 
+    /// <summary>Projects independent tier proposals and paid-line allocations from verified eligible basis.</summary>
     public static IReadOnlyList<CampaignRewardTierProposal> CalculateIndependent(
         IReadOnlyList<BenefitInput> benefits, CampaignRewardPaidMoneyBasis? basis,
         IReadOnlyCollection<Guid> matchedIds, Guid? sellerId)
