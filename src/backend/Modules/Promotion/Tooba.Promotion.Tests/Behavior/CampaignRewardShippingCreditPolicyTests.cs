@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
 
-public sealed class CampaignRewardShippingCreditPolicyTests
+public sealed partial class CampaignRewardShippingCreditPolicyTests
 {
     private static Guid Id(int n) => new(n, 0, 0, new byte[8]);
     private static readonly Guid Seller = Id(700);

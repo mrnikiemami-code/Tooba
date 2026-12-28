@@ -12,7 +12,17 @@ internal static class CampaignSelectedCostPhase
         CampaignCompositionPolicySnapshot? policy, IReadOnlyList<CampaignSelectedGiftOwnerEvidence>? giftEvidence,
         CampaignSelectedShippingOwnerEvidence? shippingEvidence, IReadOnlyList<CampaignSelectedDeferredOwnerEvidence>? deferredEvidence,
         IReadOnlyList<CampaignSelectedFundingOwnerEvidence>? fundingEvidence, ICampaignCompositionWorkBudget budget, CancellationToken token)
+        => CalculateForCapacityPhase(basis, authority, selected, policy, giftEvidence, shippingEvidence,
+            deferredEvidence, fundingEvidence, budget, token, out _);
+
+    internal static CampaignSelectedCostPhaseResult CalculateForCapacityPhase(CampaignSelectedMerchandiseBasis? basis,
+        CampaignCompositionAuthorityFacts? authority, IReadOnlyList<CampaignSelectedMerchandiseCampaign>? selected,
+        CampaignCompositionPolicySnapshot? policy, IReadOnlyList<CampaignSelectedGiftOwnerEvidence>? giftEvidence,
+        CampaignSelectedShippingOwnerEvidence? shippingEvidence, IReadOnlyList<CampaignSelectedDeferredOwnerEvidence>? deferredEvidence,
+        IReadOnlyList<CampaignSelectedFundingOwnerEvidence>? fundingEvidence, ICampaignCompositionWorkBudget budget,
+        CancellationToken token, out CampaignSelectedMerchandiseExecution? completed)
     {
+        completed = null;
         token.ThrowIfCancellationRequested();
         try
         {
@@ -26,7 +36,9 @@ internal static class CampaignSelectedCostPhase
                     CampaignSelectedDeferredPhaseStatus.ResourceLimit => CampaignSelectedCostPhaseStatus.ResourceLimit,
                     _ => CampaignSelectedCostPhaseStatus.IncompleteFacts
                 }, CampaignSelectedCostPhaseReason.DeferredStageBlocked, DeferredReason: deferred.Reason);
-            return CalculateCore(basis!, selected!, policy!, giftEvidence!, fundingEvidence, preview, execution, budget, token);
+            var result = CalculateCore(basis!, selected!, policy!, giftEvidence!, fundingEvidence, preview, execution, budget, token);
+            if (result.Status == CampaignSelectedCostPhaseStatus.Prepared && result.Preview is not null) completed = execution;
+            return result;
         }
         catch (CampaignCompositionBudgetExceededException)
         {

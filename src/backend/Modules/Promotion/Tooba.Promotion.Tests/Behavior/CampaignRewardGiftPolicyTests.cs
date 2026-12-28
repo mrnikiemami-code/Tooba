@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
 
-public sealed class CampaignRewardGiftPolicyTests
+public sealed partial class CampaignRewardGiftPolicyTests
 {
     private static Guid Id(int n) => new(n, 0, 0, new byte[8]);
     private static readonly DateTimeOffset At = new(2026, 12, 27, 0, 0, 0, TimeSpan.Zero);

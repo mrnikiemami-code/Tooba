@@ -1,0 +1,45 @@
+using Tooba.Promotion.Domain.Policies;
+
+namespace Tooba.Promotion.Domain.ValueObjects;
+
+internal enum CampaignSelectedMovementKind { LifetimeBudget = 1, OrderCount, CustomerCount, FunderCost }
+
+/// <summary>Semantic identity excludes revision, so a new revision never resets a lifetime counter.
+/// Only the owner can resolve this identity to a canonical bucket key.</summary>
+internal sealed record CampaignSelectedMovementIdentity(CampaignSelectedMovementKind Kind, Guid CampaignId,
+    string? Currency = null, string? PartyType = null, Guid? ProviderId = null,
+    Guid? CustomerId = null, string? Period = null, DateTimeOffset? WindowStart = null);
+
+internal sealed record CampaignSelectedCapacityBinding(CampaignSelectedMovementIdentity Identity,
+    CampaignCompositionCandidateId CandidateId, long CommercialRevision, string TermsFingerprint, string PayloadHash,
+    string GateProofReference, string BucketKey, int Scale, string LimitMode, long? EffectiveLimitUnits,
+    long OwnerVersion, string ProofReference, DateTimeOffset? WindowEnd = null);
+
+/// <summary>Bound to the exact invocation; no inferred customer, calendar, canonical bucket, usage or unlimited mode.
+/// Window boundaries and a customer identity must come from the owner; calendar computation is outside this fence.</summary>
+internal sealed record CampaignSelectedCapacityOwnerEvidence(bool Complete, CampaignPolicyScope Scope, Guid CartId,
+    int CartVersion, DateTimeOffset EvaluatedAt, CampaignRewardCurrency Currency, string BaselineFingerprint,
+    CampaignPolicyIdentity Policy, int SalesChannel, Guid? CustomerId, string? CustomerProofReference,
+    IReadOnlyList<CampaignSelectedCapacityBinding> Bindings);
+
+internal sealed record CampaignSelectedCapacityMovement(CampaignSelectedCapacityBinding Binding,
+    long Units, long? AuthoredLimitUnits, long? AvailableUnits);
+
+internal enum CampaignSelectedCapacityPhaseStatus { IncompleteFacts, PolicyBlocked, ChoiceRequired, ResourceLimit, Prepared }
+
+internal enum CampaignSelectedCapacityPhaseReason
+{
+    CostStageBlocked, CapacitySnapshotUnproved, MovementBindingUnproved, CustomerWindowUnproved,
+    SupplyEvidenceUnproved, CapacityExceeded, ResourceExhausted, Prepared
+}
+
+/// <summary>Fresh selected arithmetic with exact additional demands and owner-bound movement intent.
+/// Unlimited movements are preserved, without an invented finite capacity. No reservation, commitment,
+/// stable plan fingerprint or runtime admission until all final material and owner fences are complete.</summary>
+internal sealed record CampaignSelectedCapacityPhasePreview(CampaignSelectedCostPhasePreview Calculation,
+    CampaignCompositionCapacitySnapshot Capacity, IReadOnlyList<CampaignCompositionAdditionalDemand> AdditionalDemands,
+    IReadOnlyList<CampaignSelectedCapacityMovement> Movements, bool HasGrant);
+
+internal sealed record CampaignSelectedCapacityPhaseResult(CampaignSelectedCapacityPhaseStatus Status,
+    CampaignSelectedCapacityPhaseReason Reason, CampaignSelectedCapacityPhasePreview? Preview = null,
+    CampaignSelectedCostPhaseReason? CostReason = null);
