@@ -8,7 +8,8 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed record RewardFactRead(IReadOnlyDictionary<Guid, CampaignRewardCandidateFacts> Candidates, RewardGiftRead? GiftRead = null,
     RewardPartnerRead? PartnerRead = null, RewardSupplyRead? Supply = null,
-    IReadOnlyDictionary<Guid, IReadOnlyList<CampaignRewardTierProposal>>? Tiers = null);
+    IReadOnlyDictionary<Guid, IReadOnlyList<CampaignRewardTierProposal>>? Tiers = null,
+    IReadOnlyDictionary<string, int>? CurrencyScales = null);
 
 // Owner facts are request-local and intentionally not part of the immutable snapshot cache.
 internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currencies, ICatalogCheckoutLookup catalog,
@@ -45,6 +46,7 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
         catch (ContractOperationException) when (!token.IsCancellationRequested) { rounding = null; }
         catch (TimeoutException) when (!token.IsCancellationRequested) { rounding = null; }
         Check();
+        if (fullChoices is not null) budget.ChargeWork(current.Count);
         var scales = current.GroupBy(c => c.Code, StringComparer.Ordinal)
             .Where(g => g.Count() == 1 && g.Single().DecimalPlaces is >= 0 and <= 4)
             .ToDictionary(g => g.Key, g => g.Single().DecimalPlaces, StringComparer.Ordinal);
@@ -178,7 +180,7 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
                 ExecutionGates = executionGates.Order(StringComparer.Ordinal).ToArray(), EligiblePartnerIds = eligiblePartners };
         }
         Check();
-        return new(result, giftRead, partnerRead, supply, tierProposals);
+        return new(result, giftRead, partnerRead, supply, tierProposals, fullChoices is not null ? scales : null);
     }
 
     // Optional alternatives are independently filtered by the choice policy. Their

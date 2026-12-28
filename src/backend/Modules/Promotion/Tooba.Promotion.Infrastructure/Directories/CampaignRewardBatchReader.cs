@@ -333,13 +333,16 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         }).ToArray();
         eligibility.RequirePreparedScope(prepared, token);
         IReadOnlyList<CheckoutGiftChoiceRequirement>? choiceRequirements = null;
+        CampaignCompositionBatchProjection? compositionProjection = null;
         if (fullChoices is not null)
         {
             if (!fullChoices.MatchesBatch(candidates, token))
                 return new(verified with { Decisions = [] }, [], RequestStatus: "COMPOSITION_CHOICE_UNAVAILABLE");
             try
             {
-                if (!CampaignCompositionInputReader.IsComplete(verified, candidates, composition, budget, token))
+                compositionProjection = CampaignCompositionPartitionProjection.Project(prepared, verified, candidates,
+                    composition, facts.CurrencyScales, budget, token);
+                if (compositionProjection is null)
                     return new(verified with { Decisions = [] }, [], RequestStatus: "COMPOSITION_INPUT_UNPROVED");
                 choiceRequirements = CampaignCompositionChoiceProjection.Project(verified, candidates, budget, token);
                 if (choiceRequirements is null)
@@ -357,7 +360,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             return new(verified with { Decisions = [] }, [], choiceStatus,
                 limited ? CampaignRewardResourceLimitException.Code : null);
         return new(verified, candidates, choiceStatus, limited ? CampaignRewardResourceLimitException.Code : null,
-            composition, choiceRequirements);
+            composition, choiceRequirements, compositionProjection);
     }
 
     internal static bool ProposalsMatch(CampaignCartEligibilityDecision decision, int currencyScale,

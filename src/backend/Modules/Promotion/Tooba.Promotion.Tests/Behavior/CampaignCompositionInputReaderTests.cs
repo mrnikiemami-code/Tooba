@@ -105,4 +105,116 @@ public sealed class CampaignCompositionInputReaderTests
         Assert.False(Check(candidate with { CostProposals = [cost, cost] }));
         Assert.False(Check(candidate with { CreditProposals = null }));
     }
+
+    private static CampaignCompositionPaidInput Paid(int n, Guid seller, decimal quantity = 1.25m)
+    {
+        var offer = Id(1000 + n);
+        var variant = Id(2000 + n);
+        var purchase = new CampaignEligiblePurchase(Id(n), seller, offer, variant, Id(3000 + n),
+            null, null, quantity, 4m, 4m * quantity, Id(4000 + n), null, null);
+        return new(purchase, new(purchase.LineId, new(Id(6000), 2, 0.01m, default),
+            new(offer, variant, seller, true, false, null), null));
+    }
+
+    [Fact]
+    public void Partition_preserves_unmatched_paid_lines_and_absent_negative_only_scale()
+    {
+        var seller = Id(70);
+        var one = Paid(80, seller);
+        var unrelated = Paid(81, seller);
+        var usd = Paid(82, seller);
+        var h = Header(2, "USD");
+        var d = Decision(h);
+        var proof = new CampaignCompositionEvidence(true, true, ["IRR", "USD"], [h], [],
+            new(Cart, 7, null, null, []));
+        var paid = new Dictionary<string, IReadOnlyList<CampaignCompositionPaidInput>>
+            { ["USD"] = [usd], ["IRR"] = [unrelated, one] };
+        var projection = CampaignCompositionPartitionProjection.Build(Preview(d), [Negative(d)], proof,
+            paid, null, null, new(new(100000, 100000)), default);
+        Assert.NotNull(projection);
+        Assert.Equal(new[] { "IRR", "USD" }, projection.Partitions.Select(p => p.Currency));
+        Assert.Equal(2, projection.Partitions[0].PaidLines.Count);
+        Assert.All(projection.Partitions, p => Assert.Null(p.CurrencyScale));
+        Assert.Equal(h.RevisionId, Assert.Single(projection.Partitions[1].NegativeRevisionIds));
+        Assert.All(projection.Partitions, p => Assert.Empty(p.Candidates));
+        Assert.All(projection.Partitions[0].ResourceSeeds!, r =>
+        {
+            Assert.Equal(CampaignCompositionResourceKind.PaidLine, r.Key.Kind);
+            Assert.Equal(2, r.Scale);
+            Assert.Equal(125L, r.QuantityScaled);
+        });
+        Assert.Null(projection.Scope);
+        Assert.Null(CampaignCompositionPartitionProjection.Build(Preview(d), [Negative(d)], proof,
+            new Dictionary<string, IReadOnlyList<CampaignCompositionPaidInput>> { ["USD"] = [usd] },
+            null, null, Budget(), default));
+    }
+
+    [Fact]
+    public void Positive_seed_binds_all_benefits_paid_match_sellers_and_required_gates_without_inventing_admission()
+    {
+        var seller = Id(70);
+        var line = Paid(81, seller);
+        var other = Paid(82, seller);
+        var h = Header();
+        var d = Decision(h, true) with { LineIds = [line.Purchase.LineId], Purchases = [line.Purchase] };
+        var b = TierWithGift();
+        var terms = new CampaignRewardSnapshotTerms(1, 1, h.CampaignId, h.RevisionId, h.SellerPartyId,
+            Fingerprint, d.PromotionId!.Value, d.VersionId!.Value, 1, 0,
+            new("IRR", h.ParticipationDeadline, [b, b with { BenefitId = Id(93) }], [], null), false, []);
+        var c = new CampaignRewardCandidatePreparation(d, "TEST", terms, Fingerprint,
+            new(0, default, [line.OwnerFacts!], [], ExecutionGates: ["GATE-GIFT-CHOICE-SCOPE"]));
+        var consent = new CampaignCompositionSellingConsent(h.RevisionId, Id(71), seller, "selling",
+            At.AddDays(-3), h.ParticipationDeadline!.Value);
+        var proof = new CampaignCompositionEvidence(true, true, ["IRR"], [h], [consent], new(Cart, 7, null, null, []));
+        var paid = new Dictionary<string, IReadOnlyList<CampaignCompositionPaidInput>> { ["IRR"] = [other, line] };
+        CampaignCompositionBatchProjection? Project(IReadOnlyDictionary<string, int>? scales) =>
+            CampaignCompositionPartitionProjection.Build(Preview(d), [c], proof, paid, scales, null,
+                new(new(100000, 100000)), default);
+        Assert.Null(Project(null));
+        Assert.Null(Project(new Dictionary<string, int> { ["IRR"] = 2 }));
+        var projection = Project(new Dictionary<string, int> { ["IRR"] = 0 });
+        Assert.NotNull(projection);
+        var partition = Assert.Single(projection.Partitions);
+        var seed = Assert.Single(partition.Candidates);
+        Assert.Equal(new[] { b.BenefitId, Id(93) }, seed.BenefitIds);
+        Assert.Equal(line.Purchase.LineId, Assert.Single(seed.MatchedLineIds));
+        Assert.Equal(seller, Assert.Single(seed.AuthorizedPaidSellers));
+        Assert.Equal(consent, Assert.Single(seed.SellingConsents));
+        Assert.Contains("GATE-COMPOSITION-CONFLICT", seed.RequiredGates);
+        Assert.Contains("GATE-GIFT-CHOICE-SCOPE", seed.RequiredGates);
+        Assert.Equal(2, partition.PaidLines.Count);
+        // Change the supposedly same cart line amount/identity after S13 preparation.
+        paid["IRR"] = [other, line with { Purchase = line.Purchase with { Quantity = 2 } }];
+        Assert.Null(Project(new Dictionary<string, int> { ["IRR"] = 0 }));
+    }
+
+    [Fact]
+    public void Bundle_component_resources_are_parent_package_ordinals_and_unknown_owner_is_not_zero()
+    {
+        var seller = Id(70);
+        var lineId = Id(81);
+        var bundle = Id(90);
+        var purchase = new CampaignEligiblePurchase(lineId, seller, null, null, null, bundle, 5,
+            2, 10, 20, Id(91), null, null, Fingerprint, 0);
+        var offer = new CampaignRewardOfferFact(Id(92), Id(93), seller, true, false, 20);
+        var component = new CampaignRewardComponentFact(offer.OfferId, 3, offer);
+        var line = new CampaignCompositionPaidInput(purchase, new(lineId, null, null, [component]));
+        var group = new CampaignCompositionShippingGroup(Id(95), seller, "IRR", "method", [lineId]);
+        var resources = CampaignCompositionResourceProjection.Project([line], [group], Budget(), default);
+        Assert.NotNull(resources);
+        Assert.Equal(3, resources.Count);
+        var resource = Assert.Single(resources.Where(r => r.Key.Kind == CampaignCompositionResourceKind.PaidBundleComponent));
+        Assert.Equal(2L, resource.QuantityScaled); // not 6 component stock units
+        Assert.Equal(0, resource.Scale);
+        Assert.Equal(bundle, resource.Key.BundleId);
+        Assert.Equal(5L, resource.Key.BundleRevision);
+        Assert.Equal(offer.OfferId, resource.Key.ComponentOfferId);
+        Assert.Null(CampaignCompositionResourceProjection.Project([line with { OwnerFacts = null }], [group], Budget(), default));
+        Assert.Null(CampaignCompositionResourceProjection.Project(
+            [line with { OwnerFacts = line.OwnerFacts! with { Components = [component, component] } }], [], Budget(), default));
+        Assert.Throws<CampaignRewardResourceLimitException>(() =>
+            CampaignCompositionResourceProjection.Project([line], [group], Budget(1), default));
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            CampaignCompositionResourceProjection.Project([line], [group], Budget(), new CancellationToken(true)));
+    }
 }

@@ -318,12 +318,14 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
     private static CampaignCartEligibilityDecision Map(string currency, EligibilityDecision x) =>
         new(currency, x.CampaignId, x.RevisionId, x.CampaignRevision, x.PromotionId, x.VersionId,
             x.RuleVersion, x.TermsFingerprint, x.Eligible, x.Reason, x.Lines,
-            x.Purchases.Select(p => new CampaignEligiblePurchase(p.LineId, p.SellerId, p.OfferId, p.VariantId,
-                p.ProductId, p.Bundle?.BundleId, p.Bundle?.BundleRevision, p.Quantity, p.SalePrice,
-                p.MerchandiseAmount, p.PriceId, p.MerchandisingCampaignId, p.UnitGrams,
-                p.BundleCompositionFingerprint, p.PriceCurrencyScale)).ToArray(),
+            x.Purchases.Select(MapPurchase).ToArray(),
             x.Quantities.Select(q => new CampaignEligibilityQuantity(q.NodeId, q.Fact, q.ProductId, q.Actual,
                 q.Required, q.Upper, q.Passed)).ToArray(), x.SourceVersions);
+
+    internal static CampaignEligiblePurchase MapPurchase(EligibilityPurchase p) =>
+        new(p.LineId, p.SellerId, p.OfferId, p.VariantId, p.ProductId, p.Bundle?.BundleId,
+            p.Bundle?.BundleRevision, p.Quantity, p.SalePrice, p.MerchandiseAmount, p.PriceId,
+            p.MerchandisingCampaignId, p.UnitGrams, p.BundleCompositionFingerprint, p.PriceCurrencyScale);
 
     internal static IReadOnlyDictionary<string, AuthorizedPurchasePartition> Partition(CartEligibilitySnapshot cart)
     {

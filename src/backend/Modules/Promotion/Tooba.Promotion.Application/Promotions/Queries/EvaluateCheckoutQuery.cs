@@ -56,6 +56,52 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignFullRewardBatchReader 
     private static ContractOperationException Unavailable() =>
         new(PromotionErrorCodes.CheckoutV2Unavailable);
 
+    // The full reader must supply the new projection; an older/targeted reader
+    // cannot silently fall back to a decision list. This is coverage, not admission.
+    private static bool ProjectionMatches(CampaignRewardBatchPreparation batch,
+        CampaignCompositionEvidence evidence, CancellationToken token)
+    {
+        if (batch.CompositionProjection is not { } projection
+            || projection.CartId != batch.Eligibility.CartId || projection.CartVersion != batch.Eligibility.CartVersion
+            || projection.EvaluatedAt != batch.Eligibility.EvaluatedAt
+            || projection.Partitions.Count != evidence.Currencies.Count) return false;
+        var currencies = evidence.Currencies.ToHashSet(StringComparer.Ordinal);
+        var keys = new Dictionary<(string Currency, Guid Revision), (CampaignCompositionCandidateSeed? Seed, int? Scale)>();
+        foreach (var partition in projection.Partitions)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!currencies.Remove(partition.Currency) || partition.CurrencyScale is < 0 or > 4) return false;
+            foreach (var seed in partition.Candidates)
+            {
+                token.ThrowIfCancellationRequested();
+                if (partition.CurrencyScale is null || seed.Header.Currency != partition.Currency
+                    || seed.Id.CampaignId != seed.Header.CampaignId || seed.Id.RevisionId != seed.Header.RevisionId
+                    || !keys.TryAdd((partition.Currency, seed.Id.RevisionId), (seed, partition.CurrencyScale))) return false;
+            }
+            foreach (var revision in partition.NegativeRevisionIds)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!keys.TryAdd((partition.Currency, revision), (null, partition.CurrencyScale))) return false;
+            }
+        }
+        if (currencies.Count != 0 || keys.Count != batch.Candidates.Count) return false;
+        foreach (var candidate in batch.Candidates)
+        {
+            token.ThrowIfCancellationRequested();
+            var d = candidate.Eligibility;
+            if (!keys.Remove((d.Currency, d.RevisionId), out var row) || d.Eligible is null) return false;
+            if (d.Eligible == false)
+            {
+                if (row.Seed is not null) return false;
+            }
+            else if (row.Seed is not { } seed || candidate.Terms is not { } terms
+                || row.Scale != terms.CurrencyScale || seed.Id.CampaignId != d.CampaignId
+                || seed.Header.TermsFingerprint != d.TermsFingerprint || seed.PayloadHash != candidate.PayloadHash
+                || seed.Header.RevisionNumber != d.CampaignRevision) return false;
+        }
+        return keys.Count == 0;
+    }
+
     private static CheckoutAssessmentStatus Assess(CheckoutAssessmentRequest input,
         CampaignRewardBatchPreparation batch, CancellationToken token)
     {
@@ -67,6 +113,7 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignFullRewardBatchReader 
         if (batch.RequestStatus is not null || batch.GiftChoiceRequestStatus is not null
             || batch.Composition is not { Complete: true, Selections: { } selections } composition
             || batch.ChoiceRequirements is null || decisions.Count != batch.Candidates.Count
+            || !ProjectionMatches(batch, composition, token)
             || input.ProtectedCouponReference.HasValue || selections.ShippingGroups is null || selections.CartId != input.CartId
             || selections.CartVersion != input.ExpectedCartVersion || selections.ShippingSelectionRevision != input.ShippingSelectionRevision
             || (input.ShippingSelectionRevision.HasValue ? selections.ShippingGroups.Count == 0 : selections.ShippingGroups.Count != 0)

@@ -35,6 +35,7 @@ public sealed class PromotionCheckoutAssessmentTests
         internal Action? DuringRead;
         internal CampaignSelectedPaymentMethod? Payment;
         internal string? Fault;
+        internal bool SuppressProjection;
         internal int Version;
         internal IReadOnlyList<CheckoutGiftSelection>? Selections;
         internal long? Shipping;
@@ -59,8 +60,49 @@ public sealed class PromotionCheckoutAssessmentTests
             Secret = guestSecret;
             DuringRead?.Invoke();
             if (Fault is { } code) throw new SemanticException(new SemanticError(code));
-            return Task.FromResult(Batch);
+            // Handler-only fixture: the infrastructure partition mapper is tested separately.
+            return Task.FromResult(SuppressProjection ? Batch with { CompositionProjection = null }
+                : Batch with { CompositionProjection = Batch.CompositionProjection ?? FixtureProjection(Batch) });
         }
+    }
+
+    private static CampaignCompositionBatchProjection? FixtureProjection(CampaignRewardBatchPreparation batch)
+    {
+        if (batch.Composition is not { Complete: true } evidence) return null;
+        var partitions = evidence.Currencies.Select(currency =>
+        {
+            var rows = batch.Candidates.Where(c => c.Eligibility.Currency == currency).ToArray();
+            var seeds = rows.Where(c => c.Eligibility.Eligible == true && c.Terms is not null).Select(c =>
+            {
+                var d = c.Eligibility;
+                var header = new CampaignCompositionRevisionHeader(d.RevisionId, d.CampaignId, d.CampaignRevision,
+                    d.TermsFingerprint, currency, c.Terms!.SellerPartyId, batch.Eligibility.Market, false, false,
+                    batch.Eligibility.EvaluatedAt, null, null, null, null, null);
+                return new CampaignCompositionCandidateSeed(new(d.CampaignId, d.RevisionId), header, c.PayloadHash!,
+                    c.Terms.Document.Benefits.Select(b => b.BenefitId).ToArray(), d.LineIds,
+                    d.Purchases.Select(p => p.SellerId).Distinct().ToArray(), [], d.SourceVersions, [], []);
+            }).ToArray();
+            return new CampaignCompositionPartitionInput(currency, rows.FirstOrDefault(c => c.Terms is not null)?.Terms?.CurrencyScale,
+                [], [], seeds, rows.Where(c => c.Eligibility.Eligible == false).Select(c => c.Eligibility.RevisionId).ToArray(), null);
+        }).ToArray();
+        return new(batch.Eligibility.CartId, batch.Eligibility.CartVersion, batch.Eligibility.EvaluatedAt, null, partitions);
+    }
+
+    [Fact]
+    public async Task Missing_or_drifted_composition_projection_cannot_fall_back_to_legacy_batch()
+    {
+        var reader = new Reader { SuppressProjection = true };
+        var handler = new EvaluateCheckoutQueryHandler(reader, new Principal());
+        var request = new EvaluateCheckoutQuery(new(Cart, 7));
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, (await handler.Handle(request, default)).Value.Status);
+        reader.SuppressProjection = false;
+        var projection = FixtureProjection(reader.Batch)!;
+        reader.Batch = reader.Batch with { CompositionProjection = projection with { CartVersion = 6 } };
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, (await handler.Handle(request, default)).Value.Status);
+        reader.Batch = reader.Batch with { CompositionProjection = projection with { Partitions = [] } };
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, (await handler.Handle(request, default)).Value.Status);
+        reader.Batch = reader.Batch with { CompositionProjection = projection };
+        Assert.Equal(CheckoutAssessmentStatus.NoEligible, (await handler.Handle(request, default)).Value.Status);
     }
 
     [Fact]

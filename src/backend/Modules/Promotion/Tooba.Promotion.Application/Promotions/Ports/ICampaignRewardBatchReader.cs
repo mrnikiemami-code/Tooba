@@ -24,7 +24,8 @@ public sealed record CampaignRewardBatchPreparation(CampaignCartEligibilityPrevi
     IReadOnlyList<CampaignRewardCandidatePreparation> Candidates,
     CampaignRewardGiftChoiceStatus? GiftChoiceRequestStatus = null,
     string? RequestStatus = null, CampaignCompositionEvidence? Composition = null,
-    IReadOnlyList<CheckoutGiftChoiceRequirement>? ChoiceRequirements = null);
+    IReadOnlyList<CheckoutGiftChoiceRequirement>? ChoiceRequirements = null,
+    CampaignCompositionBatchProjection? CompositionProjection = null);
 
 /// <summary>Internal use case; customer identity is resolved by the MediatR handler.</summary>
 public interface ICampaignRewardBatchReader
