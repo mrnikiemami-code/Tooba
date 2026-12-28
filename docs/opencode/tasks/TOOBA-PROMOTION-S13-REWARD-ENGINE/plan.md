@@ -9,14 +9,14 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 
 ## وضعیت زنده رفع ایرادهای ممیزی AO — شاخه معمار
 
-شاخه اصلاح و تحویل: `architect/s11-f04-f09-parallel` (نه شاخه کلاد). مبنای ممیزی: checkpoint AO. مجموع وضعیت: ۴ مورد P0 و 1 مورد P1 اصلاح‌شده در سورس، 8 مورد P1 و ۱ مورد P2 باز. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
+شاخه اصلاح و تحویل: `architect/s11-f04-f09-parallel` (نه شاخه کلاد). مبنای ممیزی: checkpoint AO. مجموع وضعیت: ۴ مورد P0 و 2 مورد P1 اصلاح‌شده در سورس، 7 مورد P1 و ۱ مورد P2 باز. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
 
 | شناسه | شدت | وضعیت جاری |
 |---|---|---|
 | S13-R01 | P0 | DONE_SOURCE (NOT_RUN) |
 | S13-R02 | P0 | DONE_SOURCE (NOT_RUN) |
 | S13-R03 | P1 | DONE_SOURCE (NOT_RUN) |
-| S13-R04 | P1 | OPEN |
+| S13-R04 | P1 | DONE_SOURCE (NOT_RUN) |
 | S13-R05 | P1 | OPEN |
 | S13-R06 | P1 | OPEN |
 | S13-R07 | P0 | DONE_SOURCE (NOT_RUN) |
@@ -29,6 +29,8 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 | S13-R14 | P2 | OPEN |
 
 ### تاریخچه اصلاح‌های سورس
+
+- R04 — nonpaid frozen Offer/Bundle فقط active owner/channel/capability و تعریف immutable دقیق را در batch می‌خواند؛ price/stock owner calls حذف شدند؛ paid target همچنان از S12/S13 verified basis و existing sale-readiness استفاده می‌کند. (والد: `2742ac88f3b336d11b3f14254b540ae8ad821cff`؛ اجرا NOT_RUN).
 
 - R03 — SetPrice و repeating combination در NoAward مقدار مصرف، raw awarded و repetitions را صفر می‌کنند؛ raw درخواست‌شده جدا، IDs و accounting بدون award حفظ می‌شوند؛ fixture هدفمند اضافه شد (والد: `8aa92bc10d55c33470c1c15472e228adfc0f8e48`؛ اجرا NOT_RUN).
 

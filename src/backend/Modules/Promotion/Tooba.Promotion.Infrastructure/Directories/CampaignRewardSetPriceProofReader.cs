@@ -1,7 +1,6 @@
 using Tooba.BuildingBlocks;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
-using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 
@@ -10,8 +9,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 /// <summary>Request-local proof of the exact persisted unit SetPrice identities. Only missing
 /// frozen keys are resolved at owner ports; no selector expansion, payment or stock mutation.</summary>
 internal sealed class CampaignRewardSetPriceProofReader(IOfferLookupGateway offers,
-    IOfferGiftEligibilityLookup capabilities, IPriceLookupGateway prices,
-    IOfferBundleLookup bundles, IBundlePriceLookupGateway bundlePrices)
+    IOfferGiftEligibilityLookup capabilities, IOfferBundleLookup bundles)
 {
     private sealed record Request(Guid RevisionId, BenefitInput Benefit, string Currency, int Scale,
         Guid? Seller, CampaignRewardPaidMoneyBasis Paid);
@@ -50,7 +48,6 @@ internal sealed class CampaignRewardSetPriceProofReader(IOfferLookupGateway offe
         {
             token.ThrowIfCancellationRequested();
             var currency = partition.Key.Currency;
-            var scale = partition.Key.Scale;
             var targets = partition.SelectMany(r => r.Benefit.SetPriceTargets).ToArray();
             var offerKeys = targets.Where(t => t.TargetKind != "bundle").Select(t => t.OfferId!.Value)
                 .Distinct().Order().ToArray();
@@ -78,8 +75,8 @@ internal sealed class CampaignRewardSetPriceProofReader(IOfferLookupGateway offe
             // A contradictory paid owner proof is not repaired by choosing a later row.
             var missingOffers = offerKeys.Where(k => !paidOffers.ContainsKey(k)).ToArray();
             var missingBundles = bundleKeys.Where(k => !paidBundles.ContainsKey(k)).ToArray();
-            await ReadOffersAsync(missingOffers, currency, scale, prepared, offerProofs, budget, token);
-            await ReadBundlesAsync(missingBundles, currency, scale, prepared, bundleProofs, budget, token);
+            await ReadMissingIdentitiesAsync(missingOffers, missingBundles, currency, prepared,
+                offerProofs, bundleProofs, budget, token);
 
             foreach (var r in partition)
             {
@@ -118,80 +115,57 @@ internal sealed class CampaignRewardSetPriceProofReader(IOfferLookupGateway offe
         return new(market, currency, complete, exactOffers.AsReadOnly(), exactBundles.AsReadOnly());
     }
 
-    private async Task ReadOffersAsync(Guid[] missing, string currency, int scale, PreparedCartEligibility prepared,
-        Dictionary<Guid, ScopedPriceOfferIdentity> output, CampaignRewardWorkBudget budget, CancellationToken token)
+    // Frozen nonpaid membership is identity/capability proof, not economic admission.
+    // The actual paid price and paid Bundle readiness have already been verified by S12.
+    private async Task ReadMissingIdentitiesAsync(Guid[] missingOffers, ScopedBundleKey[] missingBundles,
+        string currency, PreparedCartEligibility prepared, Dictionary<Guid, ScopedPriceOfferIdentity> offerOutput,
+        Dictionary<ScopedBundleKey, ScopedPriceBundleIdentity> bundleOutput,
+        CampaignRewardWorkBudget budget, CancellationToken token)
     {
-        budget.ChargeProduct(missing.Length, 4);
-        var identities = await CampaignRewardSupplyReader.ReadBatchAsync(missing,
-            (ids, ct) => CampaignRewardSupplyReader.ReadOfferProofAsync(offers, capabilities, ids, ct), token);
-        var valid = missing.Where(id => identities.TryGetValue(id, out var f)
-            && f.Identity is { } identity && identity.OfferId == id && identity.SellerPartyId != Guid.Empty
-            && identity.CatalogVariantId != Guid.Empty && identity.Channel == prepared.Cart.Channel
-            && identity.Status == OfferStatus.Active && f.Capability is { } capability && capability.OfferId == id
-            && capability.Exists && capability.SaleCapable).ToArray();
-        var quotes = await CampaignRewardSupplyReader.ReadBatchAsync(valid,
-            (ids, ct) => prices.ResolvePricesBatchAsync(ids, prepared.Cart.Market, prepared.Cart.Channel, currency, prepared.At, ct), token);
-        foreach (var id in valid)
-            if (quotes.TryGetValue(id, out var q) && q.OfferId == id && q.PriceId != Guid.Empty
-                && q.Market == prepared.Cart.Market && q.Channel == prepared.Cart.Channel && q.Currency == currency
-                && q.IsAuthored && q.TaxExclusive && q.Provenance is { } provenance
-                && !string.IsNullOrWhiteSpace(provenance.Revision) && provenance.QualifierKind == "Base"
-                && provenance.MerchandisingCampaignId is null && provenance.ValidFrom <= prepared.At
-                && (provenance.ValidTo is null || provenance.ValidTo > prepared.At)
-                && CampaignRewardCurrency.TryCreate(currency, scale, out var moneyCurrency)
-                && CampaignRewardMoney.TryFromMajor(moneyCurrency, q.Amount, out _))
-                output.Add(id, new(id, identities[id].Identity.SellerPartyId));
-        // A current base price may be lower than special. No authoring price comparison here.
-    }
-
-    private async Task ReadBundlesAsync(ScopedBundleKey[] missing, string currency, int scale, PreparedCartEligibility prepared,
-        Dictionary<ScopedBundleKey, ScopedPriceBundleIdentity> output, CampaignRewardWorkBudget budget, CancellationToken token)
-    {
-        budget.ChargeProduct(missing.Length, 3);
-        foreach (var chunk in missing.Chunk(CampaignScopedPriceMatrix.MaximumOffers))
+        var definitions = new Dictionary<BundleRevisionKey, BundleDefinitionReference>();
+        budget.ChargeWork(missingBundles.Length);
+        foreach (var chunk in missingBundles.Chunk(20))
         {
             token.ThrowIfCancellationRequested();
             var keys = chunk.Select(k => new BundleRevisionKey(k.BundleId, k.BundleRevision)).ToArray();
             try
             {
-                var definitions = await bundles.FindBundlesBatchAsync(keys, token);
-                var candidates = keys.Where(k => definitions.TryGetValue(k, out var d) &&
-                    MatchesDefinition(k, d, currency)).Select(k =>
-                    new BundlePriceTarget(k, definitions[k].SellerPartyId, definitions[k].CompositionFingerprint)).ToArray();
-                if (candidates.Length == 0) continue;
-                var proofs = await bundles.GetSaleProofBatchAsync(new(candidates.Select(t =>
-                    new BundleSaleProofTarget(t.Key, t.SellerPartyId)).ToArray(), currency, prepared.Cart.Channel), token);
-                var valid = new List<BundlePriceTarget>(candidates.Length);
-                foreach (var target in candidates)
-                {
-                    if (!proofs.TryGetValue(target.Key, out var proof) || proof is null) continue;
-                    budget.ChargeWork(proof.Components.Count);
-                    if (MatchesDefinition(target.Key, proof.Definition, currency)
-                        && proof.Definition.SellerPartyId == target.SellerPartyId
-                        && proof.Definition.CompositionFingerprint == target.CompositionFingerprint
-                        && CampaignBundlePurchaseFactReader.MatchesReadiness(target, proof.Readiness, 1)
-                        && MatchesComponents(proof, prepared.Cart.Channel)) valid.Add(target);
-                }
-                if (valid.Count == 0) continue;
-                var quotes = await bundlePrices.ResolveBundlePricesBatchAsync(
-                    new(valid, prepared.Cart.Market, prepared.Cart.Channel, currency, prepared.At), token);
-                foreach (var target in valid)
-                    if (quotes.TryGetValue(target.Key, out var q) && q.Key == target.Key && q.PriceId != Guid.Empty
-                        && q.SellerPartyId == target.SellerPartyId && q.CompositionFingerprint == target.CompositionFingerprint
-                        && q.Market == prepared.Cart.Market && q.Currency == currency && q.Channel == prepared.Cart.Channel
-                        && q.CurrencyScale == scale && q.RetiredAt is null && q.ValidFrom <= prepared.At
-                        && (q.ValidTo is null || q.ValidTo > prepared.At)
-                        && CampaignRewardCurrency.TryCreate(currency, scale, out var moneyCurrency)
-                        && CampaignRewardMoney.TryFromMajor(moneyCurrency, q.Amount, out _))
+                var rows = await bundles.FindBundlesBatchAsync(keys, token);
+                foreach (var key in keys)
+                    if (rows.TryGetValue(key, out var definition) && MatchesDefinition(key, definition, currency))
                     {
-                        var key = new ScopedBundleKey(target.Key.BundleId, target.Key.BundleRevision);
-                        output.Add(key, new(key, target.SellerPartyId, target.CompositionFingerprint));
+                        budget.ChargeWork(definition.Components.Count);
+                        definitions.Add(key, definition);
                     }
             }
-            catch (ContractOperationException) { /* Missing proof is explicitly incomplete. */ }
-            catch (TimeoutException) { /* No replacement, synthetic price or partial matrix. */ }
+            catch (ContractOperationException) { /* Exact missing identity remains incomplete. */ }
+            catch (TimeoutException) { /* No synthetic identity. */ }
         }
+        var identityKeys = missingOffers.Concat(definitions.Values.SelectMany(d => d.Components.Select(c => c.OfferId)))
+            .Distinct().ToArray();
+        budget.ChargeProduct(identityKeys.Length, 2);
+        var identities = await CampaignRewardSupplyReader.ReadBatchAsync(identityKeys,
+            (ids, ct) => CampaignRewardSupplyReader.ReadOfferProofAsync(offers, capabilities, ids, ct), token);
+
+        foreach (var id in missingOffers)
+            if (identities.TryGetValue(id, out var f) && MatchesIdentity(id, f, prepared.Cart.Channel))
+                offerOutput.Add(id, new(id, f.Identity.SellerPartyId));
+
+        foreach (var (key, definition) in definitions)
+            if (definition.Components.All(c => identities.TryGetValue(c.OfferId, out var f)
+                && MatchesIdentity(c.OfferId, f, prepared.Cart.Channel)
+                && f.Identity.SellerPartyId == c.SellerPartyId))
+            {
+                var scopedKey = new ScopedBundleKey(key.BundleId, key.BundleRevision);
+                bundleOutput.Add(scopedKey, new(scopedKey, definition.SellerPartyId, definition.CompositionFingerprint));
+            }
     }
+
+    internal static bool MatchesIdentity(Guid id, OfferIdentityCapabilityFact? f, SalesChannel channel) =>
+        f?.Identity is { } identity && identity.OfferId == id && identity.SellerPartyId != Guid.Empty
+        && identity.CatalogVariantId != Guid.Empty && identity.Channel == channel
+        && identity.Status == OfferStatus.Active && f.Capability is { } capability && capability.OfferId == id
+        && capability.Exists && capability.SaleCapable;
 
     private static bool MatchesDefinition(BundleRevisionKey key, BundleDefinitionReference? d, string currency) =>
         d is not null && d.BundleId == key.BundleId && d.BundleRevision == key.BundleRevision
@@ -203,14 +177,4 @@ internal sealed class CampaignRewardSetPriceProofReader(IOfferLookupGateway offe
             && c.SellerPartyId == d.SellerPartyId && c.Quantity > 0)
         && d.Components.Select(c => c.OfferId).Distinct().Count() == d.Components.Count;
 
-    private static bool MatchesComponents(BundleSaleProof proof, SalesChannel channel)
-    {
-        if (proof.Components.Count != proof.Definition.Components.Count
-            || proof.Components.Select(c => c.OfferId).Distinct().Count() != proof.Components.Count) return false;
-        var facts = proof.Components.ToDictionary(c => c.OfferId);
-        return proof.Definition.Components.All(c => facts.TryGetValue(c.OfferId, out var f)
-            && f.Identity is { } identity && identity.OfferId == c.OfferId && identity.SellerPartyId == c.SellerPartyId
-            && identity.CatalogVariantId != Guid.Empty && identity.Channel == channel && identity.Status == OfferStatus.Active
-            && f.Capability is { } capability && capability.OfferId == c.OfferId && capability.Exists && capability.SaleCapable);
-    }
 }
