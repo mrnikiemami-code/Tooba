@@ -452,4 +452,189 @@ public sealed class CampaignRewardGiftPolicyTests
         Assert.Null(proof.Facts.PaidMoneyBasis);
         Assert.Null(Attach(c with { PayloadHash = new string('c', 64) }));
     }
+
+    private sealed class GiftStageVerifier(string gate) : ICampaignExecutionGateVerifier
+    {
+        public string GateId => gate;
+        public CampaignGateEvidence? Verify(CampaignGateContext c, CampaignCompositionPolicySnapshot policy,
+            CancellationToken token) => new(gate, c.CampaignId, c.RevisionId, c.CommercialRevision, c.Scope,
+                policy.Identity, "TEST-ONLY-GATE", policy.EffectiveFrom, policy.EffectiveTo);
+    }
+
+    private static CampaignCompositionPolicySnapshot GiftStagePolicy(CampaignSelectedMerchandiseBasis basis,
+        bool gift = true, bool tier = false, bool residual = false) =>
+        CampaignCompositionPolicySnapshotFactory.Create(1, basis.Scope, "TEST-ONLY-APPROVAL", At.AddDays(-1), At.AddDays(1),
+            new(CampaignCompetitionScope.CurrencyPartition, 4, CampaignCompositionObjective.MaximizeDirectPayableReduction,
+                CampaignCompositionPriority.NoPriority, CampaignCompositionTie.BlockDifferentCommitments,
+                CampaignPricePrecedence.SetPriceFirst, CampaignOverlapRule.DisallowSharedQuantity, 0,
+                [CampaignDiscountFamily.Percentage, CampaignDiscountFamily.Fixed, CampaignDiscountFamily.Tier],
+                residual ? CampaignResidualQuantityRule.ExactUnconsumedNativeScope : CampaignResidualQuantityRule.Unspecified,
+                tier ? CampaignTierConsumptionRule.WholeAvailableScopeWithResidualThreshold : CampaignTierConsumptionRule.Unspecified,
+                gift ? CampaignGiftConsumptionRule.WholeAvailableScope : CampaignGiftConsumptionRule.Unspecified),
+            SelectedBudget(), default);
+
+    private static (CampaignSelectedMerchandiseCampaign Source, CampaignCompositionAuthorityFacts Authority,
+        CampaignSelectedGiftOwnerEvidence Evidence) GiftStage(CampaignSelectedMerchandiseBasis whole,
+        CampaignCompositionPolicySnapshot policy, EligibilityPurchase p, BenefitInput b)
+    {
+        var (terms, facts) = Setup(b, whole.Money);
+        facts = facts with { GiftSupply = terms.Gifts.Select(g => Supply(g, Component(g.ReferenceOfferId == Id(1002) ? 2 : 3, 1, 100))).ToArray() };
+        var source = SelectedSource(whole, terms, p.LineId);
+        var id = source.Candidate.Id;
+        var gates = CampaignExecutionGateCatalog.AlwaysRequired.Concat(CampaignExecutionGateCatalog.OwnerGates)
+            .Concat(CampaignExecutionGateCatalog.LocalProofGates).Distinct(StringComparer.Ordinal).ToArray();
+        var report = CampaignExecutionGatePolicy.Evaluate(new(id.CampaignId, id.RevisionId, 1, whole.Scope,
+            policy.Identity, whole.EvaluatedAt), policy, gates, gates.Select(g => new GiftStageVerifier(g)).ToArray(),
+            SelectedBudget(), default);
+        source = source with { Candidate = source.Candidate with { RequiredGates = gates, Gates = report },
+            PayloadHash = new string('c', 64) };
+        var bindings = terms.Gifts.Select((g, i) => new CampaignSelectedGiftGrantBinding(g.BenefitId,
+            (g.GiftItemId ?? g.TierGiftId)!.Value, g.CommitmentId, g.CommitmentId, g.SupplierPartyId,
+            new(CampaignCompositionResourceKind.GrantDimension, Seller, Id(9000 + i), Dimension: CampaignPlanDimension.GiftCost),
+            "TEST-ONLY-GRANT")).ToArray();
+        var resources = whole.Money.Groups.SelectMany(g => g.Lines.Select(l => new CampaignCompositionResourceAuthority(
+            new(CampaignCompositionResourceKind.PaidLine, g.Key.SellerId, l.LineId), g.Key.QuantityPrecision,
+            l.ScaledQuantity, "TEST-ONLY-LINE", []))).Concat(bindings.Select(g => new CampaignCompositionResourceAuthority(
+                g.Key, 0, 1, g.ProofReference, []))).ToArray();
+        var authority = new CampaignCompositionAuthorityFacts(true, whole.Scope, whole.CartId, whole.CartVersion,
+            whole.Money.Currency, whole.EvaluatedAt, new string('b', 64), whole.Money.TotalMinor, policy.Identity, resources, 1);
+        var evidence = new CampaignSelectedGiftOwnerEvidence(id, 1, terms.TermsFingerprint, source.PayloadHash!, whole.Scope,
+            whole.CartId, whole.CartVersion, whole.EvaluatedAt, whole.Money.Currency, authority.BaselineFingerprint,
+            policy.Identity, 1, facts, new Dictionary<Guid, CampaignRewardGiftChoiceRequest>(), true, bindings);
+        return (source, authority, evidence);
+    }
+
+    [Fact]
+    public void Fresh_gift_phase_records_actual_native_and_owner_grant_slices_without_changing_payable()
+    {
+        var p = Purchase(50, 1, 60, 100);
+        var whole = SelectedBasis(p);
+        var policy = GiftStagePolicy(whole);
+        var (source, authority, evidence) = GiftStage(whole, policy, p, Gift(Offer(10, 2, 1)));
+        CampaignSelectedGiftPhaseResult Run(CampaignSelectedGiftOwnerEvidence e, CampaignSelectedMerchandiseCampaign? s = null) =>
+            CampaignSelectedGiftPhase.Calculate(whole, authority, [s ?? source], policy, [e], SelectedBudget(), default);
+        var result = Run(evidence);
+        Assert.Equal(CampaignSelectedGiftPhaseStatus.Prepared, result.Status);
+        var preview = result.Preview!;
+        Assert.Equal(6000L, preview.Merchandise.RemainingMinor);
+        Assert.Empty(preview.DeferredBenefits);
+        Assert.Equal(10L, preview.Aggregate.ProposedCostMinor);
+        var gift = Assert.Single(preview.Gifts);
+        Assert.Equal(60L, Assert.Single(gift.PaidSlices).QuantityScaled);
+        Assert.Equal(evidence.GrantBindings[0].Key, Assert.Single(gift.GrantSlices).Key);
+        Assert.Equal(2m, Assert.Single(preview.Aggregate.Demand).AdditionalGiftQuantity);
+        Assert.Equal(CampaignSelectedGiftPhaseReason.UnprovedGiftEvidence, Run(evidence with { CommercialRevision = 2 }).Reason);
+        Assert.Null(Run(evidence with { PayloadHash = new string('d', 64) }).Preview);
+        Assert.Null(Run(evidence with { SalesChannel = 2 }).Preview);
+        Assert.Equal(CampaignSelectedGiftPhaseReason.GrantResourceUnproved, Run(evidence with { GrantBindings = [] }).Reason);
+        Assert.Null(Run(evidence with { GrantBindingsComplete = false }).Preview);
+        Assert.Null(Run(evidence with { GrantBindings = [evidence.GrantBindings[0] with { ProofReference = "STALE" }] }).Preview);
+        var invariant = new CampaignCompositionExclusiveSlice(evidence.GrantBindings[0].Key, 0, 0, 1);
+        Assert.NotNull(Run(evidence, source with { Candidate = source.Candidate with { InvariantClaims = [invariant] } }).Preview);
+        var unapproved = GiftStagePolicy(whole, gift: false);
+        Assert.NotEqual(unapproved.Fingerprint, policy.Fingerprint);
+        var (other, auth, proof) = GiftStage(whole, unapproved, p, Gift(Offer(10, 2, 1)));
+        Assert.Equal(CampaignSelectedGiftPhaseReason.GiftConsumptionUnproved,
+            CampaignSelectedGiftPhase.Calculate(whole, auth, [other], unapproved, [proof], SelectedBudget(), default).Reason);
+    }
+
+    [Fact]
+    public void Monetary_tier_gift_reuses_exact_application_and_does_not_consume_paid_line_twice()
+    {
+        var p = Purchase(50, 1, 60, 100);
+        var whole = SelectedBasis(p);
+        var policy = GiftStagePolicy(whole, gift: false, tier: true);
+        var b = Gift() with { Form = "tiered", Family = null, ReceiptMode = null, RepeatStep = null,
+            TierBasis = "quantity", TierMode = "final", QuantityPrecision = 0,
+            Tiers = [new(Id(101), "quantity", 1, 100, null, null, [new(Id(103), "fixed", null, 10)],
+                [Offer(10, 2, 1)], [])] };
+        var (source, authority, evidence) = GiftStage(whole, policy, p, b);
+        var result = CampaignSelectedGiftPhase.Calculate(whole, authority, [source], policy, [evidence], SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedGiftPhaseStatus.Prepared, result.Status);
+        var preview = result.Preview!;
+        Assert.Equal(5990L, preview.Merchandise.RemainingMinor);
+        var tier = Assert.Single(preview.Merchandise.Steps);
+        Assert.Equal(60L, Assert.Single(tier.QuantitySlices).QuantityScaled);
+        var gift = Assert.Single(preview.Gifts);
+        Assert.True(gift.Recalculation.ReusesMonetaryTierApplication);
+        Assert.Same(tier.TierGiftArithmeticScope, gift.Recalculation.ArithmeticScope);
+        Assert.Empty(gift.PaidSlices);
+        Assert.Single(gift.GrantSlices);
+        Assert.Empty(preview.DeferredBenefits);
+    }
+
+    [Fact]
+    public void Zero_award_never_consumes_resources_but_must_not_leave_a_false_grant_invariant()
+    {
+        var p = Purchase(50, 1, 29, 100);
+        var whole = SelectedBasis(p);
+        var policy = GiftStagePolicy(whole, gift: false);
+        var (source, authority, evidence) = GiftStage(whole, policy, p, Gift(Offer(10, 2, 1)));
+        CampaignSelectedGiftPhaseResult Run(CampaignSelectedMerchandiseCampaign s) =>
+            CampaignSelectedGiftPhase.Calculate(whole, authority, [s], policy, [evidence], SelectedBudget(), default);
+        var preview = Run(source).Preview!;
+        Assert.Equal(2900L, preview.Merchandise.RemainingMinor);
+        Assert.Empty(Assert.Single(preview.Gifts).PaidSlices);
+        Assert.Empty(preview.Gifts[0].GrantSlices);
+        Assert.Empty(preview.Aggregate.Demand);
+        var claimed = source with { Candidate = source.Candidate with
+            { InvariantClaims = [new(evidence.GrantBindings[0].Key, 0, 0, 1)] } };
+        Assert.Equal(CampaignSelectedGiftPhaseReason.InvariantClaimsUnproved, Run(claimed).Reason);
+    }
+
+    [Fact]
+    public void Gift_phase_needs_an_explicit_choice_and_never_substitutes_or_consumes_unselected_grants()
+    {
+        var p = Purchase(50, 1, 60, 100);
+        var whole = SelectedBasis(p);
+        var policy = GiftStagePolicy(whole);
+        var b = Gift(Offer(10, 2, 1), Offer(11, 3, 1)) with
+            { Family = "gift_choice", ReceiptMode = "once", RepeatStep = null, ChooseCount = 1 };
+        var (source, authority, evidence) = GiftStage(whole, policy, p, b);
+        CampaignSelectedGiftPhaseResult Run(CampaignSelectedGiftOwnerEvidence e) =>
+            CampaignSelectedGiftPhase.Calculate(whole, authority, [source], policy, [e], SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedGiftPhaseStatus.ChoiceRequired, Run(evidence).Status);
+        var request = new CampaignRewardGiftChoiceRequest(source.Terms.CampaignId, source.Terms.RevisionId,
+            source.Terms.TermsFingerprint, b.BenefitId, [new(b.GiftItems[1].RowId, source.Terms.Gifts[1].CommitmentId)]);
+        var selected = evidence with { Choices = new Dictionary<Guid, CampaignRewardGiftChoiceRequest> { [b.BenefitId] = request } };
+        Assert.Equal(evidence.GrantBindings[1].Key, Assert.Single(Assert.Single(Run(selected).Preview!.Gifts).GrantSlices).Key);
+        Assert.Null(Run(selected with { GrantBindings = [evidence.GrantBindings[0]] }).Preview);
+    }
+
+    [Fact]
+    public void Direct_gift_after_set_price_uses_only_the_exact_remaining_native_units()
+    {
+        var p = Purchase(50, 1, 60, 100);
+        var whole = SelectedBasis(p);
+        var policy = GiftStagePolicy(whole, residual: true);
+        var (gift, authority, evidence) = GiftStage(whole, policy, p, Gift(Offer(10, 2, 1)));
+        var offer = p.OfferId!.Value;
+        var target = new SetPriceTargetInput(Id(16001), offer, 90, "IRR");
+        var binding = CampaignScopedPriceMatrix.RequireExactTargets(true, [new ScopedPriceOfferFact(offer, Seller, 100, "IRR")],
+            [target], "IR", "IRR", Seller);
+        var benefit = Matrix([target], binding) with { BenefitId = Id(16000),
+            Caps = [new(Id(16000), "money", 300)] };
+        var id = new CampaignCompositionCandidateId(Id(17000), Id(17001));
+        var gateIds = gift.Candidate.RequiredGates;
+        var report = CampaignExecutionGatePolicy.Evaluate(new(id.CampaignId, id.RevisionId, 1, whole.Scope,
+            policy.Identity, whole.EvaluatedAt), policy, gateIds, gateIds.Select(g => new GiftStageVerifier(g)).ToArray(),
+            SelectedBudget(), default);
+        var set = new CampaignSelectedMerchandiseCampaign(gift.Candidate with
+            { Id = id, BenefitIds = [benefit.BenefitId], Gates = report }, gift.Terms with
+            { CampaignId = id.CampaignId, RevisionId = id.RevisionId, Gifts = [],
+                Document = gift.Terms.Document with { Benefits = [benefit], FundingPlans = [] } },
+            new Dictionary<Guid, CampaignRewardSetPriceMatrixProof> { [benefit.BenefitId] =
+                new("IR", "IRR", true, [new(offer, Seller)], []) });
+        var result = CampaignSelectedGiftPhase.Calculate(whole, authority, [gift, set], policy, [evidence], SelectedBudget(), default);
+        Assert.Equal(CampaignSelectedGiftPhaseStatus.Prepared, result.Status);
+        var preview = result.Preview!;
+        Assert.Equal(5700L, preview.Merchandise.RemainingMinor);
+        Assert.Equal(30L, Assert.Single(Assert.Single(preview.Merchandise.Steps).QuantitySlices).QuantityScaled);
+        var giftStep = Assert.Single(preview.Gifts);
+        var slice = Assert.Single(giftStep.PaidSlices);
+        Assert.Equal(30L, slice.OffsetScaled);
+        Assert.Equal(30L, slice.QuantityScaled);
+        Assert.Equal(1m, Assert.Single(giftStep.Recalculation.Calculation.Rows).ProposedQuantity);
+        Assert.Equal(5L, preview.Aggregate.ProposedCostMinor);
+    }
 }

@@ -2,6 +2,10 @@ using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
 
+// Invocation-local ledger, never a caller-provided preview.
+internal sealed record CampaignSelectedMerchandiseExecution(CampaignCompositionAuthorityFacts Authority,
+    IReadOnlyList<CampaignCompositionCandidate> Candidates, CampaignSelectedQuantityFence Quantities);
+
 /// <summary>Ordered S14 merchandise stage, on the complete frozen basis. Deliberately
 /// NOT ICampaignCompositionRepricer: no complete economic result until all downstream
 /// dimensions, caps, resource proof, cost/funding and final selected-plan fence exist.</summary>
@@ -23,7 +27,7 @@ public static class CampaignSelectedPlanCalculator
         ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        try { return CalculateCore(basis, authority, selected, policy, budget, token); }
+        try { return CalculateForGiftPhase(basis, authority, selected, policy, budget, token, out _); }
         catch (CampaignCompositionBudgetExceededException)
         {
             token.ThrowIfCancellationRequested();
@@ -31,11 +35,12 @@ public static class CampaignSelectedPlanCalculator
         }
     }
 
-    private static CampaignSelectedMerchandiseStageResult CalculateCore(
+    internal static CampaignSelectedMerchandiseStageResult CalculateForGiftPhase(
         CampaignSelectedMerchandiseBasis? basis, CampaignCompositionAuthorityFacts? authority,
         IReadOnlyList<CampaignSelectedMerchandiseCampaign>? selected, CampaignCompositionPolicySnapshot? policy,
-        ICampaignCompositionWorkBudget budget, CancellationToken token)
+        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseExecution? execution)
     {
+        execution = null;
         if (basis is null || authority is not { Complete: true, Resources: not null }
             || authority.Scope != basis.Scope || authority.CartId != basis.CartId || authority.CartVersion != basis.CartVersion
             || authority.EvaluatedAt != basis.EvaluatedAt || authority.Currency != basis.Money.Currency
@@ -184,6 +189,7 @@ public static class CampaignSelectedPlanCalculator
             || !CampaignRewardMath.TrySubtractMinor(basis.Money.TotalMinor, totalDiscount, out var expectedNet)
             || net != expectedNet) return Unknown(CampaignSelectedMerchandiseStageReason.CalculationUnproved);
         CampaignCompositionInputFreeze.ChargeSort(deferred.Count, budget);
+        execution = new(frozenAuthority, candidates, quantities);
         return new(CampaignSelectedMerchandiseStageStatus.Prepared, CampaignSelectedMerchandiseStageReason.MerchandisePrepared,
             new(basis.MerchandiseFingerprint, authority.BaselineFingerprint, policy.Identity,
                 Array.AsReadOnly(candidates.Select(c => c.Id).ToArray()), basis.Money.TotalMinor, net, remaining, steps.AsReadOnly(),

@@ -18,3 +18,39 @@ internal sealed record CampaignSelectedGiftDemand(Guid OfferId, Guid VariantId, 
 
 internal sealed record CampaignSelectedGiftAggregate(long ProposedCostMinor,
     IReadOnlyList<CampaignSelectedGiftDemand> Demand);
+
+/// <summary>Exact owner evidence from a future commercial-revision/authority binder.
+/// The S11 read sidecar alone is not this evidence and cannot authorize a grant.</summary>
+internal sealed record CampaignSelectedGiftOwnerEvidence(CampaignCompositionCandidateId Id, long CommercialRevision,
+    string TermsFingerprint, string PayloadHash, CampaignPolicyScope Scope, Guid CartId, int CartVersion,
+    DateTimeOffset EvaluatedAt, CampaignRewardCurrency Currency, string BaselineFingerprint, CampaignPolicyIdentity Policy,
+    int SalesChannel, CampaignRewardCandidateFacts Facts, IReadOnlyDictionary<Guid, CampaignRewardGiftChoiceRequest> Choices,
+    bool GrantBindingsComplete, IReadOnlyList<CampaignSelectedGiftGrantBinding> GrantBindings);
+
+internal sealed record CampaignSelectedGiftGrantBinding(Guid BenefitId, Guid RowId, Guid OriginalCommitmentId,
+    Guid EffectiveCommitmentId, Guid SupplierPartyId, CampaignCompositionResourceKey Key, string ProofReference);
+
+internal sealed record CampaignSelectedGiftStep(CampaignSelectedGiftRecalculation Recalculation,
+    IReadOnlyList<CampaignSelectedQuantitySlice> PaidSlices, IReadOnlyList<CampaignSelectedQuantitySlice> GrantSlices)
+{
+    internal CampaignSelectedBenefitId Id => Recalculation.Id;
+}
+
+internal enum CampaignSelectedGiftPhaseStatus { IncompleteFacts, PolicyBlocked, ChoiceRequired, ResourceLimit, Prepared }
+
+internal enum CampaignSelectedGiftPhaseReason
+{
+    MerchandiseBlocked, UnprovedGiftEvidence, MissingOrStalePolicy, SameGiftOrderUnproved, ResidualQuantityUnproved,
+    GiftCalculationUnproved, ChoiceRequired, MissingGateEvidence, GiftConsumptionUnproved, GrantResourceUnproved,
+    GiftDemandUnproved, InvariantClaimsUnproved, ResourceExhausted, Prepared
+}
+
+/// <summary>Partial execution only; shipping, deferred credit/loyalty, funding, versioned
+/// capacity, order caps, and final commitment still prevent economic execution.</summary>
+internal sealed record CampaignSelectedGiftPhasePreview(CampaignSelectedMerchandisePreview Merchandise,
+    IReadOnlyList<CampaignSelectedGiftStep> Gifts, CampaignSelectedGiftAggregate Aggregate,
+    IReadOnlyList<CampaignSelectedBenefitId> DeferredBenefits);
+
+internal sealed record CampaignSelectedGiftPhaseResult(CampaignSelectedGiftPhaseStatus Status,
+    CampaignSelectedGiftPhaseReason Reason, CampaignSelectedGiftPhasePreview? Preview = null,
+    CampaignSelectedMerchandiseStageReason? MerchandiseReason = null);

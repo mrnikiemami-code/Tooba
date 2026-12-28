@@ -4,7 +4,8 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 /// The snapshot payload must come from the existing final-fenced reader; this is not a transport DTO.</summary>
 public sealed record CampaignSelectedMerchandiseCampaign(CampaignCompositionCandidate Candidate,
     CampaignRewardSnapshotTerms Terms, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof> SetPriceProofs,
-    IReadOnlyDictionary<Guid, CampaignRewardEconomicBundleProof>? EconomicBundleProofs = null);
+    IReadOnlyDictionary<Guid, CampaignRewardEconomicBundleProof>? EconomicBundleProofs = null,
+    string? PayloadHash = null);
 
 public enum CampaignSelectedMerchandiseStageStatus { IncompleteFacts, PolicyBlocked, ResourceLimit, Prepared }
 public enum CampaignSelectedMerchandiseStageReason

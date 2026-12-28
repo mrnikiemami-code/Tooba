@@ -30,13 +30,18 @@ public enum CampaignDiscountFamily { Unspecified = 0, Percentage = 1, Fixed = 2,
 public enum CampaignResidualQuantityRule { Unspecified = 0, ExactUnconsumedNativeScope = 1 }
 public enum CampaignTierConsumptionRule { Unspecified = 0, WholeAvailableScopeWithResidualThreshold = 1 }
 
+/// <summary>Explicit approval to consume the entire proved arithmetic scope of a positive
+/// standalone gift application (including repeating/capped sets), never a second tier application.</summary>
+public enum CampaignGiftConsumptionRule { Unspecified = 0, WholeAvailableScope = 1 }
+
 /// <summary>Explicit typed parameters requiring an owner approval. No default commercial values.</summary>
 public sealed record CampaignCompositionRules(CampaignCompetitionScope CompetitionScope, int MaximumStack,
     CampaignCompositionObjective Objective, CampaignCompositionPriority Priority, CampaignCompositionTie Tie,
     CampaignPricePrecedence PricePrecedence, CampaignOverlapRule Overlap, long PayableFloorMinor,
     IReadOnlyList<CampaignDiscountFamily> MerchandiseOrder,
     CampaignResidualQuantityRule ResidualQuantity = CampaignResidualQuantityRule.Unspecified,
-    CampaignTierConsumptionRule TierConsumption = CampaignTierConsumptionRule.Unspecified);
+    CampaignTierConsumptionRule TierConsumption = CampaignTierConsumptionRule.Unspecified,
+    CampaignGiftConsumptionRule GiftConsumption = CampaignGiftConsumptionRule.Unspecified);
 
 /// <summary>A versioned owner approval identity and exact scope, supplied by the future server policy catalog.</summary>
 public sealed record CampaignPolicyIdentity(long Version, string Fingerprint);

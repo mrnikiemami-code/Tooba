@@ -20,6 +20,7 @@ public static class CampaignCompositionPolicySnapshotFactory
             || rules.PricePrecedence != CampaignPricePrecedence.SetPriceFirst
             || rules.Overlap != CampaignOverlapRule.DisallowSharedQuantity
             || !Enum.IsDefined(rules.ResidualQuantity) || !Enum.IsDefined(rules.TierConsumption)
+            || !Enum.IsDefined(rules.GiftConsumption)
             || rules.MerchandiseOrder is not { Count: 3 })
             CampaignCanonicalWriter.Invalid();
 
@@ -34,8 +35,9 @@ public static class CampaignCompositionPolicySnapshotFactory
         // so it cannot inherit the fingerprint or gate evidence of an older approval.
         bool extended = frozen.ResidualQuantity != CampaignResidualQuantityRule.Unspecified
             || frozen.TierConsumption != CampaignTierConsumptionRule.Unspecified;
-        using var writer = new CampaignCanonicalWriter(extended ? "tooba.promotion.policy.residual.v2"
-            : "tooba.promotion.policy", budget, token);
+        bool giftExtended = frozen.GiftConsumption != CampaignGiftConsumptionRule.Unspecified;
+        using var writer = new CampaignCanonicalWriter(giftExtended ? "tooba.promotion.policy.gift.v3"
+            : extended ? "tooba.promotion.policy.residual.v2" : "tooba.promotion.policy", budget, token);
         writer.Number(version);
         writer.Scope(scope);
         writer.Text(approvalReference);
@@ -51,11 +53,12 @@ public static class CampaignCompositionPolicySnapshotFactory
         writer.Number(frozen.PayableFloorMinor);
         writer.OrderedCount(ordered.Length);
         foreach (var family in ordered) writer.Number((int)family);
-        if (extended)
+        if (extended || giftExtended)
         {
             writer.Number((int)frozen.ResidualQuantity);
             writer.Number((int)frozen.TierConsumption);
         }
+        if (giftExtended) writer.Number((int)frozen.GiftConsumption);
         return new(version, scope, approvalReference, effectiveFrom, effectiveTo, frozen, writer.Complete());
     }
 }

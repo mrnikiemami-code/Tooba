@@ -59,25 +59,54 @@ internal sealed class CampaignSelectedQuantityFence
 
     internal bool TryRecord(IReadOnlyList<CampaignRewardGoodsLine> rows, long discount, bool residualProved,
         ICampaignCompositionWorkBudget budget, CancellationToken token, out IReadOnlyList<CampaignSelectedQuantitySlice> slices)
+    => TryRecordCore(rows.Select(r => (r.LineId, r.ConsumedQuantityScaled)), discount != 0, residualProved,
+        budget, token, out slices);
+
+    // Gift cost is not discount. Consume only a real positive application, using its exact available native scope.
+    internal bool TryRecordGift(CampaignSelectedMerchandiseScope scope, CampaignRewardGiftCalculation calculation,
+        bool residualProved, ICampaignCompositionWorkBudget budget, CancellationToken token,
+        out IReadOnlyList<CampaignSelectedQuantitySlice> slices)
     {
         slices = [];
-        if (discount == 0) return true; // zero award never consumes an application
+        if (calculation.Rows.Count == 0) return true;
+        var rows = new Dictionary<Guid, long>();
+        foreach (var group in scope.Original.Groups)
+            foreach (var line in group.Lines)
+            {
+                token.ThrowIfCancellationRequested();
+                budget.ChargeWork(1);
+                budget.ChargePayload(32);
+                if (!lines.TryGetValue(line.LineId, out var entry) || entry.Group != group.Key
+                    || line.ScaledQuantity != entry.Line.ScaledQuantity - Consumed(line.LineId)
+                    || !rows.TryAdd(line.LineId, line.ScaledQuantity)) return false;
+            }
+        budget.ChargeWork(calculation.MatchedLineIds.Count);
+        if (rows.Count != calculation.MatchedLineIds.Count || !rows.Keys.ToHashSet().SetEquals(calculation.MatchedLineIds))
+            return false;
+        return TryRecordCore(rows.Select(r => (r.Key, r.Value)), true, residualProved, budget, token, out slices);
+    }
+
+    private bool TryRecordCore(IEnumerable<(Guid LineId, long Quantity)> rows, bool hasAward, bool residualProved,
+        ICampaignCompositionWorkBudget budget, CancellationToken token, out IReadOnlyList<CampaignSelectedQuantitySlice> slices)
+    {
+        slices = [];
+        if (!hasAward) return true; // zero award never consumes an application
         var pending = new List<CampaignSelectedQuantitySlice>();
         var touched = new Dictionary<Guid, long>();
         foreach (var row in rows)
         {
             token.ThrowIfCancellationRequested();
             budget.ChargeWork(1);
-            if (row.ConsumedQuantityScaled == 0) continue;
+            if (row.Quantity == 0) continue;
 
             var offset = Consumed(row.LineId);
             if (!lines.TryGetValue(row.LineId, out var entry) || offset > 0 && !residualProved
-                || row.ConsumedQuantityScaled < 0 || offset > entry.Line.ScaledQuantity - row.ConsumedQuantityScaled
-                || !touched.TryAdd(row.LineId, offset + row.ConsumedQuantityScaled)
+                || row.Quantity < 0 || offset > entry.Line.ScaledQuantity - row.Quantity
+                || !touched.TryAdd(row.LineId, offset + row.Quantity)
                 || !CampaignRewardMath.TryQuantityFactor(entry.Group.QuantityPrecision, out var factor)
-                || !CampaignRewardMath.TryQuantity((decimal)row.ConsumedQuantityScaled / factor, entry.Group.QuantityPrecision,
+                || !CampaignRewardMath.TryQuantity((decimal)row.Quantity / factor, entry.Group.QuantityPrecision,
                     entry.Group.QuantityPolicy?.Step, entry.Group.Bundle is not null, false, out var checkedQty)
-                || checkedQty != row.ConsumedQuantityScaled) return false;
+                || checkedQty != row.Quantity) return false;
             Add(entry.Resource);
             foreach (var component in components[entry.Resource.Key])
             {
@@ -91,7 +120,7 @@ internal sealed class CampaignSelectedQuantityFence
             {
                 budget.ChargeWork(1);
                 budget.ChargePayload(96);
-                pending.Add(new(resource.Key, resource.Scale, offset, row.ConsumedQuantityScaled));
+                pending.Add(new(resource.Key, resource.Scale, offset, row.Quantity));
             }
         }
         if (pending.Count == 0) return false;

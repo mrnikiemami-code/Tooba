@@ -46,7 +46,8 @@ public sealed record CampaignCompositionCandidateSet(bool Complete, IReadOnlyLis
 /// <summary>Read-only baseline and resource evidence. No current-time lookup inside the engine.</summary>
 public sealed record CampaignCompositionAuthorityFacts(bool Complete, CampaignPolicyScope Scope, Guid CartId, int CartVersion,
     CampaignRewardCurrency Currency, DateTimeOffset EvaluatedAt, string BaselineFingerprint, long OriginalDirectPayableMinor,
-    CampaignPolicyIdentity? CurrentApprovedPolicy, IReadOnlyList<CampaignCompositionResourceAuthority> Resources);
+    CampaignPolicyIdentity? CurrentApprovedPolicy, IReadOnlyList<CampaignCompositionResourceAuthority> Resources,
+    int? SalesChannel = null);
 
 /// <summary>Supply is one pool for paid stock and extra gifts/components; claim bucket identity comes from its owner.</summary>
 public enum CampaignCompositionCapacityKind
