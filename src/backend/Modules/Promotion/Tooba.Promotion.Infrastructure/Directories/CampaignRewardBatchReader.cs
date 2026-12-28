@@ -36,7 +36,11 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         CancellationToken token)
     {
         var budget = new CampaignRewardWorkBudget(settings);
-        var prepared = await eligibility.PrepareCartAsync(cartId, authenticatedUserId, guestSecret, token, selectedPayment, budget);
+        bool invalidChoice = request is not null && !ValidChoiceRequest(request);
+        var prepared = await eligibility.PrepareCartAsync(cartId, authenticatedUserId, guestSecret, token, selectedPayment, budget,
+            invalidChoice ? null : request?.RevisionId, invalidChoice);
+        if (invalidChoice)
+            return new(await eligibility.FinalizeCartAsync(prepared, token), [], CampaignRewardGiftChoiceStatus.InvalidChoice);
         if (prepared.RewardResourceLimited)
         {
             var limitedPreview = await eligibility.FinalizeCartAsync(prepared, token);
@@ -72,14 +76,22 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             eligibility.RequirePreparedScope(prepared, token);
             choiceTargetSeen = request is not null && snapshots.Values.Any(s =>
                 CampaignRewardGiftPolicy.MatchesChoiceTarget(s.Terms, request));
+            if (request is not null)
+            {
+                var rowId = request.Selections.SingleOrDefault()?.RowId;
+                snapshots = snapshots.Where(p => CampaignRewardGiftPolicy.MatchesChoiceTarget(p.Value.Terms, request)
+                    && (rowId is null || p.Value.Terms.Document.Benefits.Any(b => b.BenefitId == request.BenefitId
+                        && b.GiftItems.Any(g => g.RowId == rowId)))).ToDictionary(p => p.Key, p => p.Value);
+                choiceTargetSeen = snapshots.Count > 0;
+            }
             facts = await factsReader.ReadAsync(prepared, snapshots, budget, token,
-                () => eligibility.RequirePreparedScope(prepared, token));
+                () => eligibility.RequirePreparedScope(prepared, token), request);
             eligibility.RequirePreparedScope(prepared, token);
-            var setPriceProofs = setPriceProofReader is null
+            var setPriceProofs = request is not null || setPriceProofReader is null
                 ? new Dictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof>>()
                 : await setPriceProofReader.ReadAsync(prepared, snapshots, facts.Candidates, budget, token);
             eligibility.RequirePreparedScope(prepared, token);
-            var bundleProofs = economicBundleProofReader is null
+            var bundleProofs = request is not null || economicBundleProofReader is null
                 ? new Dictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardEconomicBundleProof>>()
                 : await economicBundleProofReader.ReadAsync(prepared, snapshots, facts, budget, token);
             eligibility.RequirePreparedScope(prepared, token);
@@ -97,6 +109,13 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                         || terms.CampaignId != decision.CampaignId || terms.PromotionId != decision.PromotionId
                         || terms.PromotionVersionId != decision.VersionId || terms.RuleVersion != decision.RuleVersion
                         || terms.TermsFingerprint != decision.TermsFingerprint) continue;
+                    if (request is not null)
+                    {
+                        choices.Add(decision.RevisionId, CampaignRewardGiftPolicy.CalculateChoices(terms, ownerFacts,
+                            decision.Lines, prepared.Context.Edition.Edition == ToobaEdition.Marketplace,
+                            prepared.Cart.Market, (int)prepared.Cart.Channel, request));
+                        continue;
+                    }
                     goods.Add(decision.RevisionId, CampaignRewardGoodsPolicy.CalculateIndependent(
                         terms.Document.Benefits, ownerFacts.PaidMoneyBasis, decision.Lines, terms.SellerPartyId));
                     tiers.Add(decision.RevisionId, facts.Tiers?.GetValueOrDefault(decision.RevisionId) ?? []);
@@ -196,6 +215,17 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 return new CampaignRewardCandidatePreparation(d, "STALE_REWARD_OWNER_FACTS", null, null);
             if (!facts.Candidates.TryGetValue(d.RevisionId, out var ownerFacts))
                 return new CampaignRewardCandidatePreparation(d, "OWNER_FACTS_UNPROVED", null, null);
+            if (request is not null)
+            {
+                if (!choices.TryGetValue(d.RevisionId, out var targeted) || targeted.Count != 1
+                    || !ProposalsMatch(d, read.Terms.CurrencyScale, [], [], choices: targeted)
+                    || !ChoiceSelectionMatchesRequest(targeted, request))
+                    return new CampaignRewardCandidatePreparation(d, "STALE_REWARD_OWNER_FACTS", null, null);
+                ownerFacts = ownerFacts with { ExecutionGates = (ownerFacts.ExecutionGates ?? [])
+                    .Concat(targeted.SelectMany(p => p.ExecutionGates)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray() };
+                return new CampaignRewardCandidatePreparation(d, targeted[0].Reason, read.Terms, read.PayloadHash,
+                    ownerFacts, GiftChoiceProposals: targeted);
+            }
             if (!goods.TryGetValue(d.RevisionId, out var proposals))
                 return new CampaignRewardCandidatePreparation(d, "CASH_PROPOSALS_UNPROVED",
                     read.Terms, read.PayloadHash, ownerFacts);
@@ -248,8 +278,12 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 limitProposal, costProposals);
         }).ToArray();
         eligibility.RequirePreparedScope(prepared, token);
-        return new(verified, candidates, ResolveChoiceRequestStatus(request, candidates, limited, choiceTargetSeen),
-            limited ? CampaignRewardResourceLimitException.Code : null);
+        var choiceStatus = ResolveChoiceRequestStatus(request, candidates, limited, choiceTargetSeen);
+        // Invalid/foreign target returns no campaign decision or unrelated candidate.
+        if (request is not null && (!choiceTargetSeen || choiceStatus == CampaignRewardGiftChoiceStatus.InvalidChoice))
+            return new(verified with { Decisions = [] }, [], choiceStatus,
+                limited ? CampaignRewardResourceLimitException.Code : null);
+        return new(verified, candidates, choiceStatus, limited ? CampaignRewardResourceLimitException.Code : null);
     }
 
     internal static bool ProposalsMatch(CampaignCartEligibilityDecision decision, int currencyScale,
@@ -316,15 +350,19 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             && rows[0].CompositionFingerprint == s.CompositionFingerprint;
     }
 
+    private static bool ValidChoiceRequest(CampaignRewardGiftChoiceRequest request) =>
+        request.CampaignId != Guid.Empty && request.RevisionId != Guid.Empty && request.BenefitId != Guid.Empty
+        && request.TermsFingerprint is { Length: 64 } && request.TermsFingerprint.All(IsHex)
+        && request.Selections is { Count: <= 1 }
+        && request.Selections.All(s => s is not null && s.RowId != Guid.Empty && s.EffectiveCommitmentId != Guid.Empty
+            && (s.CompositionFingerprint is null || s.CompositionFingerprint.Length == 64 && s.CompositionFingerprint.All(IsHex)));
+    private static bool IsHex(char c) => c is >= '0' and <= '9' or >= 'a' and <= 'f';
+
     internal static CampaignRewardGiftChoiceStatus? ResolveChoiceRequestStatus(CampaignRewardGiftChoiceRequest? request,
         IReadOnlyList<CampaignRewardCandidatePreparation> candidates, bool limited, bool targetSeen)
     {
         if (request is null) return null;
-        if (request.CampaignId == Guid.Empty || request.RevisionId == Guid.Empty || request.BenefitId == Guid.Empty
-            || request.TermsFingerprint is not { Length: 64 }
-            || request.Selections is not { Count: <= 1 }
-            || request.Selections.Any(s => s is null || s.RowId == Guid.Empty || s.EffectiveCommitmentId == Guid.Empty))
-            return CampaignRewardGiftChoiceStatus.InvalidChoice;
+        if (!ValidChoiceRequest(request)) return CampaignRewardGiftChoiceStatus.InvalidChoice;
         if (limited) return CampaignRewardGiftChoiceStatus.Blocked;
         var proposals = candidates.Where(c => c.Eligibility.Eligible == true)
             .SelectMany(c => c.GiftChoiceProposals ?? [])

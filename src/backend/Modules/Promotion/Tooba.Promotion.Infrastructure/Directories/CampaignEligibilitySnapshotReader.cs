@@ -59,7 +59,8 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
 
     internal async Task<EligibilityPreparedBatch?> PrepareDiscoveryBatchAsync(
         IReadOnlyList<EligibilityContext> contexts, string channel, Guid? customerUserId,
-        CancellationToken token, DateTimeOffset? evaluatedAt = null, CampaignRewardWorkBudget? rewardBudget = null)
+        CancellationToken token, DateTimeOffset? evaluatedAt = null, CampaignRewardWorkBudget? rewardBudget = null,
+        Guid? rewardTargetRevision = null)
     {
         token.ThrowIfCancellationRequested();
         if (contexts.Count == 0) return null;
@@ -78,6 +79,7 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
         var sellers = lines.Select(x => x.SellerId).Distinct().ToArray();
         var active = ActiveScope(now, facts.Market, [facts.Currency], sellers,
             context.Edition.Edition == ToobaEdition.Marketplace);
+        if (rewardTargetRevision is Guid target) active = active.Where(r => r.RevisionId == target);
         var keys = new HashSet<Guid>();
         foreach (var line in lines) AddPurchaseKeys(keys, line);
 

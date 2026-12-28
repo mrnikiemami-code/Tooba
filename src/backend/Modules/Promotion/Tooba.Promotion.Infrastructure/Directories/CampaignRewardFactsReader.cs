@@ -17,7 +17,8 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
 {
     internal async Task<RewardFactRead> ReadAsync(
         PreparedCartEligibility prepared, IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots,
-        CampaignRewardWorkBudget budget, CancellationToken token, Action? verifyScope = null)
+        CampaignRewardWorkBudget budget, CancellationToken token, Action? verifyScope = null,
+        CampaignRewardGiftChoiceRequest? target = null)
     {
         void Check()
         {
@@ -108,7 +109,7 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             }
             else gates.Add("PAID_MONEY_BASIS_UNPROVED");
 
-            if (terms.Document.Benefits.Any(b => b.Family == "shipping_discount"))
+            if (target is null && terms.Document.Benefits.Any(b => b.Family == "shipping_discount"))
                 gates.Add("GATE-SHIPPING-QUOTE-SCOPE");
             result.Add(candidate.RevisionId, new(scale, rounding, lines.AsReadOnly(),
                 gates.Order(StringComparer.Ordinal).ToArray(), ExecutionGates: executionGates.Order(StringComparer.Ordinal).ToArray(),
@@ -124,23 +125,26 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             Check();
             var terms = snapshots[candidate.RevisionId].Terms;
             var owner = result[candidate.RevisionId];
-            var tiers = CampaignRewardTierScopedPolicy.CalculateIndependent(terms.Document.Benefits,
-                owner.PaidMoneyBasis, candidate.Lines, terms.SellerPartyId);
+            var tiers = target is null ? CampaignRewardTierScopedPolicy.CalculateIndependent(terms.Document.Benefits,
+                owner.PaidMoneyBasis, candidate.Lines, terms.SellerPartyId) : Array.Empty<CampaignRewardTierProposal>();
             tierProposals.Add(candidate.RevisionId, tiers);
-            var mandatory = CampaignRewardGiftPolicy.RequiredMandatoryCommitments(terms, owner.PaidMoneyBasis, candidate.Lines, tiers);
+            var mandatory = target is null ? CampaignRewardGiftPolicy.RequiredMandatoryCommitments(terms, owner.PaidMoneyBasis, candidate.Lines, tiers)
+                : new HashSet<Guid>();
             mandatoryIds.Add(candidate.RevisionId, mandatory);
-            var choiceIds = terms.Document.Benefits.Where(b => CampaignRewardGiftPolicy.SupportsChoice(b)
-                && !b.Caps.Any(c => c.Unit == "count" && c.CapAmount == 0)).Select(b => b.BenefitId).ToHashSet();
-            requestedIds.Add(candidate.RevisionId, mandatory.Concat(terms.Gifts
-                .Where(g => choiceIds.Contains(g.BenefitId)).Select(g => g.CommitmentId)).ToHashSet());
+            var choiceIds = CampaignRewardGiftPolicy.RequiredChoiceCommitments(terms, target);
+            requestedIds.Add(candidate.RevisionId, mandatory.Concat(choiceIds).ToHashSet());
         }
         var giftRead = await giftTerms.ReadAsync(prepared, snapshots, budget, token, requestedIds);
         Check();
-        var requiresPaidDemand = snapshots.Values.Any(s => s.Terms.Document.Benefits.Any(
+        var requiresPaidDemand = target is not null || snapshots.Values.Any(s => s.Terms.Document.Benefits.Any(
             b => CampaignRewardEconomicBundlePolicy.Supports(b) || CampaignRewardGiftPolicy.SupportsChoice(b)));
-        var supply = await supplyReader.ReadAsync(prepared, giftRead, rounding, budget, token, requiresPaidDemand);
+        var demandGiftRead = target?.Selections.SingleOrDefault() is { } chosen
+            ? giftRead with { Gifts = giftRead.Gifts.ToDictionary(p => p.Key,
+                p => (IReadOnlyList<CampaignRewardEffectiveGift>)p.Value.Where(g =>
+                    g.Effective.CommitmentId == chosen.EffectiveCommitmentId).ToArray()) } : giftRead;
+        var supply = await supplyReader.ReadAsync(prepared, demandGiftRead, rounding, budget, token, requiresPaidDemand);
         Check();
-        var partnerRead = await partners.ReadAsync(snapshots, budget, token);
+        var partnerRead = await partners.ReadAsync(snapshots, budget, token, target?.BenefitId);
         Check();
         foreach (var candidate in candidates)
         {

@@ -109,6 +109,19 @@ public static partial class CampaignRewardGiftPolicy
         return results.AsReadOnly();
     }
 
+    /// <summary>Exact live proof for the requested benefit/row; no unchosen valuation.</summary>
+    public static IReadOnlySet<Guid> RequiredChoiceCommitments(CampaignRewardSnapshotTerms terms,
+        CampaignRewardGiftChoiceRequest? request)
+    {
+        var selectedRow = request?.Selections.SingleOrDefault()?.RowId;
+        var benefits = terms.Document.Benefits.Where(b => ValidChoiceShape(b)
+            && b.Caps.SingleOrDefault()?.CapAmount != 0
+            && (request is null || MatchesChoiceTarget(terms, request) && b.BenefitId == request.BenefitId))
+            .Select(b => b.BenefitId).ToHashSet();
+        return terms.Gifts.Where(g => benefits.Contains(g.BenefitId)
+            && (selectedRow is null || g.GiftItemId == selectedRow)).Select(g => g.CommitmentId).ToHashSet();
+    }
+
     private static bool IsFingerprint(string fp) =>
         fp.Length == 64 && fp.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 

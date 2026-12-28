@@ -9,7 +9,7 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 
 ## وضعیت زنده رفع ایرادهای ممیزی AO — شاخه معمار
 
-شاخه اصلاح و تحویل: `architect/s11-f04-f09-parallel` (نه شاخه کلاد). مبنای ممیزی: checkpoint AO. مجموع وضعیت: ۴ مورد P0 و 5 مورد P1 اصلاح‌شده در سورس، 4 مورد P1 و ۱ مورد P2 باز. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
+شاخه اصلاح و تحویل: `architect/s11-f04-f09-parallel` (نه شاخه کلاد). مبنای ممیزی: checkpoint AO. مجموع وضعیت: ۴ مورد P0 و 6 مورد P1 اصلاح‌شده در سورس، 3 مورد P1 و ۱ مورد P2 باز. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
 
 | شناسه | شدت | وضعیت جاری |
 |---|---|---|
@@ -21,7 +21,7 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 | S13-R06 | P1 | DONE_SOURCE (NOT_RUN) |
 | S13-R07 | P0 | DONE_SOURCE (NOT_RUN) |
 | S13-R08 | P1 | DONE_SOURCE (NOT_RUN) |
-| S13-R09 | P1 | OPEN |
+| S13-R09 | P1 | DONE_SOURCE (NOT_RUN) |
 | S13-R10 | P1 | OPEN |
 | S13-R11 | P0 | DONE_SOURCE (NOT_RUN) |
 | S13-R12 | P1 | OPEN |
@@ -29,6 +29,8 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 | S13-R14 | P2 | OPEN |
 
 ### تاریخچه اصلاح‌های سورس
+
+- R09 — malformed request فقط auth cart، discovery محدود به revision target، exact benefit/row پس از frozen snapshot؛ targeted فقط choice و plan partner مربوطه، بدون محاسبه/owner read سایر familyها و گزینه‌های انتخاب‌نشده؛ effective mismatch قبل از supply رد، status generic و final fence حفظ. (والد: `bac901989bf0dc24bfd122ce9567a219268b9e15`؛ اجرا NOT_RUN).
 
 - R08 — session opaque در owner Catalog با definitions/Offer/capability/stock فقط missing keys و همان readiness policy؛ S12 paid و S13 SetPrice/gift/economic از session همان cart/channel/instant استفاده می‌کنند؛ variant quantity/weight نیز index واحد، قیمت و authority مستقل؛ fallback legacy بدون session fail-closed با مسیر قبلی. (والد: `bf893f9c56ccd4e3d0c73e24f0855bcf1de68df5`؛ اجرا NOT_RUN).
 

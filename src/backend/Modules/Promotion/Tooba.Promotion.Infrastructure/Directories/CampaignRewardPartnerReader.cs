@@ -9,16 +9,29 @@ internal sealed record RewardPartnerRead(IReadOnlyDictionary<Guid, IReadOnlySet<
 internal sealed class CampaignRewardPartnerReader(ICommercialPartnerRegistry registry)
 {
     internal async Task<RewardPartnerRead> ReadAsync(IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots,
-        CampaignRewardWorkBudget budget, CancellationToken token)
+        CampaignRewardWorkBudget budget, CancellationToken token, Guid? targetBenefit = null)
     {
         var required = snapshots.Values.ToDictionary(s => s.Terms.RevisionId,
-            s => (IReadOnlySet<Guid>)s.Terms.Document.FundingPlans.SelectMany(p => p.Allocations)
-                .Where(a => a.PartyType == "partner" && a.PartyId.HasValue).Select(a => a.PartyId!.Value)
-                .Concat(s.Terms.Document.Limits?.FunderLimits.Where(f => f.FunderKind == "partner" && f.PartyId.HasValue)
-                    .Select(f => f.PartyId!.Value) ?? []).ToHashSet());
+            s => (IReadOnlySet<Guid>)Required(s.Terms, targetBenefit));
         var keys = required.Values.SelectMany(ids => ids).Distinct().ToArray();
         budget.ChargeWork(2L * keys.Length); // lookup and final fence
         return new(required, await ResolveAsync(keys, token));
+    }
+
+    private static HashSet<Guid> Required(Tooba.Promotion.Domain.ValueObjects.CampaignRewardSnapshotTerms terms, Guid? target)
+    {
+        var plans = terms.Document.FundingPlans;
+        if (target is Guid benefit)
+        {
+            var overrides = plans.Where(p => p.PlanScope == "benefit_override" && p.BenefitId == benefit).ToArray();
+            var defaults = plans.Where(p => p.PlanScope == "campaign_default" && p.BenefitId == null).ToArray();
+            if (defaults.Length != 1 || overrides.Length > 1) return [];
+            plans = [overrides.SingleOrDefault() ?? defaults[0]];
+        }
+        return plans.SelectMany(p => p.Allocations).Where(a => a.PartyType == "partner" && a.PartyId.HasValue)
+            .Select(a => a.PartyId!.Value)
+            .Concat(target.HasValue ? Enumerable.Empty<Guid>() : terms.Document.Limits?.FunderLimits
+                .Where(f => f.FunderKind == "partner" && f.PartyId.HasValue).Select(f => f.PartyId!.Value) ?? []).ToHashSet();
     }
 
     internal async Task<IReadOnlySet<Guid>> VerifyAsync(RewardPartnerRead before, CancellationToken token)

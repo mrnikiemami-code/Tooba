@@ -41,7 +41,8 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
     }
 
     internal async Task<PreparedCartEligibility> PrepareCartAsync(Guid cartId, Guid? authenticatedUserId,
-        string? guestSecret, CancellationToken token, CampaignSelectedPaymentMethod? selectedPayment, CampaignRewardWorkBudget? rewardBudget = null)
+        string? guestSecret, CancellationToken token, CampaignSelectedPaymentMethod? selectedPayment, CampaignRewardWorkBudget? rewardBudget = null,
+        Guid? rewardTargetRevision = null, bool authorizeOnly = false)
     {
         var context = EligibilityCommerceScope.Require(commerce);
         var store = storeCommerce.Current ?? throw new InvalidOperationException("promotion.cart.commerce_unresolved");
@@ -59,6 +60,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             throw new SemanticException(new SemanticError(CartErrorCodes.CommerceChannelUnconfigured));
 
         var now = clock.UtcNow;
+        if (authorizeOnly) return new(context, store, access, cart, now, []);
         try
         {
             // Authorization has already succeeded. Bound work before partitioning and calling
@@ -92,7 +94,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
                 var batch = await snapshots.PrepareDiscoveryBatchAsync(
                     [new(cart.CartId, facts, cart.CartId, cart.Version,
                         new(authorizedLines, selectedPayment is { } choice && choice.Currency == currency ? choice.MethodId : null))], resolved.Channel.ToString(),
-                    cart.CustomerUserId, token, now, rewardBudget);
+                    cart.CustomerUserId, token, now, rewardBudget, rewardTargetRevision);
                 RequireScope(context, store, token);
                 if (batch is not null) prepared.Add(batch);
             }
