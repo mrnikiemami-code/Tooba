@@ -30,7 +30,7 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 
 ### تاریخچه اصلاح‌های سورس
 
-- R14 — استفادهٔ مجدد از تعریف typed و sentinel غیرcanonical (حداکثر یک ردیف) در همان تراکنش Serializable برای fingerprint، eligibility freeze و reward gate؛ حذف query تکراری snapshot در recovery با receipt دارای RevisionId و known-missing، حفظ تطابق byte-exact payload/hash/identity و insert-only SaveChanges؛ fixture موجود برای تغییر معتبر اما متفاوت payload و legacy-only/mixed گسترش یافت. هیچ تغییر schema، مجوز، گیت یا API. (والد: `f86d00be000a8a9df734e3ef24f44215ad6ef67a`؛ اجرا NOT_RUN).
+- R14 — استفادهٔ مجدد از تعریف typed و sentinel غیرcanonical (حداکثر یک ردیف) در همان تراکنش Serializable برای fingerprint، eligibility freeze و reward gate؛ حذف query تکراری snapshot در recovery با receipt دارای RevisionId و known-missing، حفظ تطابق byte-exact payload/hash/identity و insert-only SaveChanges؛ fixture موجود برای تغییر معتبر اما متفاوت payload و legacy-only/mixed گسترش یافت. هیچ تغییر schema، مجوز، گیت یا API. — [commit `1be657a56f`](https://github.com/mrnikiemami-code/Tooba/commit/1be657a56f7b3ed121a933502823ba5d5c60bab6) (والد: `f86d00be000a8a9df734e3ef24f44215ad6ef67a`؛ اجرا NOT_RUN).
 
 - R13 — بازبینی نهایی سهم‌های BPS، status/reason/gates، هویت ردیف و commitment اصلی/مؤثر و share منجمد طبق همان allocator و gift proposal تأییدشده، رد provenance تکراری؛ بودجه محاسبه مجدد خالص بدون I/O؛ regression در fixture موجود — [commit `89a68c041b`](https://github.com/mrnikiemami-code/Tooba/commit/89a68c041bf0c485f73dfdfbe152dcdcf4951f4f) (والد: `be5d2165733aa8d4065437e2f2d522d6f53fa2cf`؛ اجرا NOT_RUN).
 
