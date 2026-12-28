@@ -180,10 +180,20 @@ public static partial class CampaignRewardGoodsPolicy
         if (!CampaignRewardMath.TrySumMinor(output.Select(x => x.DiscountMinor), out var sum) || sum != discount
             || !CampaignRewardMath.TrySumMinor(output.Select(x => x.RemainingMinor), out var balance) || balance != post)
             return InvalidMath(id);
+        CampaignRewardFraction? requestedRaw = null;
+        if (discount == 0 && repetitions.HasValue)
+        {
+            // Only complete combinations count as native applications; ordinary full-scope
+            // percentage/fixed metadata is unchanged when no award is calculated.
+            requestedRaw = raw;
+            if (!TryWhole(0, out raw) || !TryWhole(0, out consumedBase)) return InvalidMath(id);
+            repetitions = 0;
+            output = output.Select(l => l with { ConsumedQuantityScaled = 0 }).ToList();
+        }
         var calculation = new CampaignRewardGoodsCalculation(scope.Currency.Code!, scope.Currency.Scale,
             scope.OriginalBase, scope.Remaining, consumedBase, raw, cap, capApplied, groupCapped || baseComparison > 0,
             repetitions, discount, post, Array.AsReadOnly(output.OrderBy(x => x.LineId).ToArray()),
-            availableRepetitions, repeatCapApplied);
+            availableRepetitions, repeatCapApplied, requestedRaw);
         return new(id, discount == 0 ? CampaignRewardGoodsStatus.NoAward : CampaignRewardGoodsStatus.Calculated,
             discount == 0 ? "NO_CASH_AWARD" : "CASH_PROPOSAL", calculation,
             Array.AsReadOnly(executionGates.Append(CompositionGate).Distinct(StringComparer.Ordinal)

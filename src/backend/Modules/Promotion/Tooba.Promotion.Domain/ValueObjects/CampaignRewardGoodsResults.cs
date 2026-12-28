@@ -16,7 +16,7 @@ public sealed record CampaignRewardGoodsCalculation(string Currency, int Currenc
     long OriginalEligibleBaseMinor, long PreBenefitMinor, CampaignRewardFraction ConsumedBase,
     CampaignRewardFraction RawMinor, long? MoneyCapMinor, bool MoneyCapApplied, bool BaseCapped,
     long? Repetitions, long DiscountMinor, long PostBenefitMinor, IReadOnlyList<CampaignRewardGoodsLine> Lines,
-    long? AvailableRepetitions = null, bool RepeatCapApplied = false);
+    long? AvailableRepetitions = null, bool RepeatCapApplied = false, CampaignRewardFraction? RequestedRawMinor = null);
 
 /// <summary>Independent diagnostic proposal. A blocked or invalid result has no financial result.
 /// Even Calculated is not an authorization to spend, settle, claim, or combine benefits.</summary>

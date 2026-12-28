@@ -158,6 +158,17 @@ public sealed class CampaignRewardGoodsPolicyTests
     }
 
     [Fact]
+    public void Combination_without_award_has_no_consumed_units_or_repetitions()
+    {
+        var benefit = Cash("repeating_combination", 1, combo: [new(Id(810), Id(401), 1)]);
+        var result = Valid(Run(benefit, Basis(Purchase(1, 1, 1, 0))), 0);
+        Assert.Equal(0L, result.Repetitions);
+        Assert.Equal(1L, result.AvailableRepetitions);
+        Assert.Equal(0L, Assert.Single(result.Lines).ConsumedQuantityScaled);
+        Assert.True(result.RawMinor.IsZero);
+    }
+
+    [Fact]
     public void Invalid_legacy_terms_and_mixed_owner_or_unit_contexts_do_not_return_partial_cash()
     {
         var basis = Basis(Purchase(1, 1, 2, 100), Purchase(2, 2, 3, 200, unit: Id(999)));

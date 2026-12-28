@@ -20,7 +20,7 @@ public sealed record CampaignRewardSetPriceGroup(Guid TargetId, Guid SellerId, G
 public sealed record CampaignRewardSetPriceCalculation(string Currency, int CurrencyScale,
     long EligibleBaseMinor, long DiscountMinor, long PostBenefitMinor, CampaignRewardFraction RawSavingsMinor,
     long? MoneyCapMinor, CampaignRewardFraction? QuantityCap, IReadOnlyList<CampaignRewardSetPriceGroup> Groups,
-    IReadOnlyList<CampaignRewardGoodsLine> Lines);
+    IReadOnlyList<CampaignRewardGoodsLine> Lines, CampaignRewardFraction? RequestedRawSavingsMinor = null);
 
 public sealed record CampaignRewardSetPriceProposal(Guid BenefitId, CampaignRewardGoodsStatus Status,
     string Reason, CampaignRewardSetPriceCalculation? Calculation, IReadOnlyList<string> ExecutionGates)

@@ -289,6 +289,20 @@ public sealed class CampaignRewardSetPriceUnitMathTests
     }
 
     [Fact]
+    public void Zero_rounded_set_price_returns_no_consumption_but_keeps_requested_raw()
+    {
+        var (benefit, proof) = ScopedMatrix([new(Id(10), Id(1001), 1, "IRR")], [new(Id(1001), Seller)]);
+        var result = Scoped(benefit, proof, Paid(Purchase(50, 1, 0.1m, 2, 1, 0.1m)));
+        Assert.Equal(CampaignRewardGoodsStatus.NoAward, result.Status);
+        var calculation = result.Calculation!;
+        Assert.Equal(Fraction(1, 10), calculation.RequestedRawSavingsMinor!.Value);
+        Assert.True(calculation.RawSavingsMinor.IsZero);
+        Assert.Equal(0L, Assert.Single(calculation.Groups).Selection.ConsumedQuantityScaled);
+        Assert.Equal(0L, Assert.Single(calculation.Lines).ConsumedQuantityScaled);
+        Assert.Equal(Id(50), Assert.Single(calculation.Lines).LineId);
+    }
+
+    [Fact]
     public void Scoped_rejects_different_paid_qualifiers_and_incompatible_quantity_cap_units()
     {
         var (benefit, proof) = ScopedMatrix([new(Id(10), Id(1001), 80, "IRR"),

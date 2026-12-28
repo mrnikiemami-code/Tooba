@@ -126,9 +126,20 @@ public static class CampaignRewardSetPriceScopedPolicy
             : selections.Count == 0 ? "SETPRICE_NO_MATCHED_TARGET"
             : selections.All(s => s.Result.Selection.Reason == "PRICE_NOT_LOWER") ? "PRICE_NOT_LOWER"
             : raw.IsZero ? "SETPRICE_NATIVE_CAP" : "SETPRICE_ZERO_ROUNDED_AWARD";
+        CampaignRewardFraction? requestedRaw = null;
+        var groups = selections.Select(s => s.Result).ToArray();
+        if (discount == 0)
+        {
+            requestedRaw = raw;
+            if (!TryWhole(0, out raw)) return Failure(id, CampaignRewardGoodsStatus.Invalid, "SETPRICE_ARITHMETIC_INVALID");
+            // A zero award does not reserve any native application or claim a repriced amount.
+            groups = groups.Select(g => g with { Selection = g.Selection with {
+                ConsumedQuantityScaled = 0, RawBaseMinor = raw, RawSpecialMinor = raw, RawSavingsMinor = raw } }).ToArray();
+            lines = Array.AsReadOnly(lines.Select(l => l with { ConsumedQuantityScaled = 0 }).ToArray());
+        }
         return new(id, discount > 0 ? CampaignRewardGoodsStatus.Calculated : CampaignRewardGoodsStatus.NoAward,
             reason, new(scope.Currency.Code!, scope.Currency.Scale, scope.OriginalBase, discount, post, raw,
-                moneyCap, quantityCap, Array.AsReadOnly(selections.Select(s => s.Result).ToArray()), lines),
+                moneyCap, quantityCap, Array.AsReadOnly(groups), lines, requestedRaw),
             Array.AsReadOnly(gates.ToArray()));
     }
 
