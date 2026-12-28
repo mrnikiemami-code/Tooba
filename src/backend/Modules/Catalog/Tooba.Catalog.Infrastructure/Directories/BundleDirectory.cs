@@ -10,6 +10,7 @@ using Tooba.Catalog.Application;
 using Tooba.Catalog.Application.Bundles.Models;
 using Tooba.Catalog.Application.Bundles.Ports;
 using Tooba.Catalog.Contracts.Errors;
+using Tooba.Catalog.Contracts.Ports;
 using Tooba.Catalog.Infrastructure.Adapters;
 using Tooba.Catalog.Infrastructure.Persistence;
 using Tooba.Offer.Contracts.Dtos;
@@ -21,24 +22,27 @@ namespace Tooba.Catalog.Infrastructure.Directories;
 /// Catalog persistence for immutable versioned bundle composition. Components are validated
 /// against authoritative Offer identities; Inventory totals stay in the Inventory module.
 /// </summary>
-public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Application.Bundles.Queries.IBundleReferencesReader
+public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Application.Bundles.Queries.IBundleReferencesReader, ICatalogBundleOfferReferenceReader
 {
     private readonly CatalogDbContext _db;
     private readonly ICatalogUseCaseGuard _guard;
     private readonly IOfferLookupGateway _offers;
     private readonly IOfferBundleLookup _bundleLookup;
+    private readonly IOfferReferenceProtection _offerReferences;
 
     /// <summary>Creates the directory.</summary>
     public BundleDirectory(
         CatalogDbContext db,
         ICatalogUseCaseGuard guard,
         IOfferLookupGateway offers,
-        IOfferBundleLookup bundleLookup)
+        IOfferBundleLookup bundleLookup,
+        IOfferReferenceProtection offerReferences)
     {
         _db = db;
         _guard = guard;
         _offers = offers;
         _bundleLookup = bundleLookup;
+        _offerReferences = offerReferences;
     }
 
     /// <inheritdoc />
@@ -71,6 +75,11 @@ public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Applicatio
         var fingerprint = BundleCompositionFingerprint.Compute(model, token, currency);
         if (!string.IsNullOrWhiteSpace(model.CompositionFingerprint)
             && !string.Equals(model.CompositionFingerprint.Trim(), fingerprint, StringComparison.Ordinal))
+            return Invalid<BundleRevisionView>();
+
+        // Admission is durable and Offer-owned, before the Catalog transaction. A concurrently deleted
+        // Offer must not become an immutable bundle component; a failed Catalog write stays conservative.
+        if (!await _offerReferences.ProtectManyAsync(offerIds, cancellationToken))
             return Invalid<BundleRevisionView>();
 
         try
@@ -120,6 +129,12 @@ public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Applicatio
             return Result.Failure<BundleRevisionView>(new SemanticError(CatalogErrorCodes.CategoryConcurrencyConflict));
         }
     }
+
+    /// <inheritdoc />
+    public Task<bool> HasBundleOfferReferenceAsync(Guid offerId, CancellationToken cancellationToken) =>
+        _db.Database.SqlQuery<bool>($"""
+            SELECT EXISTS (SELECT 1 FROM catalog.bundle_components WHERE offer_id = {offerId}) AS "Value"
+            """).SingleAsync(cancellationToken);
 
     /// <inheritdoc />
     public async Task<Result<BundleRevisionView>> GetRevisionAsync(

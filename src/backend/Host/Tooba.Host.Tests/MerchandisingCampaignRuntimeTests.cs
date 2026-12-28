@@ -117,9 +117,9 @@ public sealed class MerchandisingCampaignRuntimeTests : IAsyncLifetime
         await using var pricingDb = CreatePricingDb(cs, commerce);
         await using var inventoryDb = CreateInventoryDb(cs, commerce);
         await using var promoDb = CreatePromotionDb(cs, commerce);
+        await offerDb.Database.MigrateAsync();
         await catalogDb.Database.MigrateAsync();
         await partyDb.Database.MigrateAsync();
-        await offerDb.Database.MigrateAsync();
         await pricingDb.Database.MigrateAsync();
         await inventoryDb.Database.MigrateAsync();
         await promoDb.Database.MigrateAsync();

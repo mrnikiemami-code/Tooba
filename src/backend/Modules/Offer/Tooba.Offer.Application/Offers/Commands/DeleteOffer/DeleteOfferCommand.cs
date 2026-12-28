@@ -3,6 +3,7 @@ using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Presentation.Errors;
 using Tooba.BuildingBlocks.Results;
 using Tooba.Cart.Contracts.Checkout;
+using Tooba.Catalog.Contracts.Ports;
 using Tooba.Inventory.Contracts.Availability;
 using Tooba.Offer.Application.Offers.Ports;
 using Tooba.Offer.Contracts.Errors;
@@ -32,7 +33,8 @@ internal sealed class DeleteOfferHandler(
     IOfferPriceReferenceReader prices,
     IOfferInventoryReferenceReader inventory,
     IOfferPromotionReferenceReader promotions,
-    IOfferTaxReferenceReader taxes)
+    IOfferTaxReferenceReader taxes,
+    ICatalogBundleOfferReferenceReader bundles)
     : IRequestHandler<DeleteOfferCommand, Result<OfferDeletionReceipt>>
 {
     public async Task<Result<OfferDeletionReceipt>> Handle(DeleteOfferCommand request, CancellationToken cancellationToken)
@@ -54,7 +56,8 @@ internal sealed class DeleteOfferHandler(
                 await prices.HasPriceReferenceAsync(request.OfferId, cancellationToken) ||
                 await inventory.HasInventoryReferenceAsync(request.OfferId, cancellationToken) ||
                 await promotions.HasPromotionReferenceAsync(request.OfferId, cancellationToken) ||
-                await taxes.HasTaxReferenceAsync(request.OfferId, cancellationToken))
+                await taxes.HasTaxReferenceAsync(request.OfferId, cancellationToken) ||
+                await bundles.HasBundleOfferReferenceAsync(request.OfferId, cancellationToken))
                 return Result.Failure<OfferDeletionReceipt>(new SemanticError(OfferErrorCodes.DeletionProtected));
         }
 

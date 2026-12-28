@@ -13,4 +13,16 @@ public interface IOfferReferenceProtection
     /// being deleted; the caller must then refuse its own write.
     /// </summary>
     Task<bool> ProtectAsync(Guid offerId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Admits a set of durable references. Returns true only if every distinct identity is admitted;
+    /// partial admissions may remain protected on failure. Production owners should batch the write.
+    /// </summary>
+    async Task<bool> ProtectManyAsync(IReadOnlyCollection<Guid> offerIds, CancellationToken cancellationToken)
+    {
+        if (offerIds.Any(id => id == Guid.Empty)) return false;
+        foreach (var id in offerIds.Distinct().OrderBy(id => id))
+            if (!await ProtectAsync(id, cancellationToken).ConfigureAwait(false)) return false;
+        return true;
+    }
 }

@@ -160,9 +160,9 @@ public sealed class StorefrontDemoCatalogSeedTests : IAsyncLifetime
         await using var pricingDb = CreatePricingDb(connectionString, commerce);
         await using var inventoryDb = CreateInventoryDb(connectionString, commerce);
         await using var taxDb = CreateTaxDb(connectionString, commerce);
+        await offerDb.Database.MigrateAsync();
         await catalogDb.Database.MigrateAsync();
         await partyDb.Database.MigrateAsync();
-        await offerDb.Database.MigrateAsync();
         await pricingDb.Database.MigrateAsync();
         await inventoryDb.Database.MigrateAsync();
         await taxDb.Database.MigrateAsync();

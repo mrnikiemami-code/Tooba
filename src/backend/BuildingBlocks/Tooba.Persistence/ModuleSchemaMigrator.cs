@@ -9,10 +9,10 @@ namespace Tooba.Persistence;
 /// </summary>
 public static class ModuleSchemaMigrationOrder
 {
-    /// <summary>Catalog migration order.</summary>
-    public const int Catalog = 1;
-    /// <summary>Offer migration order.</summary>
-    public const int Offer = 2;
+    /// <summary>Offer migration order: activate the historical reference-admission gate before newer Catalog bundle tables.</summary>
+    public const int Offer = 1;
+    /// <summary>Catalog migration order; bundle references depend on Offer's admission authority.</summary>
+    public const int Catalog = 2;
     /// <summary>Pricing migration order.</summary>
     public const int Pricing = 3;
     /// <summary>Inventory migration order.</summary>

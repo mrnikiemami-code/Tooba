@@ -157,13 +157,13 @@ public sealed class PricingFoundationTests : IAsyncLifetime
         await using var partyB = CreatePartyDb(csB, commerceB);
         await using var offerB = CreateOfferDb(csB, commerceB);
         await using var pricingB = CreatePricingDb(csB, commerceB);
+        await offerA.Database.MigrateAsync();
         await catalogA.Database.MigrateAsync();
         await partyA.Database.MigrateAsync();
-        await offerA.Database.MigrateAsync();
         await pricingA.Database.MigrateAsync();
+        await offerB.Database.MigrateAsync();
         await catalogB.Database.MigrateAsync();
         await partyB.Database.MigrateAsync();
-        await offerB.Database.MigrateAsync();
         await pricingB.Database.MigrateAsync();
 
         var catalogDirA = new CatalogDirectory(catalogA, new OpenCatalogUseCaseGuard());

@@ -386,9 +386,9 @@ public sealed class InventoryConsumptionJournalTests : IAsyncLifetime
         var saveFailure = injectSaveFailure ? new InjectedSaveFailureInterceptor() : null;
         var inventory = CreateInventoryDb(connectionString, commerce, saveFailure);
 
+        await offer.Database.MigrateAsync();
         await catalog.Database.MigrateAsync();
         await party.Database.MigrateAsync();
-        await offer.Database.MigrateAsync();
         await inventory.Database.MigrateAsync();
 
         var catalogDirectory = new CatalogDirectory(catalog, new OpenCatalogUseCaseGuard());
