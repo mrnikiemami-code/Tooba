@@ -19,11 +19,15 @@ internal sealed record AuthorizedPurchasePartition(IReadOnlyList<AuthorizedOffer
 internal sealed record PreparedCartEligibility(CommerceContext Context, StoreCommerceContext Store, CartAccess Access,
     CartEligibilitySnapshot Cart, DateTimeOffset At, IReadOnlyList<EligibilityPreparedBatch> Batches,
     IReadOnlyDictionary<string, IReadOnlyList<EligibilityPurchase>>? PaidPurchases = null,
-    bool RewardResourceLimited = false, CampaignRewardOwnerReadIndex? OwnerRead = null)
+    bool RewardResourceLimited = false, CampaignRewardOwnerReadIndex? OwnerRead = null,
+    bool CompositionLinesComplete = true)
 {
     // Request-local access proof contains the guest secret; do not render it in diagnostics.
     public override string ToString() => nameof(PreparedCartEligibility);
 }
+
+internal sealed record FinalizedCompositionCart(CampaignCartEligibilityPreview Preview,
+    CampaignCompositionEvidence? Evidence, bool ResourceLimited = false);
 
 // Read-only application adapter. Scope, identity and amounts must come from owner contracts.
 internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotReader carts,
@@ -80,6 +84,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             var ownerRead = rewardBudget is null ? null : bundlePurchases.OpenRewardOwnerRead(cart.Channel);
             var prepared = new List<EligibilityPreparedBatch>();
             var paid = new Dictionary<string, IReadOnlyList<EligibilityPurchase>>(StringComparer.Ordinal);
+            bool compositionLinesComplete = true;
             foreach (var (currency, lines) in partitions)
             {
                 RequireScope(context, store, token);
@@ -92,17 +97,27 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
                 RequireScope(context, store, token);
                 EligibilityPurchase[] partitionPurchases = [.. resolved.Lines, .. bundles];
                 paid.Add(currency, partitionPurchases);
+                if (expectedCartVersion.HasValue)
+                {
+                    // A missing or foreign owner line cannot turn a potentially eligible cart into NoEligible.
+                    var lineIds = partitionPurchases.Select(p => p.LineId).ToHashSet();
+                    var expectedIds = lines.Offers.Select(p => p.LineId).Concat(lines.Bundles.Select(p => p.LineId)).ToHashSet();
+                    compositionLinesComplete &= lineIds.Count == partitionPurchases.Length && lineIds.SetEquals(expectedIds)
+                        && partitionPurchases.All(p => authorizedLines.TryGetValue(p.LineId, out var owner)
+                            && owner.SellerId == p.SellerId && owner.Currency == currency);
+                }
                 var facts = CreateFacts(resolved.Market, resolved.Currency, true, partitionPurchases);
                 var batch = await snapshots.PrepareDiscoveryBatchAsync(
                     [new(cart.CartId, facts, cart.CartId, cart.Version,
                         new(authorizedLines, selectedPayment is { } choice && choice.Currency == currency ? choice.MethodId : null))], resolved.Channel.ToString(),
-                    cart.CustomerUserId, token, now, rewardBudget, rewardTargetRevision);
+                    cart.CustomerUserId, token, now, rewardBudget, rewardTargetRevision, expectedCartVersion.HasValue);
                 RequireScope(context, store, token);
                 if (batch is not null) prepared.Add(batch);
             }
 
             RequireScope(context, store, token);
-            return new(context, store, access, cart, now, prepared, paid, OwnerRead: ownerRead);
+            return new(context, store, access, cart, now, prepared, paid, OwnerRead: ownerRead,
+                CompositionLinesComplete: compositionLinesComplete);
         }
         catch (CampaignRewardResourceLimitException) when (rewardBudget is not null)
         {
@@ -125,7 +140,17 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
     // Called once, after all reward/fact work for every currency. S12 still uses this exact path.
     internal async Task<CampaignCartEligibilityPreview> FinalizeCartAsync(PreparedCartEligibility prepared,
         CancellationToken token, IReadOnlyDictionary<Guid, string>? rewardHashes = null,
-        Func<CancellationToken, Task>? verifyPromotionOwnerFacts = null)
+        Func<CancellationToken, Task>? verifyPromotionOwnerFacts = null) =>
+        (await FinalizeCoreAsync(prepared, token, rewardHashes, verifyPromotionOwnerFacts, null)).Preview;
+
+    internal Task<FinalizedCompositionCart> FinalizeCompositionCartAsync(PreparedCartEligibility prepared,
+        CancellationToken token, IReadOnlyDictionary<Guid, string> rewardHashes,
+        Func<CancellationToken, Task>? verifyPromotionOwnerFacts, CampaignRewardWorkBudget budget) =>
+        FinalizeCoreAsync(prepared, token, rewardHashes, verifyPromotionOwnerFacts, budget);
+
+    private async Task<FinalizedCompositionCart> FinalizeCoreAsync(PreparedCartEligibility prepared,
+        CancellationToken token, IReadOnlyDictionary<Guid, string>? rewardHashes,
+        Func<CancellationToken, Task>? verifyPromotionOwnerFacts, CampaignRewardWorkBudget? compositionBudget)
     {
         RequirePreparedScope(prepared, token);
         var cart = prepared.Cart;
@@ -135,10 +160,37 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
         await VerifySelectionsAsync(prepared, token);
         RequirePreparedScope(prepared, token);
-        var verified = await snapshots.VerifyPreparedBatchesAsync(prepared.Batches, token, rewardHashes, verifyPromotionOwnerFacts);
-        RequirePreparedScope(prepared, token);
-        return new(cart.CartId, cart.Version, prepared.At, cart.Market, cart.Channel.ToString(),
-            verified.SelectMany(b => b.Decisions.Select(x => Map(b.Currency, x))).ToArray());
+        CampaignCartEligibilityPreview Preview(IReadOnlyList<CampaignCartEligibilityDecision> decisions) =>
+            new(cart.CartId, cart.Version, prepared.At, cart.Market, cart.Channel.ToString(), decisions);
+        try
+        {
+            var verified = await snapshots.VerifyPreparedBatchesAsync(prepared.Batches, token, rewardHashes,
+                verifyPromotionOwnerFacts, compositionBudget);
+            RequirePreparedScope(prepared, token);
+            CampaignCompositionEvidence? evidence = null;
+            if (compositionBudget is not null)
+            {
+                var currencies = prepared.PaidPurchases?.Keys.Order(StringComparer.Ordinal).ToArray() ?? [];
+                bool marketplace = prepared.Context.Edition.Edition == ToobaEdition.Marketplace;
+                // Every currency partition, including no-match partitions, is accounted for before proof is consumable.
+                bool complete = prepared.CompositionLinesComplete && prepared.PaidPurchases is not null
+                    && verified.Count == currencies.Length
+                    && verified.Select(b => b.Currency).ToHashSet(StringComparer.Ordinal).SetEquals(currencies)
+                    && verified.All(b => b.Composition is { Complete: true } c && c.Marketplace == marketplace
+                        && c.Currencies.Count == 1 && c.Currencies[0] == b.Currency);
+                compositionBudget.ChargeWork(verified.Sum(b => (long)b.Decisions.Count
+                    + (b.Composition?.Revisions.Count ?? 0) + (b.Composition?.SellingConsents.Count ?? 0)));
+                evidence = new(complete, marketplace, currencies,
+                    verified.SelectMany(b => b.Composition?.Revisions ?? []).ToArray(),
+                    verified.SelectMany(b => b.Composition?.SellingConsents ?? []).ToArray());
+            }
+            return new(Preview(verified.SelectMany(b => b.Decisions.Select(x => Map(b.Currency, x))).ToArray()), evidence);
+        }
+        catch (CampaignRewardResourceLimitException) when (compositionBudget is not null)
+        {
+            RequirePreparedScope(prepared, token);
+            return new(Preview([]), null, ResourceLimited: true);
+        }
     }
 
     // A selection can change without changing Cart.Version. Reread only owner facts actually consumed.

@@ -230,8 +230,19 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 catch (CampaignRewardResourceLimitException) { limited = true; /* Discard every reward below. */ }
             }
             : null;
-        var verified = await eligibility.FinalizeCartAsync(prepared, token,
-            snapshots.ToDictionary(x => x.Key, x => x.Value.PayloadHash), verifyGiftBindings);
+        var hashes = snapshots.ToDictionary(x => x.Key, x => x.Value.PayloadHash);
+        CampaignCompositionEvidence? composition = null;
+        CampaignCartEligibilityPreview verified;
+        if (fullChoices is not null)
+        {
+            var finalized = await eligibility.FinalizeCompositionCartAsync(prepared, token, hashes, verifyGiftBindings, budget);
+            verified = finalized.Preview;
+            composition = finalized.Evidence;
+            limited |= finalized.ResourceLimited;
+            if (limited)
+                return new(verified with { Decisions = [] }, [], RequestStatus: CampaignRewardResourceLimitException.Code);
+        }
+        else verified = await eligibility.FinalizeCartAsync(prepared, token, hashes, verifyGiftBindings);
         eligibility.RequirePreparedScope(prepared, token);
         var candidates = verified.Decisions.Select(d =>
         {
@@ -312,15 +323,27 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 limitProposal, costProposals);
         }).ToArray();
         eligibility.RequirePreparedScope(prepared, token);
-        if (fullChoices is not null && (limited || !fullChoices.MatchesBatch(candidates, token)))
-            return new(verified with { Decisions = [] }, [], RequestStatus:
-                limited ? CampaignRewardResourceLimitException.Code : "COMPOSITION_CHOICE_UNAVAILABLE");
+        if (fullChoices is not null)
+        {
+            if (!fullChoices.MatchesBatch(candidates, token))
+                return new(verified with { Decisions = [] }, [], RequestStatus: "COMPOSITION_CHOICE_UNAVAILABLE");
+            try
+            {
+                if (!CampaignCompositionInputReader.IsComplete(verified, candidates, composition, budget, token))
+                    return new(verified with { Decisions = [] }, [], RequestStatus: "COMPOSITION_INPUT_UNPROVED");
+            }
+            catch (CampaignRewardResourceLimitException)
+            {
+                return new(verified with { Decisions = [] }, [], RequestStatus: CampaignRewardResourceLimitException.Code);
+            }
+            eligibility.RequirePreparedScope(prepared, token);
+        }
         var choiceStatus = ResolveChoiceRequestStatus(request, candidates, limited, choiceTargetSeen);
         // Invalid/foreign target returns no campaign decision or unrelated candidate.
         if (request is not null && (!choiceTargetSeen || choiceStatus == CampaignRewardGiftChoiceStatus.InvalidChoice))
             return new(verified with { Decisions = [] }, [], choiceStatus,
                 limited ? CampaignRewardResourceLimitException.Code : null);
-        return new(verified, candidates, choiceStatus, limited ? CampaignRewardResourceLimitException.Code : null);
+        return new(verified, candidates, choiceStatus, limited ? CampaignRewardResourceLimitException.Code : null, composition);
     }
 
     internal static bool ProposalsMatch(CampaignCartEligibilityDecision decision, int currencyScale,

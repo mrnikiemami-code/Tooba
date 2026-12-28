@@ -62,7 +62,7 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignFullRewardBatchReader 
             return CheckoutAssessmentStatus.ResourceLimit;
         var decisions = batch.Eligibility.Decisions;
         if (batch.RequestStatus is not null || batch.GiftChoiceRequestStatus is not null
-            || decisions.Count != batch.Candidates.Count)
+            || batch.Composition is not { Complete: true } || decisions.Count != batch.Candidates.Count)
             return CheckoutAssessmentStatus.IncompleteFacts;
 
         // The full S13 batch maps each verified decision in order. A targeted or

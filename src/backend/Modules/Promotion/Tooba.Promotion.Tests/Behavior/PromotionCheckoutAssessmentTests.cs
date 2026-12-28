@@ -33,7 +33,8 @@ public sealed class PromotionCheckoutAssessmentTests
         internal int Version;
         internal IReadOnlyList<CheckoutGiftSelection>? Selections;
         internal CampaignRewardBatchPreparation Batch = new(
-            new(Cart, 7, DateTimeOffset.UnixEpoch, "IR", "Marketplace", []), []);
+            new(Cart, 7, DateTimeOffset.UnixEpoch, "IR", "Marketplace", []), [],
+            Composition: new(true, true, [], [], []));
 
         public Task<CampaignRewardBatchPreparation> ReadCompleteAsync(Guid cartId, int expectedCartVersion,
             Guid? authenticatedUserId, string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment,
@@ -146,6 +147,10 @@ public sealed class PromotionCheckoutAssessmentTests
         var handler = new EvaluateCheckoutQueryHandler(reader, new Principal());
         async Task<CheckoutAssessmentStatus> Read() =>
             (await handler.Handle(new(new(Cart, 7)), default)).Value.Status;
+        reader.Batch = reader.Batch with { Composition = null };
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, await Read());
+        reader.Batch = reader.Batch with { Composition = new(false, true, [], [], []) };
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, await Read());
         reader.Batch = reader.Batch with { RequestStatus = "EVALUATION_RESOURCE_LIMIT" };
         Assert.Equal(CheckoutAssessmentStatus.ResourceLimit, await Read());
         reader.Batch = reader.Batch with { RequestStatus = "FUTURE_FAILURE" };
@@ -154,7 +159,8 @@ public sealed class PromotionCheckoutAssessmentTests
         {
             var decision = new CampaignCartEligibilityDecision("IRR", Guid.NewGuid(), Guid.NewGuid(), 1,
                 Guid.NewGuid(), Guid.NewGuid(), 1, new string('a', 64), eligible, "TEST", [], [], [], []);
-            reader.Batch = new(reader.Batch.Eligibility with { Decisions = [decision] }, []);
+            reader.Batch = new(reader.Batch.Eligibility with { Decisions = [decision] }, [],
+                Composition: new(true, true, ["IRR"], [], []));
             Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, await Read());
             reader.Batch = reader.Batch with { Candidates = [new(decision, eligible == false ? "NOT_ELIGIBLE" : "UNKNOWN", null, null)] };
             Assert.Equal(eligible == false ? CheckoutAssessmentStatus.NoEligible : CheckoutAssessmentStatus.IncompleteFacts, await Read());
@@ -174,7 +180,7 @@ public sealed class PromotionCheckoutAssessmentTests
             Guid.NewGuid(), Guid.NewGuid(), 1, new string('a', 64), false, "TEST", [], [], [],
             [new(Guid.NewGuid(), CampaignSelectionAuthorities.Payment, method.ToString("D"), null)]);
         reader.Batch = new(reader.Batch.Eligibility with { Decisions = [decision] },
-            [new(decision, "NOT_ELIGIBLE", null, null)]);
+            [new(decision, "NOT_ELIGIBLE", null, null)], Composition: new(true, true, ["IRR"], [], []));
         Assert.Equal(CheckoutAssessmentStatus.NoEligible, (await handler.Handle(request, default)).Value.Status);
         Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts,
             (await handler.Handle(new(new(Cart, 7, Payment: new("USD", method))), default)).Value.Status);
