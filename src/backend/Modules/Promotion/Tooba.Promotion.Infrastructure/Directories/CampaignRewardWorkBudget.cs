@@ -24,7 +24,7 @@ internal sealed record CampaignRewardEvaluationSettings(long MaxWorkItems, long 
     }
 }
 
-internal sealed class CampaignRewardResourceLimitException : Exception
+internal sealed class CampaignRewardResourceLimitException : CampaignCompositionBudgetExceededException
 {
     internal const string Code = "EVALUATION_RESOURCE_LIMIT";
 }

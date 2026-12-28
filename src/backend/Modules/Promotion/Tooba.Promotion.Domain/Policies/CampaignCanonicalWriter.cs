@@ -15,6 +15,9 @@ public interface ICampaignCompositionWorkBudget
     void ChargeProduct(long left, long right);
 }
 
+/// <summary>Technical exhaustion of the shared invocation budget; no partial decision is valid.</summary>
+public class CampaignCompositionBudgetExceededException : Exception { }
+
 /// <summary>Canonical v1 typed UTF-8 token encoding. Field order is defined by each domain-specific writer.
 /// Strings use a byte-length prefix. Null, empty, zero, and each token type have distinct encodings.
 /// No ambient culture, current clock, serializers, runtime object types or delimiter escaping.</summary>
