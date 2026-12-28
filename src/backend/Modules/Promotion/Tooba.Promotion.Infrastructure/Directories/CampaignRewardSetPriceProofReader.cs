@@ -130,7 +130,8 @@ internal sealed class CampaignRewardSetPriceProofReader(IOfferLookupGateway offe
             var keys = chunk.Select(k => new BundleRevisionKey(k.BundleId, k.BundleRevision)).ToArray();
             try
             {
-                var rows = await bundles.FindBundlesBatchAsync(keys, token);
+                var rows = prepared.OwnerRead?.BundleSession is { } session
+                    ? await session.ReadDefinitionsAsync(keys, token) : await bundles.FindBundlesBatchAsync(keys, token);
                 foreach (var key in keys)
                     if (rows.TryGetValue(key, out var definition) && MatchesDefinition(key, definition, currency))
                     {
@@ -144,8 +145,10 @@ internal sealed class CampaignRewardSetPriceProofReader(IOfferLookupGateway offe
         var identityKeys = missingOffers.Concat(definitions.Values.SelectMany(d => d.Components.Select(c => c.OfferId)))
             .Distinct().ToArray();
         budget.ChargeProduct(identityKeys.Length, 2);
-        var identities = await CampaignRewardSupplyReader.ReadBatchAsync(identityKeys,
-            (ids, ct) => CampaignRewardSupplyReader.ReadOfferProofAsync(offers, capabilities, ids, ct), token);
+        var identities = prepared.OwnerRead?.BundleSession is { } ownerSession
+            ? await ownerSession.ReadOfferFactsAsync(identityKeys, token)
+            : await CampaignRewardSupplyReader.ReadBatchAsync(identityKeys,
+                (ids, ct) => CampaignRewardSupplyReader.ReadOfferProofAsync(offers, capabilities, ids, ct), token);
 
         foreach (var id in missingOffers)
             if (identities.TryGetValue(id, out var f) && MatchesIdentity(id, f, prepared.Cart.Channel))

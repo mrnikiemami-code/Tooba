@@ -102,7 +102,8 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
         {
             try
             {
-                var rows = await bundles.FindBundlesBatchAsync(chunk, token);
+                var rows = prepared.OwnerRead?.BundleSession is { } session
+                    ? await session.ReadDefinitionsAsync(chunk, token) : await bundles.FindBundlesBatchAsync(chunk, token);
                 foreach (var key in chunk)
                     if (rows.TryGetValue(key, out var row) && row.BundleId == key.BundleId && row.BundleRevision == key.BundleRevision)
                         definitions.TryAdd(key, row);
@@ -129,7 +130,8 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
         // including paid-known Offers; never require a sale quote on a gift-only Offer.
         budget.ChargeProduct(keys.Length, 4);
         var proofKeys = keys.Where(id => !conflictedOffers.Contains(id)).ToArray();
-        var proofs = await ReadBatchAsync(proofKeys, ReadOfferProofAsync, token);
+        var proofs = prepared.OwnerRead?.BundleSession is { } sessionProof
+            ? await sessionProof.ReadOfferFactsAsync(proofKeys, token) : await ReadBatchAsync(proofKeys, ReadOfferProofAsync, token);
         var fulfillment = new Dictionary<Guid, (string Responsibility, Guid Type)>();
         foreach (var id in proofKeys)
             if (proofs.TryGetValue(id, out var proof) && TryGiftOwnerProof(id, prepared.Cart.Channel, proof, out var identity))
@@ -141,21 +143,38 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
                     fulfillment.Add(id, (identity.FulfillmentResponsibility!.Value.ToString(), identity.FulfillmentShippingTypeId!.Value));
             }
         var needStock = keys.Where(id => knownOffers.TryGetValue(id, out var fact) && fact.AvailableQuantity is null).ToArray();
-        var stock = await ReadBatchAsync(needStock, inventory.GetAvailabilityBatchAsync, token);
-        foreach (var id in needStock)
-            if (stock.TryGetValue(id, out var actual) && actual.OfferId == id && actual.Available >= 0
-                && actual.CatalogVariantId == knownOffers[id].VariantId)
-                knownOffers[id] = knownOffers[id] with { AvailableQuantity = actual.Available };
+        if (prepared.OwnerRead?.BundleSession is { } stockSession)
+        {
+            var stock = await stockSession.ReadStockedComponentsAsync(needStock, token);
+            foreach (var id in needStock)
+                if (stock.TryGetValue(id, out var actual) && actual.OfferId == id
+                    && actual.Identity is { } identity && identity.OfferId == id
+                    && identity.CatalogVariantId == knownOffers[id].VariantId
+                    && identity.SellerPartyId == knownOffers[id].SellerId && actual.AvailableQuantity is >= 0)
+                    knownOffers[id] = knownOffers[id] with { AvailableQuantity = actual.AvailableQuantity };
+        }
+        else
+        {
+            var stock = await ReadBatchAsync(needStock, inventory.GetAvailabilityBatchAsync, token);
+            foreach (var id in needStock)
+                if (stock.TryGetValue(id, out var actual) && actual.OfferId == id && actual.Available >= 0
+                    && actual.CatalogVariantId == knownOffers[id].VariantId)
+                    knownOffers[id] = knownOffers[id] with { AvailableQuantity = actual.Available };
+        }
         var variants = keys.Where(knownOffers.ContainsKey).Select(id => knownOffers[id].VariantId).Distinct()
             .Where(id => !knownQuantities.ContainsKey(id) && !conflictedQuantities.Contains(id)).ToArray();
-        var policies = await ReadBatchAsync(variants, catalog.GetEffectiveQuantityPoliciesForVariantIdsAsync, token);
+        var policies = prepared.OwnerRead is { } ownerRead
+            ? await ownerRead.ReadQuantitiesAsync(catalog, variants, token)
+            : await ReadBatchAsync(variants, catalog.GetEffectiveQuantityPoliciesForVariantIdsAsync, token);
         foreach (var pair in policies)
             if (pair.Value.ProductId != Guid.Empty) MergeQuantity(pair.Key, new(pair.Value.UnitOfMeasureId,
                 pair.Value.DecimalPlaces, pair.Value.Step, pair.Value.RoundingMode));
         var physicalKeys = keys.Where(id => fulfillment.ContainsKey(id) && knownOffers.ContainsKey(id))
             .Select(id => knownOffers[id].VariantId).Distinct().ToArray();
         budget.ChargeWork(physicalKeys.Length);
-        var physical = await ReadBatchAsync(physicalKeys, catalog.GetPhysicalSpecificationsByVariantIdsAsync, token);
+        var physical = prepared.OwnerRead is { } index
+            ? await index.ReadWeightsAsync(catalog, physicalKeys, token)
+            : await ReadBatchAsync(physicalKeys, catalog.GetShippingWeightGramsByVariantIdsAsync, token);
         var rowsByRevision = demand.Select(d =>
         {
             var list = new List<CampaignRewardSupplyComponent>();
@@ -166,9 +185,9 @@ internal sealed class CampaignRewardSupplyReader(IOfferBundleLookup bundles, IOf
                         || !offer.GiftEligible || offer.AvailableQuantity is null or < 0
                         || !knownQuantities.TryGetValue(offer.VariantId, out var q) || !ValidQuantity(q, c.Quantity, d.Gift, rounding)
                         || !fulfillment.TryGetValue(c.OfferId, out var assignment)
-                        || !physical.TryGetValue(offer.VariantId, out var spec) || spec.WeightGrams is not > 0)
+                        || !physical.TryGetValue(offer.VariantId, out var weight) || weight is not > 0)
                         continue;
-                    list.Add(new(offer, c.Quantity, q, assignment.Responsibility, assignment.Type, spec.WeightGrams));
+                    list.Add(new(offer, c.Quantity, q, assignment.Responsibility, assignment.Type, weight));
                 }
             var valid = paidComplete && d.Components is { Count: > 0 } && list.Count == d.Components.Count
                 && list.Select(c => (c.FulfillmentResponsibility, c.FulfillmentShippingTypeId)).Distinct().Count() == 1;

@@ -9,7 +9,7 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 
 ## وضعیت زنده رفع ایرادهای ممیزی AO — شاخه معمار
 
-شاخه اصلاح و تحویل: `architect/s11-f04-f09-parallel` (نه شاخه کلاد). مبنای ممیزی: checkpoint AO. مجموع وضعیت: ۴ مورد P0 و 4 مورد P1 اصلاح‌شده در سورس، 5 مورد P1 و ۱ مورد P2 باز. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
+شاخه اصلاح و تحویل: `architect/s11-f04-f09-parallel` (نه شاخه کلاد). مبنای ممیزی: checkpoint AO. مجموع وضعیت: ۴ مورد P0 و 5 مورد P1 اصلاح‌شده در سورس، 4 مورد P1 و ۱ مورد P2 باز. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
 
 | شناسه | شدت | وضعیت جاری |
 |---|---|---|
@@ -20,7 +20,7 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 | S13-R05 | P1 | DONE_SOURCE (NOT_RUN) |
 | S13-R06 | P1 | DONE_SOURCE (NOT_RUN) |
 | S13-R07 | P0 | DONE_SOURCE (NOT_RUN) |
-| S13-R08 | P1 | OPEN |
+| S13-R08 | P1 | DONE_SOURCE (NOT_RUN) |
 | S13-R09 | P1 | OPEN |
 | S13-R10 | P1 | OPEN |
 | S13-R11 | P0 | DONE_SOURCE (NOT_RUN) |
@@ -29,6 +29,8 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 | S13-R14 | P2 | OPEN |
 
 ### تاریخچه اصلاح‌های سورس
+
+- R08 — session opaque در owner Catalog با definitions/Offer/capability/stock فقط missing keys و همان readiness policy؛ S12 paid و S13 SetPrice/gift/economic از session همان cart/channel/instant استفاده می‌کنند؛ variant quantity/weight نیز index واحد، قیمت و authority مستقل؛ fallback legacy بدون session fail-closed با مسیر قبلی. (والد: `bf893f9c56ccd4e3d0c73e24f0855bcf1de68df5`؛ اجرا NOT_RUN).
 
 - R06 — matched paid lines باید دقیقاً در group یا explicit nonshippable owner proof باشند؛ missing/duplicate رد می‌شود؛ seller quote باید همان seller و platform/store دارای assignment مستقل matching باشد؛ shipping charge owner gate باز نشد. (والد: `7a9027a823dd90c937e98e6d392ba91d93687809`؛ اجرا NOT_RUN).
 

@@ -17,9 +17,11 @@ internal sealed class CampaignBundlePurchaseFactReader(ICurrentCommerceContext c
     ICurrentStoreCommerceContext storeCommerce, IOfferBundleLookup bundles,
     IBundlePriceLookupGateway prices, ICatalogCheckoutLookup catalog)
 {
+    internal CampaignRewardOwnerReadIndex OpenRewardOwnerRead(SalesChannel channel) => new(bundles.OpenRewardReadSession(channel));
+
     internal async Task<IReadOnlyList<EligibilityPurchase>> ReadAsync(
         IReadOnlyList<CartEligibilityBundleLine> lines, string market, string currency,
-        SalesChannel channel, DateTimeOffset at, CancellationToken token)
+        SalesChannel channel, DateTimeOffset at, CancellationToken token, CampaignRewardOwnerReadIndex? ownerRead = null)
     {
         token.ThrowIfCancellationRequested();
         var context = EligibilityCommerceScope.Require(commerce);
@@ -42,8 +44,10 @@ internal sealed class CampaignBundlePurchaseFactReader(ICurrentCommerceContext c
             token.ThrowIfCancellationRequested();
             var keys = batch.Select(g => g.Key).ToArray();
             if (batch.Any(g => g.Select(l => l.SellerId).Distinct().Count() != 1)) throw InvalidBundle();
-            var proofs = await bundles.GetSaleProofBatchAsync(new(batch.Select(g =>
-                new BundleSaleProofTarget(g.Key, g.First().SellerId)).ToArray(), currency, channel), token);
+            var proofs = ownerRead?.BundleSession is { } session
+                ? await session.ReadSaleProofsAsync(keys, currency, token)
+                : await bundles.GetSaleProofBatchAsync(new(batch.Select(g =>
+                    new BundleSaleProofTarget(g.Key, g.First().SellerId)).ToArray(), currency, channel), token);
             var definitions = proofs.ToDictionary(x => x.Key, x => x.Value.Definition);
             var targets = new List<BundlePriceTarget>(keys.Length);
             var quantities = new Dictionary<BundleRevisionKey, decimal>();
@@ -73,7 +77,8 @@ internal sealed class CampaignBundlePurchaseFactReader(ICurrentCommerceContext c
             var identities = componentFacts.Where(c => c.Identity is not null && c.Identity.OfferId == c.OfferId)
                 .GroupBy(c => c.OfferId).Where(g => g.Select(c => c.Identity).Distinct().Count() == 1)
                 .ToDictionary(g => g.Key, g => g.First().Identity!);
-            var grams = await ReadWeightFactsAsync(identities, token);
+            var grams = ownerRead is null ? await ReadWeightFactsAsync(identities, token)
+                : await ownerRead.ReadWeightsAsync(catalog, identities.Values.Select(x => x.CatalogVariantId).Distinct().ToArray(), token);
             foreach (var group in batch)
             {
                 var definition = definitions[group.Key];

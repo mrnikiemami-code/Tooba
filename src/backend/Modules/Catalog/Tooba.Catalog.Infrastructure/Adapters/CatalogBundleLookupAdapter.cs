@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Tooba.BuildingBlocks;
 using Tooba.Catalog.Application.Bundles.Models;
 using Tooba.Catalog.Infrastructure.Persistence;
 using Tooba.Inventory.Contracts.Availability;
@@ -160,27 +161,118 @@ public sealed class CatalogBundleLookupAdapter(
         var stockFacts = await ReadOwnerFactsAsync(ids, inventory.GetAvailabilityBatchAsync, cancellationToken);
 
         foreach (var target in matched)
-        {
-            var d = definitions[target.Key];
-            var readiness = BundleSaleReadinessPolicy.Evaluate(
-                new([target.Key], target.SellerPartyId, request.Currency, request.Channel), target.Key,
-                d, offerFacts, capabilityFacts, stockFacts);
-            var components = d.Components.Select(component =>
-            {
-                var identity = offerFacts.GetValueOrDefault(component.OfferId);
-                var capability = capabilityFacts.GetValueOrDefault(component.OfferId);
-                var stock = stockFacts.GetValueOrDefault(component.OfferId);
-                var authorized = identity is not null && identity.OfferId == component.OfferId
-                    && identity.SellerPartyId == target.SellerPartyId && identity.Channel == request.Channel
-                    && identity.CatalogVariantId != Guid.Empty;
-                return new BundleSaleComponentProof(component.OfferId, authorized ? identity : null,
-                    authorized && capability?.OfferId == component.OfferId ? capability : null,
-                    authorized && stock is not null && stock.OfferId == component.OfferId && stock.CatalogVariantId == identity!.CatalogVariantId
-                        && stock.Available >= 0 ? stock.Available : null);
-            }).ToArray();
-            result.Add(target.Key, new(d, readiness, components));
-        }
+            result.Add(target.Key, BuildSaleProof(target, definitions[target.Key], request.Currency,
+                request.Channel, offerFacts, capabilityFacts, stockFacts));
         return result;
+    }
+
+    private static BundleSaleProof BuildSaleProof(BundleSaleProofTarget target, BundleDefinitionReference d,
+        string currency, SalesChannel channel, IReadOnlyDictionary<Guid, OfferReference> offerFacts,
+        IReadOnlyDictionary<Guid, OfferGiftEligibilityFact> capabilityFacts,
+        IReadOnlyDictionary<Guid, InventoryAvailability> stockFacts)
+    {
+        var readiness = BundleSaleReadinessPolicy.Evaluate(
+            new([target.Key], target.SellerPartyId, currency, channel), target.Key,
+            d, offerFacts, capabilityFacts, stockFacts);
+        return new(d, readiness, d.Components.Select(c => Component(c.OfferId, target.SellerPartyId,
+            channel, offerFacts, capabilityFacts, stockFacts)).ToArray());
+    }
+
+    private static BundleSaleComponentProof Component(Guid id, Guid seller, SalesChannel channel,
+        IReadOnlyDictionary<Guid, OfferReference> offers, IReadOnlyDictionary<Guid, OfferGiftEligibilityFact> caps,
+        IReadOnlyDictionary<Guid, InventoryAvailability> stock)
+    {
+        var identity = offers.GetValueOrDefault(id);
+        var cap = caps.GetValueOrDefault(id);
+        var available = stock.GetValueOrDefault(id);
+        var authorized = identity is not null && identity.OfferId == id && identity.SellerPartyId == seller
+            && identity.Channel == channel && identity.CatalogVariantId != Guid.Empty;
+        return new(id, authorized ? identity : null, authorized && cap?.OfferId == id ? cap : null,
+            authorized && available is not null && available.OfferId == id
+                && available.CatalogVariantId == identity!.CatalogVariantId && available.Available >= 0
+                ? available.Available : null);
+    }
+
+    /// <inheritdoc />
+    public IBundleOwnerReadSession? OpenRewardReadSession(SalesChannel channel) =>
+        Enum.IsDefined(channel) ? new RewardReadSession(this, inventory, channel) : null;
+
+    // All maps belong to this object, never to the scoped adapter or shared cache.
+    // The owner handles missing data once and evaluates the canonical readiness policy.
+    private sealed class RewardReadSession(CatalogBundleLookupAdapter owner,
+        IInventoryAvailabilityGateway inventory, SalesChannel channel) : IBundleOwnerReadSession
+    {
+        private readonly Dictionary<BundleRevisionKey, BundleDefinitionReference> definitions = new();
+        private readonly HashSet<BundleRevisionKey> definitionReads = new();
+        private readonly Dictionary<Guid, OfferReference> identities = new();
+        private readonly Dictionary<Guid, OfferGiftEligibilityFact> capabilities = new();
+        private readonly HashSet<Guid> offerReads = new();
+        private readonly Dictionary<Guid, InventoryAvailability> stock = new();
+        private readonly HashSet<Guid> stockReads = new();
+
+        public async Task<IReadOnlyDictionary<BundleRevisionKey, BundleDefinitionReference>> ReadDefinitionsAsync(
+            IReadOnlyCollection<BundleRevisionKey> keys, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            var missing = keys.Distinct().Where(definitionReads.Add).ToArray();
+            if (missing.Length > 0)
+                foreach (var pair in await owner.FindBundlesBatchAsync(missing, token))
+                    if (definitionReads.Contains(pair.Key)) definitions.TryAdd(pair.Key, pair.Value);
+            return keys.Distinct().Where(definitions.ContainsKey).ToDictionary(k => k, k => definitions[k]);
+        }
+
+        private async Task ReadOffersAsync(IReadOnlyCollection<Guid> keys, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            var missing = keys.Distinct().Where(offerReads.Add).ToArray();
+            if (missing.Length == 0) return;
+            var (i, c) = await owner.ReadComponentProofFactsAsync(missing, token);
+            foreach (var id in missing)
+            {
+                if (i.TryGetValue(id, out var identity)) identities.Add(id, identity);
+                if (c.TryGetValue(id, out var capability)) capabilities.Add(id, capability);
+            }
+        }
+
+        public async Task<IReadOnlyDictionary<Guid, OfferIdentityCapabilityFact>> ReadOfferFactsAsync(
+            IReadOnlyCollection<Guid> ids, CancellationToken token)
+        {
+            await ReadOffersAsync(ids, token);
+            return ids.Distinct().Where(id => identities.ContainsKey(id) && capabilities.ContainsKey(id))
+                .ToDictionary(id => id, id => new OfferIdentityCapabilityFact(identities[id], capabilities[id]));
+        }
+
+        public async Task<IReadOnlyDictionary<Guid, BundleSaleComponentProof>> ReadStockedComponentsAsync(
+            IReadOnlyCollection<Guid> ids, CancellationToken token)
+        {
+            await ReadOffersAsync(ids, token);
+            var missing = ids.Distinct().Where(id => identities.ContainsKey(id) && stockReads.Add(id)).ToArray();
+            if (missing.Length > 0)
+                foreach (var pair in await ReadOwnerFactsAsync(missing, inventory.GetAvailabilityBatchAsync, token))
+                    stock.Add(pair.Key, pair.Value);
+            return ids.Distinct().Where(identities.ContainsKey).ToDictionary(id => id, id =>
+                Component(id, identities[id].SellerPartyId, channel, identities, capabilities, stock));
+        }
+
+        public async Task<IReadOnlyDictionary<BundleRevisionKey, BundleSaleProof>> ReadSaleProofsAsync(
+            IReadOnlyCollection<BundleRevisionKey> keys, string currency, CancellationToken token)
+        {
+            var result = new Dictionary<BundleRevisionKey, BundleSaleProof>();
+            if (keys.Count is < 1 or > 60 || currency is not { Length: 3 }
+                || !currency.All(c => c is >= 'A' and <= 'Z')
+                || keys.Any(k => k is null || k.BundleId == Guid.Empty || k.BundleRevision < 1)
+                || keys.Distinct().Count() != keys.Count) return result;
+            var resolved = await ReadDefinitionsAsync(keys, token);
+            var valid = resolved.Where(p => p.Value.Currency == currency && p.Value.SellerPartyId != Guid.Empty).ToArray();
+            var componentIds = valid.Where(p => p.Value.IsPublishable
+                && p.Value.Components.All(c => c.SellerPartyId == p.Value.SellerPartyId))
+                .SelectMany(p => p.Value.Components.Select(c => c.OfferId)).Distinct().ToArray();
+            await ReadStockedComponentsAsync(componentIds, token);
+            foreach (var pair in valid)
+                result.Add(pair.Key, BuildSaleProof(new(pair.Key, pair.Value.SellerPartyId), pair.Value,
+                    currency, channel, identities, capabilities, stock));
+            return result;
+        }
     }
 
     private async Task<(Dictionary<Guid, OfferReference> Identities, Dictionary<Guid, OfferGiftEligibilityFact> Capabilities)>

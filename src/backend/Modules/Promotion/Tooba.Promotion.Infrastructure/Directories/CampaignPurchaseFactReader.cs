@@ -28,8 +28,9 @@ internal sealed class CampaignPurchaseFactReader(
     // Market and line currency come from the already-authorized basket, not the default currency.
     // A mixed-currency cart must be partitioned by its owner; silently dropping lines is forbidden.
     internal Task<ResolvedOfferPurchases> ReadAsync(IReadOnlyList<AuthorizedOfferPurchase> lines,
-        string market, string currency, CancellationToken token, DateTimeOffset? evaluatedAt = null) =>
-        ReadCoreAsync(lines, market, currency, token, evaluatedAt, null);
+        string market, string currency, CancellationToken token, DateTimeOffset? evaluatedAt = null,
+        CampaignRewardOwnerReadIndex? ownerRead = null) =>
+        ReadCoreAsync(lines, market, currency, token, evaluatedAt, null, ownerRead);
 
     internal async Task<ResolvedOfferPurchases> ReadCardsAsync(IReadOnlyList<Guid> offerIds,
         CancellationToken token, DateTimeOffset evaluatedAt)
@@ -55,7 +56,7 @@ internal sealed class CampaignPurchaseFactReader(
 
     private async Task<ResolvedOfferPurchases> ReadCoreAsync(IReadOnlyList<AuthorizedOfferPurchase> lines,
         string market, string currency, CancellationToken token, DateTimeOffset? evaluatedAt,
-        IReadOnlyDictionary<Guid, OfferReference>? cardIdentities)
+        IReadOnlyDictionary<Guid, OfferReference>? cardIdentities, CampaignRewardOwnerReadIndex? ownerRead = null)
     {
         token.ThrowIfCancellationRequested();
         var context = EligibilityCommerceScope.Require(commerce);
@@ -81,7 +82,8 @@ internal sealed class CampaignPurchaseFactReader(
         foreach (var chunk in lines.Chunk(2000))
         {
             var ids = chunk.Select(x => x.OfferId).Distinct().ToArray();
-            var combined = cardIdentities is null ? await capabilities.GetOfferFactsBatchAsync(ids, token) : null;
+            var combined = cardIdentities is not null ? null : ownerRead?.BundleSession is { } session
+                ? await session.ReadOfferFactsAsync(ids, token) : await capabilities.GetOfferFactsBatchAsync(ids, token);
             // Null only denotes an older implementation (including existing unit doubles).
             // Production owner returns an empty/nonempty map, never a second identity/capability read.
             var identities = cardIdentities ?? (combined is null ? await offers.FindOffersBatchAsync(ids, token)
@@ -97,8 +99,12 @@ internal sealed class CampaignPurchaseFactReader(
 
             var variants = valid.Select(x => identities[x.OfferId].CatalogVariantId).Distinct().ToArray();
             var products = await catalog.ReadAsync(variants, token);
-            var policies = cardIdentities is null ? await checkout.GetEffectiveQuantityPoliciesForVariantIdsAsync(variants, token) : null;
-            var weights = cardIdentities is null ? await checkout.GetShippingWeightGramsByVariantIdsAsync(variants, token) : null;
+            var policies = cardIdentities is not null ? null : ownerRead is null
+                ? await checkout.GetEffectiveQuantityPoliciesForVariantIdsAsync(variants, token)
+                : await ownerRead.ReadQuantitiesAsync(checkout, variants, token);
+            var weights = cardIdentities is not null ? null : ownerRead is null
+                ? await checkout.GetShippingWeightGramsByVariantIdsAsync(variants, token)
+                : await ownerRead.ReadWeightsAsync(checkout, variants, token);
             var priceIds = valid.Where(x => x.MerchandisingCampaignId is null).Select(x => x.OfferId).Distinct().ToArray();
             var prices = priceIds.Length == 0 ? new Dictionary<Guid, PriceQuote>()
                 : await pricing.ResolvePricesBatchAsync(priceIds, market, channel, currency, now, token);

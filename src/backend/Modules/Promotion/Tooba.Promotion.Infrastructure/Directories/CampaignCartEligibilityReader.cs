@@ -19,7 +19,7 @@ internal sealed record AuthorizedPurchasePartition(IReadOnlyList<AuthorizedOffer
 internal sealed record PreparedCartEligibility(CommerceContext Context, StoreCommerceContext Store, CartAccess Access,
     CartEligibilitySnapshot Cart, DateTimeOffset At, IReadOnlyList<EligibilityPreparedBatch> Batches,
     IReadOnlyDictionary<string, IReadOnlyList<EligibilityPurchase>>? PaidPurchases = null,
-    bool RewardResourceLimited = false)
+    bool RewardResourceLimited = false, CampaignRewardOwnerReadIndex? OwnerRead = null)
 {
     // Request-local access proof contains the guest secret; do not render it in diagnostics.
     public override string ToString() => nameof(PreparedCartEligibility);
@@ -73,17 +73,18 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             var authorizedLines = cart.Lines.Select(l => (l.LineId, l.SellerId, Currency: l.Currency!))
                 .Concat(cart.BundleLines.Select(l => (l.LineId, l.SellerId, Currency: l.Currency!)))
                 .ToDictionary(l => l.LineId, l => (l.SellerId, l.Currency));
+            var ownerRead = rewardBudget is null ? null : bundlePurchases.OpenRewardOwnerRead(cart.Channel);
             var prepared = new List<EligibilityPreparedBatch>();
             var paid = new Dictionary<string, IReadOnlyList<EligibilityPurchase>>(StringComparer.Ordinal);
             foreach (var (currency, lines) in partitions)
             {
                 RequireScope(context, store, token);
-                var resolved = await purchases.ReadAsync(lines.Offers, cart.Market, currency, token, now);
+                var resolved = await purchases.ReadAsync(lines.Offers, cart.Market, currency, token, now, ownerRead);
                 RequireScope(context, store, token);
                 if (resolved.Channel != cart.Channel)
                     throw new SemanticException(new SemanticError(CartErrorCodes.CommerceChannelUnconfigured));
                 var bundles = lines.Bundles.Count == 0 ? Array.Empty<EligibilityPurchase>()
-                    : await bundlePurchases.ReadAsync(lines.Bundles, resolved.Market, resolved.Currency, resolved.Channel, now, token);
+                    : await bundlePurchases.ReadAsync(lines.Bundles, resolved.Market, resolved.Currency, resolved.Channel, now, token, ownerRead);
                 RequireScope(context, store, token);
                 EligibilityPurchase[] partitionPurchases = [.. resolved.Lines, .. bundles];
                 paid.Add(currency, partitionPurchases);
@@ -97,7 +98,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             }
 
             RequireScope(context, store, token);
-            return new(context, store, access, cart, now, prepared, paid);
+            return new(context, store, access, cart, now, prepared, paid, OwnerRead: ownerRead);
         }
         catch (CampaignRewardResourceLimitException) when (rewardBudget is not null)
         {

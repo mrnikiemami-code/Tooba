@@ -48,6 +48,26 @@ internal sealed class CampaignRewardEconomicBundleProofReader(IOfferBundleLookup
         foreach (var partition in requests.GroupBy(r => r.Currency))
         {
             var byKey = partition.ToLookup(r => r.Key);
+            if (prepared.OwnerRead?.BundleSession is { } session)
+            {
+                budget.ChargeProduct(byKey.Count, 3);
+                foreach (var chunk in byKey.Select(g => g.Key).Chunk(60))
+                {
+                    token.ThrowIfCancellationRequested();
+                    var proofs = await session.ReadSaleProofsAsync(chunk, partition.Key, token);
+                    foreach (var key in chunk)
+                        if (proofs.TryGetValue(key, out var proof) && proof is not null)
+                        {
+                            budget.ChargeWork(proof.Components?.Count ?? 0);
+                            // Actual seller is the authoritative Catalog definition, not caller input.
+                            var target = new BundleSaleProofTarget(key, proof.Definition.SellerPartyId);
+                            if (byKey[key].Any(r => r.Seller is null || r.Seller == target.SellerPartyId)
+                                && ValidOwnerProof(target, proof, partition.Key, prepared.Cart.Channel))
+                                owners.Add((partition.Key, key), proof);
+                        }
+                }
+                continue;
+            }
             var targets = new List<BundleSaleProofTarget>();
             var discovered = new Dictionary<BundleRevisionKey, BundleDefinitionReference>();
             var find = new List<BundleRevisionKey>();
@@ -110,21 +130,23 @@ internal sealed class CampaignRewardEconomicBundleProofReader(IOfferBundleLookup
         var quantities = (supply.QuantityFacts ?? new Dictionary<Guid, CampaignRewardQuantityFact>())
             .Where(kv => variantSet.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
         var missing = variants.Where(v => !quantities.ContainsKey(v) && supply.ConflictedQuantities?.Contains(v) != true).ToArray();
-        var quantityRows = await CampaignRewardSupplyReader.ReadBatchAsync(missing,
-            catalog.GetEffectiveQuantityPoliciesForVariantIdsAsync, token);
+        var quantityRows = prepared.OwnerRead is { } ownerRead
+            ? await ownerRead.ReadQuantitiesAsync(catalog, missing, token)
+            : await CampaignRewardSupplyReader.ReadBatchAsync(missing, catalog.GetEffectiveQuantityPoliciesForVariantIdsAsync, token);
         foreach (var (key, q) in quantityRows)
             if (q.ProductId != Guid.Empty)
                 quantities.TryAdd(key, new(q.UnitOfMeasureId, q.DecimalPlaces, q.Step, q.RoundingMode));
         // Catalog's physical-specification authority, not a positive invented shipping weight.
-        var physical = await CampaignRewardSupplyReader.ReadBatchAsync(variants,
-            catalog.GetPhysicalSpecificationsByVariantIdsAsync, token);
+        var physical = prepared.OwnerRead is { } index
+            ? await index.ReadWeightsAsync(catalog, variants, token)
+            : await CampaignRewardSupplyReader.ReadBatchAsync(variants, catalog.GetShippingWeightGramsByVariantIdsAsync, token);
         foreach (var r in requests)
         {
             token.ThrowIfCancellationRequested();
             if (!owners.TryGetValue((r.Currency, r.Key), out var owner)
                 || r.Seller is Guid seller && seller != owner.Definition.SellerPartyId) continue;
             budget.ChargeWork(owner.Components.Count);
-            var proof = BuildProof(owner, prepared.Cart.Market, r.Currency, r.Rounding, quantities,
+            var proof = BuildProofFromWeights(owner, prepared.Cart.Market, r.Currency, r.Rounding, quantities,
                 physical, supply);
             if (proof is null) continue;
             if (!result.TryGetValue(r.Revision, out var byBenefit))
@@ -137,7 +159,13 @@ internal sealed class CampaignRewardEconomicBundleProofReader(IOfferBundleLookup
 
     internal static CampaignRewardEconomicBundleProof? BuildProof(BundleSaleProof proof, string market, string currency,
         QuantityRoundingMode rounding, IReadOnlyDictionary<Guid, CampaignRewardQuantityFact> quantities,
-        IReadOnlyDictionary<Guid, CatalogPhysicalSpecificationFacts> physical, RewardSupplyRead supply)
+        IReadOnlyDictionary<Guid, CatalogPhysicalSpecificationFacts> physical, RewardSupplyRead supply) =>
+        BuildProofFromWeights(proof, market, currency, rounding, quantities,
+            physical.ToDictionary(p => p.Key, p => p.Value.WeightGrams), supply);
+
+    private static CampaignRewardEconomicBundleProof? BuildProofFromWeights(BundleSaleProof proof, string market, string currency,
+        QuantityRoundingMode rounding, IReadOnlyDictionary<Guid, CampaignRewardQuantityFact> quantities,
+        IReadOnlyDictionary<Guid, long?> physical, RewardSupplyRead supply)
     {
         if (supply.PaidDemand is null
             || proof.Readiness.MaximumCompleteBundleUnits is < 0 or > CampaignRewardMath.MaximumMinor
@@ -155,7 +183,7 @@ internal sealed class CampaignRewardEconomicBundleProofReader(IOfferBundleLookup
                 || !quantities.TryGetValue(identity.CatalogVariantId, out var q) || q.RoundingMode != rounding
                 || q.UnitOfMeasureId == Guid.Empty
                 || !CampaignRewardMath.TryQuantity(c.Quantity, q.DecimalPlaces, q.Step, false, false, out _)
-                || !physical.TryGetValue(identity.CatalogVariantId, out var spec) || spec.WeightGrams is not > 0)
+                || !physical.TryGetValue(identity.CatalogVariantId, out var weight) || weight is not > 0)
                 return null;
             if (supply.OfferFacts is not null && supply.OfferFacts.TryGetValue(c.OfferId, out var paid)
                 && (paid.SellerId != c.SellerPartyId || paid.VariantId != identity.CatalogVariantId || !paid.SaleCapable
