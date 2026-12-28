@@ -88,7 +88,7 @@ internal static class CampaignSelectedShippingPhase
                     CampaignCompositionInputFreeze.ChargeSort(group.PaidLineIds.Count, budget);
                 }
                 CampaignCompositionInputFreeze.ChargeSort(selection.Groups.Count, budget);
-                var proposal = CampaignRewardShippingPolicy.Calculate(terms, benefit, stamp, authority.Currency.Scale,
+                var proposal = CampaignRewardShippingPolicy.CalculateSelectedDemand(terms, benefit, stamp, authority.Currency.Scale,
                     authority.EvaluatedAt, shipping.PaidSellers, selection);
                 token.ThrowIfCancellationRequested();
                 if (proposal.Status is not (CampaignRewardDeferredStatus.Calculated or CampaignRewardDeferredStatus.NoAward)

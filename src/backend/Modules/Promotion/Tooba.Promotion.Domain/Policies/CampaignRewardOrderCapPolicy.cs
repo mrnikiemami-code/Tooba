@@ -39,30 +39,47 @@ public static class CampaignRewardOrderCapPolicy
             _ => false
         };
 
+    internal static IReadOnlyList<string> RequiredGates => Gates;
+
     public static CampaignRewardOrderCapProposal ApplyOrderCap(CampaignRewardSnapshotTerms terms,
         CampaignRewardScopeStamp scope, CampaignRewardOrderCapSelection? selected)
     {
+        bool identityValid = selected is not null && selected.Scope is not null
+            && CampaignRewardDeferredBasisPolicy.MatchesScope(selected.Scope, scope)
+            && selected.SelectedPlanId != Guid.Empty
+            && CampaignRewardDeferredBasisPolicy.ValidFingerprint(selected.SelectedPlanFingerprint);
+        var result = Evaluate(terms, scope, selected?.Policy, selected?.OrderedDemands, selected is not null, identityValid);
+        return new(scope, selected?.SelectedPlanId, selected?.SelectedPlanFingerprint, result.Status, result.Reason,
+            result.OrderCapMinor, result.RequestedMinor, result.Allowances, Gates);
+    }
+
+    // Same cap arithmetic, before a final economic PlanId/PlanFingerprint can exist.
+    // Internal callers must supply actual demand rows from the same invocation.
+    internal static CampaignSelectedOrderCapEvaluation EvaluateSelectedDemands(CampaignRewardSnapshotTerms terms,
+        CampaignRewardScopeStamp scope, CampaignRewardOrderCapPolicyKind policy,
+        IReadOnlyList<CampaignRewardOrderCapDemand> demands) => Evaluate(terms, scope, policy, demands, true, true);
+
+    private static CampaignSelectedOrderCapEvaluation Evaluate(CampaignRewardSnapshotTerms terms,
+        CampaignRewardScopeStamp scope, CampaignRewardOrderCapPolicyKind? policy,
+        IReadOnlyList<CampaignRewardOrderCapDemand>? demands, bool provided, bool identityValid)
+    {
         long? cap = null, requested = null;
-        CampaignRewardOrderCapProposal Result(CampaignRewardOrderCapStatus status, string reason,
+        CampaignSelectedOrderCapEvaluation Result(CampaignRewardOrderCapStatus status, string reason,
             IReadOnlyList<CampaignRewardOrderCapAllowance>? allowances = null) =>
-            new(scope, selected?.SelectedPlanId, selected?.SelectedPlanFingerprint, status, reason, cap,
-                requested, allowances ?? [], Gates);
+            new(status, reason, cap, requested, allowances ?? []);
         if (!CampaignRewardDeferredBasisPolicy.MatchesTerms(scope, terms)
             || !CampaignRewardLimitPolicy.TryRead(terms.Document.Limits, out var limits) || limits is null)
             return Result(CampaignRewardOrderCapStatus.Invalid, "ORDER_CAP_TERMS_UNPROVED");
         cap = limits.MaxMonetaryPerOrderMinor;
-        if (selected is null)
+        if (!provided)
             return Result(CampaignRewardOrderCapStatus.RequiresComposition, "ORDER_CAP_SELECTED_PLAN_REQUIRED");
-        if (selected.Scope is null || !CampaignRewardDeferredBasisPolicy.MatchesScope(selected.Scope, scope)
-            || selected.SelectedPlanId == Guid.Empty
-            || !CampaignRewardDeferredBasisPolicy.ValidFingerprint(selected.SelectedPlanFingerprint)
-            || !Enum.IsDefined(selected.Policy) || selected.OrderedDemands is null)
+        if (!identityValid || policy is null || !Enum.IsDefined(policy.Value) || demands is null)
             return Result(CampaignRewardOrderCapStatus.Invalid, "ORDER_CAP_SELECTED_PLAN_INVALID");
 
         var termsById = terms.Document.Benefits.ToLookup(b => b.BenefitId);
         var seen = new HashSet<Guid>();
         var rows = new List<(CampaignRewardOrderCapDemand Demand, bool Divisible)>();
-        foreach (var row in selected.OrderedDemands)
+        foreach (var row in demands)
         {
             if (row is null || row.BenefitId == Guid.Empty || !seen.Add(row.BenefitId)
                 || !IsOrderDimension(row.Dimension) || !CampaignRewardMath.IsMinor(row.RequestedMinor)
@@ -80,7 +97,7 @@ public static class CampaignRewardOrderCapPolicy
             return Result(CampaignRewardOrderCapStatus.WithinCap, "ORDER_CAP_WITHIN_AUTHORED_LIMIT",
                 Array.AsReadOnly(rows.Select(r => new CampaignRewardOrderCapAllowance(r.Demand.BenefitId,
                     r.Demand.Dimension, r.Demand.RequestedMinor, r.Demand.RequestedMinor)).ToArray()));
-        if (selected.Policy != CampaignRewardOrderCapPolicyKind.AuthorizedSelectedOrder)
+        if (policy != CampaignRewardOrderCapPolicyKind.AuthorizedSelectedOrder)
             return Result(CampaignRewardOrderCapStatus.RequiresComposition, "ORDER_CAP_PRIORITY_UNPROVED");
 
         var remaining = cap.Value;

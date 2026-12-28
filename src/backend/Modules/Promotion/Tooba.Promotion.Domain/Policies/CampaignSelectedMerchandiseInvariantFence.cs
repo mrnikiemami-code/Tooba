@@ -11,7 +11,8 @@ internal static class CampaignSelectedMerchandiseInvariantFence
         IReadOnlyList<CampaignSelectedMerchandiseStep> steps, IReadOnlyList<CampaignSelectedBenefitId> deferred,
         ICampaignCompositionWorkBudget budget, CancellationToken token,
         IReadOnlyList<CampaignSelectedGiftStep>? gifts = null,
-        IReadOnlyList<CampaignSelectedShippingStep>? shipping = null)
+        IReadOnlyList<CampaignSelectedShippingStep>? shipping = null,
+        IReadOnlyList<CampaignSelectedDeferredStep>? deferredGrants = null)
     {
         var deferredCandidates = deferred.Select(d => d.CandidateId).ToHashSet();
         budget.ChargeWork((long)steps.Count + deferred.Count + candidates.Count);
@@ -22,6 +23,8 @@ internal static class CampaignSelectedMerchandiseInvariantFence
             allocations = allocations.Concat(gifts.SelectMany(s => s.PaidSlices.Concat(s.GrantSlices).Select(q => (s.Id, Slice: q))));
         if (shipping is not null)
             allocations = allocations.Concat(shipping.SelectMany(s => s.ShipmentSlices.Select(q => (s.Id, Slice: q))));
+        if (deferredGrants is not null)
+            allocations = allocations.Concat(deferredGrants.SelectMany(s => s.GrantSlices.Select(q => (s.Id, Slice: q))));
         foreach (var (id, slice) in allocations)
             {
                 token.ThrowIfCancellationRequested();
@@ -52,7 +55,8 @@ internal static class CampaignSelectedMerchandiseInvariantFence
                     && claim.Key.Dimension == CampaignPlanDimension.GiftCost;
                 bool shipment = shipping is not null && (claim.Key.Kind == CampaignCompositionResourceKind.ShipmentGroup
                     || claim.Key.Kind == CampaignCompositionResourceKind.GrantDimension && claim.Key.Dimension == CampaignPlanDimension.Shipping);
-                if (!giftGrant && !shipment && claim.Key.Kind is not (CampaignCompositionResourceKind.PaidLine or CampaignCompositionResourceKind.PaidBundleComponent))
+                bool finalGrant = deferredGrants is not null && claim.Key.Kind == CampaignCompositionResourceKind.GrantDimension;
+                if (!giftGrant && !shipment && !finalGrant && claim.Key.Kind is not (CampaignCompositionResourceKind.PaidLine or CampaignCompositionResourceKind.PaidBundleComponent))
                     continue; // other grant/shipment claims belong to a later stage
                 var cursor = claim.OffsetScaled;
                 var end = cursor + claim.QuantityScaled; // validated by input freeze
@@ -67,7 +71,7 @@ internal static class CampaignSelectedMerchandiseInvariantFence
                         if (slice.Scale != claim.Scale || id != candidate.Id) return false;
                         if (slice.OffsetScaled <= cursor && sliceEnd > cursor) cursor = sliceEnd;
                     }
-                if ((giftGrant || shipment || !deferredCandidates.Contains(candidate.Id)) && cursor < end) return false;
+                if ((giftGrant || shipment || finalGrant || !deferredCandidates.Contains(candidate.Id)) && cursor < end) return false;
             }
         return true;
     }

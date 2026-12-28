@@ -46,15 +46,40 @@ public static class CampaignRewardLoyaltyPolicy
         return true;
     }
 
+    internal static IReadOnlyList<string> RequiredGates => Gates;
+
+    internal static bool TryTerms(CampaignRewardSnapshotTerms terms, BenefitInput benefit, out long? cap)
+    {
+        cap = null;
+        return ValidTerms(benefit) && terms.Document.Limits is not null
+            && terms.Document.Benefits.Count(b => b.BenefitId == benefit.BenefitId) == 1
+            && terms.Document.Benefits.Contains(benefit) && TryPointsCap(benefit, out cap);
+    }
+
+    internal static bool TryAward(BenefitInput benefit, long netMinor, long? cap, out long? increments, out long points)
+    {
+        increments = null; points = 0;
+        if (!CampaignRewardMath.IsMinor(netMinor)) return false;
+        Int128 requested = 0;
+        if (benefit.LoyaltyAwardMode == "per_spend_increment")
+        {
+            increments = netMinor / benefit.LoyaltyIncrementMinor!.Value;
+            requested = (Int128)increments.Value * benefit.LoyaltyPointsPerIncrement!.Value;
+        }
+        else if (netMinor > 0) requested = benefit.LoyaltyFixedPoints!.Value;
+        if (cap is long limit && requested > limit) requested = limit;
+        if (requested < 0 || requested > long.MaxValue) return false;
+        points = checked((long)requested);
+        return true;
+    }
+
     public static CampaignRewardLoyaltyProposal Calculate(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, CampaignRewardPaidMoneyBasis? paid,
         CampaignRewardSelectedNetBasis? selected)
     {
         CampaignRewardLoyaltyProposal Result(CampaignRewardDeferredStatus status, string reason,
             CampaignRewardLoyaltyCalculation? value = null) => new(stamp, benefit.BenefitId, status, reason, value, Gates);
-        if (!ValidTerms(benefit) || terms.Document.Limits is null
-            || terms.Document.Benefits.Count(b => b.BenefitId == benefit.BenefitId) != 1
-            || !terms.Document.Benefits.Contains(benefit) || !TryPointsCap(benefit, out var cap))
+        if (!TryTerms(terms, benefit, out var cap))
             return Result(CampaignRewardDeferredStatus.Invalid, "LOYALTY_TERMS_INVALID");
         if (ownerCurrencyScale != stamp.CurrencyScale
             || !CampaignRewardDeferredBasisPolicy.TryPaidScope(terms, stamp, paid, out _))
@@ -65,23 +90,8 @@ public static class CampaignRewardLoyaltyPolicy
             || net is null)
             return Result(CampaignRewardDeferredStatus.Blocked, "LOYALTY_SELECTED_NET_BASIS_UNPROVED");
 
-        long? increments = null;
-        Int128 requested = 0;
-        if (benefit.LoyaltyAwardMode == "per_spend_increment")
-        {
-            increments = net.NetMinor / benefit.LoyaltyIncrementMinor!.Value;
-            // Exact wide product of bounded long/int inputs. Apply the authored
-            // points cap before checking the output representation; no wrap or truncation.
-            requested = (Int128)increments.Value * benefit.LoyaltyPointsPerIncrement!.Value;
-        }
-        else if (net.NetMinor > 0)
-            requested = benefit.LoyaltyFixedPoints!.Value;
-        if (cap is long limit && requested > limit) requested = limit;
-        // Integer points are not minor currency units. The internal representation
-        // is Int64, independent of the monetary bound; overflow fails closed.
-        if (requested < 0 || requested > long.MaxValue)
+        if (!TryAward(benefit, net.NetMinor, cap, out var increments, out var points))
             return Result(CampaignRewardDeferredStatus.Invalid, "LOYALTY_POINTS_OVERFLOW");
-        long points = checked((long)requested);
         // Never inspect RemainingCampaignOrderCapMinor here: §10 excludes points
         // from this monetary limit. Funding cannot assume positive points cost zero.
         return Result(points == 0 ? CampaignRewardDeferredStatus.NoAward : CampaignRewardDeferredStatus.Calculated,

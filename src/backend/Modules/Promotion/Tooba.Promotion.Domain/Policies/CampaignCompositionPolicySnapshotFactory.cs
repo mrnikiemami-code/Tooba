@@ -20,7 +20,7 @@ public static class CampaignCompositionPolicySnapshotFactory
             || rules.PricePrecedence != CampaignPricePrecedence.SetPriceFirst
             || rules.Overlap != CampaignOverlapRule.DisallowSharedQuantity
             || !Enum.IsDefined(rules.ResidualQuantity) || !Enum.IsDefined(rules.TierConsumption)
-            || !Enum.IsDefined(rules.GiftConsumption)
+            || !Enum.IsDefined(rules.GiftConsumption) || !Enum.IsDefined(rules.CreditOrderCap)
             || rules.MerchandiseOrder is not { Count: 3 })
             CampaignCanonicalWriter.Invalid();
 
@@ -36,7 +36,8 @@ public static class CampaignCompositionPolicySnapshotFactory
         bool extended = frozen.ResidualQuantity != CampaignResidualQuantityRule.Unspecified
             || frozen.TierConsumption != CampaignTierConsumptionRule.Unspecified;
         bool giftExtended = frozen.GiftConsumption != CampaignGiftConsumptionRule.Unspecified;
-        using var writer = new CampaignCanonicalWriter(giftExtended ? "tooba.promotion.policy.gift.v3"
+        bool creditExtended = frozen.CreditOrderCap != CampaignCreditOrderCapRule.Unspecified;
+        using var writer = new CampaignCanonicalWriter(creditExtended ? "tooba.promotion.policy.credit-cap.v4" : giftExtended ? "tooba.promotion.policy.gift.v3"
             : extended ? "tooba.promotion.policy.residual.v2" : "tooba.promotion.policy", budget, token);
         writer.Number(version);
         writer.Scope(scope);
@@ -53,12 +54,13 @@ public static class CampaignCompositionPolicySnapshotFactory
         writer.Number(frozen.PayableFloorMinor);
         writer.OrderedCount(ordered.Length);
         foreach (var family in ordered) writer.Number((int)family);
-        if (extended || giftExtended)
+        if (extended || giftExtended || creditExtended)
         {
             writer.Number((int)frozen.ResidualQuantity);
             writer.Number((int)frozen.TierConsumption);
         }
-        if (giftExtended) writer.Number((int)frozen.GiftConsumption);
+        if (giftExtended || creditExtended) writer.Number((int)frozen.GiftConsumption);
+        if (creditExtended) writer.Number((int)frozen.CreditOrderCap);
         return new(version, scope, approvalReference, effectiveFrom, effectiveTo, frozen, writer.Complete());
     }
 }

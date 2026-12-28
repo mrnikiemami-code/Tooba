@@ -72,10 +72,23 @@ public static class CampaignRewardDeferredBasisPolicy
         if (selected is null || selected.Scope is null || !MatchesScope(selected.Scope, stamp)
             || selected.BenefitId != benefitId || benefitId == Guid.Empty
             || selected.SelectedPlanId == Guid.Empty || !ValidFingerprint(selected.SelectedPlanFingerprint)
-            || selected.Lines is null || selected.Lines.Any(l => l is null) || selected.Lines.Count != stamp.MatchedLineIds.Count
+            || !TryResolveNetAmounts(terms, stamp, paid, selected.Lines, out var amounts) || amounts is null) return false;
+        net = new(selected.SelectedPlanId, selected.SelectedPlanFingerprint, amounts.BaseMinor, amounts.DirectDiscountMinor,
+            amounts.NetMinor, amounts.Lines);
+        return true;
+    }
+
+    // Invocation-local arithmetic, independent of the eventual PlanId/PlanFingerprint.
+    // S14 uses these same checks before the final economic material is hashed.
+    internal static bool TryResolveNetAmounts(CampaignRewardSnapshotTerms terms, CampaignRewardScopeStamp stamp,
+        CampaignRewardPaidMoneyBasis? paid, IReadOnlyList<CampaignRewardSelectedNetLine>? selected,
+        out CampaignRewardNetAmounts? net)
+    {
+        net = null;
+        if (selected is null || selected.Any(l => l is null) || selected.Count != stamp.MatchedLineIds.Count
             || !TryPaidScope(terms, stamp, paid, out var scope) || scope is null) return false;
-        var lookup = selected.Lines.ToLookup(l => l.LineId);
-        var lines = new List<CampaignRewardNetMerchandiseLine>(selected.Lines.Count);
+        var lookup = selected.ToLookup(l => l.LineId);
+        var lines = new List<CampaignRewardNetMerchandiseLine>(selected.Count);
         foreach (var group in scope.Groups)
             foreach (var line in group.Lines)
             {
@@ -91,8 +104,7 @@ public static class CampaignRewardDeferredBasisPolicy
             || !CampaignRewardMath.TrySumMinor(lines.Select(l => l.NetMinor), out var total)
             || !CampaignRewardMath.TrySubtractMinor(scope.OriginalBase, discount, out var expected) || expected != total)
             return false;
-        net = new(selected.SelectedPlanId, selected.SelectedPlanFingerprint, scope.OriginalBase, discount,
-            total, Array.AsReadOnly(lines.OrderBy(l => l.LineId).ToArray()));
+        net = new(scope.OriginalBase, discount, total, Array.AsReadOnly(lines.OrderBy(l => l.LineId).ToArray()));
         return true;
     }
 }

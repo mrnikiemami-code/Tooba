@@ -61,6 +61,18 @@ public static class CampaignRewardShippingPolicy
     public static CampaignRewardShippingProposal Calculate(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, DateTimeOffset at,
         IReadOnlyDictionary<Guid, Guid>? authorizedPaidSellers, CampaignRewardShippingSelection? selection)
+        => CalculateCore(terms, benefit, stamp, ownerCurrencyScale, at, authorizedPaidSellers, selection, true);
+
+    // Selected phase produces the actual demand before the aggregate order cap.
+    // Never pre-truncate a protected free/fixed shipping application per benefit.
+    internal static CampaignRewardShippingProposal CalculateSelectedDemand(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
+        CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, DateTimeOffset at,
+        IReadOnlyDictionary<Guid, Guid>? authorizedPaidSellers, CampaignRewardShippingSelection? selection)
+        => CalculateCore(terms, benefit, stamp, ownerCurrencyScale, at, authorizedPaidSellers, selection, false);
+
+    private static CampaignRewardShippingProposal CalculateCore(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
+        CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, DateTimeOffset at,
+        IReadOnlyDictionary<Guid, Guid>? authorizedPaidSellers, CampaignRewardShippingSelection? selection, bool independentOrderCap)
     {
         CampaignRewardShippingProposal Result(CampaignRewardDeferredStatus status, string reason,
             CampaignRewardShippingCalculation? value = null) => new(stamp, benefit.BenefitId, status, reason, value, Gates);
@@ -127,7 +139,7 @@ public static class CampaignRewardShippingPolicy
         if (cap is long limit) award = Math.Min(award, limit);
         // Independent upper bound only; the aggregate order cap is reconciled once
         // across the actual selected plan in S14, not charged here.
-        if (orderCap is long order) award = Math.Min(award, order);
+        if (independentOrderCap && orderCap is long order) award = Math.Min(award, order);
 
         var inputs = new List<CampaignRewardAllocationInput>(eligible.Count);
         foreach (var group in eligible)

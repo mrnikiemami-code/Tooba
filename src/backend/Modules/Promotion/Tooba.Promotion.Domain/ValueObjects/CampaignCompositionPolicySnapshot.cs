@@ -34,6 +34,10 @@ public enum CampaignTierConsumptionRule { Unspecified = 0, WholeAvailableScopeWi
 /// standalone gift application (including repeating/capped sets), never a second tier application.</summary>
 public enum CampaignGiftConsumptionRule { Unspecified = 0, WholeAvailableScope = 1 }
 
+/// <summary>Allow preserving all direct awards and reducing only a single percentage credit
+/// when the aggregate order cap is exceeded. Not a general monetary priority or a default.</summary>
+public enum CampaignCreditOrderCapRule { Unspecified = 0, PreserveDirectThenSinglePercentageCredit = 1 }
+
 /// <summary>Explicit typed parameters requiring an owner approval. No default commercial values.</summary>
 public sealed record CampaignCompositionRules(CampaignCompetitionScope CompetitionScope, int MaximumStack,
     CampaignCompositionObjective Objective, CampaignCompositionPriority Priority, CampaignCompositionTie Tie,
@@ -41,7 +45,8 @@ public sealed record CampaignCompositionRules(CampaignCompetitionScope Competiti
     IReadOnlyList<CampaignDiscountFamily> MerchandiseOrder,
     CampaignResidualQuantityRule ResidualQuantity = CampaignResidualQuantityRule.Unspecified,
     CampaignTierConsumptionRule TierConsumption = CampaignTierConsumptionRule.Unspecified,
-    CampaignGiftConsumptionRule GiftConsumption = CampaignGiftConsumptionRule.Unspecified);
+    CampaignGiftConsumptionRule GiftConsumption = CampaignGiftConsumptionRule.Unspecified,
+    CampaignCreditOrderCapRule CreditOrderCap = CampaignCreditOrderCapRule.Unspecified);
 
 /// <summary>A versioned owner approval identity and exact scope, supplied by the future server policy catalog.</summary>
 public sealed record CampaignPolicyIdentity(long Version, string Fingerprint);
