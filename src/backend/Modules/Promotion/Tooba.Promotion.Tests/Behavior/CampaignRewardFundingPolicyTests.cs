@@ -162,6 +162,28 @@ public sealed class CampaignRewardFundingPolicyTests
         Assert.Equal(effective.CommitmentId, seller.EffectiveCommitmentId);
         Assert.Equal(Id(314), seller.FrozenShareId);
         Assert.Equal(0L, row.CustomerChargeMinor);
+        var stamp = new CampaignRewardScopeStamp(Id(999), 2, terms.CampaignId, terms.RevisionId,
+            terms.TermsFingerprint, "IRR", 0, [Id(10)]);
+        var limits = CampaignRewardLimitPolicy.Prepare(terms, stamp);
+        var giftCalculation = new CampaignRewardGiftCalculation(terms.RevisionId, terms.TermsFingerprint,
+            "IRR", 0, stamp.MatchedLineIds, 2, null, 400, [row], []);
+        var giftSource = new CampaignRewardGiftProposal(b.BenefitId, CampaignRewardGoodsStatus.Calculated,
+            "GIFT_PROPOSAL_NOT_ADMITTED", giftCalculation, []);
+        var cost = new CampaignRewardCostProposal(stamp, b.BenefitId, CampaignRewardDeferredStatus.Calculated,
+            "INDEPENDENT_COST_NOT_ADMITTED", vector, [portion], result);
+        bool Matches(CampaignRewardCostProposal actual) => CampaignRewardCostPolicy.MatchesIndependentFunding(
+            terms, facts, true, limits, [actual], [giftSource], []);
+        Assert.True(Matches(cost));
+        foreach (var forged in new[]
+        {
+            seller with { GiftRowId = Id(999) },
+            seller with { EffectiveCommitmentId = original.CommitmentId },
+            seller with { FrozenShareId = Id(304) }
+        })
+            Assert.False(Matches(cost with { Funding = result with {
+                Shares = result.Shares.Select(s => s == seller ? forged : s).ToArray() } }));
+        Assert.False(Matches(cost with { Portions = [portion with { Gift = row with { OriginalCommitmentId = Id(999) } }] }));
+
         Assert.Equal(CampaignRewardFundingStatus.Blocked, CampaignRewardFundingPolicy.Calculate(terms, b, facts,
             true, vector, [portion with { Gift = row with { EffectiveCommitmentId = original.CommitmentId } }]).Status);
         Assert.Equal(CampaignRewardFundingStatus.Blocked, CampaignRewardFundingPolicy.Calculate(terms, b, facts,

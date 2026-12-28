@@ -9,7 +9,7 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 
 ## وضعیت زنده رفع ایرادهای ممیزی AO — شاخه معمار
 
-شاخه اصلاح و تحویل: `architect/s11-f04-f09-parallel` (نه شاخه کلاد). مبنای ممیزی: checkpoint AO. مجموع وضعیت: ۴ مورد P0 و 8 مورد P1 اصلاح‌شده در سورس، 1 مورد P1 و ۱ مورد P2 باز. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
+شاخه اصلاح و تحویل: `architect/s11-f04-f09-parallel` (نه شاخه کلاد). مبنای ممیزی: checkpoint AO. مجموع وضعیت: ۴ مورد P0 و 9 مورد P1 اصلاح‌شده در سورس، 0 مورد P1 و ۱ مورد P2 باز. وضعیت DONE_SOURCE یعنی اصلاح در سورس ثبت شده، نه پذیرش عملیاتی. اجرای build/test/guards/Graphify و DEV در این نشست NOT_RUN؛ هیچ گیت اجرایی باز نشده است.
 
 | شناسه | شدت | وضعیت جاری |
 |---|---|---|
@@ -25,10 +25,12 @@ Status: **ARCHITECT_S13_IMPLEMENTATION_SPEC — اجرای محاسبات بدو
 | S13-R10 | P1 | DONE_SOURCE (NOT_RUN) |
 | S13-R11 | P0 | DONE_SOURCE (NOT_RUN) |
 | S13-R12 | P1 | DONE_SOURCE (NOT_RUN) |
-| S13-R13 | P1 | OPEN |
+| S13-R13 | P1 | DONE_SOURCE (NOT_RUN) |
 | S13-R14 | P2 | OPEN |
 
 ### تاریخچه اصلاح‌های سورس
+
+- R13 — بازبینی نهایی سهم‌های BPS، status/reason/gates، هویت ردیف و commitment اصلی/مؤثر و share منجمد طبق همان allocator و gift proposal تأییدشده، رد provenance تکراری؛ بودجه محاسبه مجدد خالص بدون I/O؛ regression در fixture موجود (والد: `be5d2165733aa8d4065437e2f2d522d6f53fa2cf`؛ اجرا NOT_RUN).
 
 - R12 — فیلتر server-side زوج revision/supplier و revision/row (wrong supplier و orphan محفوظ)، combined agreement/orphan projection و sentinel پیش از materialization برای stamps/economics/shares؛ final fence همان scope محدود و همان budget، resource-limit کل reward بدون partial. (والد: `21671a97d1530570e72e127917b50835324107b8`؛ اجرا NOT_RUN).
 

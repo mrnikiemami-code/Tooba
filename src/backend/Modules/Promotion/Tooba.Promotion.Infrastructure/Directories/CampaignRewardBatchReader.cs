@@ -159,8 +159,10 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                     // independent cost vector. No extra owner lookups or balance reads.
                     var benefitsCount = terms.Document.Benefits.Count;
                     var allocationCount = terms.Document.FundingPlans.Select(p => p.Allocations.Count).DefaultIfEmpty(0).Max();
-                    budget.ChargeProduct(allocationCount, (long)benefitsCount * Math.Max(1, decision.Purchases.Count));
-                    budget.ChargeProduct(benefitsCount, (long)benefitsCount + terms.Gifts.Count
+                    // Producer and final canonical funding reconciliation both use this request budget.
+                    budget.ChargeProduct(2L * allocationCount, (long)benefitsCount * Math.Max(1, decision.Purchases.Count)
+                        + terms.Gifts.Count);
+                    budget.ChargeProduct(2L * benefitsCount, (long)benefitsCount + terms.Gifts.Count
                         + (terms.Document.Limits?.FunderLimits.Count ?? 0) + (ownerFacts.EligiblePartnerIds?.Count ?? 0));
                     var limit = CampaignRewardLimitPolicy.Prepare(terms, stamp);
                     limits.Add(decision.RevisionId, limit);
@@ -264,7 +266,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                     read.Terms, shippingProposals, creditProposals, loyaltyProposals)
                 || !CampaignRewardCostPreviewFence.Matches(verified.CartId, verified.CartVersion, d,
                     read.Terms, limitProposal, costProposals,
-                    prepared.Context.Edition.Edition == ToobaEdition.Marketplace))
+                    prepared.Context.Edition.Edition == ToobaEdition.Marketplace, ownerFacts, giftProposals, choiceProposals))
                 return new CampaignRewardCandidatePreparation(d, "STALE_REWARD_OWNER_FACTS", null, null);
 
             ownerFacts = CampaignRewardExecutionGatePolicy.WithVerifiedProposals(ownerFacts,

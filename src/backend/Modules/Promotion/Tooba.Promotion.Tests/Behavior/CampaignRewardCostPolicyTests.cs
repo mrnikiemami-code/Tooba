@@ -158,7 +158,7 @@ public sealed class CampaignRewardCostPolicyTests
         Assert.Equal(90L, limits.Limits!.MaxMonetaryPerOrderMinor);
         var decision = Decision(terms);
         bool Match(CampaignCartEligibilityDecision final, CampaignRewardLimitProposal l, IReadOnlyList<CampaignRewardCostProposal> c)
-            => CampaignRewardCostPreviewFence.Matches(Stamp.CartId, Stamp.CartVersion, final, terms, l, c, true);
+            => CampaignRewardCostPreviewFence.Matches(Stamp.CartId, Stamp.CartVersion, final, terms, l, c, true, facts, [], []);
         Assert.True(Match(decision, limits, result));
         Assert.False(Match(decision with { RevisionId = Id(999) }, limits, result));
         Assert.False(Match(decision with { LineIds = [Id(10)] }, limits, result));
@@ -167,6 +167,16 @@ public sealed class CampaignRewardCostPolicyTests
         Assert.False(Match(decision, limits, [cost with { Vector = cost.Vector with { MerchandiseMinor = 101 } }]));
         Assert.False(Match(decision, limits, [cost with { Scope = Stamp with { CurrencyScale = 2 } }]));
         Assert.False(Match(decision, limits, [cost with { Funding = cost.Funding with { Shares = [] } }]));
+        // Preserve every seller/dimension total, but alter the authored BPS split.
+        var wrongBps = cost.Funding.Shares.Select(s => s.AttributedSellerPartyId == SellerA
+            ? s with { Minor = s.Minor + (s.PartyType == "platform" ? 1 : -1) } : s).ToArray();
+        Assert.False(Match(decision, limits, [cost with { Funding = cost.Funding with { Shares = wrongBps } }]));
+        var fakeProvenance = cost.Funding.Shares.Select(s => s with { FrozenShareId = Id(777) }).ToArray();
+        Assert.False(Match(decision, limits, [cost with { Funding = cost.Funding with { Shares = fakeProvenance } }]));
+        Assert.False(Match(decision, limits, [cost with { Status = CampaignRewardDeferredStatus.NoAward }]));
+        Assert.False(Match(decision, limits, [cost with { Funding = cost.Funding with {
+            Status = CampaignRewardFundingStatus.Blocked, Shares = [] } }]));
+
     }
 
     [Fact]
@@ -215,9 +225,9 @@ public sealed class CampaignRewardCostPolicyTests
         Assert.Null(result.Single(p => p.BenefitId == credit.BenefitId).Vector.DeferredCreditMinor);
         Assert.Null(result.Single(p => p.BenefitId == loyalty.BenefitId).Vector.LoyaltyPoints);
         Assert.All(result, p => { Assert.Equal(CampaignRewardFundingStatus.Blocked, p.Funding.Status); Assert.Empty(p.Funding.Shares); });
-        Assert.True(CampaignRewardCostPreviewFence.Matches(Stamp.CartId, Stamp.CartVersion, Decision(terms), terms, limits, result, true));
+        Assert.True(CampaignRewardCostPreviewFence.Matches(Stamp.CartId, Stamp.CartVersion, Decision(terms), terms, limits, result, true, facts, [], []));
         var forged = result.Select(p => p.BenefitId == loyalty.BenefitId
             ? p with { Vector = p.Vector with { LoyaltyPoints = 0 } } : p).ToArray();
-        Assert.False(CampaignRewardCostPreviewFence.Matches(Stamp.CartId, Stamp.CartVersion, Decision(terms), terms, limits, forged, true));
+        Assert.False(CampaignRewardCostPreviewFence.Matches(Stamp.CartId, Stamp.CartVersion, Decision(terms), terms, limits, forged, true, facts, [], []));
     }
 }

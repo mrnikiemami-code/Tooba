@@ -137,23 +137,92 @@ public static class CampaignRewardCostPolicy
                 : dimensions.Any(d => d.Amount is > 0) ? CampaignRewardDeferredStatus.Calculated : CampaignRewardDeferredStatus.NoAward;
             var vector = new CampaignRewardCostVector(money.Amount, ship.Amount, gift.Amount, deferred.Amount, points.Amount);
             var portions = Array.AsReadOnly(dimensions.SelectMany(d => d.Portions).ToArray());
-            var funding = status is CampaignRewardDeferredStatus.Invalid or CampaignRewardDeferredStatus.Blocked
-                or CampaignRewardDeferredStatus.PendingNetBasis
-                ? CampaignRewardFundingPolicy.Blocked(marketplace, "FUNDING_COST_UNPROVED", plans.Resolve(id)?.PlanId,
-                    CampaignRewardLoyaltyPolicy.Supports(benefit) ? "GATE-LOYALTY-PROGRAM-FUNDING"
-                    : CampaignRewardShippingPolicy.Supports(benefit) ? "GATE-SHIPPING-QUOTE-SCOPE"
-                    : CampaignRewardCreditPolicy.Supports(benefit) ? "GATE-CREDIT-REDEMPTION-RELEASE" : null)
-                : CampaignRewardFundingPolicy.Calculate(terms, benefit, plans, metadata, facts, marketplace, vector, portions);
-            results.Add(new(stamp, id, status, status switch
-            {
-                CampaignRewardDeferredStatus.Invalid => "COST_TERMS_INVALID",
-                CampaignRewardDeferredStatus.Blocked => "COST_PROVENANCE_UNPROVED",
-                CampaignRewardDeferredStatus.PendingNetBasis => "COST_PENDING_NET_BASIS",
-                CampaignRewardDeferredStatus.NoAward => "NO_POSITIVE_COST",
-                _ => "INDEPENDENT_COST_NOT_ADMITTED"
-            }, vector, portions, funding));
+            var funding = Funding(terms, benefit, plans, metadata, facts, marketplace, status, vector, portions);
+            results.Add(new(stamp, id, status, CostReason(status), vector, portions, funding));
         }
         return results.AsReadOnly();
+    }
+
+    private static string CostReason(CampaignRewardDeferredStatus status) => status switch
+    {
+        CampaignRewardDeferredStatus.Invalid => "COST_TERMS_INVALID",
+        CampaignRewardDeferredStatus.Blocked => "COST_PROVENANCE_UNPROVED",
+        CampaignRewardDeferredStatus.PendingNetBasis => "COST_PENDING_NET_BASIS",
+        CampaignRewardDeferredStatus.NoAward => "NO_POSITIVE_COST",
+        _ => "INDEPENDENT_COST_NOT_ADMITTED"
+    };
+
+    private static CampaignRewardProvisionalFunding Funding(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
+        CampaignRewardFundingPlanIndex plans, CampaignRewardLimitMetadata? metadata, CampaignRewardCandidateFacts facts,
+        bool marketplace, CampaignRewardDeferredStatus status, CampaignRewardCostVector vector,
+        IReadOnlyList<CampaignRewardCostPortion> portions) =>
+        status is CampaignRewardDeferredStatus.Invalid or CampaignRewardDeferredStatus.Blocked
+            or CampaignRewardDeferredStatus.PendingNetBasis
+            ? CampaignRewardFundingPolicy.Blocked(marketplace, "FUNDING_COST_UNPROVED", plans.Resolve(benefit.BenefitId)?.PlanId,
+                CampaignRewardLoyaltyPolicy.Supports(benefit) ? "GATE-LOYALTY-PROGRAM-FUNDING"
+                : CampaignRewardShippingPolicy.Supports(benefit) ? "GATE-SHIPPING-QUOTE-SCOPE"
+                : CampaignRewardCreditPolicy.Supports(benefit) ? "GATE-CREDIT-REDEMPTION-RELEASE" : null)
+            : CampaignRewardFundingPolicy.Calculate(terms, benefit, plans, metadata, facts, marketplace, vector, portions);
+
+    /// <summary>Reconcile final independent funding with the canonical allocator and the
+    /// exact already-verified gift rows. Pure, request-local; no owner or balance reads.</summary>
+    public static bool MatchesIndependentFunding(CampaignRewardSnapshotTerms terms, CampaignRewardCandidateFacts facts,
+        bool marketplace, CampaignRewardLimitProposal limits, IReadOnlyList<CampaignRewardCostProposal> costs,
+        IReadOnlyList<CampaignRewardGiftProposal> gifts, IReadOnlyList<CampaignRewardGiftChoiceProposal> choices)
+    {
+        var plans = CampaignRewardFundingPlanIndex.Create(terms);
+        var benefits = terms.Document.Benefits.ToLookup(b => b.BenefitId);
+        var giftRows = gifts.ToLookup(g => g.BenefitId);
+        var choiceRows = choices.ToLookup(g => g.BenefitId);
+        var metadata = limits.Status == CampaignRewardDeferredStatus.Calculated ? limits.Limits : null;
+        foreach (var cost in costs)
+        {
+            if (benefits[cost.BenefitId].Count() != 1 || !Enum.IsDefined(cost.Status)
+                || cost.Reason != CostReason(cost.Status)) return false;
+            var benefit = benefits[cost.BenefitId].Single();
+            var v = cost.Vector;
+            long?[] dimensions = [v.MerchandiseMinor, v.ShippingMinor, v.GiftCostMinor, v.DeferredCreditMinor, v.LoyaltyPoints];
+            if (dimensions.Any(d => d is < 0)
+                || (cost.Status is CampaignRewardDeferredStatus.Calculated or CampaignRewardDeferredStatus.NoAward)
+                    != dimensions.All(d => d is not null)
+                || cost.Status == CampaignRewardDeferredStatus.Calculated && !dimensions.Any(d => d is > 0)
+                || cost.Status == CampaignRewardDeferredStatus.NoAward && dimensions.Any(d => d != 0)) return false;
+
+            // Check the entire gift award identity, not just the supplier/amount.
+            // This also applies to a gift in an otherwise blocked cost vector.
+            var supplied = cost.Portions.Where(p => p.Dimension == CampaignRewardCostDimension.GiftCost).ToArray();
+            if (v.GiftCostMinor is not null && (CampaignRewardGiftPolicy.Supports(benefit) || CampaignRewardGiftPolicy.SupportsChoice(benefit)))
+            {
+                CampaignRewardGiftCalculation? calculation = null;
+                if (CampaignRewardGiftPolicy.Supports(benefit))
+                {
+                    var rows = giftRows[cost.BenefitId].ToArray();
+                    if (rows.Length == 1 && IsKnown(rows[0].Status)) calculation = rows[0].Calculation;
+                }
+                else
+                {
+                    var rows = choiceRows[cost.BenefitId].ToArray();
+                    if (rows.Length == 1 && rows[0].Status == CampaignRewardGiftChoiceStatus.Selected) calculation = rows[0].Calculation;
+                }
+                if (calculation is null) return false;
+                var expectedGift = Gift(calculation, cost.Scope);
+                if (expectedGift.Amount != v.GiftCostMinor || !expectedGift.Portions.SequenceEqual(supplied)
+                    || calculation.Rows.Any(r => r.OriginalCommitmentId == Guid.Empty || r.Shares.Any(s => s.ShareId == Guid.Empty))
+                    || calculation.Rows.Select(r => r.OriginalCommitmentId).Distinct().Count() != calculation.Rows.Count
+                    || calculation.Rows.Select(r => r.EffectiveCommitmentId).Distinct().Count() != calculation.Rows.Count
+                    || calculation.Rows.SelectMany(r => r.Shares).Select(s => s.ShareId).Distinct().Count()
+                        != calculation.Rows.Sum(r => (long)r.Shares.Count)) return false;
+            }
+            else if (supplied.Length != 0) return false;
+
+            // Identical canonical calculation and deterministic ordering: equal totals
+            // alone cannot hide different BPS, providers, caps or frozen gift share IDs.
+            var expected = Funding(terms, benefit, plans, metadata, facts, marketplace, cost.Status, v, cost.Portions);
+            if ((cost.Funding with { Shares = expected.Shares, ExecutionGates = expected.ExecutionGates }) != expected
+                || !cost.Funding.Shares.SequenceEqual(expected.Shares)
+                || !cost.Funding.ExecutionGates.SequenceEqual(expected.ExecutionGates)) return false;
+        }
+        return true;
     }
 
     private static bool IsKnown(CampaignRewardGoodsStatus status) =>
