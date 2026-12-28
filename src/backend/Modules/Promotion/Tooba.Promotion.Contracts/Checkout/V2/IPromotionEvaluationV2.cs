@@ -9,7 +9,8 @@ public sealed record CheckoutPaymentSelection(string Currency, Guid MethodId);
 /// <summary>درخواست درون‌پردازه‌ای بررسی نسخه سبد. هویت خریدار از نشست سرور گرفته می‌شود.</summary>
 public sealed record CheckoutAssessmentRequest(Guid CartId, int ExpectedCartVersion,
     [property: JsonIgnore] string? GuestSecret = null, CheckoutPaymentSelection? Payment = null,
-    IReadOnlyList<CheckoutGiftSelection>? GiftSelections = null)
+    IReadOnlyList<CheckoutGiftSelection>? GiftSelections = null,
+    long? ShippingSelectionRevision = null, Guid? ProtectedCouponReference = null)
 {
     /// <inheritdoc />
     public override string ToString() => nameof(CheckoutAssessmentRequest);
@@ -27,11 +28,22 @@ public enum CheckoutAssessmentStatus
     /// <summary>هیچ تصمیم مثبت یا نامعلوم در ارزیابی کامل وجود ندارد.</summary>
     NoEligible,
     /// <summary>محاسبات مستقل هنوز مجوز انتخاب و اجرای اقتصادی ندارند.</summary>
-    PolicyBlocked
+    PolicyBlocked,
+    /// <summary>برای ادامه ارزیابی، انتخاب صریح یکی از گزینه‌های معتبر هدیه لازم است؛ مجوز دریافت نیست.</summary>
+    ChoiceRequired
 }
 
-/// <summary>نتیجه محدود بررسی سبد، فاقد اطلاعات کمپین، پیشنهاد قیمت یا شناسه تعهد.</summary>
-public sealed record CheckoutAssessment(CheckoutAssessmentStatus Status);
+/// <summary>گزینه مجاز تشخیصی با هویت لازم برای انتخاب مجدد؛ بدون مبلغ، موجودی یا اطلاعات تامین‌کننده.</summary>
+public sealed record CheckoutGiftChoiceOption(CheckoutGiftSelection Selection, string RowKind,
+    Guid? OfferId, Guid? BundleId, long? BundleRevision);
+
+/// <summary>یک انتخاب لازم برای همان نسخه سبد؛ تمامی گزینه‌ها متعلق به یک مزیت هستند.</summary>
+public sealed record CheckoutGiftChoiceRequirement(Guid CartId, int CartVersion, string Currency,
+    IReadOnlyList<CheckoutGiftChoiceOption> Options);
+
+/// <summary>نتیجه محدود بررسی سبد؛ گزینه‌های هدیه فقط در ChoiceRequired و بدون ارزش یا تعهد اقتصادی هستند.</summary>
+public sealed record CheckoutAssessment(CheckoutAssessmentStatus Status,
+    IReadOnlyList<CheckoutGiftChoiceRequirement>? GiftChoices = null);
 
 /// <summary>شناسه Offerهای مستقل در scope معتبر فروشگاه، حداکثر ۴۰ مورد یکتا.</summary>
 public sealed record CardAssessmentRequest(IReadOnlyList<Guid> OfferIds);

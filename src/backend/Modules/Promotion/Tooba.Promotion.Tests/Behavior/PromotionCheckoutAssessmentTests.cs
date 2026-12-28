@@ -8,6 +8,7 @@ using Tooba.Promotion.Application.Promotions.Queries;
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Infrastructure.Adapters;
+using Tooba.Promotion.Domain.ValueObjects;
 using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
@@ -15,6 +16,10 @@ namespace Tooba.Promotion.Tests.Behavior;
 public sealed class PromotionCheckoutAssessmentTests
 {
     private static readonly Guid Cart = Guid.NewGuid();
+    private static CampaignCompositionEvidence Evidence(CampaignSelectedPaymentMethod? payment = null,
+        long? shipping = null) => new(true, true, payment is null ? ["IRR"] : [payment.Currency], [], [],
+            new(Cart, 7, payment, shipping, shipping.HasValue
+                ? [new(Guid.NewGuid(), Guid.NewGuid(), "IRR", "method", [Guid.NewGuid()])] : []));
 
     private sealed class Principal : ICurrentAuthenticatedUser
     {
@@ -32,18 +37,23 @@ public sealed class PromotionCheckoutAssessmentTests
         internal string? Fault;
         internal int Version;
         internal IReadOnlyList<CheckoutGiftSelection>? Selections;
+        internal long? Shipping;
+        internal Guid? Coupon;
         internal CampaignRewardBatchPreparation Batch = new(
             new(Cart, 7, DateTimeOffset.UnixEpoch, "IR", "Marketplace", []), [],
-            Composition: new(true, true, [], [], []));
+            Composition: Evidence(), ChoiceRequirements: []);
 
         public Task<CampaignRewardBatchPreparation> ReadCompleteAsync(Guid cartId, int expectedCartVersion,
             Guid? authenticatedUserId, string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment,
-            IReadOnlyList<CheckoutGiftSelection>? selections, CancellationToken token)
+            IReadOnlyList<CheckoutGiftSelection>? selections, CancellationToken token,
+            long? shippingSelectionRevision = null, Guid? protectedCouponReference = null)
         {
             Assert.Equal(Cart, cartId);
             Payment = selectedPayment;
             Version = expectedCartVersion;
             Selections = selections;
+            Shipping = shippingSelectionRevision;
+            Coupon = protectedCouponReference;
             Calls++;
             Buyer = authenticatedUserId;
             Secret = guestSecret;
@@ -112,7 +122,8 @@ public sealed class PromotionCheckoutAssessmentTests
         var user = new Principal();
         var handler = new EvaluateCheckoutQueryHandler(reader, user);
         foreach (var input in new CheckoutAssessmentRequest[]
-            { new(Guid.Empty, 7), new(Cart, 0), new(Cart, 7, new string('x', 257)) })
+            { new(Guid.Empty, 7), new(Cart, 0), new(Cart, 7, new string('x', 257)),
+                new(Cart, 7, ShippingSelectionRevision: 0), new(Cart, 7, ProtectedCouponReference: Guid.Empty) })
             Assert.Equal(PromotionErrorCodes.CheckoutV2Invalid,
                 (await handler.Handle(new(input), default)).FirstError.Code);
         user.UserId = null;
@@ -160,7 +171,7 @@ public sealed class PromotionCheckoutAssessmentTests
             var decision = new CampaignCartEligibilityDecision("IRR", Guid.NewGuid(), Guid.NewGuid(), 1,
                 Guid.NewGuid(), Guid.NewGuid(), 1, new string('a', 64), eligible, "TEST", [], [], [], []);
             reader.Batch = new(reader.Batch.Eligibility with { Decisions = [decision] }, [],
-                Composition: new(true, true, ["IRR"], [], []));
+                Composition: Evidence(), ChoiceRequirements: []);
             Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, await Read());
             reader.Batch = reader.Batch with { Candidates = [new(decision, eligible == false ? "NOT_ELIGIBLE" : "UNKNOWN", null, null)] };
             Assert.Equal(eligible == false ? CheckoutAssessmentStatus.NoEligible : CheckoutAssessmentStatus.IncompleteFacts, await Read());
@@ -168,7 +179,7 @@ public sealed class PromotionCheckoutAssessmentTests
     }
 
     [Fact]
-    public async Task Payment_selection_is_scoped_to_the_expected_cart_and_requires_owner_stamp()
+    public async Task Payment_selection_is_scoped_to_the_expected_cart_and_requires_independent_owner_proof()
     {
         var reader = new Reader();
         var handler = new EvaluateCheckoutQueryHandler(reader, new Principal());
@@ -180,7 +191,15 @@ public sealed class PromotionCheckoutAssessmentTests
             Guid.NewGuid(), Guid.NewGuid(), 1, new string('a', 64), false, "TEST", [], [], [],
             [new(Guid.NewGuid(), CampaignSelectionAuthorities.Payment, method.ToString("D"), null)]);
         reader.Batch = new(reader.Batch.Eligibility with { Decisions = [decision] },
-            [new(decision, "NOT_ELIGIBLE", null, null)], Composition: new(true, true, ["IRR"], [], []));
+            [new(decision, "NOT_ELIGIBLE", null, null)], Composition: Evidence(), ChoiceRequirements: []);
+        // A rule stamp alone is not proof for the explicit complete request.
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, (await handler.Handle(request, default)).Value.Status);
+        reader.Batch = reader.Batch with { Composition = Evidence(new(Cart, 7, "IRR", method)) };
+        Assert.Equal(CheckoutAssessmentStatus.NoEligible, (await handler.Handle(request, default)).Value.Status);
+        // No rule referenced the explicit payment, but its owner proof still binds the cart.
+        decision = decision with { SourceVersions = [] };
+        reader.Batch = reader.Batch with { Eligibility = reader.Batch.Eligibility with { Decisions = [decision] },
+            Candidates = [new(decision, "NOT_ELIGIBLE", null, null)] };
         Assert.Equal(CheckoutAssessmentStatus.NoEligible, (await handler.Handle(request, default)).Value.Status);
         Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts,
             (await handler.Handle(new(new(Cart, 7, Payment: new("USD", method))), default)).Value.Status);
@@ -191,6 +210,55 @@ public sealed class PromotionCheckoutAssessmentTests
         Assert.True((await handler.Handle(new(new(Cart, 7, Payment: new("irr", method))), default)).IsFailure);
         Assert.True((await handler.Handle(new(new(Cart, 7, Payment: new("IRR", Guid.Empty))), default)).IsFailure);
         Assert.Equal(calls, reader.Calls);
+    }
+
+    [Fact]
+    public async Task Shipping_revision_requires_exact_proof_and_protected_coupon_cannot_fall_back()
+    {
+        var reader = new Reader();
+        var handler = new EvaluateCheckoutQueryHandler(reader, new Principal());
+        var request = new EvaluateCheckoutQuery(new(Cart, 7, ShippingSelectionRevision: 9));
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, (await handler.Handle(request, default)).Value.Status);
+        Assert.Equal(9L, reader.Shipping);
+        reader.Batch = reader.Batch with { Composition = Evidence(shipping: 9) };
+        Assert.Equal(CheckoutAssessmentStatus.NoEligible, (await handler.Handle(request, default)).Value.Status);
+        var coupon = Guid.NewGuid();
+        var withCoupon = new EvaluateCheckoutQuery(request.Input with { ProtectedCouponReference = coupon });
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, (await handler.Handle(withCoupon, default)).Value.Status);
+        Assert.Equal(coupon, reader.Coupon);
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, (await handler.Handle(
+            new(request.Input with { ShippingSelectionRevision = 10 }), default)).Value.Status);
+    }
+
+    [Fact]
+    public async Task Choices_are_only_returned_to_the_authorized_cart_and_never_as_a_quote()
+    {
+        var reader = new Reader();
+        var user = new Principal();
+        var handler = new EvaluateCheckoutQueryHandler(reader, user);
+        var campaign = Guid.NewGuid();
+        var revision = Guid.NewGuid();
+        var fp = new string('a', 64);
+        var promotion = Guid.NewGuid();
+        var version = Guid.NewGuid();
+        var d = new CampaignCartEligibilityDecision("IRR", campaign, revision, 1, promotion, version, 1,
+            fp, true, "TEST", [], [], [], []);
+        var terms = new CampaignRewardSnapshotTerms(1, 1, campaign, revision, null, fp, promotion, version, 1, 0,
+            new("IRR", null, [], [], null), false, []);
+        var selection = new CheckoutGiftSelection(campaign, revision, fp, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var requirement = new CheckoutGiftChoiceRequirement(Cart, 7, "IRR", [new(selection, "offer", Guid.NewGuid(), null, null)]);
+        reader.Batch = new(reader.Batch.Eligibility with { Decisions = [d] },
+            [new(d, "TEST", terms, fp, new(0, null, [], []))], Composition: Evidence(), ChoiceRequirements: [requirement]);
+        var response = await handler.Handle(new(new(Cart, 7)), default);
+        Assert.Equal(CheckoutAssessmentStatus.ChoiceRequired, response.Value.Status);
+        Assert.Equal(selection, Assert.Single(Assert.Single(response.Value.GiftChoices!).Options).Selection);
+        reader.Batch = reader.Batch with { ChoiceRequirements = [requirement with { CartVersion = 8 }] };
+        response = await handler.Handle(new(new(Cart, 7)), default);
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, response.Value.Status);
+        Assert.Null(response.Value.GiftChoices);
+        reader.Batch = reader.Batch with { ChoiceRequirements = [requirement] };
+        reader.DuringRead = () => user.UserId = Guid.NewGuid();
+        Assert.True((await handler.Handle(new(new(Cart, 7)), default)).IsFailure);
     }
 
     [Fact]

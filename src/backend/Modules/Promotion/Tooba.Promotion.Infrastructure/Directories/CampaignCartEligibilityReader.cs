@@ -20,7 +20,8 @@ internal sealed record PreparedCartEligibility(CommerceContext Context, StoreCom
     CartEligibilitySnapshot Cart, DateTimeOffset At, IReadOnlyList<EligibilityPreparedBatch> Batches,
     IReadOnlyDictionary<string, IReadOnlyList<EligibilityPurchase>>? PaidPurchases = null,
     bool RewardResourceLimited = false, CampaignRewardOwnerReadIndex? OwnerRead = null,
-    bool CompositionLinesComplete = true)
+    bool CompositionLinesComplete = true, CampaignCompositionSelections? CompositionSelections = null,
+    bool CompositionSelectionUnproved = false)
 {
     // Request-local access proof contains the guest secret; do not render it in diagnostics.
     public override string ToString() => nameof(PreparedCartEligibility);
@@ -47,7 +48,8 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
 
     internal async Task<PreparedCartEligibility> PrepareCartAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CancellationToken token, CampaignSelectedPaymentMethod? selectedPayment, CampaignRewardWorkBudget? rewardBudget = null,
-        Guid? rewardTargetRevision = null, bool authorizeOnly = false, int? expectedCartVersion = null)
+        Guid? rewardTargetRevision = null, bool authorizeOnly = false, int? expectedCartVersion = null,
+        long? shippingSelectionRevision = null)
     {
         var context = EligibilityCommerceScope.Require(commerce);
         var store = storeCommerce.Current ?? throw new InvalidOperationException("promotion.cart.commerce_unresolved");
@@ -81,6 +83,17 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
             var authorizedLines = cart.Lines.Select(l => (l.LineId, l.SellerId, Currency: l.Currency!))
                 .Concat(cart.BundleLines.Select(l => (l.LineId, l.SellerId, Currency: l.Currency!)))
                 .ToDictionary(l => l.LineId, l => (l.SellerId, l.Currency));
+            CampaignCompositionSelections? compositionSelections = null;
+            if (expectedCartVersion.HasValue)
+            {
+                compositionSelections = await CampaignCompositionSelectionReader.ReadAsync(cart.CartId, cart.Version,
+                    authorizedLines, selectedPayment, shippingSelectionRevision, shipping, payment,
+                    rewardBudget ?? throw new InvalidOperationException("promotion.composition.budget_missing"),
+                    () => RequireScope(context, store, token), token);
+                RequireScope(context, store, token);
+                if (compositionSelections is null)
+                    return new(context, store, access, cart, now, [], CompositionSelectionUnproved: true);
+            }
             var ownerRead = rewardBudget is null ? null : bundlePurchases.OpenRewardOwnerRead(cart.Channel);
             var prepared = new List<EligibilityPreparedBatch>();
             var paid = new Dictionary<string, IReadOnlyList<EligibilityPurchase>>(StringComparer.Ordinal);
@@ -109,7 +122,8 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
                 var facts = CreateFacts(resolved.Market, resolved.Currency, true, partitionPurchases);
                 var batch = await snapshots.PrepareDiscoveryBatchAsync(
                     [new(cart.CartId, facts, cart.CartId, cart.Version,
-                        new(authorizedLines, selectedPayment is { } choice && choice.Currency == currency ? choice.MethodId : null))], resolved.Channel.ToString(),
+                        new(authorizedLines, selectedPayment is { } choice && choice.Currency == currency ? choice.MethodId : null,
+                            compositionSelections))], resolved.Channel.ToString(),
                     cart.CustomerUserId, token, now, rewardBudget, rewardTargetRevision, expectedCartVersion.HasValue);
                 RequireScope(context, store, token);
                 if (batch is not null) prepared.Add(batch);
@@ -117,7 +131,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
 
             RequireScope(context, store, token);
             return new(context, store, access, cart, now, prepared, paid, OwnerRead: ownerRead,
-                CompositionLinesComplete: compositionLinesComplete);
+                CompositionLinesComplete: compositionLinesComplete, CompositionSelections: compositionSelections);
         }
         catch (CampaignRewardResourceLimitException) when (rewardBudget is not null)
         {
@@ -174,6 +188,7 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
                 bool marketplace = prepared.Context.Edition.Edition == ToobaEdition.Marketplace;
                 // Every currency partition, including no-match partitions, is accounted for before proof is consumable.
                 bool complete = prepared.CompositionLinesComplete && prepared.PaidPurchases is not null
+                    && prepared.CompositionSelections is not null
                     && verified.Count == currencies.Length
                     && verified.Select(b => b.Currency).ToHashSet(StringComparer.Ordinal).SetEquals(currencies)
                     && verified.All(b => b.Composition is { Complete: true } c && c.Marketplace == marketplace
@@ -182,7 +197,8 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
                     + (b.Composition?.Revisions.Count ?? 0) + (b.Composition?.SellingConsents.Count ?? 0)));
                 evidence = new(complete, marketplace, currencies,
                     verified.SelectMany(b => b.Composition?.Revisions ?? []).ToArray(),
-                    verified.SelectMany(b => b.Composition?.SellingConsents ?? []).ToArray());
+                    verified.SelectMany(b => b.Composition?.SellingConsents ?? []).ToArray(),
+                    prepared.CompositionSelections?.Evidence);
             }
             return new(Preview(verified.SelectMany(b => b.Decisions.Select(x => Map(b.Currency, x))).ToArray()), evidence);
         }
@@ -203,6 +219,19 @@ internal sealed class CampaignCartEligibilityReader(ICartEligibilitySnapshotRead
         var paymentStamps = stamps.Where(s => s.Authority == CampaignSelectionFactSource.PaymentAuthority).ToArray();
         try
         {
+            if (prepared.CompositionSelections is { } selection)
+            {
+                var evidence = selection.Evidence;
+                if (evidence.CartId != cart.CartId || evidence.CartVersion != cart.Version
+                    || shippingStamps.Any(s => evidence.ShippingSelectionRevision is not long revision
+                        || s.Reference != cart.CartId.ToString("D") || s.Version != revision.ToString(CultureInfo.InvariantCulture))
+                    || paymentStamps.Any(s => evidence.Payment is null || s.Reference != evidence.Payment.MethodId.ToString("D"))
+                    || !await CampaignCompositionSelectionReader.VerifyAsync(evidence, shipping, payment,
+                        () => RequirePreparedScope(prepared, token), token))
+                    throw new SemanticException(new SemanticError(CartErrorCodes.VersionConflict));
+                RequirePreparedScope(prepared, token);
+                return;
+            }
             if (shippingStamps.Length > 0)
             {
                 RequirePreparedScope(prepared, token);

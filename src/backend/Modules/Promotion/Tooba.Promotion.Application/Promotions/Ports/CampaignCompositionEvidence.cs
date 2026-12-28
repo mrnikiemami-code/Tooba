@@ -14,4 +14,14 @@ public sealed record CampaignCompositionSellingConsent(Guid RevisionId, Guid Req
 /// <summary>شاهد خواندنی S11/S12 تحت کنترل نهایی؛ فاقد generation، execution epoch و publication S14.</summary>
 public sealed record CampaignCompositionEvidence(bool Complete, bool Marketplace,
     IReadOnlyList<string> Currencies, IReadOnlyList<CampaignCompositionRevisionHeader> Revisions,
-    IReadOnlyList<CampaignCompositionSellingConsent> SellingConsents);
+    IReadOnlyList<CampaignCompositionSellingConsent> SellingConsents,
+    CampaignCompositionSelectionEvidence? Selections = null);
+
+/// <summary>گروه و خطوط مجاز از انتخاب ثبت‌شده Order؛ فاقد آدرس، مبلغ یا ضمانت تحویل.</summary>
+public sealed record CampaignCompositionShippingGroup(Guid GroupId, Guid SellerId, string Currency,
+    string MethodCode, IReadOnlyList<Guid> LineIds);
+
+/// <summary>اثبات شناسه‌های انتخاب همان سبد؛ قابل انتخاب بودن روش پرداخت، مجوز پرداخت یا quote نیست.</summary>
+public sealed record CampaignCompositionSelectionEvidence(Guid CartId, int CartVersion,
+    CampaignSelectedPaymentMethod? Payment, long? ShippingSelectionRevision,
+    IReadOnlyList<CampaignCompositionShippingGroup> ShippingGroups);

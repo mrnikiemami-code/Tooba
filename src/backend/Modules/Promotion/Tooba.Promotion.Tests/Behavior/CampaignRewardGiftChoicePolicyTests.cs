@@ -119,6 +119,39 @@ public sealed class CampaignRewardGiftChoicePolicyTests
     }
 
     [Fact]
+    public void Complete_checkout_projects_only_proved_option_identities_and_never_a_partial_or_coupon_result()
+    {
+        var (terms, facts) = Fixture();
+        var choice = Calc(terms, facts);
+        var decision = new CampaignCartEligibilityDecision("IRR", terms.CampaignId, terms.RevisionId, 1,
+            terms.PromotionId, terms.PromotionVersionId, terms.RuleVersion, terms.TermsFingerprint, true, "TEST",
+            choice.MatchedLineIds, [], [], []);
+        var cart = new CampaignCartEligibilityPreview(Id(79), 7, At, "IR", "Marketplace", [decision]);
+        var candidate = new CampaignRewardCandidatePreparation(decision, "TEST", terms, new string('a', 64),
+            facts, GoodsProposals: [], TierProposals: [], SetPriceProposals: [], EconomicBundleProposals: [],
+            GiftProposals: [], GiftChoiceProposals: [choice], ShippingProposals: [], CreditProposals: [], LoyaltyProposals: []);
+        IReadOnlyList<CheckoutGiftChoiceRequirement>? Read(params CampaignRewardCandidatePreparation[] candidates) =>
+            CampaignCompositionChoiceProjection.Project(cart, candidates, new(new(100, 4096)), default);
+        var group = Assert.Single(Read(candidate)!);
+        Assert.Equal(cart.CartId, group.CartId);
+        Assert.Equal(7, group.CartVersion);
+        Assert.Equal(new[] { Id(10), Id(11) }, group.Options.Select(o => o.Selection.RowId));
+        Assert.Equal(terms.TermsFingerprint, group.Options[0].Selection.TermsFingerprint);
+        Assert.Equal(Id(5001), group.Options[1].BundleId);
+        var json = System.Text.Json.JsonSerializer.Serialize(group);
+        Assert.DoesNotContain("SupplierPartyId", json);
+        Assert.DoesNotContain("CostMinor", json);
+        Assert.DoesNotContain("Agreement", json);
+        Assert.Null(Read(candidate with { Terms = terms with { HasCoupon = true } }));
+        Assert.Null(Read(candidate, candidate with { Eligibility = decision with { Eligible = null } }));
+        Assert.Null(Read(candidate with { GiftChoiceProposals = [choice with {
+            Status = CampaignRewardGiftChoiceStatus.GiftUnavailable, Options = [] }] }));
+        Assert.Null(Read(candidate with { Facts = facts with { UnresolvedGates = ["OWNER_UNPROVED"] } }));
+        Assert.Throws<CampaignRewardResourceLimitException>(() =>
+            CampaignCompositionChoiceProjection.Project(cart, [candidate], new(new(1, 4096)), default));
+    }
+
+    [Fact]
     public void Full_selection_preserves_other_benefits_and_never_substitutes_a_stale_row()
     {
         var (terms, f) = Fixture();

@@ -34,16 +34,18 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
 
     public Task<CampaignRewardBatchPreparation> ReadCompleteAsync(Guid cartId, int expectedCartVersion,
         Guid? authenticatedUserId, string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment,
-        IReadOnlyList<CheckoutGiftSelection>? selections, CancellationToken token)
+        IReadOnlyList<CheckoutGiftSelection>? selections, CancellationToken token,
+        long? shippingSelectionRevision = null, Guid? protectedCouponReference = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(expectedCartVersion);
         return ReadCoreAsync(cartId, authenticatedUserId, guestSecret, selectedPayment, null, token,
-            expectedCartVersion, selections);
+            expectedCartVersion, selections, shippingSelectionRevision, protectedCouponReference);
     }
 
     private async Task<CampaignRewardBatchPreparation> ReadCoreAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment, CampaignRewardGiftChoiceRequest? request,
-        CancellationToken token, int? expectedCartVersion = null, IReadOnlyList<CheckoutGiftSelection>? selections = null)
+        CancellationToken token, int? expectedCartVersion = null, IReadOnlyList<CheckoutGiftSelection>? selections = null,
+        long? shippingSelectionRevision = null, Guid? protectedCouponReference = null)
     {
         var budget = new CampaignRewardWorkBudget(settings);
         CampaignFullGiftChoices? fullChoices = null;
@@ -56,16 +58,23 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                     selectionError = "COMPOSITION_CHOICE_UNAVAILABLE";
             }
             catch (CampaignRewardResourceLimitException) { selectionError = CampaignRewardResourceLimitException.Code; }
+            // S14-10 owns protected token verification. Until then an explicit coupon
+            // request cannot fall back to an automatic discount or disclose coupon existence.
+            if (selectionError is null && protectedCouponReference.HasValue) selectionError = "COMPOSITION_COUPON_UNPROVED";
+            if (selectionError is null && shippingSelectionRevision is <= 0) selectionError = "COMPOSITION_SELECTION_UNPROVED";
         }
         bool invalidChoice = request is not null && !ValidChoiceRequest(request);
         var prepared = await eligibility.PrepareCartAsync(cartId, authenticatedUserId, guestSecret, token, selectedPayment, budget,
-            invalidChoice ? null : request?.RevisionId, invalidChoice || selectionError is not null, expectedCartVersion);
+            invalidChoice ? null : request?.RevisionId, invalidChoice || selectionError is not null, expectedCartVersion,
+            shippingSelectionRevision);
         if (selectionError is not null || expectedCartVersion is int version && prepared.Cart.Version != version)
         {
             var verifiedScope = await eligibility.FinalizeCartAsync(prepared, token);
             return new(verifiedScope with { Decisions = [] }, [], RequestStatus:
                 prepared.Cart.Version != expectedCartVersion ? "COMPOSITION_CART_VERSION_CHANGED" : selectionError);
         }
+        if (prepared.CompositionSelectionUnproved)
+            return new(await eligibility.FinalizeCartAsync(prepared, token), [], RequestStatus: "COMPOSITION_SELECTION_UNPROVED");
         if (invalidChoice)
             return new(await eligibility.FinalizeCartAsync(prepared, token), [], CampaignRewardGiftChoiceStatus.InvalidChoice);
         if (prepared.RewardResourceLimited)
@@ -323,6 +332,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 limitProposal, costProposals);
         }).ToArray();
         eligibility.RequirePreparedScope(prepared, token);
+        IReadOnlyList<CheckoutGiftChoiceRequirement>? choiceRequirements = null;
         if (fullChoices is not null)
         {
             if (!fullChoices.MatchesBatch(candidates, token))
@@ -331,6 +341,9 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             {
                 if (!CampaignCompositionInputReader.IsComplete(verified, candidates, composition, budget, token))
                     return new(verified with { Decisions = [] }, [], RequestStatus: "COMPOSITION_INPUT_UNPROVED");
+                choiceRequirements = CampaignCompositionChoiceProjection.Project(verified, candidates, budget, token);
+                if (choiceRequirements is null)
+                    return new(verified with { Decisions = [] }, [], RequestStatus: "COMPOSITION_REWARD_UNPROVED");
             }
             catch (CampaignRewardResourceLimitException)
             {
@@ -343,7 +356,8 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         if (request is not null && (!choiceTargetSeen || choiceStatus == CampaignRewardGiftChoiceStatus.InvalidChoice))
             return new(verified with { Decisions = [] }, [], choiceStatus,
                 limited ? CampaignRewardResourceLimitException.Code : null);
-        return new(verified, candidates, choiceStatus, limited ? CampaignRewardResourceLimitException.Code : null, composition);
+        return new(verified, candidates, choiceStatus, limited ? CampaignRewardResourceLimitException.Code : null,
+            composition, choiceRequirements);
     }
 
     internal static bool ProposalsMatch(CampaignCartEligibilityDecision decision, int currencyScale,

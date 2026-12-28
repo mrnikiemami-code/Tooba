@@ -27,7 +27,25 @@ internal sealed class CampaignSelectionFactSource(ICurrentCommerceContext commer
                 && r.CartSelection.Lines.TryGetValue(p.LineId, out var line)
                 && line.SellerId == p.SellerId && line.Currency == r.Currency)).ToArray();
         var result = new Dictionary<EligibilityFactKey, EligibilityFactValue>();
-        var shippingRequests = valid.Where(r => r.Node.PredicateFact == "shipping_method").ToArray();
+        // S14 preloads explicit owner choices once for all currencies. A missing
+        // choice in that complete request is Unknown, never a legacy fallback.
+        foreach (var request in valid.Where(r => r.CartSelection!.Composition is not null))
+        {
+            token.ThrowIfCancellationRequested();
+            var proof = request.CartSelection!.Composition!;
+            var evidence = proof.Evidence;
+            if (request.CartId != evidence.CartId || request.CartVersion != evidence.CartVersion) continue;
+            if (request.Node.PredicateFact == "shipping_method" && evidence.ShippingSelectionRevision is long revision
+                && request.Purchases.All(p => proof.ShippingMembership.ContainsKey(p.LineId)))
+                result.Add(request.Key, new(Shipping: request.Purchases.Select(p => proof.ShippingMembership[p.LineId])
+                    .ToHashSet(StringComparer.Ordinal), Versions:
+                    [new(request.Node.NodeId, ShippingAuthority, evidence.CartId.ToString("D"), revision.ToString(CultureInfo.InvariantCulture))]));
+            if (request.Node.PredicateFact == "payment_method" && evidence.Payment is { } selected
+                && selected.Currency == request.Currency && request.CartSelection.PaymentMethodId == selected.MethodId)
+                result.Add(request.Key, new(PaymentMethod: selected.MethodId, Versions:
+                    [new(request.Node.NodeId, PaymentAuthority, selected.MethodId.ToString("D"), null)]));
+        }
+        var shippingRequests = valid.Where(r => r.CartSelection!.Composition is null && r.Node.PredicateFact == "shipping_method").ToArray();
         var keys = shippingRequests.Select(Key).Distinct().ToArray();
         if (keys.Length is > 0 and <= 40)
         {
@@ -54,7 +72,7 @@ internal sealed class CampaignSelectionFactSource(ICurrentCommerceContext commer
                 }
             }
         }
-        var paymentRequests = valid.Where(r => r.Node.PredicateFact == "payment_method"
+        var paymentRequests = valid.Where(r => r.CartSelection!.Composition is null && r.Node.PredicateFact == "payment_method"
             && r.CartSelection!.PaymentMethodId is Guid method && method != Guid.Empty).ToArray();
         var ids = paymentRequests.Select(r => r.CartSelection!.PaymentMethodId!.Value).Distinct().ToArray();
         if (ids.Length is > 0 and <= 40)
