@@ -9,7 +9,8 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 // config default, raw code, or guest secret is accepted as owner authority.
 internal sealed record PromotionCouponAccessProof(CampaignPolicyScope Scope, CampaignPlanSubject Subject,
     Guid CartId, int CartVersion, CampaignCompositionPolicySnapshot Policy, string VerifiedNetworkBinding,
-    string RatePolicyReference, long MaximumBindingSeconds, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil)
+    string RatePolicyReference, long MaximumBindingSeconds, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil,
+    PromotionCouponRateApproval? RateApproval = null)
 {
     internal bool Matches(CampaignPolicyScope scope, Guid actor, Guid cart, int version) =>
         Scope == scope && CartId == cart && CartVersion == version
@@ -30,6 +31,28 @@ internal interface IPromotionCouponAccessAuthority
 {
     Task<PromotionCouponAccessProof?> VerifyAsync(CampaignPolicyScope scope, Guid actor, Guid cart, int version, CancellationToken ct);
 }
+// Supplied only by the genuine verified access authority. Fixed UTC windows and all
+// ceilings must be explicitly approved; no configuration or fallback creates approval.
+// VerifiedNetworkBinding must be a stable keyed opaque 64-hex partition for the
+// whole active window (not raw IP, forwarded header, or a rotating request identifier).
+internal sealed record PromotionCouponRateApproval(long Version, string Reference, int WindowSeconds,
+    int ScopeLimit, int SubjectLimit, int NetworkLimit, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil)
+{
+    internal const int MaxTechnicalScopeAttempts = 10_000;
+    internal const int MaxTechnicalWindowSeconds = 604_800;
+
+    internal bool Matches(PromotionCouponAccessProof proof) => Version > 0
+        && Reference is { Length: > 0 and <= 256 } && !string.IsNullOrWhiteSpace(Reference)
+        && Reference == proof.RatePolicyReference
+        && WindowSeconds is > 0 and <= MaxTechnicalWindowSeconds
+        && ScopeLimit is > 0 and <= MaxTechnicalScopeAttempts
+        && SubjectLimit > 0 && SubjectLimit <= ScopeLimit && NetworkLimit > 0 && NetworkLimit <= ScopeLimit
+        && ValidFrom < ValidUntil && ValidFrom.Offset == TimeSpan.Zero && ValidUntil.Offset == TimeSpan.Zero
+        && ValidFrom.UtcTicks % 10 == 0 && ValidUntil.UtcTicks % 10 == 0
+        && CampaignCanonicalWriter.IsFingerprint(proof.VerifiedNetworkBinding);
+    public override string ToString() => nameof(PromotionCouponRateApproval);
+}
+
 internal interface IPromotionCouponAttemptRateBoundary
 {
     // Must atomically record the attempt in a shared bounded owner-approved limiter,

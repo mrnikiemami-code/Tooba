@@ -5077,6 +5077,40 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRedemptionRow", null).WithMany().HasForeignKey("ClaimId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_movement_redemption");
                     b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponTokenRow", null).WithMany().HasForeignKey("TokenId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_movement_token");
                 });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRateScopeRow", b =>
+                {
+                    b.Property<string>("ScopeFingerprint").HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired().ValueGeneratedNever();
+                    b.Property<long>("PolicyVersion").HasColumnType("bigint").HasColumnName("policy_version");
+                    b.Property<string>("PolicyFingerprint").HasColumnType("text").HasColumnName("policy_fingerprint").IsRequired();
+                    b.Property<int>("WindowSeconds").HasColumnType("integer").HasColumnName("window_seconds");
+                    b.Property<long>("WindowStartSeconds").HasColumnType("bigint").HasColumnName("window_start_seconds");
+                    b.Property<int>("ScopeLimit").HasColumnType("integer").HasColumnName("scope_limit");
+                    b.Property<int>("SubjectLimit").HasColumnType("integer").HasColumnName("subject_limit");
+                    b.Property<int>("NetworkLimit").HasColumnType("integer").HasColumnName("network_limit");
+                    b.Property<int>("Admitted").HasColumnType("integer").HasColumnName("admitted");
+                    b.HasKey("ScopeFingerprint").HasName("pk_coupon_rate_scopes");
+                    b.ToTable("promotion_coupon_rate_scopes", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_coupon_rate_scope_shape", "scope_fingerprint ~ '^[0-9a-f]{64}$' AND policy_fingerprint ~ '^[0-9a-f]{64}$' AND policy_version > 0 AND window_seconds BETWEEN 1 AND 604800 AND window_start_seconds >= 0 AND window_start_seconds % window_seconds = 0");
+                        t.HasCheckConstraint("ck_coupon_rate_scope_limits", "scope_limit BETWEEN 1 AND 10000 AND subject_limit BETWEEN 1 AND scope_limit AND network_limit BETWEEN 1 AND scope_limit AND admitted BETWEEN 0 AND 10000");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRatePartitionRow", b =>
+                {
+                    b.Property<string>("ScopeFingerprint").HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired().ValueGeneratedNever();
+                    b.Property<int>("Dimension").HasColumnType("integer").HasColumnName("dimension").ValueGeneratedNever();
+                    b.Property<string>("PartitionFingerprint").HasColumnType("text").HasColumnName("partition_fingerprint").IsRequired().ValueGeneratedNever();
+                    b.Property<int>("Admitted").HasColumnType("integer").HasColumnName("admitted");
+                    b.HasKey("ScopeFingerprint", "Dimension", "PartitionFingerprint").HasName("pk_coupon_rate_partitions");
+                    b.ToTable("promotion_coupon_rate_partitions", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_coupon_rate_partition_shape", "scope_fingerprint ~ '^[0-9a-f]{64}$' AND partition_fingerprint ~ '^[0-9a-f]{64}$' AND dimension IN (1,2) AND admitted BETWEEN 1 AND 10000");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRatePartitionRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRateScopeRow", null).WithMany().HasForeignKey("ScopeFingerprint").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_rate_partition_scope");
+                });
 #pragma warning restore 612, 618
         }
     }

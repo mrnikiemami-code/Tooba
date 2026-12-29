@@ -142,5 +142,36 @@ internal static class PromotionCouponMapping
             b.HasOne<PromotionCouponRedemptionRow>().WithMany().HasForeignKey(x => x.ClaimId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_coupon_movement_redemption");
             b.HasOne<PromotionCouponTokenRow>().WithMany().HasForeignKey(x => x.TokenId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_coupon_movement_token");
         });
+        modelBuilder.Entity<PromotionCouponRateScopeRow>(b =>
+            {
+                b.Property(x => x.ScopeFingerprint).HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired().ValueGeneratedNever();
+                b.Property(x => x.PolicyVersion).HasColumnType("bigint").HasColumnName("policy_version");
+                b.Property(x => x.PolicyFingerprint).HasColumnType("text").HasColumnName("policy_fingerprint").IsRequired();
+                b.Property(x => x.WindowSeconds).HasColumnType("integer").HasColumnName("window_seconds");
+                b.Property(x => x.WindowStartSeconds).HasColumnType("bigint").HasColumnName("window_start_seconds");
+                b.Property(x => x.ScopeLimit).HasColumnType("integer").HasColumnName("scope_limit");
+                b.Property(x => x.SubjectLimit).HasColumnType("integer").HasColumnName("subject_limit");
+                b.Property(x => x.NetworkLimit).HasColumnType("integer").HasColumnName("network_limit");
+                b.Property(x => x.Admitted).HasColumnType("integer").HasColumnName("admitted");
+                b.HasKey(x => x.ScopeFingerprint).HasName("pk_coupon_rate_scopes");
+                b.ToTable("promotion_coupon_rate_scopes", "promotion", t =>
+                {
+                    t.HasCheckConstraint("ck_coupon_rate_scope_shape", "scope_fingerprint ~ '^[0-9a-f]{64}$' AND policy_fingerprint ~ '^[0-9a-f]{64}$' AND policy_version > 0 AND window_seconds BETWEEN 1 AND 604800 AND window_start_seconds >= 0 AND window_start_seconds % window_seconds = 0");
+                    t.HasCheckConstraint("ck_coupon_rate_scope_limits", "scope_limit BETWEEN 1 AND 10000 AND subject_limit BETWEEN 1 AND scope_limit AND network_limit BETWEEN 1 AND scope_limit AND admitted BETWEEN 0 AND 10000");
+                });
+            });
+        modelBuilder.Entity<PromotionCouponRatePartitionRow>(b =>
+            {
+                b.Property(x => x.ScopeFingerprint).HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired().ValueGeneratedNever();
+                b.Property(x => x.Dimension).HasColumnType("integer").HasColumnName("dimension").ValueGeneratedNever();
+                b.Property(x => x.PartitionFingerprint).HasColumnType("text").HasColumnName("partition_fingerprint").IsRequired().ValueGeneratedNever();
+                b.Property(x => x.Admitted).HasColumnType("integer").HasColumnName("admitted");
+                b.HasKey(x => new { x.ScopeFingerprint, x.Dimension, x.PartitionFingerprint }).HasName("pk_coupon_rate_partitions");
+                b.ToTable("promotion_coupon_rate_partitions", "promotion", t =>
+                {
+                    t.HasCheckConstraint("ck_coupon_rate_partition_shape", "scope_fingerprint ~ '^[0-9a-f]{64}$' AND partition_fingerprint ~ '^[0-9a-f]{64}$' AND dimension IN (1,2) AND admitted BETWEEN 1 AND 10000");
+                });
+                b.HasOne<PromotionCouponRateScopeRow>().WithMany().HasForeignKey(x => x.ScopeFingerprint).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_coupon_rate_partition_scope");
+            });
     }
 }

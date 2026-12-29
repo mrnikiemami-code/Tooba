@@ -276,6 +276,31 @@ public sealed class PromotionAuthoringMigrationMetadataTests
         }
     }
 
+    [Fact]
+    public void Coupon_shared_rate_schema_matches_snapshot_and_preserves_counter_state()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var actual = db.GetService<IDesignTimeModel>().Model;
+        var frozen = db.GetService<IModelRuntimeInitializer>().Initialize(
+            db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model, designTime: true);
+        foreach (var type in new[] { typeof(PromotionCouponRateScopeRow), typeof(PromotionCouponRatePartitionRow) })
+        {
+            var runtime = actual.FindEntityType(type.FullName!)!;
+            var snapshot = frozen.FindEntityType(type.FullName!)!;
+            Assert.NotNull(runtime);
+            Assert.NotNull(snapshot);
+            Assert.Equal(Describe(runtime), Describe(snapshot));
+            Assert.DoesNotContain(runtime.GetProperties(), p => p.Name.Contains("Code") || p.Name.Contains("Secret") || p.Name.Contains("UserId"));
+        }
+        var up = db.GetService<IMigrator>().GenerateScript("20261229134000_PromotionCouponReconciliationIndex",
+            "20261230100000_PromotionCouponSharedRateBoundary");
+        Assert.Contains("CREATE FUNCTION promotion.record_coupon_attempt", up);
+        Assert.Contains("FOR UPDATE", up);
+        Assert.Contains("p_version < v_state.policy_version", up);
+        Assert.Contains("clock_timestamp()", up);
+        Assert.DoesNotContain("DROP TABLE", up);
+    }
+
     private static string[] Describe(IEntityType entity)
     {
         var lines = new List<string> { $"table:{entity.GetSchema()}.{entity.GetTableName()}" };
