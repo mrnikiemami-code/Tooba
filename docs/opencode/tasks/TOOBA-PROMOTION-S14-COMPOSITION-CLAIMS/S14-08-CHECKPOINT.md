@@ -106,3 +106,50 @@ Independent in-scope corrections before owner wiring: require the owner-proof bi
 - `PromotionReserveAuthorizationTests` authors positive exact test-only binding and negative buyer/market/intent/selection/service/operation/expiry, ambient receipt lookup, writer and executor controls. No SQL is intended in these unit controls. Test-only proof is never a production grant. Build and targeted tests, guard/Graphify and real PG verification NOT_RUN. AQ-02/04/06/07/08 source reviewed for this isolated internal change; full gates NOT_RUN; AQ-01/03/05 no localization/UI change here. Not ARCHITECT_ACCEPT.
 
 **Status remains PARTIAL_SOURCE / OWNER_INTEGRATION_BLOCKED.** The real Order capability and complete fresh financial plan producer (including approvals absent in the audited checkpoint) are still not present. No Checkout/Order production authorization, public command or economic activation; S14-09 untouched. Owner legacy checkout continues unchanged. Continue only with authentic owner intent architecture; never use the diagnostic/evaluation path as a grant.
+
+
+## Owner capability contract audit — continuation 2026-12-29
+
+### Source facts re-verified at `7bab816c51f4ae904445ea60754c161d430c4011`
+
+- `CheckoutProcessManager.SubmitAsync` in Order loads the active cart and creates a new checkout ID inside the Order owner. It then enters an ambient `TransactionScope` before inventory reservation and Order persistence.
+- `ICheckoutProcessTracker` currently records submission idempotency key, cart/process/checkout identity and process status. It does not issue a Promotion claim ID, accepted-plan identity, buyer-bound capability, or durable authorization lease.
+- `ICheckoutPaymentAccessReader` / `CheckoutPaymentAccessBridge` prove Order checkout ownership/payability. `ICustomerCheckoutOwnershipReader` / `CustomerCheckoutOwnershipBridge` prove the persisted checkout/cart/actor relationship. Neither port proves an economic Promotion command.
+- `IPromotionClaimAuthorizer` is intentionally only a port. `PromotionReserveExecutor` renews and validates its proof per attempt, and `PromotionReserveWriter` rejects ambient transactions. Registering a permissive adapter or invoking it from inside the current Order transaction would violate the existing security/transaction boundary.
+
+### Required owner-side capability (not implemented or registered)
+
+The missing capability must be minted by an authenticated Order-owned use case, not by a Promotion endpoint or a caller-supplied checkout ID. Its immutable grant must bind, at minimum:
+
+1. commerce/tenant/store/market namespace and authenticated buyer/actor;
+2. exact persisted cart ID and version, checkout ID, stable Order intent ID, Promotion claim ID and idempotency/operation ID;
+3. accepted-plan fingerprint/schema/policy identity and the complete normalized selected-benefit intent;
+4. authoritative Order lifecycle state and the owner-approved payment/financial facts that the fresh-plan producer consumes;
+5. issuing Order service principal, authority reference, bounded validity interval and revocation/current-state check.
+
+The owner must create/recover the stable intent and capability idempotently, and expose a narrow server-to-server contract to Promotion. Promotion must independently validate the capability and compare it to the canonical reserve request before any receipt lookup. A capability cannot be reconstructed from checkout ownership, payment access, actor identity, or evaluation output.
+
+### Required transaction ordering
+
+Do not call the independent Promotion writer from the current `TransactionScope`. The safe integration point is a distinct Order-owned pre-commit orchestration phase:
+
+1. resolve and authorize the exact cart/buyer; freeze a stable submission/intent key;
+2. obtain or recover the accepted Promotion intent and owner capability, with all approved financial/stock/calendar/funding/reversal/expiry evidence;
+3. execute Promotion's independent reserve transaction with that exact capability and operation identity;
+4. only after a known Promotion outcome, enter the existing Order inventory/order/cart transaction and persist a durable cross-module outcome reference;
+5. if the Order transaction fails after Promotion committed, use an explicitly designed durable reconciliation/release protocol. Do not improvise compensation, suppress ambient transactions, or treat an unknown Promotion outcome as failure/retry with a new operation ID.
+
+This ordering is a design boundary, not permission to alter the legacy submit path until the owner lifecycle and durable recovery semantics are implemented and reviewed.
+
+### Next source work and acceptance gate
+
+The next implementation slice is an Order-owned intent/capability contract plus durable idempotent issuance/recovery, followed by a Promotion adapter that validates that contract. Before coding it, the owning Order/payment/financial authorities must identify the authoritative source and semantics for accepted plan, funding ceiling, payment state, stock reservation, reversal route and TTL/barrier. Those facts are not present in the audited interfaces and must not be synthesized.
+
+Acceptance remains blocked until:
+- production Order capability issuer + Promotion verifier are registered with exact principal/namespace checks;
+- the accepted-plan producer binds all owner-approved financial and local capacity facts to the same immutable intent;
+- failure/recovery across the two independent commits is durable and idempotent;
+- negative tests prove missing, expired, wrong-buyer, wrong-checkout/cart/version/claim/intent/plan/principal/scope grants fail before receipt access;
+- V08/V09 PostgreSQL concurrency, rollback, injected failure, commit-unknown recovery and architecture/EF/Build/Graphify gates pass on the authorized runner.
+
+No source, migration, DI registration, public route, economic activation or S14-09 work is claimed by this audit. Build/tests/DB/Graphify remain NOT_RUN in this GitHub-only session. S14-08 remains `PARTIAL_SOURCE / OWNER_INTEGRATION_BLOCKED`; singleton Best/First policy and composition deferral remain unchanged.
