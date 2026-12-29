@@ -205,6 +205,7 @@ public sealed class OrderInfrastructureOrganizationGuardTests
         var migrations = Path.Combine(InfrastructureRoot(), "Persistence", "Migrations");
         var create = File.ReadAllText(Path.Combine(migrations, "20261229100000_AddAcceptedPromotionIntents.cs"));
         var protectDelete = File.ReadAllText(Path.Combine(migrations, "20261229103000_ProtectAcceptedPromotionIntentDeletes.cs"));
+        var snapshot = File.ReadAllText(Path.Combine(migrations, "OrderDbContextModelSnapshot.cs"));
 
         Assert.Contains("accepted_selections_json jsonb NOT NULL", create, StringComparison.Ordinal);
         Assert.Contains("promotion_reserve_receipt_json jsonb NULL", create, StringComparison.Ordinal);
@@ -216,6 +217,9 @@ public sealed class OrderInfrastructureOrganizationGuardTests
         Assert.Contains("release_receipt_immutable", create, StringComparison.Ordinal);
         Assert.Contains("reject_accepted_promotion_intent_delete", protectDelete, StringComparison.Ordinal);
         Assert.Contains("DROP FUNCTION IF EXISTS", protectDelete, StringComparison.Ordinal);
+        Assert.Contains("Tooba.Order.Domain.Checkout.AcceptedPromotionIntent", snapshot, StringComparison.Ordinal);
+        Assert.Contains("promotion_reserve_receipt_json", snapshot, StringComparison.Ordinal);
+        Assert.Contains("promotion_release_receipt_json", snapshot, StringComparison.Ordinal);
     }
 
     private static string InfrastructureRoot() =>
