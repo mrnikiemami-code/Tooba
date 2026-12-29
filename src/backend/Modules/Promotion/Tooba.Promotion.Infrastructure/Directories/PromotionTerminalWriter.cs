@@ -87,6 +87,12 @@ internal sealed class PromotionTerminalWriter(PromotionDbContext db, ICurrentCom
             committed = new(final, final.RejectionCode);
             return committed;
         }
+        catch (Exception ex) when (commitStarted && committed is null && Postgres(ex) is
+            { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.LockNotAvailable })
+        {
+            PromotionClaimTelemetry.Technical("terminal", "known_commit_abort");
+            return new(ErrorCode: PromotionErrorCodes.CheckoutV2Retryable);
+        }
         catch (Exception) when (commitStarted)
         {
             // Never re-execute an ambiguous COMMIT in the same invocation.

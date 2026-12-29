@@ -99,6 +99,7 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<PromotionReserveExecutor>();
         services.AddScoped<PromotionTerminalOwnerAuthority>();
         services.AddScoped<PromotionTerminalExecutor>();
+        services.AddScoped<PromotionTerminalClaimUseCases>();
         services.AddScoped<PromotionClaimRecoveryReader>();
         services.AddScoped<PromotionExpiryScanner>();
         services.AddScoped<PromotionExpiryReaper>();

@@ -49,7 +49,7 @@ public sealed partial class PromotionReserveReceiptPostgresTests(PromotionV09Pos
         internal DateTimeOffset AcceptedUntil => Prepared?.Receipt.Header.AcceptedUntil ?? Now.AddMinutes(5);
         internal Scenario(bool marketplace, long? acceptedGeneration = null,
             Scenario? shared = null, CampaignRewardShippingCreditPolicyTests.V09Identity? identity = null, bool lastUnit = false,
-            Scenario? sameCheckout = null)
+            Scenario? sameCheckout = null, int acceptedWindowSeconds = 300)
         {
             var route = new ConnectionReference(marketplace ? "v09-marketplace" : "v09-single-store");
             var edition = marketplace ? ToobaEdition.Marketplace : ToobaEdition.SingleStore;
@@ -82,7 +82,7 @@ public sealed partial class PromotionReserveReceiptPostgresTests(PromotionV09Pos
                 CampaignRewardSnapshot? snapshot = null;
                 Prepared = CampaignRewardShippingCreditPolicyTests.PrepareV09Fence(Scope, Subject,
                     Request.CartId, Request.CheckoutId, Request.OrderIntentId, payment, acceptedGeneration.Value, Now,
-                    identity, lastUnit, lastUnit ? x => snapshot = x : null);
+                    identity, lastUnit, lastUnit ? x => snapshot = x : null, acceptedWindowSeconds);
                 Snapshot = snapshot;
                 var plan = Prepared.Receipt;
                 Request = Request with
@@ -99,14 +99,15 @@ public sealed partial class PromotionReserveReceiptPostgresTests(PromotionV09Pos
             new(db, CommerceAccessor, StoreAccessor, Actor, new FixedClock(now ?? Now));
 
         internal PromotionClaimAuthorization Proof(ReservePromotionClaimRequest input, bool replayOnly = false,
-            DateTimeOffset? observedAt = null)
+            DateTimeOffset? observedAt = null, string? principalOverride = null)
         {
             var observed = observedAt ?? Now;
-            const string principal = "v09-test-only-order";
+            var principal = principalOverride ?? "v09-test-only-order";
             var digest = CampaignClaimIntentHash.Reserve(Scope, principal, Subject, input, Budget(), default);
             return new(PromotionClaimOperation.Reserve, CommerceAccessor.Current!, Scope.StoreId, input.OperationId,
                 input.CheckoutId, input.ClaimId, input.CartId, input.OrderIntentId, null, null,
-                Subject.ActorUserId, principal, "v09-test-only-authority", observed.AddMinutes(-1), observed.AddMinutes(1),
+                Subject.ActorUserId, principal, "v09-test-only-authority", observed.AddMinutes(-1),
+                !replayOnly && AcceptedUntil < observed.AddMinutes(1) ? AcceptedUntil : observed.AddMinutes(1),
                 new(Subject.CustomerId, digest, Prepared?.Receipt.Header.Policy.Fingerprint ?? new string('e', 64),
                     Prepared?.Receipt.Hashes.PlanId ?? new string('f', 64), Prepared?.Receipt.Header.Generation ?? 1, "IRR", 0,
                     AcceptedFrom, AcceptedUntil, replayOnly, "v09-test-only-acceptance"));

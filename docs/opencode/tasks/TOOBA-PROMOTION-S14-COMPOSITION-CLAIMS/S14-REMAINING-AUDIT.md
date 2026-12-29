@@ -6,6 +6,10 @@ Date: 2026-12-29 (Asia/Tehran). Audit only, no product code, no local/DEV access
 
 S14-07 local publication source infrastructure updated through `ec23e1de9f2c3b00c65b3563b16fa96f0f7d53ee`; see [S14-07-CHECKPOINT.md](S14-07-CHECKPOINT.md) for exact commits and remaining owner-blocked/V08 work. The historical table below describes the audited HEAD, not a new execution result. No new runtime or acceptance is claimed. S14-08–12 remain outside this package.
 
+## وضعیت تحویل جدیدتر — S14-09
+
+S14-08 and S14-09 independent source protocols are now source-complete on the architect branch. See [S14-08-CHECKPOINT.md](S14-08-CHECKPOINT.md) and [S14-09-CHECKPOINT.md](S14-09-CHECKPOINT.md); the dated historical audit below is retained unchanged. Next source package is S14-10/M2, with authentic owner integration in S14-11/S15 and V08–V10 runtime acceptance still NOT_RUN. No release or economic activation.
+
 ## تصمیم معمار
 S14 **OPEN / ECONOMIC_EXECUTION_BLOCKED**. Foundation through S14-06 substantially exists; S14-07 is only partial; S14-08–12 are not closed. S14-00/01/02/03 also have real integration/evidence gaps; do not interpret pure-domain success as a reservable checkout. No source percentage or runtime completion estimate derived from commit count.
 

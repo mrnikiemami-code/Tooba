@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 IN_PROGRESS · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 READY_FOR_SOURCE · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -33,6 +33,10 @@
 ### انتقال اجرایی معمار از 08 به 09 — Source Closeout (2026-12-29)
 
 طبق دستور صریح مالک، معیار شروع محور بعدی اتمام کدنویسی محور جاری در شاخه معمار است؛ پذیرش واقعی DEV/V09 و فعال‌سازی اقتصادی همچنان گیت مستقل و اجباری است. مبنای سورس `d4658cac43411662e8592049ea5f76565da1ec6e`، وضعیت **S14-08 SOURCE_COMPLETE_FOR_RESERVE_PROTOCOL; V09 NOT_RUN; NOT_MEASURED; ECONOMIC_EXECUTION_BLOCKED**. نویسنده اتمیک، قیود، رسید، recovery/retry، Order intent/CAS و آزمون‌های منبع مثبت/منفی و PostgreSQL مستقل هر دو Edition ثبت شده‌اند. هیچ تصمیم یا کدنویسی باقی‌مانده‌ای در هسته مستقل Reserve شناسایی نشد. producer حقیقی دادهٔ پذیرفته‌شده و اتصال checkout محصول در S14-11/S15 و مصوبات واقعی مالک انجام می‌شود؛ بهانه بازنویسی Reserve نیست. اجرای خطای transport-level و benchmark و build/guards/V08/V09 هنوز لازم است؛ Source Complete به معنی Architect ACCEPT یا مجوز deploy نیست. S14-09 به‌صورت سورس و بدون فعال‌سازی آغاز می‌شود؛ [S14-09-CHECKPOINT.md](S14-09-CHECKPOINT.md).
+
+### تحویل نهایی سورس S14-09 — آماده شروع S14-10 (2026-12-29)
+
+**S14-09 SOURCE_COMPLETE_FOR_INDEPENDENT_TERMINAL_RECOVERY_RECONCILIATION · V10 NOT_RUN · NOT_MEASURED · ECONOMIC_EXECUTION_BLOCKED**. مبنای نهایی D2: `ccd3049a3c024e13b0f2b6053a000c1b5a94bf84`. تمام بسته‌های A/B/C/D، writer و receipt اتمیک، use caseهای داخلی Commit/Release/Get، reaper با barrier مستقل و batch100، بازیابی primary، تطبیق read-only سه‌مسیره، latch محدود به scope بدون repair، outbox immutable و event/version dedup، metrics و تست‌های منبع دو Edition ثبت شدند؛ [سند تحویل و SHAها](S14-09-CHECKPOINT.md). گیت‌های زیر مستقل‌اند: اجرا و شواهد واقعی V10، V08/V09، build/guard/EF parity و migration دو DB، physical transport disconnect و benchmark؛ producer حقیقی مالک Order برای رویداد نهایی/لغو و durable anti-finalization barrier، host worker/consumer inbox و اتصال full IPromotionClaimsV2 در S14-11/S15. نه fake provider، نه public route، نه مجوز deploy یا پذیرش معماری نهایی. مرحله بعد **S14-10 / REQ-13–14 / V11** در سطح سورس (کوپن و M2؛ اتصال token به پروتکل همین claim، نه بازنویسی 08/09). Best/First تک‌کمپینی و قفل تعویق ترکیب حفظ شوند.
 
 ### آخرین تحویل S14-08 — آزمون منبع V09 برای هر دو Edition (2026-12-29)
 

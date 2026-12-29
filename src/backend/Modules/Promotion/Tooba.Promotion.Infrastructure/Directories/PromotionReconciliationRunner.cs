@@ -16,7 +16,7 @@ internal interface IPromotionReconciliationScopeAuthority
 }
 
 internal sealed record PromotionReconciliationRun(PromotionReconciliationPage? Page, bool AdmissionStopConfirmed,
-    PromotionReconciliationCursor? Next, bool Complete);
+    PromotionReconciliationCursor? Next, bool ReachedEnd);
 
 /// <summary>One independently authorized background page. A failing/timeout audit is
 /// incomplete. On proven drift, persist the deny latch after leaving the read-only snapshot;

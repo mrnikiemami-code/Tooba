@@ -36,7 +36,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     // No fabricated Revalidated flag, production registration or owner approval.
     internal static PromotionReservePreparedPlan PrepareV09Fence(CampaignPolicyScope scope, CampaignPlanSubject subject,
         Guid cartId, Guid checkoutId, Guid orderIntentId, Guid paymentId, long generation, DateTimeOffset at,
-        V09Identity? identity = null, bool lastUnit = false, Action<CampaignRewardSnapshot>? captureSnapshot = null)
+        V09Identity? identity = null, bool lastUnit = false, Action<CampaignRewardSnapshot>? captureSnapshot = null, int acceptedWindowSeconds = 300)
     {
         var benefit = Shipping("percentage");
         var terms = Terms(benefit);
@@ -68,7 +68,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
             Bucket(f, new(CampaignSelectedMovementKind.FunderCost, id, "IRR", "seller", Seller), "v09-funder", null)
         };
         var header = new CampaignPlanHeader(scope, subject, cartId, a.CartVersion, checkoutId, orderIntentId,
-            a.Currency.Code, a.Currency.Scale, f.Policy.Identity, generation, at, at.AddMinutes(5));
+            a.Currency.Code, a.Currency.Scale, f.Policy.Identity, generation, at, at.AddSeconds(acceptedWindowSeconds));
         var proofs = new List<CampaignAcceptedProof>();
         void Add(CampaignAcceptedProofKind kind, string key, string reference = "TEST-ONLY-PROOF", string version = "1")
             => proofs.Add(new(kind, key, reference, version, at, at.AddHours(1)));
