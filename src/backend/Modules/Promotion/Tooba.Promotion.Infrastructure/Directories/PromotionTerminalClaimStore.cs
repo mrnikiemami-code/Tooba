@@ -86,6 +86,7 @@ internal sealed class PromotionTerminalClaimStore(PromotionDbContext db, ICurren
         var claims = await db.Set<PromotionClaimRow>().FromSqlInterpolated(claimQuery).AsNoTracking().ToArrayAsync(token);
         if (claims.Length != 1 || !Current()) return null;
         var claim = claims[0];
+        if (key.ExpectedExpiresAt is { } expectedExpiry && expectedExpiry != claim.ExpiresAt) return null;
         if (claim.Status != "reserved" || claim.Version != cmd.ExpectedVersion) return TerminalConflict();
 
         // Recheck the exact original immutable member, publication and admission proof under

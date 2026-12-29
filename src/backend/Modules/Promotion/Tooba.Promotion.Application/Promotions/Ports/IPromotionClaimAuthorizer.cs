@@ -22,7 +22,7 @@ public sealed record PromotionReserveAuthorizationBinding(Guid? CustomerId, stri
 /// ReplayOnly permits recovery of a finalized exact receipt, not a new transition.</summary>
 public sealed record PromotionTerminalAuthorizationBinding(Guid CustomerId, string IntentHash,
     long ExpectedClaimVersion, PromotionClaimReleaseReason ReleaseReason, string LifecycleReference,
-    string? ExpiryBarrierReference = null, bool ReplayOnly = false)
+    string? ExpiryBarrierReference = null, bool ReplayOnly = false, DateTimeOffset? ExpectedClaimExpiresAt = null)
 {
     public override string ToString() => nameof(PromotionTerminalAuthorizationBinding);
 }

@@ -54,7 +54,7 @@ internal sealed class PromotionTerminalReceiptStore(PromotionDbContext db, ICurr
     internal sealed record Key(CampaignPolicyScope Scope, CommerceContext Context, StoreCommerceContext Store,
         PromotionTerminalCommand Command, CampaignPlanSubject Subject, Guid CartId, string Namespace, string Principal,
         string Intent, Guid EventId, Guid ExpiredEventId, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil,
-        string LifecycleReference, string? ExpiryBarrierReference, bool ReplayOnly, bool ObservedAuthenticated, Guid? ObservedUser)
+        string LifecycleReference, string? ExpiryBarrierReference, bool ReplayOnly, bool ObservedAuthenticated, Guid? ObservedUser, DateTimeOffset? ExpectedExpiresAt)
     {
         internal CampaignClaimTerminalAuthority DomainAuthority =>
             new(true, true, Command.Operation switch
@@ -94,6 +94,7 @@ internal sealed class PromotionTerminalReceiptStore(PromotionDbContext db, ICurr
             || proof.ReserveBinding is not null || proof.TerminalBinding is not { } binding
             || binding.CustomerId != customer || binding.ExpectedClaimVersion != command.ExpectedVersion
             || binding.ReleaseReason != command.ReleaseReason || !CampaignCanonicalWriter.IsFingerprint(binding.IntentHash)
+            || binding.ExpectedClaimExpiresAt is { } expectedExpiry && !Utc(expectedExpiry)
             || !Reference(proof.ServicePrincipalReference) || !Reference(proof.AuthorityReference) || !Reference(binding.LifecycleReference)
             || binding.ExpiryBarrierReference is not null && !Reference(binding.ExpiryBarrierReference)) return null;
 
@@ -139,7 +140,7 @@ internal sealed class PromotionTerminalReceiptStore(PromotionDbContext db, ICurr
         var expiredEvent = command.Destination == PromotionClaimStatus.Expired ? eventId : Event(PromotionClaimStatus.Expired);
         if (eventId == Guid.Empty || expiredEvent == Guid.Empty) return null;
         var key = new Key(scope, context!, store!, command, subject, cart, ns, principal, intent, eventId, expiredEvent,
-            proof.ValidFrom, proof.ValidUntil, binding.LifecycleReference, binding.ExpiryBarrierReference, binding.ReplayOnly, authenticated, observedUser);
+            proof.ValidFrom, proof.ValidUntil, binding.LifecycleReference, binding.ExpiryBarrierReference, binding.ReplayOnly, authenticated, observedUser, binding.ExpectedClaimExpiresAt);
         return Current(key) ? key : null;
     }
 
@@ -222,7 +223,8 @@ internal sealed class PromotionTerminalReceiptStore(PromotionDbContext db, ICurr
             return receipt.EventId is null && receipt.RejectionCode == PromotionErrorCodes.CheckoutV2Conflict;
         var claim = receipt.Claim;
         if (key.Command.ExpectedVersion != 1 || claim.ClaimId != key.Command.ClaimId || claim.CheckoutId != key.Command.CheckoutId
-            || claim.Version != 2 || !Utc(claim.ExpiresAt) || claim.ExpiresAt == default) return false;
+            || claim.Version != 2 || !Utc(claim.ExpiresAt) || claim.ExpiresAt == default
+            || key.ExpectedExpiresAt is { } expectedExpiry && claim.ExpiresAt != expectedExpiry) return false;
         if (key.Command.Operation == PromotionClaimOperation.Commit && claim.Status == PromotionClaimStatus.Expired)
             return receipt.EventId == key.ExpiredEventId && receipt.RejectionCode == PromotionErrorCodes.CheckoutV2Stale;
         return claim.Status == key.Command.Destination && receipt.EventId == key.EventId && receipt.RejectionCode is null;
