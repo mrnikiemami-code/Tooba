@@ -46,6 +46,7 @@ public sealed class OrderInfrastructureOrganizationGuardTests
         ("Checkout/Persistence/CheckoutSubmitHost.cs", "Tooba.Order.Infrastructure.Checkout.Persistence"),
         ("Checkout/Persistence/CheckoutProcessTracker.cs", "Tooba.Order.Infrastructure.Checkout.Persistence"),
         ("Checkout/Persistence/AcceptedPromotionIntentStore.cs", "Tooba.Order.Infrastructure.Checkout.Persistence"),
+        ("Checkout/Persistence/OrderPromotionReserveIntentReader.cs", "Tooba.Order.Infrastructure.Checkout.Persistence"),
         ("ReservationCycle/ReservationCycleDirectory.cs", "Tooba.Order.Infrastructure.ReservationCycle"),
         ("ReservationCycle/ReservationCycleCheckoutLineSource.cs", "Tooba.Order.Infrastructure.ReservationCycle"),
         ("ReservationCycle/UnpaidOrderExpiryReconciler.cs", "Tooba.Order.Infrastructure.ReservationCycle"),
@@ -146,6 +147,7 @@ public sealed class OrderInfrastructureOrganizationGuardTests
         Assert.Equal(1, Regex.Matches(module, @"AddScoped<\s*ICheckoutDirectory\b").Count);
         Assert.Equal(1, Regex.Matches(module, @"AddScoped<\s*IOrderPaymentProjection\b").Count);
         Assert.Equal(1, Regex.Matches(module, @"AddScoped<\s*IAcceptedPromotionIntentStore\b").Count);
+        Assert.Equal(1, Regex.Matches(module, @"AddScoped<\s*Tooba\.Order\.Contracts\.Storefront\.IOrderPromotionReserveIntentReader\b").Count);
         Assert.Equal(1, Regex.Matches(module, @"AddScoped<\s*IAdminOrderFulfillmentOperations\b").Count);
         Assert.Equal(1, Regex.Matches(module, @"AddSingleton<\s*IOutboxModuleRegistration\b").Count);
     }

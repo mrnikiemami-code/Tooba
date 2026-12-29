@@ -33,6 +33,7 @@ public sealed class OrderApplicationOrganizationGuardTests
         ("Checkout/Process/CheckoutProcessContracts.cs", "Tooba.Order.Application.Checkout.Process"),
         ("Checkout/Process/CheckoutProcessManager.cs", "Tooba.Order.Application.Checkout.Process"),
         ("Checkout/Process/IAcceptedPromotionIntentStore.cs", "Tooba.Order.Application.Checkout.Process"),
+        ("Checkout/Process/AcceptedPromotionIntentMaterialCodec.cs", "Tooba.Order.Application.Checkout.Process"),
         ("Checkout/Process/CheckoutCommitBarrier.cs", "Tooba.Order.Application.Checkout.Process"),
         ("Checkout/Policies/CheckoutPayableInvariant.cs", "Tooba.Order.Application.Checkout.Policies"),
         ("Checkout/Contracts/CheckoutSnapshots.cs", "Tooba.Order.Application.Checkout.Contracts"),
