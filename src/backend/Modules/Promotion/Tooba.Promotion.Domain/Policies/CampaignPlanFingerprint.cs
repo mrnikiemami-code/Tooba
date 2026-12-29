@@ -68,7 +68,7 @@ public static class CampaignPlanFingerprint
         w.Text(policy.Fingerprint);
     }
 
-    private static void WriteHeader(CampaignCanonicalWriter w, CampaignPlanHeader h)
+    internal static void WriteHeader(CampaignCanonicalWriter w, CampaignPlanHeader h)
     {
         if (h is null || h.CartVersion <= 0 || h.Generation <= 0
             || !CampaignRewardCurrency.TryCreate(h.Currency, h.CurrencyScale, out _)
