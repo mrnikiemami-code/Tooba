@@ -344,3 +344,46 @@ Commits:
 - `7940c896f49d0786c7e699d3eb1c8ad88bccef05` — DELETE guard + checkpoint hardening record.
 
 Still outstanding: no caller yet creates the accepted intent from a fully server-verified V2 assessment; no public/internal Order contract exposes a verified owner binding to Promotion; no Promotion authorizer consumes this store; no reserve/commit/release orchestration or recovery worker is wired. No build/test command or PostgreSQL migration was executed in this session. Treat the tests as authored, not passed. S14-08 remains open.
+
+
+## Architecture guard hardening — AQ evidence checkpoint (2026-12-29)
+
+A source review found a financial-evidence defect in the first persistence slice: a single receipt field would have overwritten the original reserve receipt when compensation completed. This has been corrected before any integration or migration activation:
+- Separate immutable `promotion_reserve_receipt_json` and `promotion_release_receipt_json` fields now preserve both sides of the economic operation.
+- Domain validates both accepted-selection and receipt payloads as bounded JSON objects.
+- PostgreSQL guard now enforces immutable accepted identity/selection/policy, legal state transitions, immutable reserve/release receipts, required receipt evidence for Reserved/Released, monotonic `updated_at`, and terminal Released state.
+- DELETE rejection uses its own trigger function and reversible migration.
+- Order EF model snapshot now includes the new aggregate, columns, indexes and constraints.
+- Existing Order Application/Infrastructure organization guards now cover the new port/store paths, DI registration, Contracts-only dependency and migration/snapshot evidence.
+
+### Commit trail for this hardening increment
+- `1fdc29a7bdf5c4e9cc1b589b0317d241493c5ad8` — separate reserve/release receipt properties.
+- `f5c3500c27b9b90614e0556f26ce6dfbb1f81c3e` — EF receipt mapping.
+- `4be46fee14dbaa78ff03435d4ebbe33bbd17fe9f` — additive migration columns and state/receipt guard.
+- `fcdc27846a7616207218df5d38585f9cb1ec11bd` — preserve both receipts in domain lifecycle tests.
+- `c68672fcab391e4b20693645b83ccc8edfa817da` — persistence test aligned to new receipt fields.
+- `b305070097479e0e8bd66f3de157862bb461f7a1` — database transition and receipt immutability enforcement.
+- `739f0ba593672c56f6cd3775f901cf528bbdd02c`, `d6cd1f249d8b3736ab8cb068e8e2f9070ed82825`, `e2d9bd72f3a0b549cf78cfa07edb65ce32ebc72c` — dedicated DELETE guard, PostgreSQL dollar quoting and reversible Down.
+- `0127d205ca5f2bb64e42a5eb99a7b3f59ceb7063`, `c9617f2b3807e4ce3c6cd0869ad7b7f037aa1a17`, `14534b4b2914319641e7692c0222ddb3697bd22a` — JSON-object validation and negative tests.
+- `00e7a124eaa7adc1c0711e25e7c2dbc1b4eb9e0d`, `74863e02c57fb6bfec37ef2157052258035b34af`, `b2b64b30f54fff8f5421bab553ed913efda21f4b`, `325eb293afe02773543574951965c6866b4a7f38`, `654972185292c2b66d14050c63fc7fee1484111f` — path/namespace, DI, ownership, migration and model-snapshot architecture guards.
+- `ea7ea541554f7028a20c4f2ef180724e7ff120d2` — synchronize OrderDbContextModelSnapshot.
+
+### AQ-01..AQ-08 for this bounded persistence increment
+
+| Gate | State | Evidence / reason |
+|---|---|---|
+| AQ-01 Module ownership | PASS (source review) | Aggregate in Order.Domain; port in Order.Application; EF store/migrations in Order.Infrastructure. |
+| AQ-02 Contract boundaries | PASS (source review) | No new foreign public contract or foreign-layer reference; no Promotion Application/Infrastructure dependency. |
+| AQ-03 CQRS separation | NOT_APPLICABLE | This increment adds persistence primitives only; it does not introduce an application command/query use case. |
+| AQ-04 Component reuse | NOT_APPLICABLE | Backend-only; no UI component added. |
+| AQ-05 Localization / RTL | NOT_APPLICABLE | No user-facing text or UI changed; persisted failures are stable machine codes. |
+| AQ-06 Persistence / migration | PASS (source review) | Additive Order-owned migrations with Down paths; model snapshot updated. Not applied to any database. |
+| AQ-07 Testability | NOT_RUN | Focused tests and durable architecture guards are authored but no runtime/build/test environment was used. |
+| AQ-08 Dependency direction | PASS (source review) | No project-reference changes; Order Infrastructure uses only its own Application/Domain and existing foreign Contracts references. |
+
+### Structure and execution state
+
+- `Structure-Handoff-State = REQUIRED`; `Structure-State = NOT_RUN`. Files were placed in existing shallow capability folders and namespaces were source-reviewed, but the formal Structure pass has not run.
+- AQ-07 is `NOT_RUN`; therefore this is **not architect-certified** and must not be accepted as a complete gate packet.
+- No local access, build, test, PostgreSQL migration, database proof, CI success or Graphify run is claimed.
+- No Order↔Promotion runtime authorization, V2 reserve, compensation worker, or route activation has been added. Guest economic reservation remains fail-closed. S14-08 remains open; S14-09 remains untouched.
