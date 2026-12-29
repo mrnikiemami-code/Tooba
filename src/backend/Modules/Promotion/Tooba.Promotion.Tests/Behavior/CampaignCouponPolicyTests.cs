@@ -1,0 +1,147 @@
+using Tooba.BuildingBlocks;
+using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Infrastructure.Directories;
+using Xunit;
+
+namespace Tooba.Promotion.Tests.Behavior;
+
+public sealed class CampaignCouponPolicyTests
+{
+    private static readonly DateTimeOffset Now = DateTimeOffset.UnixEpoch.AddDays(1);
+    private static readonly Guid Cart = Guid.NewGuid(), Campaign = Guid.NewGuid(), Revision = Guid.NewGuid();
+    private static readonly Guid Token = Guid.NewGuid(), Reference = Guid.NewGuid();
+    private static readonly CampaignPlanSubject Buyer = new(Guid.NewGuid(), Guid.NewGuid(), null);
+    private static readonly CampaignPolicyIdentity Policy = new(1, new string('a', 64));
+    // Synthetic, test-only keys; never a production default.
+    private static byte[] Key(byte b) => Enumerable.Repeat(b, 32).ToArray();
+
+    [Theory]
+    [InlineData(ToobaEdition.SingleStore)]
+    [InlineData(ToobaEdition.Marketplace)]
+    public void Canonical_lookup_is_scoped_versioned_and_bounded(ToobaEdition edition)
+    {
+        var scope = Scope(edition);
+        string hash = ScopeHash(scope);
+        var lower = PromotionCouponLookupKeys.Create(hash, "test-code", 2, Key(1));
+        var upper = PromotionCouponLookupKeys.Create(hash, "TEST-CODE", 2, Key(1));
+        Assert.NotNull(lower); Assert.NotNull(upper);
+        Assert.True(lower!.Digest.SequenceEqual(upper!.Digest));
+        Assert.Equal(32, lower.Digest.Length);
+        Assert.Equal("[redacted coupon alias]", lower.ToString());
+        Assert.False(lower.Digest.SequenceEqual(PromotionCouponLookupKeys.Create(
+            ScopeHash(scope with { StoreId = Guid.NewGuid() }), "TEST-CODE", 2, Key(1))!.Digest));
+        Assert.False(lower.Digest.SequenceEqual(PromotionCouponLookupKeys.Create(hash, "TEST-CODE", 3, Key(1))!.Digest));
+        Assert.False(lower.Digest.SequenceEqual(PromotionCouponLookupKeys.Create(hash, "TEST-CODE", 2, Key(2))!.Digest));
+        foreach (var invalid in new[] { null, "", " TEST-CODE", "TEST CODE", "TEST\tCODE", "TEST\u0000CODE",
+            "\ud800", new string('A', 65) })
+            Assert.Null(PromotionCouponLookupKeys.Create(hash, invalid, 2, Key(1)));
+        Assert.NotNull(PromotionCouponLookupKeys.Create(hash, new string('A', 64), 2, Key(1)));
+        Assert.Null(PromotionCouponLookupKeys.Create(hash, "TEST-CODE", 0, Key(1)));
+        Assert.Null(PromotionCouponLookupKeys.Create(hash, "TEST-CODE", 1, new byte[31]));
+        Assert.Null(PromotionCouponLookupKeys.Create("bad", "TEST-CODE", 1, Key(1)));
+    }
+
+    [Fact]
+    public void Rotation_requires_both_active_keys_and_expires_at_boundary()
+    {
+        string hash = ScopeHash(Scope(ToobaEdition.SingleStore));
+        var active = PromotionCouponLookupKeys.Lookup(hash, "TEST-CODE", 2, Key(2), 1, Key(1), Now.AddMinutes(1), Now);
+        Assert.NotNull(active);
+        Assert.Equal(new[] { 2, 1 }, active!.Select(x => x.KeyVersion));
+        Assert.Null(PromotionCouponLookupKeys.Lookup(hash, "TEST-CODE", 2, Key(2), 1, [], Now.AddMinutes(1), Now));
+        Assert.Null(PromotionCouponLookupKeys.Lookup(hash, "TEST-CODE", 2, Key(2), 2, Key(1), Now.AddMinutes(1), Now));
+        Assert.Null(PromotionCouponLookupKeys.Lookup(hash, "TEST-CODE", 2, Key(2), 1, Key(1), null, Now));
+        Assert.Single(PromotionCouponLookupKeys.Lookup(hash, "TEST-CODE", 2, Key(2), 1, [], Now, Now)!);
+        Assert.Single(PromotionCouponLookupKeys.Lookup(hash, "TEST-CODE", 2, Key(2), null, [], null, Now)!);
+    }
+
+    [Fact]
+    public void Alias_ambiguity_never_selects_a_winner()
+    {
+        var aliases = PromotionCouponLookupKeys.Lookup(ScopeHash(Scope(ToobaEdition.SingleStore)),
+            "TEST-CODE", 2, Key(2), 1, Key(1), Now.AddMinutes(1), Now)!;
+        Assert.Equal(Token, PromotionCouponLookupKeys.ResolveUnique(aliases, [new(2, Token), new(1, Token)]));
+        Assert.Equal(Token, PromotionCouponLookupKeys.ResolveUnique(aliases, [new(1, Token)]));
+        Assert.Null(PromotionCouponLookupKeys.ResolveUnique(aliases, []));
+        Assert.Null(PromotionCouponLookupKeys.ResolveUnique(aliases, [new(2, Token), new(1, Guid.NewGuid())]));
+        Assert.Null(PromotionCouponLookupKeys.ResolveUnique(aliases, [new(2, Token), new(2, Token)]));
+        Assert.Null(PromotionCouponLookupKeys.ResolveUnique(aliases, [new(3, Token)]));
+    }
+
+    [Theory]
+    [InlineData(ToobaEdition.SingleStore)]
+    [InlineData(ToobaEdition.Marketplace)]
+    public void One_time_reserve_rechecks_exact_binding_and_fails_closed(ToobaEdition edition)
+    {
+        var scope = Scope(edition);
+        var facts = Facts(scope);
+        var binding = Binding(scope);
+        var plan = Plan(scope);
+        var selected = Selected();
+        Assert.Equal(new CampaignCouponCounterDelta(1, 1, 0),
+            CampaignCouponTokenPolicy.Reserve(facts, binding, plan, selected, Reference, Now));
+        foreach (var denied in new[] {
+            facts with { Revoked = true }, facts with { Reserved = 1 }, facts with { Spent = 1 },
+            facts with { Reuse = CampaignCouponReuse.Unspecified }, facts with { Limit = null },
+            facts with { AssignedSubject = new(Guid.NewGuid(), Buyer.CustomerId, null) },
+            facts with { Scope = scope with { StoreId = Guid.NewGuid() } }
+        })
+            Assert.Null(CampaignCouponTokenPolicy.Reserve(denied, binding, plan, selected, Reference, Now));
+        foreach (var denied in new[] {
+            binding with { CartVersion = 2 }, binding with { CartId = Guid.NewGuid() },
+            binding with { Subject = new(Guid.NewGuid(), Buyer.CustomerId, null) },
+            binding with { RevisionId = Guid.NewGuid() }, binding with { CampaignId = Guid.NewGuid() },
+            binding with { CommercialRevision = 2 }, binding with { TokenId = Guid.NewGuid() },
+            binding with { ValidUntil = Now }, binding with { Policy = Policy with { Version = 2 } }
+        })
+            Assert.Null(CampaignCouponTokenPolicy.Reserve(facts, denied, plan, selected, Reference, Now));
+        Assert.Null(CampaignCouponTokenPolicy.Reserve(facts, binding, plan, selected with { Selected = false }, Reference, Now));
+        Assert.Null(CampaignCouponTokenPolicy.Reserve(facts, binding, plan, selected, Guid.NewGuid(), Now));
+        Assert.Null(CampaignCouponTokenPolicy.Reserve(facts, binding, plan, selected, Reference, binding.ValidUntil));
+        Assert.Null(CampaignCouponTokenPolicy.Reserve(facts, binding, plan with { AcceptedUntil = binding.ValidUntil.AddSeconds(1) }, selected, Reference, Now));
+    }
+
+    [Fact]
+    public void Quota_is_explicit_and_terminal_uses_frozen_reuse_even_after_revocation()
+    {
+        var facts = Facts(Scope(ToobaEdition.SingleStore));
+        Assert.False(CampaignCouponTokenPolicy.HasValidShape(facts with { Quota = CampaignCouponQuota.Unspecified }));
+        Assert.False(CampaignCouponTokenPolicy.HasValidShape(facts with { Access = CampaignCouponAccess.Public }));
+        Assert.True(CampaignCouponTokenPolicy.HasValidShape(facts with { Access = CampaignCouponAccess.Public, AssignedSubject = null,
+            Quota = CampaignCouponQuota.Unlimited, Limit = null }));
+        Assert.True(CampaignCouponTokenPolicy.HasValidShape(facts with { Quota = CampaignCouponQuota.Limited, Limit = 7, Spent = 6, Reserved = 1 }));
+        Assert.False(CampaignCouponTokenPolicy.HasValidShape(facts with { Quota = CampaignCouponQuota.Limited, Limit = 7, Spent = 6, Reserved = 2 }));
+        Assert.False(CampaignCouponTokenPolicy.HasValidShape(facts with { Quota = CampaignCouponQuota.Unlimited, Limit = null, Spent = long.MaxValue, Reserved = 1 }));
+        var held = facts with { Reserved = 1, Revoked = true, Version = 2, ValidUntil = Now };
+        Assert.Equal(new CampaignCouponCounterDelta(2, -1, 1),
+            CampaignCouponTokenPolicy.Terminal(held, CampaignCouponReuse.RestoreOnReleaseOrExpiry, CampaignCouponTerminal.Commit));
+        foreach (var terminal in new[] { CampaignCouponTerminal.Release, CampaignCouponTerminal.Expire })
+        {
+            Assert.Equal(new CampaignCouponCounterDelta(2, -1, 0),
+                CampaignCouponTokenPolicy.Terminal(held, CampaignCouponReuse.RestoreOnReleaseOrExpiry, terminal));
+            Assert.Equal(new CampaignCouponCounterDelta(2, -1, 1),
+                CampaignCouponTokenPolicy.Terminal(held, CampaignCouponReuse.NeverRestore, terminal));
+        }
+        Assert.Null(CampaignCouponTokenPolicy.Terminal(held, CampaignCouponReuse.Unspecified, CampaignCouponTerminal.Release));
+        Assert.Null(CampaignCouponTokenPolicy.Terminal(facts, CampaignCouponReuse.NeverRestore, CampaignCouponTerminal.Commit));
+        Assert.Equal("[protected coupon token facts]", facts.ToString());
+        Assert.Equal("[protected coupon binding]", Binding(facts.Scope).ToString());
+    }
+
+    private static CampaignPolicyScope Scope(ToobaEdition edition) =>
+        new("test-deployment", edition, edition == ToobaEdition.SingleStore ? "test-tenant" : null, Guid.NewGuid(), "IR");
+    private static string ScopeHash(CampaignPolicyScope scope) =>
+        CampaignEconomicPublicationPolicy.ScopeHash(scope, new CampaignRewardWorkBudget(new(100_000, 1_000_000)), default);
+    private static CampaignCouponTokenFacts Facts(CampaignPolicyScope scope) =>
+        new(Token, scope, Campaign, Revision, 1, Policy, CampaignCouponAccess.Individual, Buyer,
+            CampaignCouponQuota.OneTime, 1, CampaignCouponReuse.RestoreOnReleaseOrExpiry,
+            Now.AddHours(-1), Now.AddHours(1), false, 0, 0, 1);
+    private static CampaignCouponBinding Binding(CampaignPolicyScope scope) =>
+        new(Reference, Token, scope, Buyer, Cart, 1, Campaign, Revision, 1, Policy, Now.AddMinutes(-1), Now.AddMinutes(5));
+    private static CampaignPlanHeader Plan(CampaignPolicyScope scope) =>
+        new(scope, Buyer, Cart, 1, Guid.NewGuid(), Guid.NewGuid(), "IRR", 0, Policy, 1, Now, Now.AddMinutes(5));
+    private static CampaignPlanRevision Selected() =>
+        new(Campaign, Revision, 1, Guid.NewGuid(), Guid.NewGuid(), 1, new string('a', 64), new string('b', 64),
+            null, 1, 1, true);
+}

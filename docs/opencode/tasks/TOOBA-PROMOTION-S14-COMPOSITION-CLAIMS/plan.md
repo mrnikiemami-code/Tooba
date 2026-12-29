@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 READY_FOR_SOURCE · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 PARTIAL_SOURCE (A) · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -33,6 +33,10 @@
 ### انتقال اجرایی معمار از 08 به 09 — Source Closeout (2026-12-29)
 
 طبق دستور صریح مالک، معیار شروع محور بعدی اتمام کدنویسی محور جاری در شاخه معمار است؛ پذیرش واقعی DEV/V09 و فعال‌سازی اقتصادی همچنان گیت مستقل و اجباری است. مبنای سورس `d4658cac43411662e8592049ea5f76565da1ec6e`، وضعیت **S14-08 SOURCE_COMPLETE_FOR_RESERVE_PROTOCOL; V09 NOT_RUN; NOT_MEASURED; ECONOMIC_EXECUTION_BLOCKED**. نویسنده اتمیک، قیود، رسید، recovery/retry، Order intent/CAS و آزمون‌های منبع مثبت/منفی و PostgreSQL مستقل هر دو Edition ثبت شده‌اند. هیچ تصمیم یا کدنویسی باقی‌مانده‌ای در هسته مستقل Reserve شناسایی نشد. producer حقیقی دادهٔ پذیرفته‌شده و اتصال checkout محصول در S14-11/S15 و مصوبات واقعی مالک انجام می‌شود؛ بهانه بازنویسی Reserve نیست. اجرای خطای transport-level و benchmark و build/guards/V08/V09 هنوز لازم است؛ Source Complete به معنی Architect ACCEPT یا مجوز deploy نیست. S14-09 به‌صورت سورس و بدون فعال‌سازی آغاز می‌شود؛ [S14-09-CHECKPOINT.md](S14-09-CHECKPOINT.md).
+
+### تحویل S14-10/A — هسته امن کوپن (2026-12-29)
+
+**PARTIAL_SOURCE · V11 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED**. والد `7bb499de62cb4e0007fe38278a7d61303544e779`. نرمال‌سازی input طبق S11، HMAC namespace/version، حداکثر دو alias، رد ambiguity، policy quota/reuse صریح، fence خالص cart/subject/revision/policy و delta terminal همراه تست منبع دو Edition. هیچ provider/approval واقعی، migration M2، rate service، handler، تغییر DI، release/hold واقعی یا فعال‌سازی ایجاد نشده است. [S14-10-CHECKPOINT.md](S14-10-CHECKPOINT.md) مرجع دقیق ادامه است؛ ابتدا M2 و سپس اتصال atomic به 08/09، بدون شکستن مسیر تک‌کمپین یا ورود به legacy.
 
 ### تحویل نهایی سورس S14-09 — آماده شروع S14-10 (2026-12-29)
 
