@@ -385,7 +385,7 @@ This table uses the current owner-mandated AQ definitions, not the older AQ numb
 
 ### Structure and execution state
 
-- `Structure-Handoff-State = REQUIRED`; `Structure-State = BLOCKED`. The nine required Structure evidence files are recorded under `structure/`; focused structure guards remain unexecuted.
+- `Structure-Handoff-State = REQUIRED`; `Structure-State = BLOCKED`. The eleven required Structure evidence files are recorded under `structure/`; focused structure guards remain unexecuted.
 - AQ-07 is `NOT_RUN`; therefore this is **not architect-certified** and must not be accepted as a complete gate packet.
 - No local access, build, test, PostgreSQL migration, database proof, CI success or Graphify run is claimed.
 - No Order↔Promotion runtime authorization, V2 reserve, compensation worker, or route activation has been added. Guest economic reservation remains fail-closed. S14-08 remains open; S14-09 remains untouched.
@@ -404,13 +404,13 @@ Additional commits:
 - `bf4356b9d2a9b74fe9c33abd9a857428f6c493a5` — model snapshot.
 - `0535dffae57a5b4449e2062d61fb7e6cd8c5c9dd` and `0fc9e0af59449cc3945eef39b896da9cd3fd7b47` — EF and snapshot check constraints.
 - `18d47b3d5962399caab86c8148b99dda8ab13f1f` — actor negative test.
-- `e554702eefed40b732e9f76e7616fac2eeceee4d` through `9d895c7e91d58c7d9dcfb7419f775846c3c6cb26` — nine Structure evidence artifacts.
+- `e554702eefed40b732e9f76e7616fac2eeceee4d` through `9d895c7e91d58c7d9dcfb7419f775846c3c6cb26` — eleven Structure evidence artifacts.
 - `25d8da9b73644a0f9a529b902a3ef4bb5ec577a7` — AQ checkpoint corrected to the active owner-mandated AQ definitions.
 
 Structure evidence files:
 `structure/physical-tree-before.md`, `physical-tree-after.md`, `folder-granularity.md`, `capability-map.md`, `solution-explorer.md`, `path-namespace.md`, `root-allowlist.md`, `stale-duplicate-copy.md`, `cohesion-balance.md`, `manifest-structure.md`, `validation.md`.
 
-The formal Structure result is BLOCKED pending execution of the focused Order structure/architecture guards. The current AQ packet has AQ-07 and AQ-08 as NOT_RUN; no architect acceptance is claimed.
+The formal Structure result is BLOCKED pending execution of the focused Order structure/architecture guards. The current AQ packet has AQ-07 as NOT_RUN; AQ-08 source/diff review is PASS while automated guard execution remains NOT_RUN; no architect acceptance is claimed.
 
 
 ## Final invariant hardening in this checkpoint
@@ -440,3 +440,14 @@ During this independent review, a persistence constraint omission was found: the
 - `271bb5fafcdd5a02d0b8a4c80dcabe1c8fa18ab9`, `bf236a3cccaebec547c4c95aa5dd51323bbd379b` — corrected physical-tree evidence after checking every claimed path against the actual base tree. The Domain, port, store and migrations already existed at base; they were modified, not newly created.
 
 **Limits:** The source/diff audit was completed through GitHub. No local checkout, `dotnet test`, build, PostgreSQL migration execution, or GitHub Actions run was available/performed. Therefore the automated foreign-layer/architecture guard is not claimed as executed. AQ-08 source review is PASS; execution evidence remains pending. This does not certify S14-08 or waive AQ-07.
+
+## AQ-08 completion checkpoint — 2026-12-29
+
+Final branch-head audit: `e639f7a94d0675ccc0b50aa315fc28a98a1e0a52`.
+- The exact candidate/base comparison returned zero Host-path changes, zero `.csproj` changes and zero Endpoint-path changes.
+- Parsed all four Order layer project files (Domain, Application, Infrastructure, Endpoints): zero foreign Application/Infrastructure/Domain project references were found. The Promotion edge in Order Infrastructure is Contracts-only.
+- Verified the migration's `actor_user_id` non-empty check and the matching durable architecture assertion after the omission found in review was fixed.
+- Architect branch head verified at `e639f7a94d0675ccc0b50aa315fc28a98a1e0a52`; Cloud branch head remained `9d58fe880f3bc555514961b61f7b99db95386d81`.
+- No GitHub Actions run was present for the reviewed push. No local build, .NET tests, or PostgreSQL execution is claimed.
+
+Therefore AQ-08 is **PASS by independent source/diff audit**. The automated architecture test remains **NOT_RUN** and is an outstanding execution item; it is not being represented as a passing test. AQ-07 and formal Structure execution remain open, so S14-08 is not architect-certified or closed.
