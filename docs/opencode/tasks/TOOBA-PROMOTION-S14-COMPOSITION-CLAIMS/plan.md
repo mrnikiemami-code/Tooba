@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B/C/D/E/F/G/H/I) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B/C/D/E/F/G/H/I/J) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -404,3 +404,7 @@
 
 ### S14-11 — تحویل I: shared coupon rate boundary
 `44c320f7726346d0ca9c2c5a9b945abecbef60e9`: محدودکنندهٔ مشترک و واقعی primary برای تلاش کوپن (scope/customer/network)، ثبت مستقل اتمیک قبل از key/alias lookup، سیاست صریح نسخه‌دار و اعتبار زمانی، حفظ شمارنده هنگام تعویض سیاست، state محدود current window، lock/statement timeout و migration افزایشی؛ بدون fallback، مقدار تجاری پیش‌فرض، raw IP/code، یا فعال‌سازی. تست سورس دو Edition و metadata parity. محدودکننده ثبت شد، ولی مجوز حقیقی IPromotionCouponAccessAuthority باید rate approval و network partition معتبر بدهد. managed key/admin و accepted-plan producer و terminal Order باقی‌اند. Build/PG/AQ/V11/V12/benchmark NOT_RUN. [Checkpoint](S14-11-CHECKPOINT.md).
+
+
+### S14-11 — تحویل J: mounted managed key authority
+`7fa1f985d38b67ab1bd8d01e7c7a2b7b338e2577`: آداپتور واقعی lease کلید با mount خارجی صریح و read-only، قالب binary محدود و scope digest/generation/version/grace/checksum، عدم وجود default یا raw key در config/DB/repo، پاک‌سازی بافر و lease. ثبت DI منفرد، تست‌های منبع parser. هیچ کلید یا mount واقعی provision/read نشده؛ مدیریت خارجی به مجری مجاز و مالک واگذار است. نرخ و key adapter پیاده شده‌اند، access/admin approval و `ICampaignAcceptedPlanFactsReader` و `IOrderPromotionTerminalAuthorityReader` هنوز منبع حقیقی لازم دارند. CheckoutProcessManager فعلی شناسه جدید مستقل می‌سازد و PaymentInbox فقط EventId/PaymentId دارد؛ بدون اتصال exact claim/intent و barrier نهایی، نمی‌توان Commit/Release/Expire را مجاز اعلام کرد. Build/AQ/DEV/V11/V12/benchmark NOT_RUN؛ قفل اقتصادی/ترکیب و S14-12 حفظ. [Checkpoint](S14-11-CHECKPOINT.md).
