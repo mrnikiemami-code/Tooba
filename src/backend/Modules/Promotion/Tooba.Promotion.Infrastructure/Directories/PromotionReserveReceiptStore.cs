@@ -40,7 +40,8 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
         var context = commerce.Current;
         var store = storeCommerce.Current;
         var now = clock.UtcNow;
-        if (scope is null || proof is null || subject is null || request is null || budget is null
+        if (System.Transactions.Transaction.Current is not null
+            || scope is null || proof is null || subject is null || request is null || budget is null
             || !CampaignEconomicScopeAuthority.Matches(scope, context, store)
             || !ReferenceEquals(proof.Commerce, context) || proof.StoreId != scope.StoreId
             || proof.Operation != PromotionClaimOperation.Reserve || proof.OperationId != request.OperationId
@@ -52,15 +53,19 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
             || request.OperationId == Guid.Empty || subject.ActorUserId is not Guid actor || actor == Guid.Empty
             || !user.IsAuthenticated || user.UserId != actor || proof.ActorUserId != actor
             || subject.GuestBinding.HasValue || subject.CustomerId == Guid.Empty
+            || proof.ReserveBinding is not { } ownerBinding || ownerBinding.CustomerId != subject.CustomerId
             || request.GuestSecret is not null || request.Selections?.ProtectedCouponReference is not null
             || string.IsNullOrWhiteSpace(proof.ServicePrincipalReference)
             || string.IsNullOrWhiteSpace(proof.AuthorityReference)) return null;
+        // The owner must attest the whole normalized intent, including market, cart version,
+        // accepted plan/policy and all choices. Actor ownership alone cannot scope a receipt.
+        var intent = CampaignClaimIntentHash.Reserve(scope, proof.ServicePrincipalReference, subject, request, budget, token);
+        if (!string.Equals(ownerBinding.IntentHash, intent, StringComparison.Ordinal)) return null;
         // The stable server principal and subject—not an operation ID or a raw secret—scope replay.
         using var writer = new CampaignCanonicalWriter("tooba.promotion.reserve-receipt-principal.v1", budget, token);
         writer.Scope(scope); writer.Text(proof.ServicePrincipalReference);
         CampaignPlanFingerprint.WriteSubject(writer, subject);
         var principal = writer.Complete();
-        var intent = CampaignClaimIntentHash.Reserve(scope, proof.ServicePrincipalReference, subject, request, budget, token);
         var namespaceHash = CampaignEconomicPublicationPolicy.ScopeHash(scope, budget, token);
         // Same canonical event identity on first write and every authorized replay.
         using var eventHash = new CampaignCanonicalWriter("tooba.promotion.claim.reserved-event.v1", budget, token);
@@ -76,7 +81,7 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
     private bool Current(Key k)
     {
         var now = clock.UtcNow;
-        return k is not null && db.Database.IsNpgsql()
+        return System.Transactions.Transaction.Current is null && k is not null && db.Database.IsNpgsql()
             && ReferenceEquals(k.Context, commerce.Current) && ReferenceEquals(k.Store, storeCommerce.Current)
             && CampaignEconomicScopeAuthority.Matches(k.Scope, k.Context, k.Store)
             && user.IsAuthenticated && user.UserId == k.Subject.ActorUserId

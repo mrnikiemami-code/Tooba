@@ -1,0 +1,142 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Security;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Contracts.Checkout.V2;
+using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Infrastructure.Directories;
+using Tooba.Promotion.Infrastructure.Persistence;
+using Tooba.StoreContext.Contracts.Current;
+using Xunit;
+
+namespace Tooba.Promotion.Tests.Behavior;
+
+public sealed class PromotionReserveAuthorizationTests
+{
+    private sealed record Commerce(CommerceContext? Current) : ICurrentCommerceContext;
+    private sealed record Store(StoreCommerceContext? Current) : ICurrentStoreCommerceContext;
+    private sealed record User(Guid? UserId) : ICurrentAuthenticatedUser
+    {
+        public bool IsAuthenticated => true;
+    }
+
+    private sealed class ForbiddenAuthorizer : IPromotionClaimAuthorizer
+    {
+        public Task<PromotionClaimAuthorization> RequireReserveAsync(ReservePromotionClaimRequest request, CancellationToken token) =>
+            throw new InvalidOperationException("owner must not be invoked inside an ambient transaction");
+        public Task<PromotionClaimAuthorization> RequireCommitAsync(CommitPromotionClaimRequest request, CancellationToken token) =>
+            throw new NotSupportedException();
+        public Task<PromotionClaimAuthorization> RequireReleaseAsync(ReleasePromotionClaimRequest request, CancellationToken token) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class Fixture : IDisposable
+    {
+        internal static readonly DateTimeOffset Now = DateTimeOffset.UnixEpoch.AddDays(1);
+        internal readonly CommerceContext Context;
+        internal readonly CampaignPolicyScope Scope;
+        internal readonly CampaignPlanSubject Subject = new(Guid.NewGuid(), Guid.NewGuid(), null);
+        internal readonly ReservePromotionClaimRequest Request = new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), Guid.NewGuid(), 7, 1, new string('a', 64), 3,
+            new(new("IRR", Guid.NewGuid()), 12, []));
+        internal readonly Commerce CommerceContextAccessor;
+        internal readonly Store StoreAccessor;
+        internal readonly User Actor;
+        internal readonly FixedClock Clock = new(Now);
+        internal readonly DbContextOptions<PromotionDbContext> Options = new DbContextOptionsBuilder<PromotionDbContext>()
+            .UseNpgsql("Host=localhost;Database=unused_fixture").Options;
+        internal readonly PromotionDbContext Db;
+        internal readonly PromotionReserveReceiptStore Receipts;
+        internal readonly PromotionClaimAuthorization Proof;
+
+        internal Fixture()
+        {
+            var connection = new ConnectionReference("fixture-db");
+            Context = new(new(ToobaEdition.Marketplace, "test-deployment"), null, connection, "test");
+            Scope = new("test-deployment", ToobaEdition.Marketplace, null, Guid.NewGuid(), "IR");
+            CommerceContextAccessor = new(Context);
+            StoreAccessor = new(new StoreCommerceContext("IR", "IRR", "Marketplace")
+            {
+                MerchandisingStoreId = Scope.StoreId,
+                AllowedMarkets = ["IR", "US"]
+            });
+            Actor = new(Subject.ActorUserId);
+            Db = new(Options);
+            Receipts = new(Db, CommerceContextAccessor, StoreAccessor, Actor, Clock);
+            const string principal = "test-only-checkout-owner";
+            var digest = CampaignClaimIntentHash.Reserve(Scope, principal, Subject, Request, Budget(), default);
+            Proof = new(PromotionClaimOperation.Reserve, Context, Scope.StoreId, Request.OperationId,
+                Request.CheckoutId, Request.ClaimId, Request.CartId, Request.OrderIntentId, null, null,
+                Subject.ActorUserId, principal, "test-only-authority", Now.AddMinutes(-1), Now.AddMinutes(1),
+                new(Subject.CustomerId, digest));
+        }
+
+        internal static CampaignRewardWorkBudget Budget() => new(new(100_000, 1_000_000));
+        public void Dispose() => Db.Dispose();
+    }
+
+    [Fact]
+    public void Exact_owner_intent_is_required_before_any_receipt_lookup()
+    {
+        using var f = new Fixture();
+        Assert.NotNull(f.Receipts.Bind(f.Scope, f.Proof, f.Subject, f.Request, Fixture.Budget(), default));
+        foreach (var proof in new[]
+        {
+            f.Proof with { ReserveBinding = null },
+            f.Proof with { ReserveBinding = f.Proof.ReserveBinding! with { CustomerId = Guid.NewGuid() } },
+            f.Proof with { ReserveBinding = f.Proof.ReserveBinding! with { IntentHash = new string('b', 64) } },
+            f.Proof with { ServicePrincipalReference = "different-owner" },
+            f.Proof with { OperationId = Guid.NewGuid() },
+            f.Proof with { ValidUntil = Fixture.Now }
+        })
+            Assert.Null(f.Receipts.Bind(f.Scope, proof, f.Subject, f.Request, Fixture.Budget(), default));
+
+        foreach (var request in new[]
+        {
+            f.Request with { CartVersion = 8 },
+            f.Request with { IntentSchemaVersion = 2 },
+            f.Request with { AcceptedPlanFingerprint = new string('c', 64) },
+            f.Request with { PolicyVersion = 4 },
+            f.Request with { Selections = f.Request.Selections with { ShippingSelectionRevision = 13 } },
+            f.Request with { Selections = f.Request.Selections with { Payment = new("IRR", Guid.NewGuid()) } }
+        })
+            Assert.Null(f.Receipts.Bind(f.Scope, f.Proof, f.Subject, request, Fixture.Budget(), default));
+
+        Assert.Null(f.Receipts.Bind(f.Scope, f.Proof, f.Subject with { CustomerId = null },
+            f.Request, Fixture.Budget(), default));
+        // Both markets are allowed by the resolved store, but only one was authorized by the owner.
+        Assert.Null(f.Receipts.Bind(f.Scope with { Market = "US" }, f.Proof, f.Subject,
+            f.Request, Fixture.Budget(), default));
+    }
+
+    [Fact]
+    public async Task Ambient_checkout_transaction_cannot_acquire_or_recover_promotion_receipt()
+    {
+        using var f = new Fixture();
+        var key = f.Receipts.Bind(f.Scope, f.Proof, f.Subject, f.Request, Fixture.Budget(), default);
+        Assert.NotNull(key);
+        using var ambient = new System.Transactions.TransactionScope(
+            System.Transactions.TransactionScopeAsyncFlowOption.Enabled);
+        Assert.Null(f.Receipts.Bind(f.Scope, f.Proof, f.Subject, f.Request, Fixture.Budget(), default));
+        Assert.Equal(ReserveReceiptDisposition.Unavailable, (await f.Receipts.LookupAsync(key!, default)).Disposition);
+        Assert.Equal(ReserveReceiptDisposition.Unavailable, (await f.Receipts.LookupPrimaryAsync(key!, default)).Disposition);
+
+        var writer = new PromotionReserveWriter(f.Db, f.CommerceContextAccessor, f.StoreAccessor, f.Actor, f.Clock, null!);
+        var result = await writer.ReserveAsync(f.Scope, f.Proof, f.Subject, f.Request, null!,
+            _ => throw new InvalidOperationException("revalidation must not be called inside an ambient transaction"),
+            Fixture.Budget(), default);
+        Assert.Null(result.Receipt);
+        Assert.Equal(PromotionErrorCodes.CheckoutV2Unavailable, result.ErrorCode);
+
+        var executor = new PromotionReserveExecutor(f.Options, null!, f.CommerceContextAccessor, f.StoreAccessor,
+            f.Actor, f.Clock, null!, new ForbiddenAuthorizer(), NullLogger<PromotionReserveExecutor>.Instance);
+        result = await executor.ReserveAsync(f.Scope, f.Subject, f.Request, null!,
+            (_, _, _, _) => throw new InvalidOperationException("revalidation must not be called inside an ambient transaction"),
+            Fixture.Budget(), default);
+        Assert.Null(result.Receipt);
+        Assert.Equal(PromotionErrorCodes.CheckoutV2Unavailable, result.ErrorCode);
+    }
+}

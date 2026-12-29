@@ -32,7 +32,10 @@ internal sealed class PromotionReserveExecutor(DbContextOptions<PromotionDbConte
         token.ThrowIfCancellationRequested();
         var context = commerce.Current;
         var store = storeCommerce.Current;
-        bool Current() => ReferenceEquals(context, commerce.Current) && ReferenceEquals(store, storeCommerce.Current)
+        // The Order submit path uses an ambient TransactionScope. An independent receipt/claim
+        // transaction must never auto-enlist in it (including read-only replay/recovery).
+        bool Current() => System.Transactions.Transaction.Current is null
+            && ReferenceEquals(context, commerce.Current) && ReferenceEquals(store, storeCommerce.Current)
             && CampaignEconomicScopeAuthority.Matches(scope, context, store)
             && subject is { ActorUserId: Guid actor, GuestBinding: null } && actor != Guid.Empty
             && user.IsAuthenticated && user.UserId == actor;

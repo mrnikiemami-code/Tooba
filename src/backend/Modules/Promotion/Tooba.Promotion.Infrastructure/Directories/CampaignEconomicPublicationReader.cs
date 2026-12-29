@@ -57,7 +57,8 @@ internal sealed class CampaignEconomicPublicationReader(PromotionDbContext db, I
         var context = commerce.Current;
         var store = storeCommerce.Current;
         var now = Canonical(clock.UtcNow);
-        if (scope is null || policy is null || candidates is null || budget is null
+        if (System.Transactions.Transaction.Current is not null
+            || scope is null || policy is null || candidates is null || budget is null
             || !CampaignEconomicScopeAuthority.Matches(scope, context, store)
             || !CampaignCompositionSelectionPolicy.AllowsEconomicExecution(policy.Rules)
             || !policy.IsCurrent(currentApprovedPolicy, scope, now)
@@ -76,7 +77,8 @@ internal sealed class CampaignEconomicPublicationReader(PromotionDbContext db, I
 
         var hash = CampaignEconomicPublicationPolicy.ScopeHash(scope, budget, token);
         var editionName = scope.Edition.ToString();
-        bool SameScope() => ReferenceEquals(context, commerce.Current)
+        bool SameScope() => System.Transactions.Transaction.Current is null
+            && ReferenceEquals(context, commerce.Current)
             && ReferenceEquals(store, storeCommerce.Current)
             && CampaignEconomicScopeAuthority.Matches(scope, context, store);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);

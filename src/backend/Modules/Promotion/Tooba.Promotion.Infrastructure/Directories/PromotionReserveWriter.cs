@@ -30,7 +30,8 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
         CampaignRewardWorkBudget budget, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (!db.Database.IsNpgsql() || db.Database.CurrentTransaction is not null
+        if (System.Transactions.Transaction.Current is not null
+            || !db.Database.IsNpgsql() || db.Database.CurrentTransaction is not null
             || db.ChangeTracker.Entries().Any() || budget is null)
             return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
         var receipts = new PromotionReserveReceiptStore(db, commerce, storeCommerce, user, clock);
@@ -62,7 +63,8 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
             var allocations = PromotionClaimAllocationProjection.Project(key.ClaimId, plan, budget, token);
             if (allocations is not { Count: > 0 }) return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
             var eventId = key.ReservedEventId;
-            if (db.Database.CurrentTransaction is not null || db.ChangeTracker.Entries().Any())
+            if (System.Transactions.Transaction.Current is not null
+                || db.Database.CurrentTransaction is not null || db.ChangeTracker.Entries().Any())
                 return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
 
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);

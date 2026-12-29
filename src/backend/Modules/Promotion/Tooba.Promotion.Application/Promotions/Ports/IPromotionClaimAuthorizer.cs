@@ -6,18 +6,27 @@ namespace Tooba.Promotion.Application.Promotions.Ports;
 /// <summary>Protected operations whose permission must be established by the owning service.</summary>
 public enum PromotionClaimOperation { Reserve = 1, Commit, Release, Expire, Reconcile, Report }
 
+/// <summary>Exact buyer and canonical intent independently established by the reserve owner.
+/// The digest must originate from the accepted owner intent, not be computed over an unverified
+/// caller request merely to satisfy the receipt comparison.</summary>
+public sealed record PromotionReserveAuthorizationBinding(Guid? CustomerId, string IntentHash)
+{
+    public override string ToString() => nameof(PromotionReserveAuthorizationBinding);
+}
+
 /// <summary>Request-local evidence from the authenticated owner, never a transport DTO.
 /// A verifier must bind every requested identifier and the current commerce namespace.</summary>
 public sealed record PromotionClaimAuthorization(PromotionClaimOperation Operation,
     CommerceContext Commerce, Guid? StoreId, Guid OperationId, Guid CheckoutId, Guid ClaimId,
     Guid? CartId, Guid OrderIntentId, Guid? OrderId, Guid? OrderEventId,
     Guid? ActorUserId, string ServicePrincipalReference, string AuthorityReference,
-    DateTimeOffset ValidFrom, DateTimeOffset ValidUntil)
+    DateTimeOffset ValidFrom, DateTimeOffset ValidUntil, PromotionReserveAuthorizationBinding? ReserveBinding = null)
 {
     public override string ToString() => nameof(PromotionClaimAuthorization);
 }
 
 /// <summary>Economic authorization seam. Must reject unknown proof, caller, identifiers and scope.
+/// Reserve requires a non-null independently established buyer/intent binding; legacy ownership alone is not evidence.
 /// No production implementation can be registered before the owner exposes a service capability.</summary>
 public interface IPromotionClaimAuthorizer
 {
