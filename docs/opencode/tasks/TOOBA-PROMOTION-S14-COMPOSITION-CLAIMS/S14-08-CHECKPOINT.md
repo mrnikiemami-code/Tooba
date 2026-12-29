@@ -411,3 +411,11 @@ Structure evidence files:
 `structure/physical-tree-before.md`, `physical-tree-after.md`, `folder-granularity.md`, `capability-map.md`, `solution-explorer.md`, `path-namespace.md`, `root-allowlist.md`, `stale-duplicate-copy.md`, `cohesion-balance.md`, `manifest-structure.md`, `validation.md`.
 
 The formal Structure result is BLOCKED pending execution of the focused Order structure/architecture guards. The current AQ packet has AQ-07 and AQ-08 as NOT_RUN; no architect acceptance is claimed.
+
+
+## Final invariant hardening in this checkpoint
+
+- Added monotonic timestamp validation to every accepted-intent lifecycle transition, matching the PostgreSQL trigger's `updated_at` regression guard.
+- Extended focused negative coverage for regressing timestamps, empty authenticated actor, malformed JSON, and preserved independent reserve/release receipts.
+- Extended the Order architecture guard to assert persisted actor and intent schema version columns.
+- Commits: `973896f3a5b8f0ffc0e010602dbcb8bdafbf384d` (domain monotonic transition guard), `a48861cef418c5848459d1b85ad5d5baa4fcb4ed` (negative test), `046d4d659fef110d673c29409821a04316601e61` (architecture guard).
