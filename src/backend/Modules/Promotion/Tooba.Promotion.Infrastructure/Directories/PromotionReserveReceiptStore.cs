@@ -107,8 +107,7 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
     {
         token.ThrowIfCancellationRequested();
         if (!Current(key) || db.Database.CurrentTransaction is not null) return new(ReserveReceiptDisposition.Unavailable);
-        var row = await FindAsync(key, token);
-        return Current(key) ? Classify(key, row) : new(ReserveReceiptDisposition.Unavailable);
+        return await LookupPrimaryAsync(key, token);
     }
 
     // A failed/unknown commit is never re-executed by the server in the same invocation.
@@ -144,6 +143,7 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
             SELECT {key.Namespace}, {key.Principal}, {key.OperationId}, 'reserve', {key.Intent},
                    'pending', 1, {pendingPayload}, stamp.checked_at FROM stamp
             WHERE stamp.checked_at >= {key.ValidFrom} AND stamp.checked_at < {key.ValidUntil}
+                AND NOT pg_is_in_recovery()
             ON CONFLICT (trusted_namespace, principal_scope, operation_id) DO NOTHING
             """, token);
         if (!Current(key) || !ReferenceEquals(tx, db.Database.CurrentTransaction))
@@ -187,7 +187,7 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
                 PromotionErrorCodes.CheckoutV2Stale or PromotionErrorCodes.CheckoutV2Capacity or PromotionErrorCodes.CheckoutV2Conflict;
         return result.Claim is { Status: PromotionClaimStatus.Reserved, Version: 1 } claim
             && claim.ClaimId == key.ClaimId && claim.CheckoutId == key.CheckoutId
-            && claim.ExpiresAt.Offset == TimeSpan.Zero && claim.ExpiresAt.UtcTicks % 10 == 0
+            && claim.ExpiresAt == key.AcceptedUntil && claim.ExpiresAt.Offset == TimeSpan.Zero && claim.ExpiresAt.UtcTicks % 10 == 0
             && result.EventId == key.ReservedEventId;
     }
 

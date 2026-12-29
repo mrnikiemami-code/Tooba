@@ -201,6 +201,7 @@ public sealed class PromotionReserveAuthorizationTests
         Assert.NotNull(f.Receipts.Bind(f.Scope, proof, f.Subject, f.Request, Fixture.Budget(), default));
         Assert.False(proof.ReserveBinding!.ReplayOnly);
         Assert.Equal(new string('e', 64), proof.ReserveBinding.PolicyFingerprint);
+        Assert.Equal("fixture-accepted", proof.ReserveBinding.AcceptanceReference);
         Assert.Equal(1, source.Reads);
         foreach (var bad in new[] { f.Request with { CartVersion = 8 }, f.Request with { OperationId = Guid.NewGuid() },
             f.Request with { Selections = f.Request.Selections with { ShippingSelectionRevision = 99 } },
@@ -221,4 +222,28 @@ public sealed class PromotionReserveAuthorizationTests
         Assert.Equal(ReserveReceiptDisposition.Unavailable, (await f.Receipts.AcquireAsync(replayKey, default)).Disposition);
     }
 
+    [Fact]
+    public async Task Changed_expected_identity_is_denied_even_on_replay_before_database_or_facts()
+    {
+        using var f = new Fixture();
+        var source = new OwnerReader(OwnerFact(f, replayOnly: true));
+        var authorizer = new OrderPromotionClaimAuthorizer(source, f.CommerceContextAccessor, f.StoreAccessor,
+            f.Actor, f.Clock, new ConfigurationBuilder().Build());
+        var executor = new PromotionReserveExecutor(f.Options, null!, f.CommerceContextAccessor, f.StoreAccessor,
+            f.Actor, f.Clock, null!, authorizer, NullLogger<PromotionReserveExecutor>.Instance);
+        var expected = new PromotionAcceptedReserveIdentity(f.Scope.DeploymentId, f.Scope.Edition.ToString(),
+            f.Scope.TenantId, f.Scope.StoreId, f.Scope.Market, new string('e', 64), new string('f', 64), 1, "IRR", 0,
+            Fixture.Now.AddMinutes(-1), Fixture.Now.AddMinutes(2), "fixture-accepted");
+        foreach (var changed in new[] { expected with { AcceptanceReference = "wrong-owner" },
+            expected with { PlanId = new string('c', 64) }, expected with { Generation = 2 },
+            expected with { AcceptedUntil = expected.AcceptedUntil.AddSeconds(1) } })
+        {
+            var result = await executor.ReserveAsync(f.Scope, f.Subject, f.Request,
+                (_, _, _, _) => throw new InvalidOperationException("must not read facts for mismatched authority"),
+                Fixture.Budget(), default, changed);
+            Assert.Null(result.Receipt);
+            Assert.Equal(PromotionErrorCodes.CheckoutV2Unavailable, result.ErrorCode);
+        }
+        Assert.Equal(4, source.Reads);
+    }
 }
