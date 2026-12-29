@@ -47,6 +47,8 @@ public sealed class OrderInfrastructureOrganizationGuardTests
         ("Checkout/Persistence/CheckoutProcessTracker.cs", "Tooba.Order.Infrastructure.Checkout.Persistence"),
         ("Checkout/Persistence/AcceptedPromotionIntentStore.cs", "Tooba.Order.Infrastructure.Checkout.Persistence"),
         ("Checkout/Persistence/OrderPromotionReserveIntentReader.cs", "Tooba.Order.Infrastructure.Checkout.Persistence"),
+        ("Checkout/Persistence/OrderPromotionIntentScopeAuthority.cs", "Tooba.Order.Infrastructure.Checkout.Persistence"),
+        ("Checkout/Persistence/OrderPromotionReserveGateway.cs", "Tooba.Order.Infrastructure.Checkout.Persistence"),
         ("ReservationCycle/ReservationCycleDirectory.cs", "Tooba.Order.Infrastructure.ReservationCycle"),
         ("ReservationCycle/ReservationCycleCheckoutLineSource.cs", "Tooba.Order.Infrastructure.ReservationCycle"),
         ("ReservationCycle/UnpaidOrderExpiryReconciler.cs", "Tooba.Order.Infrastructure.ReservationCycle"),

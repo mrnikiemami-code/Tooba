@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
 using Tooba.Persistence;
+using Tooba.StoreContext.Contracts.Current;
 using Tooba.Order.Application.Checkout.Process;
 using Tooba.Order.Domain.Checkout;
 using Tooba.Order.Contracts.Storefront;
@@ -11,7 +12,8 @@ namespace Tooba.Order.Infrastructure.Checkout.Persistence;
 
 /// <summary>EF persistence for Order-owned accepted Promotion intent and exact receipt recovery.</summary>
 public sealed class AcceptedPromotionIntentStore(OrderDbContext db, ICurrentCommerceContext? commerce = null,
-    ICurrentAuthenticatedUser? user = null, IDatabaseConnectionResolver? database = null) : IAcceptedPromotionIntentStore
+    ICurrentAuthenticatedUser? user = null, IDatabaseConnectionResolver? database = null,
+    ICurrentStoreCommerceContext? stores = null) : IAcceptedPromotionIntentStore
 {
     public Task<AcceptedPromotionIntent?> FindByOperationIdAsync(Guid operationId, CancellationToken token)
     {
@@ -36,38 +38,31 @@ public sealed class AcceptedPromotionIntentStore(OrderDbContext db, ICurrentComm
 
     private bool Independent(Guid? actor) => System.Transactions.Transaction.Current is null
         && actor is Guid id && id != Guid.Empty && commerce?.Current is not null && database is not null
+        && stores?.Current?.MerchandisingStoreId is Guid storeId && storeId != Guid.Empty
         && user is { IsAuthenticated: true } && user.UserId == id
         && db.Database.IsNpgsql() && db.Database.CurrentTransaction is null && !db.ChangeTracker.Entries().Any()
         && string.Equals(db.Database.GetConnectionString(), ToobaNpgsql.ResolveForContext(commerce, database),
             StringComparison.Ordinal);
 
-    private bool OwnsScope(OrderPromotionAcceptedMaterial material)
-    {
-        var context = commerce?.Current;
-        var scope = material.Scope;
-        return context is not null && scope.DeploymentId == context.Edition.DeploymentId
-            && scope.Edition == context.Edition.Edition.ToString() && scope.TenantId == context.Tenant?.TenantId.Value
-            && (context.Edition.Edition switch
-            {
-                ToobaEdition.Marketplace => context.Tenant is null,
-                ToobaEdition.SingleStore => context.Tenant is { Status: TenantStatus.Active } t
-                    && t.ConnectionReference == context.DatabaseConnectionReference,
-                _ => false
-            });
-    }
+    private bool OwnsScope(OrderPromotionAcceptedMaterial material) =>
+        OrderPromotionIntentScopeAuthority.Matches(material.Scope, commerce?.Current, stores?.Current);
 
     public async Task<AcceptedPromotionIntent?> ReadOwnedAsync(OrderPromotionReserveLookup key, Guid actorId, CancellationToken token)
     {
         if (!Independent(actorId) || actorId == Guid.Empty || key is null || key.OperationId == Guid.Empty
             || key.IntentId == Guid.Empty || key.ClaimId == Guid.Empty || key.CheckoutId == Guid.Empty || key.CartId == Guid.Empty)
             return null;
+        var context = commerce!.Current;
+        var store = stores!.Current;
         var record = await db.AcceptedPromotionIntents.FromSqlInterpolated($"""
             SELECT * FROM "order".accepted_promotion_intents
             WHERE operation_id = {key.OperationId} AND actor_user_id = {actorId}
+                AND store_id = {store!.MerchandisingStoreId}
                 AND intent_id = {key.IntentId} AND claim_id = {key.ClaimId}
                 AND checkout_id = {key.CheckoutId} AND cart_id = {key.CartId} AND NOT pg_is_in_recovery()
             """).AsNoTracking().SingleOrDefaultAsync(token);
-        return Independent(actorId) && record is not null && AcceptedPromotionIntentMaterialCodec.Decode(record) is { } material
+        return Independent(actorId) && ReferenceEquals(context, commerce.Current) && ReferenceEquals(store, stores.Current)
+            && record is not null && AcceptedPromotionIntentMaterialCodec.Decode(record) is { } material
             && OwnsScope(material) ? record : null;
     }
 
