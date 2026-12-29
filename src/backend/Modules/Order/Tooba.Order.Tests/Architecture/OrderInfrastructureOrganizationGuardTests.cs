@@ -145,6 +145,7 @@ public sealed class OrderInfrastructureOrganizationGuardTests
         Assert.Contains("namespace Tooba.Order.Infrastructure;", module, StringComparison.Ordinal);
         Assert.Equal(1, Regex.Matches(module, @"AddScoped<\s*ICheckoutDirectory\b").Count);
         Assert.Equal(1, Regex.Matches(module, @"AddScoped<\s*IOrderPaymentProjection\b").Count);
+        Assert.Equal(1, Regex.Matches(module, @"AddScoped<\s*IAcceptedPromotionIntentStore\b").Count);
         Assert.Equal(1, Regex.Matches(module, @"AddScoped<\s*IAdminOrderFulfillmentOperations\b").Count);
         Assert.Equal(1, Regex.Matches(module, @"AddSingleton<\s*IOutboxModuleRegistration\b").Count);
     }
