@@ -18,6 +18,7 @@ using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Persistence;
+using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
@@ -28,7 +29,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
     IOfferBundleLookup bundles, IPriceLookupGateway prices, IPromotionItemScopeResolver scopeResolver,
     ILanguageLookup languages, ICurrentEdition? edition = null, ICatalogCartQuantityPolicyGateway? giftQuantityPolicies = null,
     ICurrencyReferenceReader? currencyReferences = null, ICurrentCommerceContext? commerce = null,
-    IIntegrationEventSerializer? economicEvents = null)
+    IIntegrationEventSerializer? economicEvents = null, ICurrentStoreCommerceContext? economicStore = null)
     : ICampaignContractStore, ICampaignEligibilityRecovery
 {
     private const string ZeroFingerprint = "0000000000000000000000000000000000000000000000000000000000000000";
@@ -584,6 +585,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                     giftCommitmentShares ?? [], frozenCurrencyScale, token);
             if (economic is not null) await ApplyEconomicPublicationAsync(campaign, revision, economic, budget!, token);
             var commitments = await ReadGiftCommitmentsAsync(revision.RevisionId, token);
+            if (economic is not null) RequireEconomicScope(economic);
             await tx.CommitAsync(token);
             return new CampaignContractTransitionResult(ToSnapshot(campaign, revision, document) with { GiftCommitments = commitments },
                 transition.TransitionId);

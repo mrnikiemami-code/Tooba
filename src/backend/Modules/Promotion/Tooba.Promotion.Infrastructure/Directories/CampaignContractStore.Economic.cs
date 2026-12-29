@@ -11,6 +11,7 @@ using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Events;
 using Tooba.Promotion.Infrastructure.Persistence;
+using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
@@ -18,7 +19,7 @@ internal sealed partial class CampaignContractStore
 {
     private sealed record PreparedEconomic(CampaignEconomicPublicationApproval Approval, CampaignEconomicPublicationSeal Seal,
         CampaignRewardSnapshotTerms Terms, DateTimeOffset At, CampaignCapacityDefinitionRow? Definition,
-        CampaignEconomicPublicationRow? Publication, bool Open);
+        CampaignEconomicPublicationRow? Publication, bool Open, CommerceContext Context, StoreCommerceContext Store);
 
     private static ContractOperationException EconomicRejected(bool opening) =>
         new(opening ? PromotionErrorCodes.ActivateRejected : PromotionErrorCodes.CampaignPublish);
@@ -44,9 +45,9 @@ internal sealed partial class CampaignContractStore
             || revision.ConfirmedAt is null || RequiresSellerParticipation(campaign)
             || open && (now < revision.EffectiveFrom || revision.EffectiveTo is { } end && now >= end
                 || revision.ParticipationDeadline is { } deadline && now < deadline)) throw failure;
-        var context = EligibilityCommerceScope.Require(commerce);
-        if (context.Edition.DeploymentId != approval.Scope.DeploymentId || context.Edition.Edition != approval.Scope.Edition
-            || context.Tenant?.TenantId.Value != approval.Scope.TenantId) throw failure;
+        var context = commerce.Current;
+        var store = economicStore?.Current;
+        if (context is null || store is null || !CampaignEconomicScopeAuthority.Matches(approval.Scope, context, store)) throw failure;
 
         var stored = await db.Set<CampaignRewardSnapshot>().AsNoTracking().SingleOrDefaultAsync(r => r.RevisionId == revision.RevisionId, token);
         var header = await db.Set<EligibilityHeader>().AsNoTracking().SingleOrDefaultAsync(r => r.RevisionId == revision.RevisionId, token);
@@ -76,6 +77,9 @@ internal sealed partial class CampaignContractStore
         }
         var seal = CampaignEconomicPublicationPolicy.Seal(approval, terms, stored.PayloadHash, required.ToArray(),
             now, revision.EffectiveTo, budget, token) ?? throw failure;
+
+        if (!ReferenceEquals(context, commerce.Current) || !ReferenceEquals(store, economicStore?.Current)
+            || !CampaignEconomicScopeAuthority.Matches(approval.Scope, context, store)) throw failure;
 
         // Global lock first. NOWAIT is deliberate: legacy serializable maintenance may
         // already hold a campaign lock; never wait in the reverse order.
@@ -119,12 +123,22 @@ internal sealed partial class CampaignContractStore
             || publication.PolicyVersion != approval.Policy.Version || publication.PolicyFingerprint != approval.Policy.Fingerprint
             || publication.CapacityDefinitionHash != seal.DefinitionHash || publication.Combinable != revision.CombinableWithCampaigns
             || publication.Currency != revision.Currency || publication.CurrencyScale != terms.CurrencyScale)) throw failure;
-        return new(approval, seal, terms, now, definition, publication, open);
+        var ready = new PreparedEconomic(approval, seal, terms, now, definition, publication, open, context, store);
+        RequireEconomicScope(ready);
+        return ready;
+    }
+
+    private void RequireEconomicScope(PreparedEconomic ready)
+    {
+        if (!ReferenceEquals(ready.Context, commerce?.Current) || !ReferenceEquals(ready.Store, economicStore?.Current)
+            || !CampaignEconomicScopeAuthority.Matches(ready.Approval.Scope, ready.Context, ready.Store))
+            throw EconomicRejected(ready.Open);
     }
 
     private async Task ApplyEconomicPublicationAsync(CommercialCampaign campaign, CampaignContractRevision revision,
         PreparedEconomic ready, ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
+        RequireEconomicScope(ready);
         var a = ready.Approval; var seal = ready.Seal; var terms = ready.Terms; var now = ready.At;
         if (campaign.Revision != a.ResultingCommercialRevision || revision.Lifecycle !=
             (ready.Open ? CampaignContractLifecycles.Active : CampaignContractLifecycles.Published)
@@ -169,8 +183,10 @@ internal sealed partial class CampaignContractStore
         state.CurrentRevisionId = revision.RevisionId; state.CommercialRevision = campaign.Revision;
         state.AdmissionOpen = ready.Open; state.AdmissionEvidenceHash = ready.Open ? seal.EvidenceHash : null;
         state.AdmissionValidUntil = ready.Open ? seal.ValidUntil : null; state.UpdatedAt = now;
+        RequireEconomicScope(ready);
         AppendEconomicOutbox(state, a, seal, budget, token);
         await db.SaveChangesAsync(token);
+        RequireEconomicScope(ready);
     }
 
     // Explicit authorized adoption of an already-active S11 revision, never migration/backfill.
@@ -198,6 +214,7 @@ internal sealed partial class CampaignContractStore
             var ready = await PrepareEconomicPublicationAsync(campaign, revision, CampaignContractLifecycles.Active,
                 actorId, approval, budget, advancing: false, token);
             await ApplyEconomicPublicationAsync(campaign, revision, ready, budget, token);
+            RequireEconomicScope(ready);
             await tx.CommitAsync(token);
         }
         catch (Exception ex) when (ex is DbUpdateConcurrencyException

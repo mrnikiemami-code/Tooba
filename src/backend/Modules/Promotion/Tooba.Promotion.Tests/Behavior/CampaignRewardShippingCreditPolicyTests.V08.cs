@@ -1,3 +1,5 @@
+using Tooba.BuildingBlocks;
+using Tooba.StoreContext.Contracts.Current;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Directories;
@@ -35,5 +37,32 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         Assert.Null(Seal(approval, terms with { HasCoupon = true }));
         Assert.NotEqual(accepted.DefinitionHash, CampaignEconomicPublicationPolicy.DefinitionHash(
             definition with { CurrencyScale = 1 }, StageBudget(), default));
+    }
+
+    [Fact]
+    public void V08_economic_scope_requires_explicit_store_authority_and_exact_database_owner()
+    {
+        var id = Id(900);
+        var reference = new ConnectionReference("market-db");
+        var scope = new CampaignPolicyScope("market-test", ToobaEdition.Marketplace, null, id, "IR");
+        var commerce = new CommerceContext(new EditionContext(ToobaEdition.Marketplace, "market-test"),
+            null, reference, "test");
+        var store = new StoreCommerceContext("IR", "IRR", "Marketplace") { MerchandisingStoreId = id };
+        Assert.True(CampaignEconomicScopeAuthority.Matches(scope, commerce, store));
+        Assert.False(CampaignEconomicScopeAuthority.Matches(scope, commerce, store with { MerchandisingStoreId = null }));
+        Assert.False(CampaignEconomicScopeAuthority.Matches(scope with { StoreId = Id(901) }, commerce, store));
+        Assert.False(CampaignEconomicScopeAuthority.Matches(scope with { Market = "OTHER" }, commerce, store));
+        Assert.False(CampaignEconomicScopeAuthority.Matches(scope with { DeploymentId = "other-deployment" }, commerce, store));
+        var tenantId = id.ToString("D");
+        var tenant = new TenantContext(new TenantId(tenantId), TenantStatus.Active, reference,
+            null, null, "IR", "a.example", "a.example");
+        var single = new CommerceContext(new EditionContext(ToobaEdition.SingleStore, "stores-test"),
+            tenant, reference, "test");
+        var singleScope = new CampaignPolicyScope("stores-test", ToobaEdition.SingleStore, tenantId, id, "IR");
+        Assert.True(CampaignEconomicScopeAuthority.Matches(singleScope, single, store));
+        Assert.False(CampaignEconomicScopeAuthority.Matches(singleScope, single, store with { MerchandisingStoreId = null }));
+        Assert.False(CampaignEconomicScopeAuthority.Matches(singleScope, single with { DatabaseConnectionReference = new("other-db") }, store));
+        Assert.False(CampaignEconomicScopeAuthority.Matches(singleScope,
+            single with { Tenant = tenant with { Status = TenantStatus.Suspended } }, store));
     }
 }

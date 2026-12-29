@@ -29,3 +29,7 @@ AQ-01/03/05 N/A to this source-only package; AQ-02/04/06/07/08 source reviewed, 
 ## Follow-up 2026-12-29 — M1 model snapshot compile defect
 
 Remote source review at `822261ad7b23daefc9e96488075a341ffc49a83b` found 24 corrupted regex terminators inserted into C# CHECK-constraint string literals in PromotionDbContextModelSnapshot.cs (embedded closing-brace/newline sequences instead of SQL regex end anchor). Restored exactly the 24 anchors; all 30 economic CHECK expressions now match the existing runtime mapping strings byte-for-byte. No migration SQL, model meaning, data, guard or baseline changed. This is a confirmed source defect fixed directly; build, Npgsql model parity and live DB execution remain NOT_RUN. Economic admission stays blocked.
+
+## Follow-up — trusted store namespace binding
+
+The economic transition/adoption now requires the existing owner-resolved CommerceContext plus an explicit StoreCommerceContext.MerchandisingStoreId, exact edition/deployment/tenant/market/connection binding and unchanged context before locks, write and commit. No legacy store-alpha/GUID alias may independently authorize economic execution. S11 unchanged; existing constructor callers remain compatible. Added V08 scope negatives (foreign store, market/deployment, absent StoreId, suspended tenant/mismatched DB). This binds the local trusted namespace only; it does not manufacture the missing approved policy, actor/owner proof or publish/adoption handler. Tests authored, NOT_RUN.
