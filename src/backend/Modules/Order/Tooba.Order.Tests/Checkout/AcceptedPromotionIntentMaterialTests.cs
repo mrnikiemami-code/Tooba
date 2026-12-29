@@ -9,7 +9,7 @@ public sealed class AcceptedPromotionIntentMaterialTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.UnixEpoch.AddDays(1);
     private static OrderPromotionAcceptedMaterial Material() => new(1, new("test", "Marketplace", null, Guid.NewGuid(), "IR"),
-        new string('a', 64), Now.AddMinutes(-1), Now.AddMinutes(2), "test-only-accepted-plan",
+        new string('a', 64), new string('c', 64), 1, "IRR", 0, Now.AddMinutes(-1), Now.AddMinutes(2), "test-only-accepted-plan",
         new(new("IRR", Guid.NewGuid()), 2, []));
     private static AcceptedPromotionIntent Record(OrderPromotionAcceptedMaterial material, string? scope = null, string? json = null)
         => AcceptedPromotionIntent.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),

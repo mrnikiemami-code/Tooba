@@ -73,7 +73,7 @@ public sealed class PromotionReserveAuthorizationTests
             Proof = new(PromotionClaimOperation.Reserve, Context, Scope.StoreId, Request.OperationId,
                 Request.CheckoutId, Request.ClaimId, Request.CartId, Request.OrderIntentId, null, null,
                 Subject.ActorUserId, principal, "test-only-authority", Now.AddMinutes(-1), Now.AddMinutes(1),
-                new(Subject.CustomerId, digest, new string('e', 64), Now.AddMinutes(-1), Now.AddMinutes(1)));
+                new(Subject.CustomerId, digest, new string('e', 64), new string('f', 64), 1, "IRR", 0, Now.AddMinutes(-1), Now.AddMinutes(1)));
         }
 
         internal static CampaignRewardWorkBudget Budget() => new(new(100_000, 1_000_000));
@@ -185,7 +185,7 @@ public sealed class PromotionReserveAuthorizationTests
         f.Request.IntentSchemaVersion, f.Subject.CustomerId!.Value, f.Subject.ActorUserId!.Value,
         f.Request.AcceptedPlanFingerprint, f.Request.PolicyVersion,
         new(1, new(f.Scope.DeploymentId, f.Scope.Edition.ToString(), f.Scope.TenantId, f.Scope.StoreId, f.Scope.Market),
-            new string('e', 64), Fixture.Now.AddMinutes(-1), Fixture.Now.AddMinutes(2), "fixture-accepted",
+            new string('e', 64), new string('f', 64), 1, "IRR", 0, Fixture.Now.AddMinutes(-1), Fixture.Now.AddMinutes(2), "fixture-accepted",
             new(new("IRR", f.Request.Selections.Payment!.MethodId), f.Request.Selections.ShippingSelectionRevision, [])), replayOnly);
 
     [Fact]

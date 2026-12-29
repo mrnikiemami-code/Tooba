@@ -59,7 +59,8 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
                 || plan.Header.CartId != key.CartId || plan.Header.CartVersion != key.CartVersion
                 || plan.Header.CheckoutId != key.CheckoutId || plan.Header.OrderIntentId != key.OrderIntentId
                 || plan.Header.Policy != policy.Identity || plan.Header.Policy.Version != key.PolicyVersion
-                || plan.Header.Policy.Fingerprint != key.PolicyFingerprint
+                || plan.Header.Policy.Fingerprint != key.PolicyFingerprint || plan.Hashes.PlanId != key.PlanId
+                || plan.Header.Generation != key.Generation || plan.Header.Currency != key.Currency || plan.Header.CurrencyScale != key.CurrencyScale
                 || plan.Header.AcceptedFrom != key.AcceptedFrom || plan.Header.AcceptedUntil != key.AcceptedUntil
                 || plan.Hashes.PlanFingerprint != key.AcceptedFingerprint
                 || plan.Winner.CandidateIds is not { Count: 1 })

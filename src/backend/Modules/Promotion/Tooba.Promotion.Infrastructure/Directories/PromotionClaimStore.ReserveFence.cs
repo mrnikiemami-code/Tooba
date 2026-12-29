@@ -65,6 +65,7 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
             || key.CartId != h.CartId || key.CartVersion != h.CartVersion || key.CheckoutId != h.CheckoutId
             || key.OrderIntentId != h.OrderIntentId || key.AcceptedFingerprint != receipt.Hashes.PlanFingerprint
             || key.ReplayOnly || key.PolicyVersion != h.Policy.Version || key.PolicyFingerprint != h.Policy.Fingerprint
+            || key.PlanId != receipt.Hashes.PlanId || key.Generation != h.Generation || key.Currency != h.Currency || key.CurrencyScale != h.CurrencyScale
             || key.AcceptedFrom != h.AcceptedFrom || key.AcceptedUntil != h.AcceptedUntil) return null;
         var expected = receipt.LocalFence;
         // The current M1 lane cannot prove Marketplace platform/consent-based participation.

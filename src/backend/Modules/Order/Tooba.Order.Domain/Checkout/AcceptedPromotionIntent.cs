@@ -77,9 +77,22 @@ public sealed class AcceptedPromotionIntent
         UpdatedAt = now;
     }
 
+    /// <summary>Only a durable finalized Promotion rejection can end this operation without a claim.</summary>
+    public void RecordRejectedReceipt(string receiptJson, string rejectionCode, DateTimeOffset now)
+    {
+        RequireStatus("ReservePending");
+        RequireMonotonicTime(now);
+        if (!IsJsonObject(receiptJson) || string.IsNullOrWhiteSpace(rejectionCode) || rejectionCode.Length > 128)
+            throw new ContractOperationException("order.promotion_intent.receipt.invalid");
+        PromotionReserveReceiptJson = receiptJson;
+        LastFailureCode = rejectionCode;
+        Status = "Rejected";
+        UpdatedAt = now;
+    }
+
     public void MarkCompensationPending(string failureCode, DateTimeOffset now)
     {
-        if (Status is not ("ReservePending" or "Reserved" or "CompensationPending"))
+        if (Status is not ("Reserved" or "CompensationPending") || PromotionReserveReceiptJson is null)
             throw new ContractOperationException("order.promotion_intent.transition.invalid");
         RequireMonotonicTime(now);
         LastFailureCode = string.IsNullOrWhiteSpace(failureCode) ? "order.checkout.failed" : failureCode.Trim();

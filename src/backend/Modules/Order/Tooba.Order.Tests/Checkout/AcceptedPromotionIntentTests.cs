@@ -107,4 +107,19 @@ public sealed class AcceptedPromotionIntentTests
                 Guid.NewGuid(), Guid.NewGuid(), 0, 1, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
                 "scope", "fingerprint", 1, "{}", Now));
     }
+
+    [Fact]
+    public void Durable_rejection_is_terminal_and_unknown_pending_cannot_compensate()
+    {
+        var intent = Create();
+        intent.MarkReservePending(Now.AddSeconds(1));
+        Assert.Throws<Tooba.BuildingBlocks.ContractOperationException>(() =>
+            intent.MarkCompensationPending("unknown", Now.AddSeconds(2)));
+        intent.RecordRejectedReceipt("""{"rejectionCode":"fixture-rejection"}""", "fixture-rejection", Now.AddSeconds(2));
+        Assert.Equal("Rejected", intent.Status);
+        Assert.Equal("fixture-rejection", intent.LastFailureCode);
+        Assert.NotNull(intent.PromotionReserveReceiptJson);
+        Assert.Throws<Tooba.BuildingBlocks.ContractOperationException>(() =>
+            intent.MarkReservePending(Now.AddSeconds(3)));
+    }
 }

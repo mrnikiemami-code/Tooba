@@ -10,7 +10,8 @@ public enum PromotionClaimOperation { Reserve = 1, Commit, Release, Expire, Reco
 /// The digest must originate from the accepted owner intent, not be computed over an unverified
 /// caller request merely to satisfy the receipt comparison.</summary>
 public sealed record PromotionReserveAuthorizationBinding(Guid? CustomerId, string IntentHash,
-    string PolicyFingerprint, DateTimeOffset AcceptedFrom, DateTimeOffset AcceptedUntil, bool ReplayOnly = false)
+    string PolicyFingerprint, string PlanId, long Generation, string Currency, int CurrencyScale,
+    DateTimeOffset AcceptedFrom, DateTimeOffset AcceptedUntil, bool ReplayOnly = false)
 {
     public override string ToString() => nameof(PromotionReserveAuthorizationBinding);
 }

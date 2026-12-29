@@ -18,7 +18,8 @@ public sealed record OrderPromotionIntentSelections(OrderPromotionPaymentChoice?
 /// <summary>Versioned material stored only after verifying the actual server-prepared plan.
 /// A material instance is not a capability; the Order reader must verify its durable record.</summary>
 public sealed record OrderPromotionAcceptedMaterial(int Version, OrderPromotionIntentScope Scope,
-    string PolicyFingerprint, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil,
+    string PolicyFingerprint, string PlanId, long Generation, string Currency, int CurrencyScale,
+    DateTimeOffset ValidFrom, DateTimeOffset ValidUntil,
     string AcceptanceReference, OrderPromotionIntentSelections Selections)
 {
     public override string ToString() => nameof(OrderPromotionAcceptedMaterial);

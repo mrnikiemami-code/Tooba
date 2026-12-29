@@ -26,7 +26,8 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
         string Namespace, string Principal, string Intent, Guid OperationId, Guid ClaimId, Guid CheckoutId, Guid ReservedEventId,
         Guid CartId, int CartVersion, Guid OrderIntentId, string AcceptedFingerprint, long PolicyVersion,
         CampaignPlanSubject Subject, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil,
-        string PolicyFingerprint, DateTimeOffset AcceptedFrom, DateTimeOffset AcceptedUntil, bool ReplayOnly);
+        string PolicyFingerprint, string PlanId, long Generation, string Currency, int CurrencyScale,
+        DateTimeOffset AcceptedFrom, DateTimeOffset AcceptedUntil, bool ReplayOnly);
 
     // Only AcquireAsync returns a valid lease for a freshly inserted pending receipt in
     // the same transaction. It cannot survive commit: the deferred DB trigger rejects pending.
@@ -57,6 +58,9 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
             || proof.ReserveBinding is not { } ownerBinding || ownerBinding.CustomerId != subject.CustomerId
             || ownerBinding.CustomerId is not Guid buyer || buyer == Guid.Empty
             || !CampaignCanonicalWriter.IsFingerprint(ownerBinding.PolicyFingerprint)
+            || !CampaignCanonicalWriter.IsFingerprint(ownerBinding.PlanId) || ownerBinding.Generation <= 0
+            || ownerBinding.Currency is not { Length: 3 } || !ownerBinding.Currency.All(c => c is >= 'A' and <= 'Z')
+            || ownerBinding.CurrencyScale is < 0 or > 4
             || ownerBinding.AcceptedFrom.Offset != TimeSpan.Zero || ownerBinding.AcceptedUntil.Offset != TimeSpan.Zero
             || ownerBinding.AcceptedFrom.UtcTicks % 10 != 0 || ownerBinding.AcceptedUntil.UtcTicks % 10 != 0
             || ownerBinding.AcceptedUntil <= ownerBinding.AcceptedFrom || ownerBinding.AcceptedFrom > now
@@ -82,8 +86,8 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
         return new(scope, context, store, namespaceHash,
             principal, intent, request.OperationId, request.ClaimId, request.CheckoutId, eventId, request.CartId,
             request.CartVersion, request.OrderIntentId, request.AcceptedPlanFingerprint, request.PolicyVersion,
-            subject, proof.ValidFrom, proof.ValidUntil, ownerBinding.PolicyFingerprint,
-            ownerBinding.AcceptedFrom, ownerBinding.AcceptedUntil, ownerBinding.ReplayOnly);
+            subject, proof.ValidFrom, proof.ValidUntil, ownerBinding.PolicyFingerprint, ownerBinding.PlanId, ownerBinding.Generation, ownerBinding.Currency,
+            ownerBinding.CurrencyScale, ownerBinding.AcceptedFrom, ownerBinding.AcceptedUntil, ownerBinding.ReplayOnly);
     }
 
     private bool Current(Key k)

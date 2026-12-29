@@ -56,12 +56,14 @@ public static class AcceptedPromotionIntentMaterialCodec
     private static bool Valid(OrderPromotionAcceptedMaterial? value)
     {
         if (value is null || value.Version != Version || !ValidScope(value.Scope)
-            || !Fingerprint(value.PolicyFingerprint) || !Utc(value.ValidFrom) || !Utc(value.ValidUntil)
+            || !Fingerprint(value.PolicyFingerprint) || !Fingerprint(value.PlanId) || value.Generation <= 0
+            || value.Currency is not { Length: 3 } || !value.Currency.All(c => c is >= 'A' and <= 'Z')
+            || value.CurrencyScale is < 0 or > 4 || !Utc(value.ValidFrom) || !Utc(value.ValidUntil)
             || value.ValidUntil <= value.ValidFrom || !Text(value.AcceptanceReference, 256)
             || value.Selections is not { Gifts: not null } s || s.ShippingSelectionRevision is <= 0
             || s.Gifts.Count > 128) return false;
         if (s.Payment is { } payment && (payment.MethodId == Guid.Empty || payment.Currency is not { Length: 3 }
-            || !payment.Currency.All(c => c is >= 'A' and <= 'Z'))) return false;
+            || !payment.Currency.All(c => c is >= 'A' and <= 'Z') || payment.Currency != value.Currency)) return false;
         var keys = new HashSet<(Guid, Guid)>();
         foreach (var gift in s.Gifts)
             if (gift is null || gift.CampaignId == Guid.Empty || gift.RevisionId == Guid.Empty || gift.BenefitId == Guid.Empty

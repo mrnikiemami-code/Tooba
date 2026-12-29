@@ -46,6 +46,9 @@ internal sealed class OrderPromotionClaimAuthorizer(IOrderPromotionReserveIntent
             || fact.AcceptedPlanFingerprint != request.AcceptedPlanFingerprint || fact.PolicyVersion != request.PolicyVersion
             || fact.Material is not { Version: 1, Scope: not null, Selections: { Gifts: not null } choices } material
             || choices.Gifts.Count > max || !CampaignCanonicalWriter.IsFingerprint(material.PolicyFingerprint)
+            || !CampaignCanonicalWriter.IsFingerprint(material.PlanId) || material.Generation <= 0
+            || material.Currency is not { Length: 3 } || !material.Currency.All(c => c is >= 'A' and <= 'Z')
+            || material.CurrencyScale is < 0 or > 4 || choices.Payment is { } payment && payment.Currency != material.Currency
             || string.IsNullOrWhiteSpace(material.AcceptanceReference)
             || material.ValidFrom.Offset != TimeSpan.Zero || material.ValidUntil.Offset != TimeSpan.Zero
             || material.ValidFrom.UtcTicks % 10 != 0 || material.ValidUntil.UtcTicks % 10 != 0
@@ -81,7 +84,8 @@ internal sealed class OrderPromotionClaimAuthorizer(IOrderPromotionReserveIntent
         return new(PromotionClaimOperation.Reserve, context, scope.StoreId, fact.OperationId, fact.CheckoutId,
             fact.ClaimId, fact.CartId, fact.IntentId, null, null, fact.ActorUserId, Principal,
             "order.accepted-promotion-intent:" + fact.IntentId.ToString("N"), now, until,
-            new(fact.CustomerId, expected, material.PolicyFingerprint, material.ValidFrom, material.ValidUntil, replayOnly));
+            new(fact.CustomerId, expected, material.PolicyFingerprint, material.PlanId, material.Generation,
+                material.Currency, material.CurrencyScale, material.ValidFrom, material.ValidUntil, replayOnly));
     }
 
     // Terminal transitions require Order's separate final-event/cancellation authority (S14-09).

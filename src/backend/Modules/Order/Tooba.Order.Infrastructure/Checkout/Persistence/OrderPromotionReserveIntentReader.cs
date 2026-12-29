@@ -33,7 +33,7 @@ internal sealed class OrderPromotionReserveIntentReader(OrderDbContext db, ICurr
                 AND checkout_id={key.CheckoutId} AND cart_id={key.CartId} AND actor_user_id={actor!.Value}
                 AND NOT pg_is_in_recovery()
             """).AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-        if (!Current() || intent is null || intent.Status is not ("ReservePending" or "Reserved" or "CompensationPending" or "Released")
+        if (!Current() || intent is null || intent.Status is not ("ReservePending" or "Reserved" or "CompensationPending" or "Released" or "Rejected")
             || AcceptedPromotionIntentMaterialCodec.Decode(intent) is not { } material) return null;
         var scope = material.Scope;
         if (scope.DeploymentId != context!.Edition.DeploymentId || scope.Edition != context.Edition.Edition.ToString()
