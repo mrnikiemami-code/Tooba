@@ -69,6 +69,30 @@ public static class CampaignClaimIntentHash
         return w.Complete();
     }
 
+    /// <summary>Internal expiration intent; current clock and observed scan position are not command identity.</summary>
+    public static string Expire(CampaignPolicyScope scope, string servicePrincipal, CampaignPlanSubject subject,
+        Guid checkoutId, Guid orderIntentId, Guid claimId, long expectedVersion,
+        ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        using var w = Begin("expire", scope, servicePrincipal, subject, checkoutId, orderIntentId, claimId, budget, token);
+        if (expectedVersion <= 0) CampaignCanonicalWriter.Invalid();
+        w.Number(expectedVersion);
+        return w.Complete();
+    }
+
+    /// <summary>Stable reaper operation per immutable claim/version and scope, not per retry, process or clock.</summary>
+    public static Guid ExpireOperationId(CampaignPolicyScope scope, Guid claimId, long expectedVersion,
+        ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        CampaignPlanFingerprint.RequiredIds(claimId);
+        if (expectedVersion <= 0) CampaignCanonicalWriter.Invalid();
+        using var w = new CampaignCanonicalWriter("tooba.promotion.claim.expire-operation.v1", budget, token);
+        w.Scope(scope); w.Id(claimId); w.Number(expectedVersion);
+        var id = Guid.ParseExact(w.Complete()[..32], "N");
+        CampaignPlanFingerprint.RequiredIds(id);
+        return id;
+    }
+
     private static CampaignCanonicalWriter Begin(string operation, CampaignPolicyScope scope, string servicePrincipal,
         CampaignPlanSubject? subject, Guid checkout, Guid orderIntent, Guid claim, ICampaignCompositionWorkBudget budget,
         CancellationToken token)

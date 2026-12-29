@@ -16,13 +16,25 @@ public sealed record PromotionReserveAuthorizationBinding(Guid? CustomerId, stri
     public override string ToString() => nameof(PromotionReserveAuthorizationBinding);
 }
 
+/// <summary>Separate verified final-order, cancellation or expiry-barrier evidence.
+/// The lifecycle owner binds the full canonical terminal intent, original buyer and version.
+/// A non-empty barrier reference represents explicit approved expiry authority, never time alone.
+/// ReplayOnly permits recovery of a finalized exact receipt, not a new transition.</summary>
+public sealed record PromotionTerminalAuthorizationBinding(Guid CustomerId, string IntentHash,
+    long ExpectedClaimVersion, PromotionClaimReleaseReason ReleaseReason, string LifecycleReference,
+    string? ExpiryBarrierReference = null, bool ReplayOnly = false)
+{
+    public override string ToString() => nameof(PromotionTerminalAuthorizationBinding);
+}
+
 /// <summary>Request-local evidence from the authenticated owner, never a transport DTO.
 /// A verifier must bind every requested identifier and the current commerce namespace.</summary>
 public sealed record PromotionClaimAuthorization(PromotionClaimOperation Operation,
     CommerceContext Commerce, Guid? StoreId, Guid OperationId, Guid CheckoutId, Guid ClaimId,
     Guid? CartId, Guid OrderIntentId, Guid? OrderId, Guid? OrderEventId,
     Guid? ActorUserId, string ServicePrincipalReference, string AuthorityReference,
-    DateTimeOffset ValidFrom, DateTimeOffset ValidUntil, PromotionReserveAuthorizationBinding? ReserveBinding = null)
+    DateTimeOffset ValidFrom, DateTimeOffset ValidUntil, PromotionReserveAuthorizationBinding? ReserveBinding = null,
+    PromotionTerminalAuthorizationBinding? TerminalBinding = null)
 {
     public override string ToString() => nameof(PromotionClaimAuthorization);
 }
