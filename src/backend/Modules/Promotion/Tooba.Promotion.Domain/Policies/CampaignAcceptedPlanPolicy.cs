@@ -62,7 +62,9 @@ internal static partial class CampaignAcceptedPlanPolicy
             w.Number(winner.RemainingDirectPayableMinor);
             var local = new CampaignAcceptedLocalVersions(owner.Header.Scope, owner.Header.Generation, owner.Header.Policy,
                 Array.AsReadOnly(publications), Array.AsReadOnly(buckets), Array.AsReadOnly(consents));
-            return new(CampaignAcceptedPlanStatus.Prepared, new(owner.Header, new(planId, w.Complete()), winner, local));
+            var claimEvidence = FreezeClaimEvidence(winner, authority, evidence, reversals.Values, budget, token);
+            return new(CampaignAcceptedPlanStatus.Prepared,
+                new(owner.Header, new(planId, w.Complete()), winner, local, ClaimEvidence: claimEvidence));
         }
         catch (CampaignCompositionBudgetExceededException)
         {

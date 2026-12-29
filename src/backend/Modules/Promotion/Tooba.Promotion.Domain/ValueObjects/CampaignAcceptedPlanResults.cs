@@ -52,7 +52,16 @@ internal sealed record CampaignAcceptedLocalVersions(CampaignPolicyScope Scope, 
     IReadOnlyList<CampaignAcceptedLocalBucket> Buckets, IReadOnlyList<CampaignPlanConsent> Consents);
 
 internal sealed record CampaignAcceptedPlanReceipt(CampaignPlanHeader Header, CampaignPlanHashes Hashes,
-    CampaignSelectedPlanMaterialReceipt Winner, CampaignAcceptedLocalVersions LocalFence, bool Revalidated = false);
+    CampaignSelectedPlanMaterialReceipt Winner, CampaignAcceptedLocalVersions LocalFence, bool Revalidated = false,
+    CampaignAcceptedClaimEvidence? ClaimEvidence = null);
+
+// Selected, already-verified owner material only. No available-stock snapshot, secret,
+// client-supplied route or unselected campaign proof is retained in the durable projection.
+internal sealed record CampaignAcceptedGiftFulfillment(Guid EffectiveCommitmentId, Guid OfferId, Guid VariantId,
+    Guid SupplierId, string? Responsibility, Guid? ShippingTypeId, long? WeightGrams);
+internal sealed record CampaignAcceptedClaimEvidence(IReadOnlyList<CampaignAcceptedReversal> Reversals,
+    IReadOnlyList<CampaignCompositionResourceAuthority> Resources,
+    IReadOnlyList<CampaignAcceptedGiftFulfillment> GiftFulfillment);
 
 internal sealed record CampaignAcceptedPlanResult(CampaignAcceptedPlanStatus Status,
     CampaignAcceptedPlanReceipt? Receipt = null);

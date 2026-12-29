@@ -39,3 +39,7 @@ New internal `PromotionReserveReceiptStore` binds the existing real-owner author
 | `21725ce8ce77a6d6da685e0e2a2d9741a031e8dc` | Owner-scoped reserve receipt acquisition / replay and lease-bound reserve fence |
 
 Remote source verification: shared campaign checkbox absent, adjacent gift replacement control retained; all 21 claim mapping CHECK strings matched snapshot and single membership unique index matched. This is static only, not design-time EF parity or execution. No build, guard, Graphify, PostgreSQL migration, owner fixture or performance test run. Real authorized owner integration and V08 remain prerequisite; full atomic persistence (including initialization, allocations, counters, movement, typed final receipt and outbox) and V09 are still open. No claim command/service activation and no start of S14-09.
+
+## Frozen selected evidence for durable allocation (continuation)
+
+Accepted plan now retains only the selected candidate's already verified reversal routes, exact resources of actual allocated slices, and actual gift fulfillment owners/component identities (without mutable available stock). These are facts already committed by the accepted/selected digest; no new approval, re-price, or change to the hash encoding. Captured after the one real selected calculation, not per alternative. No data writes or public activation. This is prerequisite for correct immutable award/share projection and eventual Returns/Settlement. Source only; tests/build/Graphify NOT_RUN.
