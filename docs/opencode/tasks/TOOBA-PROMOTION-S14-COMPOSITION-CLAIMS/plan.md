@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B/C) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B/C/D/E/F) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -387,3 +387,10 @@
 
 ### S14-11 — تحویل C (2026-12-30)
 مسیر واقعی ارزیابی خواندنی مرجع محافظت‌شدهٔ کوپن به CQRS و همان یک گذر S12/S13 وصل شد؛ فقط Revision اثبات‌شده، بازاعتبارسنجی قبل از پاسخ، بدون fallback خودکار یا اثر مالی. مسیر خودکار بدون I/O اضافی. رجوع به [S14-11-CHECKPOINT.md](S14-11-CHECKPOINT.md). producer واقعی و V12 هنوز باز؛ V11/V12 NOT_RUN / NOT_MEASURED.
+
+
+### S14-11 — تحویل D/E/F (2026-12-30)
+- D — `df9e5bee8109ff0b38463384fe28b0c7535acf6e`: Shadow داخلی read-only/CQRS روی همان preparation معتبر، مقایسه دادهٔ ثبت‌شدهٔ legacy و V2 به‌صورت exact؛ تفاوت‌ها/نبود capture تشخیص داده می‌شود؛ funding parity اثبات نمی‌شود و هیچ رزرو یا route عمومی اضافه نشده است.
+- E — `cc5b0eb78efd6d8541f4ac41af07ceaaa674ac7b`: کنترل مستقل snapshot اصلی publication/generation/revocation/capacity برای همه نامزدهای مؤثر، شامل nonwinner/unlimited؛ proof ظرفیت و cap/counter واقعی؛ بدون write/بازنشانی/گسترش ترکیب.
+- F — `7beaf453aa0bd223bfdcc4c543e85601fddcb2ac`: گیت یکتایی provider در coordinator و exact immutable accepted row/CAS/recovery؛ تست منبع منفی و replay. 
+- مرجع ادامه: [S14-11-CHECKPOINT.md](S14-11-CHECKPOINT.md). باقی: producer معتبر owner facts و capture، مجوز terminal Order و barrier انقضا/پرداخت و worker scope، access/admin/rate/key واقعی کوپن. هیچ تأیید مالی جعلی، permission پیش‌فرض یا فعال‌سازی اقتصادی ایجاد نشده؛ build/guard/Graphify/DEV/V12 NOT_RUN، performance NOT_MEASURED. قفل composition محفوظ؛ S14-11 OPEN و S14-12 آغاز نشده.
