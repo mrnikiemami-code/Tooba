@@ -224,3 +224,31 @@ Added negative source cases for:
 - a reserve owner binding with a null customer ID.
 
 These tests are added, not executed. This closes no production integration gate; no Order issuer/verifier or cross-module durable recovery has been implemented. S14-08 remains `PARTIAL_SOURCE / OWNER_INTEGRATION_BLOCKED`.
+
+
+## Cross-module capability and transaction integration audit — 2026-12-29
+
+Audited the actual composition and dependency direction at `42ec7f8b7c3285d05579b8aaedd635315ca54408`.
+
+### What exists
+- `Order.Infrastructure` references `Promotion.Contracts`, but not Promotion.Application/Infrastructure. Order therefore cannot directly call an internal Promotion writer without violating module boundaries.
+- `Promotion.Infrastructure` references `Order.Contracts`; the intended direction for an owner read/capability verifier is Promotion consuming a narrow Order-owned contract.
+- `OrderModule` registers the existing checkout process tracker, checkout ownership bridge, payment access bridge and payment-state readers. None issues a Promotion reserve grant.
+- `CheckoutProcessTracker` persists only submission idempotency, process/cart/checkout IDs and process status. It has no selected-benefit, accepted-plan, owner-grant or durable cross-module outcome fields.
+- `CheckoutProcessManager.SubmitAsync` owns the legacy submit and starts its ambient `TransactionScope` before inventory reserve and order persistence. The Promotion V2 executor explicitly refuses any ambient transaction and opens its own PostgreSQL context.
+- `CheckoutGroup` snapshots committed line pricing/discount/promotion display facts, shipping, and seller orders, but is persisted after inventory reservation and does not contain the complete accepted V2 claim intent (claim/operation/order-intent IDs, payment/gift choices, plan fingerprint/policy version, economic owner authority).
+- The shared BuildingBlocks security surface inspected exposes the current authenticated user, not a signed, audience-bound service capability/verification primitive. No existing internal service-token signer/verifier or Order-issued Promotion capability was found.
+
+### Implementation decision
+Do not insert Promotion reserve inside the current ambient submit transaction. Do not make an unsigned DTO or trust a caller-provided actor/checkout ID as a capability. Do not create a second Order transaction that can race the current submit and then guess whether the independent Promotion commit happened.
+
+The next production slice needs two reviewed owner contracts before source wiring:
+1. An Order-owned, durable accepted-intent record and issuer, created from the same authoritative checkout acceptance that owns buyer/cart version, selected benefits, plan fingerprint/policy, and funding/capacity facts. It must be recoverable by a stable operation ID and bound to the authenticated buyer and exact commerce/store namespace.
+2. An authenticated server-to-server capability mechanism with explicit audience (Promotion), issuer principal, nonce/operation ID, exact request digest, issued/expiry times, revocation/current-state semantics and cryptographic or equivalent trusted transport verification. The verifier must compare every V2 request field to the stored Order intent, not merely trust a serialized claim.
+
+Then a durable Order orchestration/reconciliation protocol must persist the Promotion operation outcome reference and recover the two independent commits without generating a new operation ID. The exact point of this pre-commit orchestration must be designed alongside the inventory reservation lifecycle so a Promotion claim cannot outlive a failed Order submit without a durable release/reconciliation path.
+
+### Why no production source was changed in this slice
+The repository has no current owner source for the accepted V2 plan/intent and no existing trusted service-capability primitive. A production issuer, verifier, DI registration, or migration built without those authorities would be security theater and could create economic reservations from unsigned or incomplete data. No safe implementation can be completed from the present source facts alone.
+
+No build, tests, database migration, CI, or Graphify execution is claimed. S14-08 remains `PARTIAL_SOURCE / OWNER_INTEGRATION_BLOCKED`. Existing Best/First policy and composition deferral remain unchanged; S14-09 remains untouched.
