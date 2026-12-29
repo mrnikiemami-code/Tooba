@@ -84,7 +84,7 @@ public sealed class AcceptedPromotionIntent
     public void MarkReleased(string receiptJson, DateTimeOffset now)
     {
         RequireStatus("CompensationPending");
-        if (string.IsNullOrWhiteSpace(receiptJson) || receiptJson.Length > 32768)
+        if (!IsJsonObject(receiptJson))
             throw new ContractOperationException("order.promotion_intent.receipt.invalid");
         PromotionReleaseReceiptJson = receiptJson;
         Status = "Released";
