@@ -80,6 +80,15 @@ public sealed class AcceptedPromotionIntentTests
     }
 
     [Fact]
+    public void Missing_authenticated_actor_is_rejected()
+    {
+        Assert.Throws<Tooba.BuildingBlocks.ContractOperationException>(() =>
+            AcceptedPromotionIntent.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+                Guid.NewGuid(), Guid.NewGuid(), 1, 1, Guid.NewGuid(), Guid.Empty, Guid.NewGuid(),
+                "scope", "fingerprint", 1, "{}", Now));
+    }
+
+    [Fact]
     public void Invalid_owner_identity_or_plan_is_rejected()
     {
         Assert.Throws<Tooba.BuildingBlocks.ContractOperationException>(() =>
