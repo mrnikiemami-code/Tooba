@@ -322,7 +322,8 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         Guid[]? matched = null, bool secondSeller = true, long? orderCap = null, bool creditCapApproved = false, bool directCapApproved = false, bool tierApproved = false, long purchaseMinor = 5000000,
         CampaignCompositionObjective objective = CampaignCompositionObjective.MaximizeDirectPayableReduction,
         CampaignCompositionPriority priority = CampaignCompositionPriority.NoPriority, int? maximumStack = null,
-        CampaignPolicyScope? scopeOverride = null, DateTimeOffset? atOverride = null, Guid? cartOverride = null)
+        CampaignPolicyScope? scopeOverride = null, DateTimeOffset? atOverride = null, Guid? cartOverride = null,
+        CampaignRewardSnapshotTerms? termsOverride = null)
     {
         var at = atOverride ?? At;
         var cartId = cartOverride ?? Id(999);
@@ -342,7 +343,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
                 DirectOrderCap: directCapApproved ? CampaignDirectOrderCapRule.UniqueMonetaryBenefitPerPhase
                     : CampaignDirectOrderCapRule.Unspecified),
             StageBudget(), default);
-        var terms = Terms(benefits[0], orderCap);
+        var terms = termsOverride ?? Terms(benefits[0], orderCap);
         terms = terms with { Document = terms.Document with { Benefits = benefits } };
         var id = new CampaignCompositionCandidateId(terms.CampaignId, terms.RevisionId);
         var gates = CampaignExecutionGateCatalog.AlwaysRequired.Concat(CampaignExecutionGateCatalog.OwnerGates)

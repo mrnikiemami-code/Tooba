@@ -3,12 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
+using Tooba.Persistence;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Directories;
+using Tooba.Promotion.Infrastructure.Messaging;
 using Tooba.Promotion.Infrastructure.Persistence;
 using Tooba.Promotion.Tests.Behavior;
 using Tooba.StoreContext.Contracts.Current;
@@ -39,9 +41,11 @@ public sealed class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFix
         internal readonly ReservePromotionClaimRequest Request = new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
             Guid.NewGuid(), Guid.NewGuid(), 7, 1, new string('a', 64), 3, new(new("IRR", Guid.NewGuid()), 12, []));
         internal readonly PromotionReservePreparedPlan? Prepared;
+        internal readonly CampaignRewardSnapshot? Snapshot;
         internal DateTimeOffset AcceptedFrom => Prepared?.Receipt.Header.AcceptedFrom ?? Now.AddMinutes(-1);
         internal DateTimeOffset AcceptedUntil => Prepared?.Receipt.Header.AcceptedUntil ?? Now.AddMinutes(5);
-        internal Scenario(bool marketplace, long? acceptedGeneration = null)
+        internal Scenario(bool marketplace, long? acceptedGeneration = null,
+            Scenario? shared = null, CampaignRewardShippingCreditPolicyTests.V09Identity? identity = null, bool lastUnit = false)
         {
             var route = new ConnectionReference(marketplace ? "v09-marketplace" : "v09-single-store");
             var edition = marketplace ? ToobaEdition.Marketplace : ToobaEdition.SingleStore;
@@ -54,12 +58,22 @@ public sealed class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFix
             {
                 MerchandisingStoreId = Scope.StoreId, AllowedMarkets = ["IR"]
             });
+            if (shared is not null)
+            {
+                Now = shared.Now;
+                Scope = shared.Scope;
+                CommerceAccessor = shared.CommerceAccessor;
+                StoreAccessor = shared.StoreAccessor;
+            }
             Actor = new(Subject.ActorUserId);
             if (acceptedGeneration.HasValue)
             {
                 var payment = Guid.NewGuid();
+                CampaignRewardSnapshot? snapshot = null;
                 Prepared = CampaignRewardShippingCreditPolicyTests.PrepareV09Fence(Scope, Subject,
-                    Request.CartId, Request.CheckoutId, Request.OrderIntentId, payment, acceptedGeneration.Value, Now);
+                    Request.CartId, Request.CheckoutId, Request.OrderIntentId, payment, acceptedGeneration.Value, Now,
+                    identity, lastUnit, lastUnit ? x => snapshot = x : null);
+                Snapshot = snapshot;
                 var plan = Prepared.Receipt;
                 Request = Request with
                 {
@@ -270,7 +284,7 @@ public sealed class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFix
                 SELECT version AS "Value" FROM promotion.promotion_generation WHERE id=1
                 """).SingleAsync(token);
         }
-        var f = new Scenario(marketplace, generation);
+        var f = new Scenario(marketplace, generation, identity: CampaignRewardShippingCreditPolicyTests.V09Identity.Create());
         Assert.NotNull(f.Prepared);
         await using (var change = fixture.CreateContext(marketplace))
         {
@@ -315,6 +329,113 @@ public sealed class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFix
         Assert.False(await read.Set<PromotionClaimCampaignRow>().AnyAsync(x => x.ClaimId == f.Request.ClaimId, token));
     }
 
+    [SkippableTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Actual_concurrent_writers_compete_for_last_campaign_order_and_record_exactly_one_hold(bool marketplace)
+    {
+        RequireContainer();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var token = deadline.Token;
+        var identity = CampaignRewardShippingCreditPolicyTests.V09Identity.Create();
+        var seed = new Scenario(marketplace, 1, identity: identity, lastUnit: true);
+        long generation;
+        await using (var db = fixture.CreateContext(marketplace))
+            generation = await PromotionV09PublishedFixture.SeedLastUnitAsync(db, seed.Prepared!, seed.Snapshot!, token);
+        var a = new Scenario(marketplace, generation, seed, identity, true);
+        var b = new Scenario(marketplace, generation, seed, identity, true);
+        Assert.NotEqual(a.Request.CheckoutId, b.Request.CheckoutId);
+        Assert.Equal(a.Prepared!.Receipt.LocalFence.Publications.ToArray(), b.Prepared!.Receipt.LocalFence.Publications.ToArray());
+        Assert.Equal(a.Prepared.Receipt.LocalFence.Buckets.ToArray(), b.Prepared.Receipt.LocalFence.Buckets.ToArray());
+
+        // Hold all three bucket locks from an independent connection. Observe writers waiting
+        // on PostgreSQL itself; a timing-only test would not establish actual contention.
+        await using var blocker = fixture.CreateContext(marketplace);
+        await using var dbA = fixture.CreateContext(marketplace);
+        await using var dbB = fixture.CreateContext(marketplace);
+        await blocker.Database.OpenConnectionAsync(token);
+        await dbA.Database.OpenConnectionAsync(token);
+        await dbB.Database.OpenConnectionAsync(token);
+        int Pid(PromotionDbContext db) => ((NpgsqlConnection)db.Database.GetDbConnection()).ProcessID;
+        await using var locks = await blocker.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        var locked = await blocker.Set<PromotionCapacityRow>().FromSqlInterpolated($"""
+            SELECT * FROM promotion.promotion_capacity WHERE campaign_id={identity.CampaignId}
+            ORDER BY bucket_key COLLATE "C" FOR UPDATE
+            """).AsNoTracking().ToArrayAsync(token);
+        Assert.Equal(3, locked.Length);
+        var serializer = new JsonIntegrationEventSerializer([new PromotionOutboxRegistration()]);
+        Task<PromotionReserveWriteResult> Run(PromotionDbContext db, Scenario f) =>
+            new PromotionReserveWriter(db, f.CommerceAccessor, f.StoreAccessor, f.Actor, new FixedClock(f.Now), serializer)
+                .ReserveAsync(f.Scope, f.Proof(f.Request), f.Subject, f.Request,
+                    _ => Task.FromResult<PromotionReservePreparedPlan?>(f.Prepared), Budget(), token);
+        var first = Run(dbA, a);
+        Task<PromotionReserveWriteResult>? second = null;
+        PromotionReserveWriteResult[] results;
+        try
+        {
+            await WaitForBlockAsync(marketplace, Pid(dbA), Pid(blocker), token);
+            second = Run(dbB, b);
+            await WaitForBlockAsync(marketplace, Pid(dbB), Pid(blocker), token, Pid(dbA));
+            Assert.False(first.IsCompleted);
+            Assert.False(second.IsCompleted);
+            await locks.CommitAsync(token);
+            results = await Task.WhenAll(first, second);
+        }
+        finally
+        {
+            if (!first.IsCompleted || second is { IsCompleted: false })
+            {
+                deadline.Cancel();
+                try { await first; } catch (OperationCanceledException) { }
+                if (second is not null)
+                    try { await second; } catch (OperationCanceledException) { }
+            }
+        }
+        var success = Assert.Single(results.Where(r => r.Receipt?.Claim is not null));
+        var stale = Assert.Single(results.Where(r => r.ErrorCode == PromotionErrorCodes.CheckoutV2Stale));
+        Assert.Null(success.ErrorCode);
+        Assert.NotNull(stale.Receipt);
+        var winner = success.Receipt!.OperationId == a.Request.OperationId ? a : b;
+        var loser = ReferenceEquals(winner, a) ? b : a;
+        Assert.Equal(winner.Request.ClaimId, success.Receipt.ClaimId);
+        Assert.Equal(loser.Request.ClaimId, stale.Receipt!.ClaimId);
+        // The loser used the previous exact balance version; a new acceptance is required.
+        // It must never silently switch campaign, reprice or exceed the one-order limit.
+        await using var read = fixture.CreateContext(marketplace);
+        var rows = await read.Set<PromotionCapacityRow>().AsNoTracking().Where(x => x.CampaignId == identity.CampaignId).ToArrayAsync(token);
+        Assert.Equal(3, rows.Length);
+        foreach (var row in rows)
+        {
+            Assert.Equal(0, (long)row.Consumed);
+            Assert.Equal(8L, row.Version);
+            Assert.Equal(row.Kind == (int)CampaignSelectedMovementKind.OrderCount ? 1L : 150_000L, (long)row.Reserved);
+        }
+        var claimId = winner.Request.ClaimId;
+        var claim = await read.Set<PromotionClaimRow>().AsNoTracking().SingleAsync(x => x.ClaimId == claimId, token);
+        Assert.Equal("reserved", claim.Status);
+        Assert.Equal(1L, claim.Version);
+        Assert.Equal(1, await read.Set<PromotionClaimCampaignRow>().CountAsync(x => x.ClaimId == claimId, token));
+        var allocations = await read.Set<PromotionClaimAllocationRow>().AsNoTracking().Where(x => x.ClaimId == claimId).ToArrayAsync(token);
+        Assert.Single(allocations.Where(x => x.RowKind == "award"));
+        Assert.Single(allocations.Where(x => x.RowKind == "share"));
+        Assert.Equal(3, await read.Set<PromotionClaimDemandRow>().CountAsync(x => x.ClaimId == claimId, token));
+        var movements = await read.Set<PromotionCapacityMovementRow>().AsNoTracking().Where(x => x.ClaimId == claimId).ToArrayAsync(token);
+        Assert.Equal(3, movements.Length);
+        Assert.All(movements, x => Assert.Equal(winner.Request.OperationId, x.OperationId));
+        Assert.Equal(1, await read.OutboxMessages.CountAsync(x => x.Id == success.Receipt.EventId, token));
+        Assert.Equal(1, await read.Set<PromotionOperationReceiptRow>().CountAsync(x => x.OperationId == winner.Request.OperationId, token));
+        await AssertReceiptCountAsync(marketplace, loser, 1, token);
+        // Success must replay from an independent new context with no owner revalidation.
+        await using var replayDb = fixture.CreateContext(marketplace);
+        var replayWriter = new PromotionReserveWriter(replayDb, winner.CommerceAccessor, winner.StoreAccessor,
+            winner.Actor, new FixedClock(winner.Now), serializer);
+        var replay = await replayWriter.ReserveAsync(winner.Scope, winner.Proof(winner.Request), winner.Subject,
+            winner.Request, _ => throw new InvalidOperationException("Successful exact replay must not prepare."),
+            Budget(), token);
+        Assert.Equal(success.Receipt, replay.Receipt);
+        Assert.Equal(1, await read.Set<PromotionOperationReceiptRow>().CountAsync(x => x.OperationId == winner.Request.OperationId, token));
+    }
+
     private async Task RecordRejectionAsync(bool marketplace, Scenario f, CancellationToken token)
     {
         await using var db = fixture.CreateContext(marketplace);
@@ -338,13 +459,14 @@ public sealed class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFix
         Assert.False(await db.OutboxMessages.AnyAsync(x => x.Id == key.ReservedEventId, token));
     }
 
-    private async Task WaitForBlockAsync(bool marketplace, int blockedPid, int blockingPid, CancellationToken token)
+    private async Task WaitForBlockAsync(bool marketplace, int blockedPid, int blockingPid, CancellationToken token, int? alternativeBlocker = null)
     {
         await using var observer = new NpgsqlConnection(fixture.Connection(marketplace));
         await observer.OpenAsync(token);
-        await using var cmd = new NpgsqlCommand("SELECT @blocker = ANY(pg_blocking_pids(@blocked))", observer);
+        await using var cmd = new NpgsqlCommand("SELECT @blocker = ANY(pg_blocking_pids(@blocked)) OR @alternative = ANY(pg_blocking_pids(@blocked))", observer);
         cmd.Parameters.AddWithValue("blocked", blockedPid);
         cmd.Parameters.AddWithValue("blocker", blockingPid);
+        cmd.Parameters.AddWithValue("alternative", alternativeBlocker ?? blockingPid);
         for (var i = 0; i < 100; i++)
         {
             if (await cmd.ExecuteScalarAsync(token) is true) return;
