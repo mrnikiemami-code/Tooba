@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -375,3 +375,7 @@
 
 ### تحویل نهایی سورس S14-10 — توقف قبل از S14-11 (2026-12-29)
 **S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · V11 NOT_RUN · ACTIVATION_BLOCKED**. مبنای C2: `11003bc074307f909cf41484847436dc085c0c53`. A/B/C1/C2/D1/D2 و fixture نهایی V11 ثبت شدند: HMAC scope/version، lookup حداکثر دو alias، حفاظت owner/rate/key بدون fake، صدور/rotation/rekey/revoke، code-only targeted discovery و auto ضد-fanout، reserve/terminal/replay/expiry M2 در همان transaction، reconciliation چهارمسیره با ایندکس و timeout مستقل، تست‌های منبع دو Edition. در Checkout ترکیب چندکمپینی و history aggregate وجود ندارد؛ پرفورمنس واقعی اندازه‌گیری نشده. build/test/migration/guard/V11 اجرای مستقل NOT_RUN، provider واقعی owner/key/rate و wiring host در S14-11/S15، import مانده تاریخی بدون اثبات ممنوع، گیت‌های اقتصادی بسته. [سند تحویل دقیق، SHAها و گیت‌های ادامه](S14-10-CHECKPOINT.md). طبق دستور مالک **S14-11 شروع نشد**.
+
+
+### S14-11 — تحویل A (2026-12-30)
+اتصال داخلی Claims V2 و CQRS/DI، اصلاح عبور ProtectedCouponReference در Order و کنترل نتیجه مجهول و رسید قطعی در سورس انجام شد. [S14-11-CHECKPOINT.md](S14-11-CHECKPOINT.md) مرجع ادامه و موارد باز واقعی است. S14-11 هنوز OPEN؛ V12 و پرفورمنس NOT_RUN / NOT_MEASURED؛ فعال‌سازی اقتصادی ممنوع.

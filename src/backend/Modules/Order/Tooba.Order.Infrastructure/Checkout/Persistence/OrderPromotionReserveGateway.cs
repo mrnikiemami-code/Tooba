@@ -53,6 +53,7 @@ internal sealed class OrderPromotionReserveGateway(IPromotionAcceptedReserveV2 p
         return new(key.OperationId, key.ClaimId, key.CheckoutId, key.IntentId, key.CartId, cartVersion, schemaVersion,
             planFingerprint, policyVersion, new(choices.Payment is { } p ? new(p.Currency, p.MethodId) : null,
                 choices.ShippingSelectionRevision, choices.Gifts.Select(x => new CheckoutGiftSelection(x.CampaignId,
-                    x.RevisionId, x.TermsFingerprint, x.BenefitId, x.RowId, x.EffectiveCommitmentId, x.CompositionFingerprint)).ToArray()));
+                    x.RevisionId, x.TermsFingerprint, x.BenefitId, x.RowId, x.EffectiveCommitmentId, x.CompositionFingerprint)).ToArray(),
+                choices.ProtectedCouponReference));
     }
 }

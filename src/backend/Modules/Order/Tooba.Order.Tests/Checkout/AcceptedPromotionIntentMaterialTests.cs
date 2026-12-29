@@ -35,6 +35,25 @@ public sealed class AcceptedPromotionIntentMaterialTests
     }
 
     [Fact]
+    public void V2_codec_preserves_exact_opaque_reference_and_v1_stays_unmodified()
+    {
+        var v1 = Material();
+        Assert.DoesNotContain("protectedCouponReference", AcceptedPromotionIntentMaterialCodec.Encode(v1)!);
+        var reference = Guid.NewGuid();
+        var v2 = v1 with { Version = AcceptedPromotionIntentMaterialCodec.CouponVersion,
+            Selections = v1.Selections with { ProtectedCouponReference = reference } };
+        var decoded = AcceptedPromotionIntentMaterialCodec.Decode(Record(v2));
+        Assert.NotNull(decoded);
+        Assert.Equal(reference, decoded!.Selections.ProtectedCouponReference);
+        Assert.Equal(2, decoded.Version);
+        Assert.Null(AcceptedPromotionIntentMaterialCodec.Encode(v2 with { Version = 1 }));
+        Assert.Null(AcceptedPromotionIntentMaterialCodec.Encode(v2 with
+            { Selections = v2.Selections with { ProtectedCouponReference = Guid.Empty } }));
+        Assert.Null(AcceptedPromotionIntentMaterialCodec.Encode(v2 with
+            { Selections = v2.Selections with { ProtectedCouponReference = null } }));
+    }
+
+    [Fact]
     public void Missing_policy_malformed_selection_and_ambiguous_gift_are_not_accepted()
     {
         var source = Material();

@@ -70,7 +70,7 @@ public sealed record PromotionClaimReceipt(Guid OperationId, Guid ClaimId, Promo
 /// <summary>Claim state and, for lookup by operation, the receipt of that same operation.</summary>
 public sealed record PromotionClaimReadResult(PromotionClaimSnapshot? Claim, PromotionClaimReceipt? Receipt);
 
-/// <summary>Versioned claim boundary, intentionally not registered until durable handlers and authorization exist.</summary>
+/// <summary>Versioned in-process claim boundary. Owner proof and durable handlers are required; no public route or activation switch.</summary>
 public interface IPromotionClaimsV2
 {
     Task<Result<PromotionClaimReceipt>> ReserveAsync(ReservePromotionClaimRequest request, CancellationToken token);

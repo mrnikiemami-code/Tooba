@@ -14,3 +14,7 @@ Baseline 18426745f86f3140eb79b68f4a4cdec4ac3b3e71 on architect/s11-f04-f09-paral
 ## S14-11 pre-code delta — 2026-12-30
 
 Actual starting HEAD `a7abaf8438b178a511857d85a45cd34d2a635320`. See [S14-11-CHECKPOINT.md](S14-11-CHECKPOINT.md) for source path, verified defects, owner boundaries, phased execution and V12 verification. No product code in this planning commit. No feature switch or public transport. Source implementation may proceed per owner instruction while V08–V11 and V12 run separately in authorized environment.
+
+
+## S14-11 delivery A — remote source checkpoint
+See [S14-11-CHECKPOINT.md](S14-11-CHECKPOINT.md#delivery-a--in-process-claim-port-and-exact-protected-intent-2026-12-30). Exact Order v2 reference propagation, complete internal MediatR claim route, scoped DI and regression source delivered. Genuine accepted facts, terminal/expiry authority, protected owner services and shadow remain OPEN. V12/guards/build NOT_RUN; no live activation. Continue from the remote HEAD introducing this entry.

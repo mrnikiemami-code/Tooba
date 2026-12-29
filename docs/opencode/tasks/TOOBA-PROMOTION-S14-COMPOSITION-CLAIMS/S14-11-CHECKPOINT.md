@@ -18,3 +18,16 @@ Branch: `architect/s11-f04-f09-parallel`; exact starting HEAD: `a7abaf8438b178a5
 
 ## Boundaries
 No Host business edits, public APIs/UI, legacy switch, multi-campaign composition, V13/S14-12, real data mutation or economic activation. Source-only via GitHub; no DEV runner. AQ-01/03/05 no new locale/frontend/UI; AQ-02/04/06/07/08 require actual diff and focused compile/guard evidence; none executed. Role/owner and business decisions not invented. Every complete change set committed and remote parity verified; this is the recovery checkpoint.
+
+
+## Delivery A — in-process claim port and exact protected intent (2026-12-30)
+Base: `22de4c9210065f6df4083c6293369cd140b3a85f` (planning commit). This commit introduces:
+- Order gateway sends the durable protected coupon reference for both receipt recovery and reserve. Version 1 remains null; version 2 binds the exact reference. Regression source covers codec and gateway.
+- `IPromotionClaimsV2` is now registered scoped through `PromotionClaimsV2Adapter` and real typed MediatR commands/queries with reserve and terminal ports. The reserve entry freezes server-bounded selections, resolves exactly one owner and accepted execution provider, reads one indexed Order intent for routing, validates exact actor, scope and accepted identity, then delegates to the independently authorizing receipt-first executor. No direct writes or legacy fallback.
+- Exact success requires matching operation and claim IDs, Reserved v1 receipt, checkout, expiry and event. An unreceipted capacity/stale/conflict result is UnknownOutcome, not a terminal rejection. Cancellation propagates. Terminal use cases are reused; no new terminal authority.
+- Internal protected coupon and administration services are registered, without registering invented keys/limiters/owners or exposing transport.
+- Added route-to-handler DI regression source for both editions, version 1/2, replay, missing/duplicate providers, actor and reference mismatch, cancellation, durable rejection vs unknown; fixture boundaries are test doubles, not genuine owner/PG evidence.
+
+Performance: bounded singleton selection only, no composition or second calculation. Reserve facade adds one indexed owner read; independent executor reauthorizes the durable intent and recovers receipts before new calculation. No per-line/candidate request fan-out. Latencies and resource usage remain NOT_MEASURED. Build, tests, guards, V12 NOT_RUN (remote source only).
+
+Remaining **S14-11 OPEN**: genuine accepted-plan facts producer (publication/capacity/stock/funding/shipping/consent), Order durable terminal lifecycle/expiry barrier and trusted worker scope; real protected admission/admin subject/network/managed keys/shared limiter; read-only shadow runner/parity and production-real V12/performance evidence. Reuse existing owner ports; missing/ambiguous authority must deny. No public activation, migration or next phase.

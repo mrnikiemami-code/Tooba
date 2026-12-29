@@ -1,18 +1,19 @@
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Results;
 using Tooba.Promotion.Application.Validation;
+using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
 /// <summary>Internal typed owner-use-case boundary for the S14-09 terminal protocol.
-/// The full IPromotionClaimsV2/public transport remains unregistered until S14-11/S15
-/// connects accepted reserve and real Order lifecycle providers. No caller-supplied proof/scope.</summary>
+/// In-process only; real Order lifecycle providers remain independently required.
+/// No caller-supplied proof/scope, and no new public transport.</summary>
 internal sealed class PromotionTerminalClaimUseCases(PromotionTerminalExecutor executor, PromotionClaimRecoveryReader reader,
-    CampaignRewardEvaluationSettings settings)
+    CampaignRewardEvaluationSettings settings) : IPromotionTerminalClaimOperations
 {
-    internal async Task<Result<PromotionClaimReceipt>> CommitAsync(CommitPromotionClaimRequest input, CancellationToken token)
+    public async Task<Result<PromotionClaimReceipt>> CommitAsync(CommitPromotionClaimRequest input, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         try { PromotionCheckoutV2Validation.RequireCommit(input); }
@@ -20,7 +21,7 @@ internal sealed class PromotionTerminalClaimUseCases(PromotionTerminalExecutor e
         return Map(await executor.ExecuteAsync(PromotionTerminalCommand.From(input), new(settings), token));
     }
 
-    internal async Task<Result<PromotionClaimReceipt>> ReleaseAsync(ReleasePromotionClaimRequest input, CancellationToken token)
+    public async Task<Result<PromotionClaimReceipt>> ReleaseAsync(ReleasePromotionClaimRequest input, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         try { PromotionCheckoutV2Validation.RequireRelease(input); }
@@ -28,7 +29,7 @@ internal sealed class PromotionTerminalClaimUseCases(PromotionTerminalExecutor e
         return Map(await executor.ExecuteAsync(PromotionTerminalCommand.From(input), new(settings), token));
     }
 
-    internal async Task<Result<PromotionClaimReadResult>> GetAsync(GetPromotionClaimRequest input, CancellationToken token)
+    public async Task<Result<PromotionClaimReadResult>> GetAsync(GetPromotionClaimRequest input, CancellationToken token)
     {
         var result = await reader.ReadAsync(input, new(settings), token);
         return result.ErrorCode is null && result.Value is not null ? Result.Success(result.Value)
