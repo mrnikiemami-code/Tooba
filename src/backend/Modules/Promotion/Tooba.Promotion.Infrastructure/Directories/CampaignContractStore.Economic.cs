@@ -48,7 +48,8 @@ internal sealed partial class CampaignContractStore
                 || revision.ParticipationDeadline is { } deadline && now < deadline)) throw failure;
         var context = commerce.Current;
         var store = economicStore?.Current;
-        if (context is null || store is null || !CampaignEconomicScopeAuthority.Matches(approval.Scope, context, store)) throw failure;
+        if (context is null || store is null || !CampaignEconomicScopeAuthority.Matches(approval.Scope, context, store)
+            || context.Edition.Edition == ToobaEdition.Marketplace && campaign.SellerPartyId is null) throw failure;
 
         var stored = await db.Set<CampaignRewardSnapshot>().AsNoTracking().SingleOrDefaultAsync(r => r.RevisionId == revision.RevisionId, token);
         var header = await db.Set<EligibilityHeader>().AsNoTracking().SingleOrDefaultAsync(r => r.RevisionId == revision.RevisionId, token);
@@ -95,6 +96,8 @@ internal sealed partial class CampaignContractStore
         if (locked.Length != 1 || locked[0].Revision != campaign.Revision || locked[0].SellerPartyId != campaign.SellerPartyId)
             throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
 
+        if (await CampaignEconomicPolicyRevocationStore.IsRevokedAsync(db, seal.ScopeFingerprint, approval.Policy.Identity, token))
+            throw failure;
         var definition = await db.Set<CampaignCapacityDefinitionRow>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CampaignId == campaign.CampaignId, token);
         if (definition is null)

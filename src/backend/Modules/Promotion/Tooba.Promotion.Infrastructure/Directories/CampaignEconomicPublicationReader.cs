@@ -63,7 +63,10 @@ internal sealed class CampaignEconomicPublicationReader(PromotionDbContext db, I
             && CampaignEconomicScopeAuthority.Matches(scope, context, store);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
         var generation = await db.Set<CampaignEconomicGenerationRow>().AsNoTracking()
-            .Where(x => x.Id == 1).Select(x => x.Version).SingleOrDefaultAsync(token);
+            .Where(x => x.Id == 1 && !db.Set<CampaignEconomicPolicyRevocationRow>().Any(r =>
+                r.ScopeFingerprint == hash && r.PolicyVersion == currentApprovedPolicy.Version
+                && r.PolicyFingerprint == currentApprovedPolicy.Fingerprint))
+            .Select(x => x.Version).SingleOrDefaultAsync(token);
         if (generation <= 0 || !SameScope()) return null;
 
         var result = new List<CampaignLocalEconomicPublication>(requested.Count);

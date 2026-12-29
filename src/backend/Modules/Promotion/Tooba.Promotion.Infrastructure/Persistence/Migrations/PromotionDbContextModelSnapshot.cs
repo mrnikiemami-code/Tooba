@@ -4532,6 +4532,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("PublishedAt").HasColumnType("timestamp with time zone").HasColumnName("published_at");
                     b.HasKey("RevisionId").HasName("pk_campaign_publications");
                     b.HasAlternateKey("CampaignId", "RevisionId").HasName("ak_cpub_campaign_revision");
+                    b.HasIndex("ScopeFingerprint", "PolicyVersion", "PolicyFingerprint").HasDatabaseName("ix_cpub_policy_scope");
 
                     b.ToTable("campaign_publications", "promotion", t =>
                     {
@@ -4558,6 +4559,19 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     {
                         t.HasCheckConstraint("ck_economic_proof_version", "epoch > 0 AND commercial_revision > 0 AND valid_until > recorded_at");
                         t.HasCheckConstraint("ck_economic_proof_payload", "evidence_hash ~ '^[0-9a-f]{64}$' AND jsonb_typeof(proof_payload) = 'object'");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicPolicyRevocationRow", b =>
+                {
+                    b.Property<string>("ScopeFingerprint").HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired();
+                    b.Property<long>("PolicyVersion").HasColumnType("bigint").HasColumnName("policy_version");
+                    b.Property<string>("PolicyFingerprint").HasColumnType("text").HasColumnName("policy_fingerprint").IsRequired();
+                    b.Property<string>("ProofReference").HasColumnType("text").HasColumnName("proof_reference").IsRequired();
+                    b.Property<DateTimeOffset>("RevokedAt").HasColumnType("timestamp with time zone").HasColumnName("revoked_at");
+                    b.HasKey("ScopeFingerprint", "PolicyVersion", "PolicyFingerprint").HasName("pk_economic_policy_revocations");
+                    b.ToTable("campaign_economic_policy_revocations", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_economic_revocation_identity", "scope_fingerprint ~ '^[0-9a-f]{64}$' AND policy_version > 0 AND policy_fingerprint ~ '^[0-9a-f]{64}$' AND char_length(btrim(proof_reference)) > 0");
                     });
                 });
             modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicStateRow", b =>

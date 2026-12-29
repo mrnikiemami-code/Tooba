@@ -13,7 +13,7 @@ public sealed class PromotionEconomicLedgerMetadataTests
     private static readonly Type[] EconomicTypes =
     [
         typeof(CampaignEconomicGenerationRow), typeof(CampaignCapacityDefinitionRow), typeof(CampaignEconomicPublicationRow),
-        typeof(CampaignEconomicStateRow), typeof(CampaignEconomicAdmissionProofRow), typeof(PromotionClaimRow), typeof(PromotionClaimCampaignRow),
+        typeof(CampaignEconomicStateRow), typeof(CampaignEconomicAdmissionProofRow), typeof(CampaignEconomicPolicyRevocationRow), typeof(PromotionClaimRow), typeof(PromotionClaimCampaignRow),
         typeof(PromotionClaimAllocationRow), typeof(PromotionCapacityRow), typeof(PromotionClaimDemandRow),
         typeof(PromotionCapacityMovementRow), typeof(PromotionOperationReceiptRow)
     ];
@@ -105,6 +105,25 @@ public sealed class PromotionEconomicLedgerMetadataTests
         Assert.DoesNotContain("INSERT INTO promotion.campaign_economic_admission_proofs", up);
         Assert.Contains("Cannot downgrade while immutable admission proof evidence exists",
             migrator.GenerateScript(next, previous));
+    }
+
+    [Fact]
+    public void Revoked_policy_is_a_permanent_fence_without_approval_or_backfill()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var migrator = db.GetService<IMigrator>();
+        const string previous = "20261229122000_PromotionEconomicAdmissionProofs";
+        const string next = "20261229123000_PromotionEconomicPolicyRevocations";
+        var up = migrator.GenerateScript(previous, next);
+        Assert.Contains("CREATE TABLE promotion.campaign_economic_policy_revocations", up);
+        Assert.Contains("trg_economic_revocation_fence", up);
+        Assert.Contains("trg_economic_policy_revocation_close", up);
+        Assert.Contains("REFERENCING NEW TABLE AS revoked_policies", up);
+        Assert.Contains("ix_cpub_policy_scope", up);
+        Assert.Contains("trg_economic_reject_revoked_policy", up);
+        Assert.Contains("trg_economic_revocation_no_truncate", up);
+        Assert.DoesNotContain("INSERT INTO promotion.campaign_economic_policy_revocations", up);
+        Assert.Contains("Cannot downgrade while policy revocation evidence exists", migrator.GenerateScript(next, previous));
     }
 
     private static string[] Describe(IEntityType entity)

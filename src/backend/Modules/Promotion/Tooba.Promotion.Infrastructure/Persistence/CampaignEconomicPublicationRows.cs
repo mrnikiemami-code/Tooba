@@ -78,3 +78,13 @@ internal sealed class CampaignEconomicAdmissionProofRow
     public DateTimeOffset RecordedAt { get; set; }
     public required string ProofPayload { get; set; }
 }
+
+// Permanent deny fence for an exact owner-revoked policy identity. Never an approval.
+internal sealed class CampaignEconomicPolicyRevocationRow
+{
+    public required string ScopeFingerprint { get; set; }
+    public long PolicyVersion { get; set; }
+    public required string PolicyFingerprint { get; set; }
+    public required string ProofReference { get; set; }
+    public DateTimeOffset RevokedAt { get; set; }
+}
