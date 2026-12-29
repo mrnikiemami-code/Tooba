@@ -17,9 +17,18 @@ public partial class ProtectAcceptedPromotionIntentDeletes : Migration
             """
             DROP TRIGGER IF EXISTS trg_accepted_promotion_intent_no_delete
                 ON "order".accepted_promotion_intents;
+            DROP FUNCTION IF EXISTS "order".reject_accepted_promotion_intent_delete();
+            CREATE OR REPLACE FUNCTION "order".reject_accepted_promotion_intent_delete()
+            RETURNS trigger LANGUAGE plpgsql AS $
+            BEGIN
+                RAISE EXCEPTION 'order.accepted_promotion_intent.delete_forbidden'
+                    USING ERRCODE = '23514';
+            END;
+            $;
+
             CREATE TRIGGER trg_accepted_promotion_intent_no_delete
                 BEFORE DELETE ON "order".accepted_promotion_intents
-                FOR EACH ROW EXECUTE FUNCTION "order".guard_accepted_promotion_intent_identity();
+                FOR EACH ROW EXECUTE FUNCTION "order".reject_accepted_promotion_intent_delete();
             """);
     }
 
