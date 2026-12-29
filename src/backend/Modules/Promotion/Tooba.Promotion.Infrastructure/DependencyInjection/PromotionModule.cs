@@ -113,7 +113,11 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<PromotionReconciliationStopStore>();
         services.AddScoped<PromotionReconciliationReader>();
         services.AddScoped<PromotionReconciliationRunner>();
-        services.AddScoped<Tooba.Promotion.Contracts.Checkout.V2.IPromotionAcceptedReserveV2, PromotionAcceptedReserveV2Adapter>();
+        services.AddScoped<PromotionAcceptedReserveV2Adapter>();
+        services.AddScoped<Tooba.Promotion.Contracts.Checkout.V2.IPromotionAcceptedReserveV2>(
+            sp => sp.GetRequiredService<PromotionAcceptedReserveV2Adapter>());
+        services.AddScoped<IPromotionShadowComparisonReader>(sp => sp.GetRequiredService<PromotionAcceptedReserveV2Adapter>());
+        services.AddScoped<Tooba.Promotion.Contracts.Checkout.V2.IPromotionShadowComparisonV2, PromotionShadowComparisonV2Adapter>();
         services.AddScoped<IMerchandisingCampaignDirectory, MerchandisingCampaignDirectory>();
         services.AddScoped<IMerchandisingCampaignQuery, MerchandisingCampaignQuery>();
         services.AddScoped<IMerchandisingStoreScope, MerchandisingStoreScope>();

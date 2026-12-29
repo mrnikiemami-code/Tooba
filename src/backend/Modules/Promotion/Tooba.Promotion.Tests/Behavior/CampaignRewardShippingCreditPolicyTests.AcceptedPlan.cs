@@ -1,6 +1,7 @@
 using System.Globalization;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Directories;
 using Xunit;
@@ -64,6 +65,45 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
             new(a.Scope, header.Policy, 1, "TEST-ONLY-TTL", 1800, At, At.AddHours(1)),
             new(Id(21003), false, "TEST-ONLY-PAYMENT", "1"), null, publications, [], proofs, reversal);
         return (new(true, sources.Select(x => x.Candidate).ToArray()), evidence, owner);
+    }
+
+    [Fact]
+    public void Shadow_compares_actual_selected_shipping_without_certifying_legacy_funding_or_baseline_drift()
+    {
+        var f = SearchStage(secondBudget: 400000, secondRemaining: 249999, maximumStack: 1);
+        var (set, evidence, owner) = Acceptance(f);
+        var initial = CampaignAcceptedPlanPolicy.Evaluate(set, f.First.Authority, f.Capacity,
+            f.First.Policy, evidence, owner, StageBudget(), default).Receipt!;
+        var receipt = CampaignAcceptedPlanPolicy.Revalidate(owner.Header, initial.Hashes, set, f.First.Authority,
+            f.Capacity, f.First.Policy, evidence, owner, StageBudget(), default).Receipt!;
+        Assert.True(receipt.Revalidated);
+        var shipping = receipt.Winner.Calculation.Calculation.Calculation.ShippingPhase;
+        var lines = evidence.Basis.Money.Groups.SelectMany(g => g.Lines.Select(l =>
+            new CampaignLegacyShadowLine(l.LineId, g.Key.SellerId, g.Key.Price.PriceId, l.ScaledQuantity,
+                l.BaseMinor, 0, l.BaseMinor, [], false))).ToArray();
+        var capture = new CampaignLegacyShadowCapture(owner.Header, owner.EvaluatedAt,
+            owner.InvocationBaselineFingerprint, evidence.Basis.StableMaterialFingerprint,
+            shipping.OriginalShippingMinor, lines);
+        PromotionShadowAssessment Compare(CampaignLegacyShadowCapture? old, CampaignAcceptedPlanReceipt? plan = null) =>
+            CampaignPromotionShadowPolicy.Compare(old, plan ?? receipt, evidence, owner, StageBudget(), default);
+
+        var actual = Compare(capture);
+        Assert.Equal(PromotionShadowStatus.Compared, actual.Status);
+        Assert.True(actual.Differences.HasFlag(PromotionShadowDifferences.Decision));
+        Assert.True(actual.Differences.HasFlag(PromotionShadowDifferences.Amount));
+        Assert.True(actual.Differences.HasFlag(PromotionShadowDifferences.AdditionalRewardDimension));
+        Assert.False(actual.Differences.HasFlag(PromotionShadowDifferences.LineAttribution));
+        Assert.False(actual.FundingParityProved);
+        Assert.Equal(PromotionShadowReason.MissingVerifiedFacts, Compare(null).Reason);
+        Assert.Equal(PromotionShadowReason.MissingVerifiedFacts, Compare(capture, initial).Reason);
+        Assert.Equal(PromotionShadowReason.BaselineMismatch, Compare(capture with { EvaluatedAt = owner.EvaluatedAt.AddSeconds(1) }).Reason);
+        Assert.Equal(PromotionShadowReason.BaselineMismatch, Compare(capture with { PaidMaterialFingerprint = new string('f', 64) }).Reason);
+        Assert.Equal(PromotionShadowReason.BaselineMismatch, Compare(capture with { Lines = [] }).Reason);
+        Assert.Equal(PromotionShadowReason.BaselineMismatch, Compare(capture with { Lines =
+            lines.Select((l, i) => i == 0 ? l with { PriceId = Guid.NewGuid() } : l).ToArray() }).Reason);
+        Assert.Equal(PromotionShadowReason.InvalidCapture, Compare(capture with { Lines = [.. lines, lines[0]] }).Reason);
+        Assert.True(Compare(capture with { Lines = lines.Select(l => l with { HasRejection = true }).ToArray() })
+            .Differences.HasFlag(PromotionShadowDifferences.LegacyRejection));
     }
 
     [Fact]

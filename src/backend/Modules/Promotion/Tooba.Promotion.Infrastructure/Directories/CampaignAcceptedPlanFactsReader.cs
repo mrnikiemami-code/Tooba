@@ -9,7 +9,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed record CampaignAcceptedPlanFacts(CampaignCompositionCandidateSet Candidates,
     CampaignCompositionAuthorityFacts Authority, CampaignCompositionCapacitySnapshot Capacity,
     CampaignCompositionPolicySnapshot Policy, CampaignSelectedCompositionEvidence Evidence,
-    CampaignAcceptedOwnerEvidence Owner);
+    CampaignAcceptedOwnerEvidence Owner, CampaignLegacyShadowCapture? LegacyShadow = null);
 
 /// <summary>Required authoritative producer for S14-11 integration. Verify the acceptance reference
 /// with Checkout, the current subject, exact persisted selections, all candidate versions and all

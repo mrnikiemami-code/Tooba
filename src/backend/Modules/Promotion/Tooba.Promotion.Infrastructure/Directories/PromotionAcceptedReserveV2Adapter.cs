@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
+using Tooba.BuildingBlocks.Results;
+using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Persistence;
 using Tooba.Promotion.Application.Validation;
 using Tooba.Promotion.Contracts.Checkout.V2;
@@ -17,7 +19,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed class PromotionAcceptedReserveV2Adapter(DbContextOptions<PromotionDbContext> options,
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
     ICurrentAuthenticatedUser user, CampaignRewardEvaluationSettings settings, PromotionReserveExecutor executor,
-    IEnumerable<ICampaignAcceptedPlanFactsReader> readers) : IPromotionAcceptedReserveV2
+    IEnumerable<ICampaignAcceptedPlanFactsReader> readers) : IPromotionAcceptedReserveV2, IPromotionShadowComparisonReader
 {
     private static PromotionAcceptedReserveAttempt Unavailable() => new(null, PromotionErrorCodes.CheckoutV2Unavailable);
 
@@ -54,6 +56,35 @@ internal sealed class PromotionAcceptedReserveV2Adapter(DbContextOptions<Promoti
         var result = await executor.ReserveAsync(context.Scope, subject, input,
             (db, request, work, ct) => PrepareAsync(db, request, expected, context, subject, work, ct), budget, token, expected);
         return new(result.Receipt, result.ErrorCode);
+    }
+
+    public async Task<Result<PromotionShadowAssessment>> CompareAsync(ComparePromotionShadowRequest input, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var assessment = CampaignPromotionShadowPolicy.Unavailable(PromotionShadowReason.MissingVerifiedFacts);
+        if (input is null || Bind(input.Expected) is not { } invocation) return Result.Success(assessment);
+        var budget = new CampaignRewardWorkBudget(settings);
+        try
+        {
+            var request = Freeze(input.Selection, budget);
+            await using var db = new PromotionDbContext(options);
+            if (!Current(invocation) || !db.Database.IsNpgsql() || !string.Equals(db.Database.GetConnectionString(),
+                    ToobaNpgsql.ResolveForContext(commerce, database), StringComparison.Ordinal)) return Result.Success(assessment);
+            // Exactly the existing read-only accepted-plan preparation. It never enters the
+            // reserve executor or writer. The capture comes only from the authenticated producer.
+            var prepared = await PrepareAsync(db, request, input.Expected, invocation, null, budget, token,
+                (facts, evidence, result) => assessment = result.Receipt is { Revalidated: true } receipt
+                    ? CampaignPromotionShadowPolicy.Compare(facts.LegacyShadow, receipt, evidence, facts.Owner, budget, token)
+                    : CampaignPromotionShadowPolicy.Unavailable(result.Status == CampaignAcceptedPlanStatus.ResourceLimit
+                        ? PromotionShadowReason.ResourceLimit : PromotionShadowReason.MissingVerifiedFacts));
+            token.ThrowIfCancellationRequested();
+            return Result.Success(Current(invocation) && (prepared is not null || assessment.Status != PromotionShadowStatus.Compared) ? assessment
+                : CampaignPromotionShadowPolicy.Unavailable(PromotionShadowReason.MissingVerifiedFacts));
+        }
+        catch (CampaignCompositionBudgetExceededException)
+        { return Result.Success(CampaignPromotionShadowPolicy.Unavailable(PromotionShadowReason.ResourceLimit)); }
+        catch (ContractOperationException) { return Result.Success(CampaignPromotionShadowPolicy.Unavailable(PromotionShadowReason.MissingVerifiedFacts)); }
+        catch (SemanticException) { return Result.Success(CampaignPromotionShadowPolicy.Unavailable(PromotionShadowReason.MissingVerifiedFacts)); }
     }
 
     private sealed record Invocation(CommerceContext Commerce, StoreCommerceContext Store, Guid Actor, CampaignPolicyScope Scope);
@@ -94,7 +125,8 @@ internal sealed class PromotionAcceptedReserveV2Adapter(DbContextOptions<Promoti
 
     private async Task<PromotionReservePreparedPlan?> PrepareAsync(PromotionDbContext db, ReservePromotionClaimRequest request,
         PromotionAcceptedReserveIdentity expected, Invocation invocation, CampaignPlanSubject? requiredSubject,
-        CampaignRewardWorkBudget budget, CancellationToken token)
+        CampaignRewardWorkBudget budget, CancellationToken token,
+        Action<CampaignAcceptedPlanFacts, CampaignSelectedCompositionEvidence, CampaignAcceptedPlanResult>? observeShadow = null)
     {
         if (!Current(invocation) || request.GuestSecret is not null || db.Database.CurrentTransaction is not null || db.ChangeTracker.Entries().Any()) return null;
         var sources = readers.Take(2).ToArray();
@@ -132,8 +164,9 @@ internal sealed class PromotionAcceptedReserveV2Adapter(DbContextOptions<Promoti
             || !ExactGiftChoices(request, evidence, budget, token)) return null;
         var result = CampaignAcceptedPlanPolicy.Revalidate(header, new(expected.PlanId, request.AcceptedPlanFingerprint),
             facts.Candidates, facts.Authority, facts.Capacity, facts.Policy, evidence, facts.Owner, budget, token);
-        return Current(invocation) && result.Receipt is { Revalidated: true } receipt
-            ? new(facts.Policy, receipt) : null;
+        if (!Current(invocation)) return null;
+        observeShadow?.Invoke(facts, evidence, result);
+        return Current(invocation) && result.Receipt is { Revalidated: true } receipt ? new(facts.Policy, receipt) : null;
     }
 
     private static bool ExactGiftChoices(ReservePromotionClaimRequest request, CampaignSelectedCompositionEvidence evidence,

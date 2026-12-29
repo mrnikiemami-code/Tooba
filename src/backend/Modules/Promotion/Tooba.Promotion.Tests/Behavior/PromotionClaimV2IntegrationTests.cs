@@ -65,6 +65,18 @@ public sealed class PromotionClaimV2IntegrationTests
                 new(request.ClaimId, request.CheckoutId, PromotionClaimStatus.Reserved, 1, expected.AcceptedUntil), Guid.NewGuid()), null));
         }
     }
+    private sealed class Shadow : IPromotionShadowComparisonReader
+    {
+        internal int Calls;
+        internal ComparePromotionShadowRequest? Input;
+        public Task<Result<PromotionShadowAssessment>> CompareAsync(ComparePromotionShadowRequest request, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            Calls++; Input = request;
+            return Task.FromResult(Result.Success(new PromotionShadowAssessment(PromotionShadowStatus.NotComparable,
+                PromotionShadowReason.MissingVerifiedFacts)));
+        }
+    }
     private sealed class Terminal : IPromotionTerminalClaimOperations
     {
         internal int Commits, Releases, Gets;
@@ -109,7 +121,7 @@ public sealed class PromotionClaimV2IntegrationTests
                 Request.AcceptedPlanFingerprint, Request.PolicyVersion, material, true); // replay-only fixture
         }
 
-        internal ServiceProvider Build(bool registerOwner = true, bool duplicate = false)
+        internal ServiceProvider Build(bool registerOwner = true, bool duplicate = false, Shadow? shadow = null)
         {
             var services = new ServiceCollection();
             var config = new ConfigurationBuilder().Build();
@@ -123,6 +135,11 @@ public sealed class PromotionClaimV2IntegrationTests
             services.AddSingleton<IPromotionAcceptedReserveV2>(Execution);
             services.RemoveAll<IPromotionTerminalClaimOperations>();
             services.AddSingleton<IPromotionTerminalClaimOperations>(TerminalBoundary);
+            if (shadow is not null)
+            {
+                services.RemoveAll<IPromotionShadowComparisonReader>();
+                services.AddSingleton<IPromotionShadowComparisonReader>(shadow);
+            }
             if (registerOwner) services.AddSingleton<IOrderPromotionReserveIntentReader>(Source);
             if (duplicate) services.AddSingleton<IOrderPromotionReserveIntentReader>(new Owner());
             services.AddSingleton<ICurrentCommerceContext>(CommerceAccess);
@@ -130,6 +147,29 @@ public sealed class PromotionClaimV2IntegrationTests
             services.AddSingleton<ICurrentAuthenticatedUser>(Actor);
             return services.BuildServiceProvider();
         }
+    }
+
+    [Fact]
+    public async Task Shadow_query_uses_registered_read_only_route_without_reserve_or_terminal_dispatch()
+    {
+        var f = new Fixture(true);
+        var shadow = new Shadow();
+        using var provider = f.Build(shadow: shadow); using var scope = provider.CreateScope();
+        var port = scope.ServiceProvider.GetRequiredService<IPromotionShadowComparisonV2>();
+        var m = f.Source.Fact!.Material;
+        var identity = new PromotionAcceptedReserveIdentity(m.Scope.DeploymentId, m.Scope.Edition,
+            m.Scope.TenantId, m.Scope.StoreId, m.Scope.Market, m.PolicyFingerprint, m.PlanId,
+            m.Generation, m.Currency, m.CurrencyScale, m.ValidFrom, m.ValidUntil, m.AcceptanceReference);
+        var input = new ComparePromotionShadowRequest(f.Request, identity);
+        var result = await port.CompareAsync(input, default);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(PromotionShadowStatus.NotComparable, result.Value.Status);
+        Assert.False(result.Value.FundingParityProved);
+        Assert.Same(input, shadow.Input);
+        Assert.Equal(1, shadow.Calls);
+        Assert.Equal(0, f.Execution.Calls);
+        Assert.Equal(0, f.Source.Reads);
+        Assert.Equal(0, f.TerminalBoundary.Commits + f.TerminalBoundary.Releases + f.TerminalBoundary.Gets);
     }
 
     [Theory]
