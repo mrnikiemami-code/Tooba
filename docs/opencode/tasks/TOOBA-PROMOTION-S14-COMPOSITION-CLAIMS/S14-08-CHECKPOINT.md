@@ -295,3 +295,14 @@ F. Wire the internal V2 reserve writer only behind the completed owner path; kee
 G. Execute focused and two-connection PostgreSQL tests: authenticated/guest, wrong actor/store/cart/version/fingerprint, concurrent same-operation replay, capacity race, Promotion commit followed by Order rollback, unknown commit/primary recovery, compensation idempotency, and no legacy fallback after V2 attempt.
 
 No implementation, build, tests, migration, DB execution, CI or Graphify run is implied by this decision record. S14-08 remains PARTIAL_SOURCE / OWNER_INTEGRATION_BLOCKED until every gate is implemented and proven; S14-09 remains untouched.
+
+
+## First implementation gate — Order submit input mismatch
+
+After the policy approval, traced the current real storefront submit contract and process manager again:
+- SubmitStorefrontCheckoutCommand currently carries CartId, GuestSecret, ExpectedCartVersion, IdempotencyKey, Shipping, and CouponCode only.
+- SubmitCheckoutCommand carries cart access/version, actor and buyer party, idempotency, shipping, coupon, and captured shipping groups; it has no V2 Promotion OperationId/ClaimId/OrderIntentId, accepted-plan fingerprint/policy version, selected gift rows, or explicit payment selection.
+- The current checkout process begins its Order TransactionScope before inventory reservation, order persistence, and cart conversion. Promotion's internal reserve writer correctly refuses ambient transactions and creates its own independent READ COMMITTED transaction.
+- The V2 assessment contract already accepts payment, gift and shipping revision choices, but its response is diagnostic only and contains no accepted economic plan/receipt. A separate owner-owned acceptance step is therefore required; treating an assessment result as a reserve authorization would violate the contract.
+
+Implementation consequence: do not call Promotion reserve from the current submit command by synthesizing IDs or by deriving a plan fingerprint from the diagnostic assessment. The next source change must introduce a versioned Order-owned accepted-intent input/record and its lifecycle before any writer invocation. Its write must occur outside the ambient Order submit transaction in a deliberate durable protocol, while retaining the exact same stable operation IDs for recovery. The pre-submit acceptance must also include the selected benefit/payment/shipping data that is currently absent from the submit DTO. No V2 route/DI registration is enabled by this audit.
