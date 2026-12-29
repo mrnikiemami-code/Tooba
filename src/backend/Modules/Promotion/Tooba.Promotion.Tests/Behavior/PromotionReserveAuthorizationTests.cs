@@ -90,12 +90,26 @@ public sealed class PromotionReserveAuthorizationTests
             f.Proof with { ReserveBinding = f.Proof.ReserveBinding! with { IntentHash = new string('b', 64) } },
             f.Proof with { ServicePrincipalReference = "different-owner" },
             f.Proof with { OperationId = Guid.NewGuid() },
+            f.Proof with { CheckoutId = Guid.NewGuid() },
+            f.Proof with { ClaimId = Guid.NewGuid() },
+            f.Proof with { CartId = Guid.NewGuid() },
+            f.Proof with { OrderIntentId = Guid.NewGuid() },
+            f.Proof with { ActorUserId = Guid.NewGuid() },
+            f.Proof with { StoreId = Guid.NewGuid() },
+            f.Proof with { OrderId = Guid.NewGuid() },
+            f.Proof with { OrderEventId = Guid.NewGuid() },
+            f.Proof with { ValidFrom = Fixture.Now.AddMinutes(1) },
             f.Proof with { ValidUntil = Fixture.Now }
         })
             Assert.Null(f.Receipts.Bind(f.Scope, proof, f.Subject, f.Request, Fixture.Budget(), default));
 
         foreach (var request in new[]
         {
+            f.Request with { OperationId = Guid.NewGuid() },
+            f.Request with { CheckoutId = Guid.NewGuid() },
+            f.Request with { ClaimId = Guid.NewGuid() },
+            f.Request with { CartId = Guid.NewGuid() },
+            f.Request with { OrderIntentId = Guid.NewGuid() },
             f.Request with { CartVersion = 8 },
             f.Request with { IntentSchemaVersion = 2 },
             f.Request with { AcceptedPlanFingerprint = new string('c', 64) },
