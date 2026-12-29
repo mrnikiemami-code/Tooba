@@ -187,3 +187,16 @@ The Order/Promotion owners must decide where the Promotion accepted plan becomes
 - durable handling when the independent Promotion commit succeeds but the later Order transaction fails.
 
 Once these are identified, implementation can add an owner-issued capability and independent verifier against real source facts. Until then, S14-08 stays `PARTIAL_SOURCE / OWNER_INTEGRATION_BLOCKED`; no build, tests, DB, V08/V09, Graphify or economic activation is claimed.
+
+
+## Negative authorization matrix expanded — 2026-12-29
+
+Added source-level negative cases in `PromotionReserveAuthorizationTests.Exact_owner_intent_is_required_before_any_receipt_lookup` for:
+- proof/request disagreement on operation, checkout, claim, cart, and Order intent IDs;
+- wrong actor, store, and unexpected Order/Order-event bindings;
+- future `ValidFrom` and expired `ValidUntil`;
+- existing checks for absent/wrong buyer binding, intent digest, principal, policy/fingerprint, cart version, schema, selected payment/shipping intent and market scope remain in place.
+
+The tests exercise the receipt binding gate directly; they do not claim to exercise a production Order capability issuer (none exists yet), and no receipt lookup or database mutation is performed by these new negative cases. GitHub branch head after this test-only commit: `6f1c0a5620b2097600cc97081486e21cfdd72776`.
+
+Execution status: these tests have been **added but NOT RUN** in this GitHub-only session. CI check-runs queried for the commit returned an empty list. Do not interpret source presence as passing tests. S14-08 remains `PARTIAL_SOURCE / OWNER_INTEGRATION_BLOCKED`.
