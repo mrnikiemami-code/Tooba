@@ -37,6 +37,9 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
             TermsFingerprint, PayloadHash, PublicationVersion, Epoch);
     }
 
+    private static ReserveFence Rejected(CampaignClaimDomainOutcome outcome) =>
+        new(new(outcome), default, [], []);
+
     // All rows (including nonwinning and unlimited buckets) are locked in a fixed order and
     // compared against the exact freshly revalidated local fence. Nothing is inserted here:
     // a missing row requires owner-confirmed initialization, never a guessed zero balance.
@@ -100,7 +103,8 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
         var generation = await db.Database.SqlQuery<long>($"""
             SELECT version AS "Value" FROM promotion.promotion_generation WHERE id = 1 FOR SHARE
             """).ToArrayAsync(token);
-        if (generation.Length != 1 || generation[0] != expected.Generation || !SameScope()) return null;
+        if (generation.Length != 1 || !SameScope()) return null;
+        if (generation[0] != expected.Generation) return Rejected(CampaignClaimDomainOutcome.RepriceRequired);
         var edition = h.Scope.Edition.ToString();
         var marketplace = h.Scope.Edition == ToobaEdition.Marketplace;
         // Lock commercial/state rows in stable campaign order. Everything else in the join
@@ -132,7 +136,8 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
                     AND r.policy_fingerprint = p.policy_fingerprint)
             ORDER BY s.campaign_id FOR SHARE OF c, s
             """).ToArrayAsync(token);
-        if (current.Length != publications.Count || !SameScope()) return null;
+        if (!SameScope()) return null;
+        if (current.Length != publications.Count) return Rejected(CampaignClaimDomainOutcome.RepriceRequired);
         var definitions = new Dictionary<Guid, long>();
         foreach (var row in current)
         {
@@ -149,7 +154,8 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
                 AND (checkout_id = {h.CheckoutId} OR order_intent_id = {h.OrderIntentId}))
             ORDER BY claim_id FOR UPDATE
             """).ToArrayAsync(token);
-        if (collisions.Length != 0 || !SameScope()) return null;
+        if (!SameScope()) return null;
+        if (collisions.Length != 0) return Rejected(CampaignClaimDomainOutcome.Conflict);
         var rows = await db.Set<PromotionCapacityRow>().FromSqlInterpolated($"""
             SELECT * FROM promotion.promotion_capacity
             WHERE campaign_id = ANY({campaignIds}) AND bucket_key = ANY({bucketKeys})
@@ -162,9 +168,10 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
             """).ToArrayAsync(token);
         if (times.Length != 1 || !SameScope()) return null;
         var now = times[0];
-        if (now < key.ValidFrom || now >= key.ValidUntil || !policy.IsCurrent(expected.Policy, expected.Scope, now)
+        if (now < key.ValidFrom || now >= key.ValidUntil) return null;
+        if (!policy.IsCurrent(expected.Policy, expected.Scope, now)
             || current.Any(x => x.ValidUntil <= now || x.ValidUntil < h.AcceptedUntil || x.UpdatedAt > now))
-            return null;
+            return Rejected(CampaignClaimDomainOutcome.RepriceRequired);
         var actualBuckets = new List<CampaignAcceptedLocalBucket>(rows.Length);
         var balances = new List<CampaignClaimBucketBalance>(rows.Length);
         foreach (var row in rows)

@@ -1,9 +1,12 @@
 using System.Data;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Checkout.V2;
+using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Persistence;
@@ -45,7 +48,8 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
             || proof.OrderId.HasValue || proof.OrderEventId.HasValue || proof.ValidFrom > now || proof.ValidUntil <= now
             || request.OperationId == Guid.Empty || subject.ActorUserId is not Guid actor || actor == Guid.Empty
             || proof.ActorUserId != actor || subject.GuestBinding.HasValue || subject.CustomerId == Guid.Empty
-            || request.GuestSecret is not null || string.IsNullOrWhiteSpace(proof.ServicePrincipalReference)
+            || request.GuestSecret is not null || request.Selections?.ProtectedCouponReference is not null
+            || string.IsNullOrWhiteSpace(proof.ServicePrincipalReference)
             || string.IsNullOrWhiteSpace(proof.AuthorityReference)) return null;
         // The stable server principal and subject—not an operation ID or a raw secret—scope replay.
         using var writer = new CampaignCanonicalWriter("tooba.promotion.reserve-receipt-principal.v1", budget, token);
@@ -105,6 +109,69 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
         var prior = await FindAsync(key, token);
         return prior is not null && Current(key) && ReferenceEquals(tx, db.Database.CurrentTransaction)
             ? Classify(key, prior) : new(ReserveReceiptDisposition.Unavailable);
+    }
+
+    private static readonly JsonSerializerOptions ReceiptJson = new(JsonSerializerDefaults.Web)
+    {
+        MaxDepth = 12, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+    };
+
+    // Decode only the immutable receipt from the exact verified operation. An expired
+    // original reservation remains its original response; this is not a current-state read.
+    internal static PromotionClaimReceipt? Decode(Key key, PromotionOperationReceiptRow row)
+    {
+        if (Classify(key, row).Disposition != ReserveReceiptDisposition.Replay || row.ResultPayload.Length > 4096)
+            return null;
+        try
+        {
+            var result = JsonSerializer.Deserialize<PromotionClaimReceipt>(row.ResultPayload, ReceiptJson);
+            if (!ValidResult(key, result)) return null;
+            return row.ResultCode == (result!.RejectionCode ?? "reserved")
+                && row.ClaimId == result.Claim?.ClaimId && row.ResultVersion == result.Claim?.Version
+                ? result : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    private static bool ValidResult(Key key, PromotionClaimReceipt? result)
+    {
+        if (result is null || result.OperationId != key.OperationId || result.ClaimId != key.ClaimId) return false;
+        if (result.RejectionCode is not null)
+            return result.Claim is null && result.EventId is null && result.RejectionCode is
+                PromotionErrorCodes.CheckoutV2Stale or PromotionErrorCodes.CheckoutV2Capacity or PromotionErrorCodes.CheckoutV2Conflict;
+        return result.Claim is { Status: PromotionClaimStatus.Reserved, Version: 1 } claim
+            && claim.ClaimId == key.ClaimId && claim.CheckoutId == key.CheckoutId
+            && claim.ExpiresAt.Offset == TimeSpan.Zero && result.EventId is Guid eventId && eventId != Guid.Empty;
+    }
+
+    // This is called only after every successful economic row/outbox has been saved in
+    // the same transaction, or after an effect-free/rolled-back deterministic rejection.
+    // The row cannot be finalized twice, changed after finalization or committed pending.
+    internal async Task<bool> FinalizeAsync(Lease lease, PromotionClaimReceipt receipt, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var key = lease.Identity;
+        if (!Current(key) || !ReferenceEquals(lease.Transaction, db.Database.CurrentTransaction)
+            || !ValidResult(key, receipt) || db.ChangeTracker.HasChanges()) return false;
+        var payload = JsonSerializer.Serialize(receipt, ReceiptJson);
+        if (payload.Length > 4096) return false;
+        var resultCode = receipt.RejectionCode ?? "reserved";
+        var claimId = receipt.Claim?.ClaimId;
+        var version = receipt.Claim?.Version;
+        // Even a wait in SaveChanges must not extend an accepted window. For rejection
+        // there is no hold; only still-valid authorization is required.
+        var expiresAt = receipt.Claim?.ExpiresAt ?? key.ValidUntil;
+        var updated = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE promotion.promotion_operation_receipts
+            SET result_code = {resultCode}, claim_id = {claimId}, result_version = {version},
+                result_payload = {payload}, committed_at = clock_timestamp()
+            WHERE trusted_namespace = {key.Namespace} AND principal_scope = {key.Principal}
+                AND operation_id = {key.OperationId} AND kind = 'reserve' AND intent_hash = {key.Intent}
+                AND result_code = 'pending' AND receipt_schema = 1
+                AND clock_timestamp() >= {key.ValidFrom} AND clock_timestamp() < {key.ValidUntil}
+                AND clock_timestamp() < {expiresAt}
+            """, token);
+        return updated == 1 && Current(key) && ReferenceEquals(lease.Transaction, db.Database.CurrentTransaction);
     }
 
     private Task<PromotionOperationReceiptRow?> FindAsync(Key key, CancellationToken token) =>
