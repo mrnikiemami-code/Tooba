@@ -14,6 +14,8 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed class PromotionTerminalOwnerAuthority(IEnumerable<IOrderPromotionTerminalAuthorityReader> owners,
     ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores, ICurrentAuthenticatedUser user, IClock clock)
 {
+    internal bool HasSingleProvider => owners.Take(2).Count() == 1;
+
     internal sealed record Verified(CampaignPolicyScope Scope, CampaignPlanSubject Subject, PromotionTerminalCommand Command,
         PromotionClaimAuthorization Proof, DateTimeOffset ExpiresAt);
 

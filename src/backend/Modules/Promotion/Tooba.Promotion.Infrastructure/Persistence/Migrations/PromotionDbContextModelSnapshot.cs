@@ -4626,6 +4626,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrderIntentId").IsUnique().HasFilter("status IN ('reserved','consumed')").HasDatabaseName("ux_pclaim_intent");
                     b.HasIndex("ConsumedOrderId").IsUnique().HasFilter("consumed_order_id IS NOT NULL").HasDatabaseName("ux_pclaim_order");
                     b.HasIndex("ExpiresAt", "ClaimId").HasFilter("status = 'reserved'").HasDatabaseName("ix_pclaim_expiry");
+                    b.HasIndex("ScopeFingerprint", "ExpiresAt", "ClaimId").HasFilter("status = 'reserved' AND version = 1 AND guest_binding IS NULL AND actor_user_id IS NOT NULL AND customer_id IS NOT NULL").HasDatabaseName("ix_pclaim_scope_expiry");
                     b.ToTable("promotion_claims", "promotion", t =>
                     {
                         t.HasCheckConstraint("ck_pclaim_identity", "scope_fingerprint ~ '^[0-9a-f]{64}$' AND plan_id ~ '^[0-9a-f]{64}$' AND accepted_fingerprint ~ '^[0-9a-f]{64}$' AND policy_fingerprint ~ '^[0-9a-f]{64}$' AND cart_version > 0 AND policy_version > 0 AND generation > 0 AND (claim_id <> '00000000-0000-0000-0000-000000000000'::uuid AND cart_id <> '00000000-0000-0000-0000-000000000000'::uuid AND checkout_id <> '00000000-0000-0000-0000-000000000000'::uuid AND order_intent_id <> '00000000-0000-0000-0000-000000000000'::uuid)");

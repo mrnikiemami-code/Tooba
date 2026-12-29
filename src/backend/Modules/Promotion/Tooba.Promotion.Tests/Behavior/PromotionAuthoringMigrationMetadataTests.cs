@@ -205,7 +205,7 @@ public sealed class PromotionAuthoringMigrationMetadataTests
         using var db = new PromotionDbContextFactory().CreateDbContext([]);
         var migrator = db.GetService<IMigrator>();
         const string before = "20261227110000_CampaignRewardSnapshots";
-        const string after = "20261229125000_PromotionAtomicReceiptFinalization";
+        const string after = "20261229130000_PromotionScopedClaimExpiry";
         foreach (var script in new[] { migrator.GenerateScript(before, after), migrator.GenerateScript(after, before) })
         {
             // This is a narrow regression for the observed single-$ typo, not a PostgreSQL parser.
@@ -214,6 +214,8 @@ public sealed class PromotionAuthoringMigrationMetadataTests
         }
         Assert.Contains("DO $$ BEGIN", migrator.GenerateScript(before, after));
         Assert.Contains("CREATE CONSTRAINT TRIGGER trg_economic_receipt_no_pending", migrator.GenerateScript(before, after));
+        Assert.Contains("CREATE INDEX ix_pclaim_scope_expiry", migrator.GenerateScript(before, after));
+        Assert.Contains("DROP INDEX promotion.ix_pclaim_scope_expiry", migrator.GenerateScript(after, before));
     }
 
     private static string[] Describe(IEntityType entity)

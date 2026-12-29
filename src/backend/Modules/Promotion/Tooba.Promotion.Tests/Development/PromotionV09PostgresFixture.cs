@@ -34,6 +34,7 @@ public sealed class PromotionV09PostgresFixture : IAsyncLifetime
                 await db.Database.MigrateAsync();
                 Assert.Empty(await db.Database.GetPendingMigrationsAsync());
                 Assert.Contains("20261229125000_PromotionAtomicReceiptFinalization", await db.Database.GetAppliedMigrationsAsync());
+                Assert.Contains("20261229130000_PromotionScopedClaimExpiry", await db.Database.GetAppliedMigrationsAsync());
             }
         }
         catch

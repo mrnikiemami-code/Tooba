@@ -100,6 +100,8 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<PromotionTerminalOwnerAuthority>();
         services.AddScoped<PromotionTerminalExecutor>();
         services.AddScoped<PromotionClaimRecoveryReader>();
+        services.AddScoped<PromotionExpiryScanner>();
+        services.AddScoped<PromotionExpiryReaper>();
         services.AddScoped<Tooba.Promotion.Contracts.Checkout.V2.IPromotionAcceptedReserveV2, PromotionAcceptedReserveV2Adapter>();
         services.AddScoped<IMerchandisingCampaignDirectory, MerchandisingCampaignDirectory>();
         services.AddScoped<IMerchandisingCampaignQuery, MerchandisingCampaignQuery>();

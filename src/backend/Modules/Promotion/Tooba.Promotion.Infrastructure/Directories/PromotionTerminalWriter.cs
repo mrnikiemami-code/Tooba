@@ -45,6 +45,9 @@ internal sealed class PromotionTerminalWriter(PromotionDbContext db, ICurrentCom
 
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
             ownsTransaction = true;
+            // A sweep never waits indefinitely on a competing receipt, campaign or bucket.
+            // PostgreSQL lock timeout abort is retryable for an interactive command, deferred for a sweep.
+            if (skipLocked) await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '250ms'", token);
             var acquired = await receipts.AcquireAsync(key, token);
             if (acquired.Disposition != TerminalReceiptDisposition.Acquired || acquired.Acquisition is not { } lease)
                 return Replay(key, acquired);
