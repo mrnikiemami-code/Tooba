@@ -323,3 +323,8 @@ Commits in order:
 - `25bed00955eb17cf8604f20a00860267dd9b7af8` — focused tests.
 
 Important boundary: this is the first persistence primitive, not yet an end-to-end Order↔Promotion integration. No application store/transaction orchestration, Order-owned authorization adapter, reserve call, reconciliation worker, runtime DI activation, migration application, compilation, test execution, or PostgreSQL concurrency proof has been completed in this increment. The V2 reserve path remains unregistered and unavailable; guest checkout remains excluded from any economic reservation. S14-08 remains open.
+
+
+Hardening follow-up:
+- Added a separate forward migration `20261229103000_ProtectAcceptedPromotionIntentDeletes` attaching the same database guard to DELETE, so accepted-intent evidence cannot be removed through direct SQL/EF deletion either.
+- This is additive and must be applied only after review on the intended DEV database. Neither migration has been applied in this work session.
