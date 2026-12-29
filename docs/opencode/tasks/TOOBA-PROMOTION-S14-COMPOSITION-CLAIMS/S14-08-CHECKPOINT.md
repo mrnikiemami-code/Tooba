@@ -328,3 +328,19 @@ Important boundary: this is the first persistence primitive, not yet an end-to-e
 Hardening follow-up:
 - Added a separate forward migration `20261229103000_ProtectAcceptedPromotionIntentDeletes` attaching the same database guard to DELETE, so accepted-intent evidence cannot be removed through direct SQL/EF deletion either.
 - This is additive and must be applied only after review on the intended DEV database. Neither migration has been applied in this work session.
+
+
+## Implementation increment 2 — Order-owned persistence port (2026-12-29)
+
+- Added `IAcceptedPromotionIntentStore` in Order Application with exact-operation and checkout recovery reads, durable initial insert, and tracked state persistence.
+- Added the EF implementation against the OrderDbContext and registered it in OrderModule DI.
+- Added an EF InMemory persistence/recovery test proving a newly accepted intent can be read back by the same OperationId and CheckoutId.
+
+Commits:
+- `de6a5e25ea7eeef4be117af336c1b332cd3e29d9` — application store port.
+- `fe5f33cfcd90eaf40b4dd2867e7f224295a4f258` — EF store.
+- `e713458f1d7b95c585470dc5fb5c4eabfb7c0f8c` — DI registration.
+- `a2846ba1d9968a112f6d2936665ec3846fc80144` — persistence/recovery test.
+- `7940c896f49d0786c7e699d3eb1c8ad88bccef05` — DELETE guard + checkpoint hardening record.
+
+Still outstanding: no caller yet creates the accepted intent from a fully server-verified V2 assessment; no public/internal Order contract exposes a verified owner binding to Promotion; no Promotion authorizer consumes this store; no reserve/commit/release orchestration or recovery worker is wired. No build/test command or PostgreSQL migration was executed in this session. Treat the tests as authored, not passed. S14-08 remains open.
