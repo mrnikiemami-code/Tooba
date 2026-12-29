@@ -13,7 +13,7 @@ public sealed class PromotionEconomicLedgerMetadataTests
     private static readonly Type[] EconomicTypes =
     [
         typeof(CampaignEconomicGenerationRow), typeof(CampaignCapacityDefinitionRow), typeof(CampaignEconomicPublicationRow),
-        typeof(CampaignEconomicStateRow), typeof(PromotionClaimRow), typeof(PromotionClaimCampaignRow),
+        typeof(CampaignEconomicStateRow), typeof(CampaignEconomicAdmissionProofRow), typeof(PromotionClaimRow), typeof(PromotionClaimCampaignRow),
         typeof(PromotionClaimAllocationRow), typeof(PromotionCapacityRow), typeof(PromotionClaimDemandRow),
         typeof(PromotionCapacityMovementRow), typeof(PromotionOperationReceiptRow)
     ];
@@ -86,6 +86,24 @@ public sealed class PromotionEconomicLedgerMetadataTests
         Assert.DoesNotContain("UPDATE promotion.campaign_publications", up);
         Assert.DoesNotContain("DELETE FROM promotion.", up);
         Assert.Contains("Cannot downgrade while scoped economic publication evidence exists",
+            migrator.GenerateScript(next, previous));
+    }
+
+    [Fact]
+    public void Admission_proofs_are_append_only_required_at_commit_and_never_backfilled()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var migrator = db.GetService<IMigrator>();
+        const string previous = "20261229121000_PromotionEconomicPublicationRouting";
+        const string next = "20261229122000_PromotionEconomicAdmissionProofs";
+        var up = migrator.GenerateScript(previous, next);
+        Assert.Contains("CREATE TABLE promotion.campaign_economic_admission_proofs", up);
+        Assert.Contains("DEFERRABLE INITIALLY DEFERRED", up);
+        Assert.Contains("p.evidence_hash = NEW.admission_evidence_hash", up);
+        Assert.Contains("trg_economic_proof_immutable", up);
+        Assert.Contains("trg_economic_proof_no_truncate", up);
+        Assert.DoesNotContain("INSERT INTO promotion.campaign_economic_admission_proofs", up);
+        Assert.Contains("Cannot downgrade while immutable admission proof evidence exists",
             migrator.GenerateScript(next, previous));
     }
 

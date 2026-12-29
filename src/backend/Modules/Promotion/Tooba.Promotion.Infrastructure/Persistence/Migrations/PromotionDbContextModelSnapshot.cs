@@ -4542,6 +4542,24 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         t.HasCheckConstraint("ck_cpub_ids", "revision_id <> '00000000-0000-0000-0000-000000000000'::uuid AND campaign_id <> '00000000-0000-0000-0000-000000000000'::uuid AND promotion_id <> '00000000-0000-0000-0000-000000000000'::uuid AND promotion_version_id <> '00000000-0000-0000-0000-000000000000'::uuid AND actor_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                     });
                 });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicAdmissionProofRow", b =>
+                {
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id");
+                    b.Property<long>("Epoch").HasColumnType("bigint").HasColumnName("epoch");
+                    b.Property<Guid>("RevisionId").HasColumnType("uuid").HasColumnName("revision_id");
+                    b.Property<long>("CommercialRevision").HasColumnType("bigint").HasColumnName("commercial_revision");
+                    b.Property<string>("EvidenceHash").HasColumnType("text").HasColumnName("evidence_hash").IsRequired();
+                    b.Property<DateTimeOffset>("ValidUntil").HasColumnType("timestamp with time zone").HasColumnName("valid_until");
+                    b.Property<DateTimeOffset>("RecordedAt").HasColumnType("timestamp with time zone").HasColumnName("recorded_at");
+                    b.Property<string>("ProofPayload").HasColumnType("jsonb").HasColumnName("proof_payload").IsRequired();
+                    b.HasKey("CampaignId", "Epoch").HasName("pk_economic_admission_proofs");
+                    b.HasIndex("CampaignId", "RevisionId").HasDatabaseName("ix_economic_proofs_publication");
+                    b.ToTable("campaign_economic_admission_proofs", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_economic_proof_version", "epoch > 0 AND commercial_revision > 0 AND valid_until > recorded_at");
+                        t.HasCheckConstraint("ck_economic_proof_payload", "evidence_hash ~ '^[0-9a-f]{64}$' AND jsonb_typeof(proof_payload) = 'object'");
+                    });
+                });
             modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicStateRow", b =>
                 {
                     b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id").ValueGeneratedNever();
@@ -4795,6 +4813,10 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionOperationReceiptRow", b =>
                 {
                     b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimRow", null).WithMany().HasForeignKey("ClaimId").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_por_claim");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicAdmissionProofRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicPublicationRow", null).WithMany().HasForeignKey("CampaignId", "RevisionId").HasPrincipalKey("CampaignId", "RevisionId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_economic_proofs_publication");
                 });
 #pragma warning restore 612, 618
         }

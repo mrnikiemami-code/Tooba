@@ -79,6 +79,8 @@ internal sealed class CampaignEconomicPublicationReader(PromotionDbContext db, I
             var query = from p in db.Set<CampaignEconomicPublicationRow>().AsNoTracking()
                         join state in db.Set<CampaignEconomicStateRow>().AsNoTracking()
                             on p.CampaignId equals state.CampaignId
+                        join proof in db.Set<CampaignEconomicAdmissionProofRow>().AsNoTracking()
+                            on new { state.CampaignId, state.Epoch } equals new { proof.CampaignId, proof.Epoch }
                         join r in active on p.RevisionId equals r.RevisionId
                         join campaign in db.Set<CommercialCampaign>().AsNoTracking()
                             on p.CampaignId equals campaign.CampaignId
@@ -93,6 +95,8 @@ internal sealed class CampaignEconomicPublicationReader(PromotionDbContext db, I
                             && p.PolicyVersion == policy.Version && p.PolicyFingerprint == policy.Fingerprint
                             && state.CurrentRevisionId == p.RevisionId && state.AdmissionOpen
                             && state.AdmissionValidUntil > now && state.CommercialRevision == campaign.Revision
+                            && proof.RevisionId == p.RevisionId && proof.CommercialRevision == state.CommercialRevision
+                            && proof.EvidenceHash == state.AdmissionEvidenceHash && proof.ValidUntil == state.AdmissionValidUntil
                             && r.CampaignId == p.CampaignId && r.Market == scope.Market
                             && r.TermsFingerprint == p.TermsFingerprint && r.Currency == p.Currency
                             && r.CombinableWithCampaigns == p.Combinable

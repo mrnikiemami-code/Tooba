@@ -103,5 +103,26 @@ internal static class CampaignEconomicPublicationMapping
             b.HasOne<CommercialCampaign>().WithMany().HasForeignKey(x => x.CampaignId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_cstate_campaign");
             b.HasOne<CampaignEconomicPublicationRow>().WithMany().HasForeignKey(x => new { x.CampaignId, x.CurrentRevisionId }).HasPrincipalKey(x => new { x.CampaignId, x.RevisionId }).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_cstate_publication");
         });
+        modelBuilder.Entity<CampaignEconomicAdmissionProofRow>(b =>
+        {
+            b.Property(x => x.CampaignId).HasColumnType("uuid").HasColumnName("campaign_id");
+            b.Property(x => x.Epoch).HasColumnType("bigint").HasColumnName("epoch");
+            b.Property(x => x.RevisionId).HasColumnType("uuid").HasColumnName("revision_id");
+            b.Property(x => x.CommercialRevision).HasColumnType("bigint").HasColumnName("commercial_revision");
+            b.Property(x => x.EvidenceHash).HasColumnType("text").HasColumnName("evidence_hash").IsRequired();
+            b.Property(x => x.ValidUntil).HasColumnType("timestamp with time zone").HasColumnName("valid_until");
+            b.Property(x => x.RecordedAt).HasColumnType("timestamp with time zone").HasColumnName("recorded_at");
+            b.Property(x => x.ProofPayload).HasColumnType("jsonb").HasColumnName("proof_payload").IsRequired();
+            b.HasKey(x => new { x.CampaignId, x.Epoch }).HasName("pk_economic_admission_proofs");
+            b.HasIndex(x => new { x.CampaignId, x.RevisionId }).HasDatabaseName("ix_economic_proofs_publication");
+            b.ToTable("campaign_economic_admission_proofs", "promotion", t =>
+            {
+                t.HasCheckConstraint("ck_economic_proof_version", "epoch > 0 AND commercial_revision > 0 AND valid_until > recorded_at");
+                t.HasCheckConstraint("ck_economic_proof_payload", "evidence_hash ~ '^[0-9a-f]{64}$' AND jsonb_typeof(proof_payload) = 'object'");
+            });
+            b.HasOne<CampaignEconomicPublicationRow>().WithMany().HasForeignKey(x => new { x.CampaignId, x.RevisionId })
+                .HasPrincipalKey(x => new { x.CampaignId, x.RevisionId }).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_economic_proofs_publication");
+        });
     }
 }

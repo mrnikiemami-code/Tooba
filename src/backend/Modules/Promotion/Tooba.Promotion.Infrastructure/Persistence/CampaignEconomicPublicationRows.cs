@@ -65,3 +65,16 @@ internal sealed class CampaignEconomicStateRow
     public long CommercialRevision { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
+
+// Immutable proof references for each publication/admission epoch; not a source of approval.
+internal sealed class CampaignEconomicAdmissionProofRow
+{
+    public Guid CampaignId { get; set; }
+    public long Epoch { get; set; }
+    public Guid RevisionId { get; set; }
+    public long CommercialRevision { get; set; }
+    public required string EvidenceHash { get; set; }
+    public DateTimeOffset ValidUntil { get; set; }
+    public DateTimeOffset RecordedAt { get; set; }
+    public required string ProofPayload { get; set; }
+}

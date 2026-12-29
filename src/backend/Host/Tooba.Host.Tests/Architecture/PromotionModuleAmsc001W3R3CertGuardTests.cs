@@ -188,7 +188,8 @@ public sealed class PromotionModuleAmsc001W3R3CertGuardTests
              "20261227103000_EligibilityCandidateRouting.cs",
              "20261227110000_CampaignRewardSnapshots.cs",
              "20261229120000_PromotionEconomicLedger.cs",
-             "20261229121000_PromotionEconomicPublicationRouting.cs"],
+             "20261229121000_PromotionEconomicPublicationRouting.cs",
+             "20261229122000_PromotionEconomicAdmissionProofs.cs"],
             migrations);
 
         // Preserved global Host checkpoint and Host route-authority ZERO.

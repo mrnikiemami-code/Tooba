@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 using Npgsql;
@@ -150,7 +151,14 @@ internal sealed partial class CampaignContractStore
         if (ready.Publication is not null && state is not null && state.CurrentRevisionId == revision.RevisionId
             && state.CommercialRevision == campaign.Revision && state.AdmissionOpen == ready.Open
             && (!ready.Open || state.AdmissionEvidenceHash == seal.EvidenceHash && state.AdmissionValidUntil == seal.ValidUntil))
+        {
+            // Never certify a pre-proof epoch by replaying only its hash.
+            if (!await db.Set<CampaignEconomicAdmissionProofRow>().AnyAsync(p => p.CampaignId == state.CampaignId
+                && p.Epoch == state.Epoch && p.RevisionId == revision.RevisionId
+                && p.CommercialRevision == campaign.Revision && p.EvidenceHash == seal.EvidenceHash
+                && p.ValidUntil == seal.ValidUntil, token)) throw EconomicRejected(ready.Open);
             return; // exact authorized adoption retry, no new event or state
+        }
         await db.Database.ExecuteSqlRawAsync("SELECT promotion.fn_economic_generation_lock()", token);
         if (ready.Definition is null)
         {
@@ -187,6 +195,7 @@ internal sealed partial class CampaignContractStore
         state.AdmissionOpen = ready.Open; state.AdmissionEvidenceHash = ready.Open ? seal.EvidenceHash : null;
         state.AdmissionValidUntil = ready.Open ? seal.ValidUntil : null; state.UpdatedAt = now;
         RequireEconomicScope(ready);
+        AppendEconomicProof(state, a, seal, budget);
         AppendEconomicOutbox(state, a, seal, budget, token);
         await db.SaveChangesAsync(token);
         RequireEconomicScope(ready);
@@ -227,6 +236,33 @@ internal sealed partial class CampaignContractStore
             throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
         }
         finally { db.ChangeTracker.Clear(); }
+    }
+
+    // Opaque owner references only; no coupon, customer, transport credential, or payload from the client.
+    // Serialize only after the canonical seal verified each gate, scope and interval. Preserve every
+    // immutable epoch independently from the mutable state and transient outbox delivery.
+    private void AppendEconomicProof(CampaignEconomicStateRow state, CampaignEconomicPublicationApproval a,
+        CampaignEconomicPublicationSeal seal, ICampaignCompositionWorkBudget budget)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            format = 1, a.ActorId, a.AdmissionReference, a.ValidFrom, requestedValidUntil = a.ValidUntil,
+            a.Policy.ApprovalReference, policyFrom = a.Policy.EffectiveFrom, policyUntil = a.Policy.EffectiveTo,
+            policyVersion = a.Policy.Version, policyFingerprint = a.Policy.Fingerprint,
+            a.DefinitionVersion, a.DefinitionProofReference, a.NoPreviousObligationsProofReference,
+            seal.ScopeFingerprint, seal.DefinitionHash, a.TermsFingerprint, a.PayloadHash,
+            gates = a.Gates.Decisions.OrderBy(g => g.GateId, StringComparer.Ordinal).Select(g => new
+            {
+                g.GateId, g.ProofReference, g.EffectiveFrom, g.EffectiveTo
+            }).ToArray()
+        });
+        budget.ChargePayload(4L * payload.Length);
+        db.Add(new CampaignEconomicAdmissionProofRow
+        {
+            CampaignId = state.CampaignId, Epoch = state.Epoch, RevisionId = state.CurrentRevisionId!.Value,
+            CommercialRevision = state.CommercialRevision, EvidenceHash = seal.EvidenceHash,
+            ValidUntil = seal.ValidUntil, RecordedAt = state.UpdatedAt, ProofPayload = payload
+        });
     }
 
     private void AppendEconomicOutbox(CampaignEconomicStateRow state, CampaignEconomicPublicationApproval approval,
