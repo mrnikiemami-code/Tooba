@@ -2,6 +2,7 @@ using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using Tooba.Cart.Contracts.Checkout;
 using Tooba.Persistence;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Checkout.V2;
@@ -54,6 +55,22 @@ public sealed partial class PromotionReserveReceiptPostgresTests
                 && cart == f.Request.CartId && version == f.Request.CartVersion
                 ? new(scope, f.Subject, cart, version, f.Prepared!.Policy, "TEST-VERIFIED-NETWORK", "TEST-RATE-POLICY",
                     60, f.Now.AddMinutes(-1), f.Now.AddMinutes(5)) : null);
+        }
+    }
+    // Explicit test-only owner seam; production uses the Cart-owned primary point reader.
+    private sealed class V11Cart(Scenario f, List<string> calls) : ICartAuthenticatedAccessReader
+    {
+        internal int Reads;
+        internal int DriftOnRead = -1;
+        public Task<AuthenticatedCartAccessSnapshot?> ReadAsync(Guid cartId, int version, Guid actorUserId,
+            string market, string channel, CancellationToken token)
+        {
+            calls.Add("cart");
+            Reads++;
+            return Task.FromResult<AuthenticatedCartAccessSnapshot?>(cartId == f.Request.CartId
+                && version == f.Request.CartVersion && actorUserId == f.Subject.ActorUserId && market == f.Scope.Market
+                ? new(cartId, Reads == DriftOnRead ? version + 1 : version, actorUserId, market, channel,
+                    f.Now.AddMinutes(-1), f.Now.AddMinutes(3)) : null);
         }
     }
     private sealed class V11Rate(List<string> calls) : IPromotionCouponAttemptRateBoundary
@@ -115,23 +132,36 @@ public sealed partial class PromotionReserveReceiptPostgresTests
             Assert.Equal(2, await db.Set<PromotionCouponLookupRow>().CountAsync(x => x.TokenId == tokenId, ct));
 
         var rate = new V11Rate(calls);
+        var cartOwner = new V11Cart(a, calls);
+        var cartFence = new PromotionCouponCartFence([cartOwner]);
         var access = new PromotionProtectedCouponUseCase(opts, resolver, a.CommerceAccessor, a.StoreAccessor, a.Actor,
-            [new V11Access(a, calls)], [rate], [keys], gates, NullLogger<PromotionProtectedCouponUseCase>.Instance);
+            [new V11Access(a, calls)], [rate], [keys], gates, cartFence, NullLogger<PromotionProtectedCouponUseCase>.Instance);
         calls.Clear();
         Assert.Null(await access.ValidateAsync(a.Scope, a.Request.CartId, a.Request.CartVersion, raw, Budget(), ct));
         Assert.Equal(new[] { "owner", "rate" }, calls); // blocked before key reader or lookup
         rate.Allow = true; calls.Clear();
+        cartOwner.DriftOnRead = cartOwner.Reads + 1;
+        Assert.Null(await access.ValidateAsync(a.Scope, a.Request.CartId, a.Request.CartVersion, raw, Budget(), ct));
+        Assert.Equal(new[] { "owner", "rate", "cart" }, calls); // no key/lookup on foreign version
+        cartOwner.DriftOnRead = -1;
+        calls.Clear();
         Assert.Null(await access.ValidateAsync(a.Scope, a.Request.CartId, a.Request.CartVersion, "UNKNOWN", Budget(), ct));
-        Assert.Equal(new[] { "owner", "rate", "key" }, calls);
+        Assert.Equal(new[] { "owner", "rate", "cart", "key" }, calls);
+        calls.Clear();
+        cartOwner.DriftOnRead = cartOwner.Reads + 2;
+        Assert.Null(await access.ValidateAsync(a.Scope, a.Request.CartId, a.Request.CartVersion, raw, Budget(), ct));
+        Assert.Equal(new[] { "owner", "rate", "cart", "key", "cart" }, calls);
+        cartOwner.DriftOnRead = -1;
         calls.Clear();
         var admitted = Assert.IsType<PromotionCouponReference>(await access.ValidateAsync(a.Scope, a.Request.CartId,
             a.Request.CartVersion, raw, Budget(), ct));
-        Assert.Equal(new[] { "owner", "rate", "key" }, calls);
+        Assert.Equal(new[] { "owner", "rate", "cart", "key", "cart" }, calls);
+        Assert.True(admitted.ValidUntil <= a.Now.AddMinutes(3));
         // The read-only reference route uses genuine persisted binding/token/publication
         // and the existing owner/gate fixtures, without re-reading a code or creating a binding.
         var referenceOwner = new V11Access(a, calls);
         var references = new PromotionCouponReferenceReader(opts, resolver, a.CommerceAccessor, a.StoreAccessor, a.Actor,
-            [referenceOwner], gates);
+            [referenceOwner], gates, cartFence);
         var actor = a.Subject.ActorUserId!.Value;
         calls.Clear();
         var read = Assert.IsType<CampaignCouponBinding>(await references.ReadAsync(actor, a.Request.CartId,
@@ -139,18 +169,22 @@ public sealed partial class PromotionReserveReceiptPostgresTests
         Assert.Equal(admitted.Reference, read.Reference);
         Assert.Equal(tokenId, read.TokenId);
         Assert.Equal(a.Subject, read.Subject);
-        Assert.Equal(new[] { "owner" }, calls);
+        Assert.Equal(new[] { "owner", "cart" }, calls);
         Assert.Null(await references.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion, Guid.NewGuid(), Budget(), ct));
         Assert.Null(await references.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion + 1, admitted.Reference, Budget(), ct));
         Assert.Null(await references.ReadAsync(Guid.NewGuid(), a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
         var withoutOwner = new PromotionCouponReferenceReader(opts, resolver, a.CommerceAccessor, a.StoreAccessor,
-            a.Actor, [], gates);
+            a.Actor, [], gates, cartFence);
         var duplicate = new PromotionCouponReferenceReader(opts, resolver, a.CommerceAccessor, a.StoreAccessor,
-            a.Actor, [referenceOwner, referenceOwner], gates);
+            a.Actor, [referenceOwner, referenceOwner], gates, cartFence);
         calls.Clear();
         Assert.Null(await withoutOwner.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
         Assert.Null(await duplicate.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
         Assert.Empty(calls);
+        var duplicateCart = new PromotionCouponReferenceReader(opts, resolver, a.CommerceAccessor, a.StoreAccessor,
+            a.Actor, [referenceOwner], gates, new PromotionCouponCartFence([cartOwner, cartOwner]));
+        Assert.Null(await duplicateCart.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
+        Assert.Equal(new[] { "owner" }, calls);
         await using (var db = TerminalFixture.CreateContext(marketplace))
         {
             Assert.Single(await db.Set<PromotionCouponBindingRow>().Where(x => x.TokenId == tokenId).ToArrayAsync(ct));

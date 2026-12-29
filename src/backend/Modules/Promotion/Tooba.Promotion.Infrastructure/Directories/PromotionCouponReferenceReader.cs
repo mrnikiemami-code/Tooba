@@ -22,7 +22,7 @@ internal interface IPromotionCouponReferenceReader
 internal sealed class PromotionCouponReferenceReader(DbContextOptions<PromotionDbContext> options,
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
     ICurrentAuthenticatedUser user, IEnumerable<IPromotionCouponAccessAuthority> authorities,
-    IEnumerable<ICampaignExecutionGateVerifier> verifiers) : IPromotionCouponReferenceReader
+    IEnumerable<ICampaignExecutionGateVerifier> verifiers, PromotionCouponCartFence cartFence) : IPromotionCouponReferenceReader
 {
     public async Task<CampaignCouponBinding?> ReadAsync(Guid actor, Guid cart, int version, Guid reference,
         CampaignRewardWorkBudget budget, CancellationToken token)
@@ -46,6 +46,8 @@ internal sealed class PromotionCouponReferenceReader(DbContextOptions<PromotionD
             budget.ChargePayload(2048);
             var proof = await sources[0].VerifyAsync(scope, actor, cart, version, token);
             if (!Current() || proof is null || !proof.Matches(scope, actor, cart, version)) return null;
+            var cartProof = await cartFence.ReadAsync(scope, store.SalesChannel, actor, cart, version, budget, token);
+            if (cartProof is null || !Current()) return null;
             var ns = CampaignEconomicPublicationPolicy.ScopeHash(scope, budget, token);
             await using var db = new PromotionDbContext(options);
             if (!Current() || !PromotionCouponAdmissionStore.SafeContext(db)
@@ -57,11 +59,12 @@ internal sealed class PromotionCouponReferenceReader(DbContextOptions<PromotionD
             await using (var read = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token))
             {
                 var now = await reader.PrimaryNowAsync(token);
-                if (now is null || !Current() || !proof.IsCurrentAt(now.Value)) return null;
+                if (now is null || now.Value < cartProof.CheckedAt || now.Value >= cartProof.ExpiresAt
+                    || !Current() || !proof.IsCurrentAt(now.Value)) return null;
                 checkedAt = now.Value;
                 binding = await reader.ReadCurrentReferenceAsync(ns, scope, proof.Subject, proof.Policy.Identity,
                     cart, version, reference, checkedAt, token);
-                if (binding is null || !Current()) return null;
+                if (binding is null || binding.ValidUntil > cartProof.ExpiresAt || !Current()) return null;
                 await read.CommitAsync(token);
             }
             // External gate verifiers run outside SQL snapshots, under the same work budget.

@@ -18,7 +18,8 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
     ICurrentAuthenticatedUser user, IEnumerable<IPromotionCouponAccessAuthority> access,
     IEnumerable<IPromotionCouponAttemptRateBoundary> rate, IEnumerable<IPromotionCouponKeyAuthority> keyAuthority,
-    IEnumerable<ICampaignExecutionGateVerifier> verifiers, ILogger<PromotionProtectedCouponUseCase> logger)
+    IEnumerable<ICampaignExecutionGateVerifier> verifiers, PromotionCouponCartFence cartFence,
+    ILogger<PromotionProtectedCouponUseCase> logger)
 {
     internal static readonly string[] RequiredGates = ["GATE-COUPON-CODE-POLICY", "GATE-COUPON-ORDERING-EXCLUSIVITY"];
 
@@ -41,6 +42,8 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
             // The approved limiter records attempts (also malformed/unknown codes)
             // before the key reader and before any coupon lookup. No local fallback.
             if (!await limiters[0].TryRecordAsync(proof, ct) || !Current()) return null;
+            var cartProof = await cartFence.ReadAsync(scope, store?.SalesChannel, actor!.Value, cart, version, budget, ct);
+            if (cartProof is null || !Current()) return null;
             budget.ChargeWork(16); budget.ChargePayload(2048);
             using var keys = await keyReaders[0].ReadAsync(scope, ct);
             if (keys is null || !Current()) return null;
@@ -55,7 +58,8 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
             await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
             {
                 var now = await reader.PrimaryNowAsync(ct);
-                if (now is null || !proof.IsCurrentAt(now.Value) || !Current()
+                if (now is null || now.Value < cartProof.CheckedAt || now.Value >= cartProof.ExpiresAt
+                    || !proof.IsCurrentAt(now.Value) || !Current()
                     || !await reader.RotationMatchesAsync(ns, keys, false, ct)) return null;
                 checkedAt = now.Value;
                 var aliases = keys.Aliases(ns, raw, checkedAt);
@@ -80,6 +84,9 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
                 scope, proof.Policy.Identity, checkedAt), proof.Policy, RequiredGates, verify, budget, ct);
             if (!gates.AllSatisfied || !Current()) return null;
 
+            // No cross-module owner read while holding a Promotion lock.
+            var latestCart = await cartFence.ReadAsync(scope, store?.SalesChannel, actor!.Value, cart, version, budget, ct);
+            if (latestCart is null || latestCart.CheckedAt < cartProof.CheckedAt || !Current()) return null;
             await using var write = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             // Generation -> rotation (no owner I/O while locked). Token quota is
             // intentionally NOT reserved here; reserve has its own exclusive token lock.
@@ -88,7 +95,8 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
                 """).SingleOrDefaultAsync(ct);
             if (generation <= 0 || !Current() || !await reader.RotationMatchesAsync(ns, keys, false, ct)) return null;
             var at = await reader.PrimaryNowAsync(ct);
-            if (at is null || !proof.IsCurrentAt(at.Value) || !Current()) return null;
+            if (at is null || at.Value < latestCart.CheckedAt || at.Value >= latestCart.ExpiresAt
+                || !proof.IsCurrentAt(at.Value) || !Current()) return null;
             // Expiring previous-key grace between lookup and binding must not grant
             // access on a retired alias; conservatively deny and ask for a new attempt.
             if (keys.PreviousUntil is { } grace && checkedAt < grace && at.Value >= grace) return null;
@@ -96,7 +104,8 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
             if (fresh is not { } current || current.Token.CampaignId != found.CampaignId
                 || current.Token.RevisionId != found.RevisionId || current.Token.CommercialRevision != found.CommercialRevision
                 || !PromotionCouponAdmissionStore.SubjectMatches(current.Token, proof.Subject)) return null;
-            var until = new[] { current.Token.ValidUntil, current.AdmissionUntil, proof.ValidUntil, proof.Policy.EffectiveTo }
+            var until = new[] { current.Token.ValidUntil, current.AdmissionUntil, proof.ValidUntil, proof.Policy.EffectiveTo,
+                    cartProof.ExpiresAt, latestCart.ExpiresAt }
                 .Concat(gates.Decisions.Select(g => g.EffectiveTo ?? at.Value)).Min();
             if (gates.Decisions.Any(g => g.EffectiveFrom > at.Value || g.EffectiveTo <= at.Value)
                 || until <= at.Value) return null;
