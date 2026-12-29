@@ -307,7 +307,8 @@ public sealed class PromotionModuleAmsc001W3CertGuardTests
              "20261229120000_PromotionEconomicLedger.cs",
              "20261229121000_PromotionEconomicPublicationRouting.cs",
              "20261229122000_PromotionEconomicAdmissionProofs.cs",
-             "20261229123000_PromotionEconomicPolicyRevocations.cs"],
+             "20261229123000_PromotionEconomicPolicyRevocations.cs",
+             "20261229124000_PromotionSingleCampaignClaim.cs"],
             migrations);
     }
 

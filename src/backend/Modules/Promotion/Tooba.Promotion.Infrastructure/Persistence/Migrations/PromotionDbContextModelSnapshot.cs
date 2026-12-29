@@ -4652,6 +4652,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("WindowUntil").HasColumnType("timestamp with time zone").HasColumnName("window_until");
                     b.Property<Guid?>("OrderId").HasColumnType("uuid").HasColumnName("order_id");
                     b.HasKey("ClaimId", "CampaignId").HasName("pk_promotion_claim_campaigns");
+                    b.HasIndex("ClaimId").IsUnique().HasDatabaseName("ux_pcc_single_campaign");
 
                     b.HasIndex("CampaignId", "RevisionId").HasDatabaseName("ix_pcc_publication");
                     b.HasIndex("CampaignId", "OrderId").IsUnique().HasFilter("order_id IS NOT NULL").HasDatabaseName("ux_pcc_order");

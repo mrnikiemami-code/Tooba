@@ -126,6 +126,19 @@ public sealed class PromotionEconomicLedgerMetadataTests
         Assert.Contains("Cannot downgrade while policy revocation evidence exists", migrator.GenerateScript(next, previous));
     }
 
+    [Fact]
+    public void Single_campaign_claim_lock_is_unique_and_does_not_delete_existing_membership()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var migrator = db.GetService<IMigrator>();
+        const string previous = "20261229123000_PromotionEconomicPolicyRevocations";
+        const string next = "20261229124000_PromotionSingleCampaignClaim";
+        var up = migrator.GenerateScript(previous, next);
+        Assert.Contains("CREATE UNIQUE INDEX ux_pcc_single_campaign ON promotion.promotion_claim_campaigns (claim_id)", up);
+        Assert.DoesNotContain("DELETE FROM promotion.promotion_claim_campaigns", up);
+        Assert.Contains("Explicit owner approval required", migrator.GenerateScript(next, previous));
+    }
+
     private static string[] Describe(IEntityType entity)
     {
         var lines = new List<string> { $"table:{entity.GetSchema()}.{entity.GetTableName()}" };

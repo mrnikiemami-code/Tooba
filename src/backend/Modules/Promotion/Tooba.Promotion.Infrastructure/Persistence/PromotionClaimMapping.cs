@@ -64,6 +64,7 @@ internal static class PromotionClaimMapping
             b.Property(x => x.WindowUntil).HasColumnType("timestamp with time zone").HasColumnName("window_until");
             b.Property(x => x.OrderId).HasColumnType("uuid").HasColumnName("order_id");
             b.HasKey(x => new { x.ClaimId, x.CampaignId }).HasName("pk_promotion_claim_campaigns");
+            b.HasIndex(x => x.ClaimId).IsUnique().HasDatabaseName("ux_pcc_single_campaign");
             b.HasIndex(x => new { x.CampaignId, x.RevisionId }).HasDatabaseName("ix_pcc_publication");
             b.HasIndex(x => new { x.CampaignId, x.OrderId }).IsUnique().HasFilter("order_id IS NOT NULL").HasDatabaseName("ux_pcc_order");
             b.ToTable("promotion_claim_campaigns", "promotion", t =>
