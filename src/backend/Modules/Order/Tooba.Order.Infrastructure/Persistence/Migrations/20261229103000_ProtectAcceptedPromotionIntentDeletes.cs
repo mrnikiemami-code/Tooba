@@ -38,6 +38,7 @@ public partial class ProtectAcceptedPromotionIntentDeletes : Migration
             """
             DROP TRIGGER IF EXISTS trg_accepted_promotion_intent_no_delete
                 ON "order".accepted_promotion_intents;
+            DROP FUNCTION IF EXISTS "order".reject_accepted_promotion_intent_delete();
             """);
     }
 }
