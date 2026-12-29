@@ -32,13 +32,19 @@ public sealed record CampaignCompositionResourceAuthority(CampaignCompositionRes
 public sealed record CampaignCompositionExclusiveSlice(CampaignCompositionResourceKey Key, int Scale,
     long OffsetScaled, long QuantityScaled);
 
+/// <summary>Owner-approved rank in this complete eligible partition, not arrival order or a GUID.
+/// Version/reference/window must bind the exact candidate, scope and policy. Lower rank comes first.</summary>
+public sealed record CampaignCompositionSelectionOrder(CampaignCompositionCandidateId CandidateId, long CommercialRevision,
+    int Rank, long Version, string ProofReference,
+    CampaignPolicyScope Scope, CampaignPolicyIdentity Policy, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil);
+
 /// <summary>One atomic campaign including every authored benefit. Claims are a normalized union of
 /// proven invariant slices; a tentative S13 calculation is NOT such a proof.</summary>
 public sealed record CampaignCompositionCandidate(CampaignCompositionCandidateId Id, long CommercialRevision,
     string TermsFingerprint, CampaignRewardCurrency Currency, Guid? SellerPartyId, bool CombinableWithCampaigns,
     IReadOnlyList<Guid> BenefitIds, IReadOnlyList<Guid> MatchedLineIds, IReadOnlyList<Guid> AuthorizedPaidSellers,
     bool InvariantClaimsComplete, IReadOnlyList<CampaignCompositionExclusiveSlice> InvariantClaims,
-    IReadOnlyList<string> RequiredGates, CampaignGateReport? Gates);
+    IReadOnlyList<string> RequiredGates, CampaignGateReport? Gates, CampaignCompositionSelectionOrder? SelectionOrder = null);
 
 /// <summary>Complete positive candidates from exactly one verified currency/scale partition.</summary>
 public sealed record CampaignCompositionCandidateSet(bool Complete, IReadOnlyList<CampaignCompositionCandidate> Candidates);
@@ -127,7 +133,9 @@ public enum CampaignCompositionReason
     /// <summary>هیچ مزیت مجاز ایجاد نمی‌شود.</summary>
     NoGrant,
     /// <summary>بیشینه قطعی طبق هدف مصوب.</summary>
-    ExactMaximum
+    ExactMaximum,
+    /// <summary>اولین مزیت معتبر طبق ترتیب مصوب.</summary>
+    FirstEligible
 }
 
 /// <summary>Diagnostic winner only. Does not grant, reserve or create a checkout price.</summary>

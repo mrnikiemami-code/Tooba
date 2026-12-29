@@ -10,12 +10,13 @@ namespace Tooba.Promotion.Tests.Behavior;
 public sealed partial class CampaignRewardShippingCreditPolicyTests
 {
     private static CampaignSelectedCapacityBinding Bucket(ShippingFixture f, CampaignSelectedMovementIdentity identity,
-        string key, long? limit, int scale = 0, DateTimeOffset? windowEnd = null)
+        string key, long? limit, int scale = 0, DateTimeOffset? windowEnd = null, CampaignCapacityCalendarApproval? calendar = null)
     {
         var c = f.Source.Candidate;
         return new(identity, c.Id, c.CommercialRevision, c.TermsFingerprint, f.Source.PayloadHash!,
             c.Gates!.Decisions.Single(g => g.GateId == "GATE-BUDGET-FUNDING-RESIDUAL-REFUND").ProofReference!,
-            key, scale, limit.HasValue ? "limited" : "unlimited", limit, 7, "TEST-ONLY-CAPACITY-" + key, windowEnd);
+            CampaignCapacityBucketKey.Create(identity)!, scale, limit.HasValue ? "limited" : "unlimited", limit, 7,
+            "TEST-ONLY-CAPACITY-" + key, windowEnd, calendar);
     }
 
     private static CampaignSelectedCapacityOwnerEvidence CapacityOwner(ShippingFixture f,
@@ -96,8 +97,11 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         var budget = Bucket(f, new(CampaignSelectedMovementKind.LifetimeBudget, id, "IRR"), "budget", null);
         var order = Bucket(f, new(CampaignSelectedMovementKind.OrderCount, id), "order", 2);
         var funder = Bucket(f, new(CampaignSelectedMovementKind.FunderCost, id, "IRR", "seller", Seller), "seller", null);
+        var calendar = new CampaignCapacityCalendarApproval(f.Basis.Scope, f.Policy.Identity, id, "day", 1,
+            "TEST-ONLY-CALENDAR", At.AddDays(-1), At.AddDays(2), CampaignCapacityCalendar.Gregorian,
+            TimeZoneInfo.Utc, "TEST-ONLY-UTC-RULES", null);
         var count = Bucket(f, new(CampaignSelectedMovementKind.CustomerCount, id, CustomerId: customer,
-            Period: "day", WindowStart: At), "customer-day", 1, windowEnd: At.AddDays(1));
+            Period: "day", WindowStart: At), "customer-day", 1, windowEnd: At.AddDays(1), calendar: calendar);
         var owner = CapacityOwner(f, [budget, order, funder, count], customer);
         var snapshot = CapacitySnapshot(f, CapacityEntry(order, 1), CapacityEntry(count, 1));
         var p = Capacity(f, proof, owner, snapshot).Preview!;
@@ -107,6 +111,10 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
             Capacity(f, proof, owner with { CustomerId = null, CustomerProofReference = null }, snapshot).Reason);
         Assert.Equal(CampaignSelectedCapacityPhaseReason.CustomerWindowUnproved,
             Capacity(f, proof, owner with { Bindings = [budget, order, funder, count with { WindowEnd = At }] }, snapshot).Reason);
+        Assert.Equal(CampaignSelectedCapacityPhaseReason.CustomerWindowUnproved,
+            Capacity(f, proof, owner with { Bindings = [budget, order, funder, count with { Calendar = null }] }, snapshot).Reason);
+        Assert.Equal(CampaignSelectedCapacityPhaseReason.CustomerWindowUnproved,
+            Capacity(f, proof, owner with { Bindings = [budget, order, funder, count with { WindowEnd = At.AddHours(23) }] }, snapshot).Reason);
         Assert.Equal(CampaignSelectedCapacityPhaseReason.CapacityExceeded,
             Capacity(f, proof, owner, CapacitySnapshot(f, CapacityEntry(order, 1), CapacityEntry(count, 0))).Reason);
         Assert.Equal(CampaignSelectedCapacityPhaseReason.CapacityExceeded,

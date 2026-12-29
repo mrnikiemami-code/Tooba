@@ -80,7 +80,8 @@ internal static class CampaignSelectedCapacityBindingIndex
                 || k.CampaignId != b.CandidateId.CampaignId || b.CommercialRevision != m.Source.Candidate.CommercialRevision
                 || b.TermsFingerprint != m.Source.Candidate.TermsFingerprint || b.PayloadHash != m.Source.PayloadHash
                 || b.GateProofReference != m.GateProof || string.IsNullOrWhiteSpace(b.BucketKey)
-                || !keys.Add(b.BucketKey) || !semantic.Add(k)) return null;
+                || !keys.Add(b.BucketKey) || !semantic.Add(k)
+                || !CampaignCapacityWindowPolicy.Matches(b, authority, policy, budget)) return null;
             budget.ChargePayload(4L * (b.BucketKey.Length + (long)(b.ProofReference?.Length ?? 0)
                 + (b.GateProofReference?.Length ?? 0) + (b.TermsFingerprint?.Length ?? 0) + (b.PayloadHash?.Length ?? 0)));
             int scale; long? cap;
@@ -98,7 +99,6 @@ internal static class CampaignSelectedCapacityBindingIndex
                         || m.Limits.PerCustomerPeriod is not { } period || k.WindowStart is not DateTimeOffset start
                         || k != new CampaignSelectedMovementIdentity(k.Kind, id, CustomerId: customer, Period: period, WindowStart: start)
                         || start.Offset != TimeSpan.Zero || start > authority.EvaluatedAt
-                        || !CampaignSelectedCapacityPhase.ValidWindow(b.WindowEnd, start, authority.EvaluatedAt, period)
                         || !windows.Add((id, customer, period))) return null;
                     scale = 0; cap = customerCap; break;
                 case CampaignSelectedMovementKind.FunderCost:

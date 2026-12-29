@@ -157,7 +157,19 @@ internal static partial class CampaignAcceptedPlanPolicy
             var k = b.Identity;
             Required(b.BucketKey); Required(b.ProofReference);
             proofs.Require(CampaignAcceptedProofKind.Capacity, "claim:" + b.BucketKey, b.ProofReference, Version(b.OwnerVersion));
-            if (k.WindowStart.HasValue) Window(h, k.WindowStart, b.WindowEnd);
+            Need(CampaignCapacityBucketKey.Matches(k, b.BucketKey, b.Scale));
+            if (k.WindowStart.HasValue)
+            {
+                Window(h, k.WindowStart, b.WindowEnd);
+                var calendar = b.Calendar;
+                Need(calendar is not null && calendar.Scope == h.Scope && calendar.Policy == h.Policy);
+                Window(h, calendar.ValidFrom, calendar.ValidUntil);
+                proofs.Require(CampaignAcceptedProofKind.CapacityCalendar, "claim:" + b.BucketKey,
+                    calendar.ProofReference, Version(calendar.Version));
+                w.Number((int)calendar.Calendar); w.Text(calendar.Zone?.Id); w.Text(calendar.ZoneRulesVersion);
+                w.Number((int?)calendar.WeekStartsOn); w.Time(calendar.CampaignStart); w.Time(calendar.CampaignEnd);
+                w.Text(calendar.ProofReference); w.Number(calendar.Version); w.Time(calendar.ValidFrom); w.Time(calendar.ValidUntil);
+            }
             w.Number((int)k.Kind); w.Id(k.CampaignId); w.Text(k.Currency); w.Text(k.PartyType); w.Id(k.ProviderId);
             w.Id(k.CustomerId); w.Text(k.Period); w.Time(k.WindowStart); w.Time(b.WindowEnd);
             w.Id(b.CandidateId.RevisionId); w.Number(b.CommercialRevision); w.Text(b.TermsFingerprint); w.Text(b.PayloadHash);

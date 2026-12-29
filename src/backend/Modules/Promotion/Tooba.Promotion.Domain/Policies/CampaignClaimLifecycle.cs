@@ -14,8 +14,8 @@ internal static class CampaignClaimLifecycle
     internal static bool TryAvailable(CampaignClaimBucketBalance b, out long? available)
     {
         available = null;
-        if (b is null || string.IsNullOrWhiteSpace(b.BucketKey) || b.Identity is null || b.Identity.CampaignId == Guid.Empty
-            || b.Scale is < 0 or > 6 || b.Version <= 0 || b.Reserved < 0 || b.Reserved > Maximum
+        if (b is null || !CampaignCapacityBucketKey.Matches(b.Identity, b.BucketKey, b.Scale)
+            || b.Identity is null || b.Version <= 0 || b.Reserved < 0 || b.Reserved > Maximum
             || b.Consumed < 0 || b.Consumed > Maximum) return false;
         if (b.LimitMode == "unlimited") return b.EffectiveLimitUnits is null;
         if (b.LimitMode != "limited" || b.EffectiveLimitUnits is not long limit || limit < 0) return false;

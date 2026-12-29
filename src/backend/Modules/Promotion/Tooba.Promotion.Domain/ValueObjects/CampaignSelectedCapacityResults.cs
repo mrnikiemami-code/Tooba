@@ -5,7 +5,7 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 internal enum CampaignSelectedMovementKind { LifetimeBudget = 1, OrderCount, CustomerCount, FunderCost }
 
 /// <summary>Semantic identity excludes revision, so a new revision never resets a lifetime counter.
-/// Only the owner can resolve this identity to a canonical bucket key.</summary>
+/// The canonical encoder validates exact typed shape; owner must prove definition and live balance.</summary>
 internal sealed record CampaignSelectedMovementIdentity(CampaignSelectedMovementKind Kind, Guid CampaignId,
     string? Currency = null, string? PartyType = null, Guid? ProviderId = null,
     Guid? CustomerId = null, string? Period = null, DateTimeOffset? WindowStart = null);
@@ -13,10 +13,10 @@ internal sealed record CampaignSelectedMovementIdentity(CampaignSelectedMovement
 internal sealed record CampaignSelectedCapacityBinding(CampaignSelectedMovementIdentity Identity,
     CampaignCompositionCandidateId CandidateId, long CommercialRevision, string TermsFingerprint, string PayloadHash,
     string GateProofReference, string BucketKey, int Scale, string LimitMode, long? EffectiveLimitUnits,
-    long OwnerVersion, string ProofReference, DateTimeOffset? WindowEnd = null);
+    long OwnerVersion, string ProofReference, DateTimeOffset? WindowEnd = null, CampaignCapacityCalendarApproval? Calendar = null);
 
-/// <summary>Bound to the exact invocation; no inferred customer, calendar, canonical bucket, usage or unlimited mode.
-/// Window boundaries and a customer identity must come from the owner; calendar computation is outside this fence.</summary>
+/// <summary>Bound to the exact invocation. No inferred customer, calendar, usage or unlimited mode.
+/// Owner supplies approved calendar and exact window; the pure domain independently validates boundaries.</summary>
 internal sealed record CampaignSelectedCapacityOwnerEvidence(bool Complete, CampaignPolicyScope Scope, Guid CartId,
     int CartVersion, DateTimeOffset EvaluatedAt, CampaignRewardCurrency Currency, string BaselineFingerprint,
     CampaignPolicyIdentity Policy, int SalesChannel, Guid? CustomerId, string? CustomerProofReference,

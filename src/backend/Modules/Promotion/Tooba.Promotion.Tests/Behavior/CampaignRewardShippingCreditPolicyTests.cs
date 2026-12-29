@@ -319,7 +319,9 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     }
 
     private static ShippingFixture Stage(BenefitInput[] benefits, CampaignRewardShippingSelection? selection = null,
-        Guid[]? matched = null, bool secondSeller = true, long? orderCap = null, bool creditCapApproved = false, bool directCapApproved = false, bool tierApproved = false, long purchaseMinor = 5000000)
+        Guid[]? matched = null, bool secondSeller = true, long? orderCap = null, bool creditCapApproved = false, bool directCapApproved = false, bool tierApproved = false, long purchaseMinor = 5000000,
+        CampaignCompositionObjective objective = CampaignCompositionObjective.MaximizeDirectPayableReduction,
+        CampaignCompositionPriority priority = CampaignCompositionPriority.NoPriority)
     {
         var seller2 = secondSeller ? OtherSeller : Seller;
         var paid = new[] { StagePurchase(1, Seller, purchaseMinor), StagePurchase(2, seller2, purchaseMinor) };
@@ -327,8 +329,8 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         var basis = CampaignSelectedMerchandiseBasisCompiler.Prepare(scope, Id(999), 2, At, "IRR", 0,
             QuantityRoundingMode.Nearest, paid, StageBudget(), default).Basis!;
         var policy = CampaignCompositionPolicySnapshotFactory.Create(1, scope, "TEST-ONLY-APPROVAL", At.AddDays(-1), At.AddDays(1),
-            new(CampaignCompetitionScope.CurrencyPartition, 4, CampaignCompositionObjective.MaximizeDirectPayableReduction,
-                CampaignCompositionPriority.NoPriority, CampaignCompositionTie.BlockDifferentCommitments,
+            new(CampaignCompetitionScope.CurrencyPartition, priority == CampaignCompositionPriority.ExplicitOwnerOrder ? 1 : 4, objective,
+                priority, CampaignCompositionTie.BlockDifferentCommitments,
                 CampaignPricePrecedence.SetPriceFirst, CampaignOverlapRule.DisallowSharedQuantity, 0,
                 [CampaignDiscountFamily.Percentage, CampaignDiscountFamily.Fixed, CampaignDiscountFamily.Tier],
                 TierConsumption: tierApproved ? CampaignTierConsumptionRule.WholeAvailableScopeWithResidualThreshold : CampaignTierConsumptionRule.Unspecified,

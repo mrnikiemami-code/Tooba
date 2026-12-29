@@ -12,7 +12,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     public void Claim_balance_cap_reduction_and_numeric38_never_reset_lifetime_counters()
     {
         var identity = new CampaignSelectedMovementIdentity(CampaignSelectedMovementKind.LifetimeBudget, Id(900), "IRR");
-        var bucket = new CampaignClaimBucketBalance("budget", identity, 0, "limited", 100, 30, 60, 9);
+        var bucket = new CampaignClaimBucketBalance(CampaignCapacityBucketKey.Create(identity)!, identity, 0, "limited", 100, 30, 60, 9);
         Assert.True(CampaignClaimLifecycle.TryAvailable(bucket, out var available));
         Assert.Equal(10L, available);
         Assert.True(CampaignClaimLifecycle.TryAvailable(bucket with { EffectiveLimitUnits = 50 }, out available));
@@ -51,7 +51,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         Assert.Equal(3, claim.Demands.Count);
         Assert.All(result.Changes!, change =>
         {
-            Assert.StartsWith("first-", change.After.BucketKey);
+            Assert.Equal(f.First.Source.Candidate.Id.CampaignId, change.After.Identity.CampaignId);
             Assert.Equal(change.ReservedDelta, (long)change.After.Reserved);
             Assert.Equal(0L, change.ConsumedDelta);
         });
@@ -60,7 +60,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
             claimId, owner.Header.CheckoutId, owner.Header.OrderIntentId, 1, Id(25001), Id(25002),
             PromotionClaimReleaseReason.Unspecified, false, "TEST-ONLY-ORDER");
         // A subsequent cap reduction must not corrupt or retroactively invalidate the existing reservation.
-        var reducedCap = terminalBalances.Select(b => b.BucketKey == "first-budget"
+        var reducedCap = terminalBalances.Select(b => b.Identity.Kind == CampaignSelectedMovementKind.LifetimeBudget
             ? b with { LimitMode = "limited", EffectiveLimitUnits = 0, Version = b.Version + 1 } : b).ToArray();
         var commit = CampaignClaimLifecycle.Transition(claim, terminal, reducedCap, At.AddMinutes(1), StageBudget(), default);
         Assert.Equal(CampaignClaimDomainOutcome.Prepared, commit.Outcome);

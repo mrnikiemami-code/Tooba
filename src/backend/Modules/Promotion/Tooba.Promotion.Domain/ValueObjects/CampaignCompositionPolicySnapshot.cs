@@ -18,8 +18,8 @@ public sealed record CampaignPolicyScope(string DeploymentId, ToobaEdition Editi
 // These are the currently modelled rule choices. Unspecified is never an approved default.
 // No production approval or configuration is supplied by this model.
 public enum CampaignCompetitionScope { Unspecified = 0, CurrencyPartition = 1 }
-public enum CampaignCompositionObjective { Unspecified = 0, MaximizeDirectPayableReduction = 1 }
-public enum CampaignCompositionPriority { Unspecified = 0, NoPriority = 1 }
+public enum CampaignCompositionObjective { Unspecified = 0, MaximizeDirectPayableReduction = 1, FirstEligibleByApprovedOrder = 2 }
+public enum CampaignCompositionPriority { Unspecified = 0, NoPriority = 1, ExplicitOwnerOrder = 2 }
 public enum CampaignCompositionTie { Unspecified = 0, BlockDifferentCommitments = 1 }
 public enum CampaignPricePrecedence { Unspecified = 0, SetPriceFirst = 1 }
 public enum CampaignOverlapRule { Unspecified = 0, DisallowSharedQuantity = 1 }

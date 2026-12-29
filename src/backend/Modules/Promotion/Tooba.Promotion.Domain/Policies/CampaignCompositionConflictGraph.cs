@@ -29,7 +29,7 @@ internal sealed class CampaignCompositionConflictGraph
     }
 
     internal static CampaignCompositionConflictGraph Build(CampaignCompositionCandidate[] candidates,
-        ICampaignCompositionWorkBudget budget, CancellationToken token)
+        ICampaignCompositionWorkBudget budget, CancellationToken token, bool singletonOnly = false)
     {
         budget.ChargeWork(candidates.Length);
         var index = new Dictionary<CampaignCompositionResourceKey, List<(int Candidate, long Start, long End)>>();
@@ -39,7 +39,7 @@ internal sealed class CampaignCompositionConflictGraph
             token.ThrowIfCancellationRequested();
             edges[i] = new();
             // Globally exclusive campaigns have no possible pair; no dense complement graph.
-            if (!candidates[i].CombinableWithCampaigns) continue;
+            if (singletonOnly || !candidates[i].CombinableWithCampaigns) continue;
             budget.ChargeWork(candidates[i].InvariantClaims.Count);
             budget.ChargePayload(32L * candidates[i].InvariantClaims.Count);
             foreach (var slice in candidates[i].InvariantClaims)

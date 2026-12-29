@@ -79,6 +79,11 @@ internal static class CampaignSelectedCapacityPhase
                 || string.IsNullOrWhiteSpace(b.ProofReference) || b.OwnerVersion <= 0
                 || !bindings.TryAdd(b.Identity, b) || !keys.Add(b.BucketKey))
                 return Fail(CampaignSelectedCapacityPhaseReason.MovementBindingUnproved);
+            if (!CampaignCapacityBucketKey.Matches(b.Identity, b.BucketKey, b.Scale))
+                return Fail(CampaignSelectedCapacityPhaseReason.MovementBindingUnproved);
+            if (prepared is null && !CampaignCapacityWindowPolicy.Matches(b, authority, policy, budget))
+                return Fail(b.Identity.Kind == CampaignSelectedMovementKind.CustomerCount
+                    ? CampaignSelectedCapacityPhaseReason.CustomerWindowUnproved : CampaignSelectedCapacityPhaseReason.MovementBindingUnproved);
             if (b.Identity.Kind == CampaignSelectedMovementKind.CustomerCount
                 && !customerWindows.TryAdd((b.Identity.CampaignId, b.Identity.CustomerId, b.Identity.Period), b.Identity))
                 return Fail(CampaignSelectedCapacityPhaseReason.CustomerWindowUnproved);
@@ -124,8 +129,7 @@ internal static class CampaignSelectedCapacityPhase
                 budget.ChargeWork(1);
                 if (!customerWindows.TryGetValue((id, customer, period), out var match)
                     || match.WindowStart is not DateTimeOffset start
-                    || start.Offset != TimeSpan.Zero || start > authority.EvaluatedAt
-                    || !ValidWindow(bindings[match].WindowEnd, start, authority.EvaluatedAt, period))
+                    || start.Offset != TimeSpan.Zero || start > authority.EvaluatedAt)
                     return Fail(CampaignSelectedCapacityPhaseReason.CustomerWindowUnproved);
                 Add(new(CampaignSelectedMovementKind.CustomerCount, id, CustomerId: customer, Period: period,
                     WindowStart: start), 0, 1, customerCap);
@@ -196,7 +200,7 @@ internal static class CampaignSelectedCapacityPhase
         CampaignCompositionCapacityPolicy frozen, out long? available)
     {
         available = null;
-        if (binding.Scale != scale || string.IsNullOrWhiteSpace(binding.BucketKey)
+        if (binding.Scale != scale || !CampaignCapacityBucketKey.Matches(binding.Identity, binding.BucketKey, scale)
             || string.IsNullOrWhiteSpace(binding.ProofReference) || binding.OwnerVersion <= 0) return false;
         var key = new CampaignCompositionCapacityKey(CampaignCompositionCapacityKind.ClaimBucket, BucketKey: binding.BucketKey);
         if (binding.LimitMode == "unlimited")
@@ -209,9 +213,6 @@ internal static class CampaignSelectedCapacityPhase
         available = remaining;
         return true;
     }
-
-    internal static bool ValidWindow(DateTimeOffset? end, DateTimeOffset start, DateTimeOffset evaluated, string period) =>
-        end is DateTimeOffset until ? until.Offset == TimeSpan.Zero && until > start && evaluated < until : period == "campaign";
 
     private static bool Matches(Requirement req, CampaignSelectedCapacityBinding b)
     {

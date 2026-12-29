@@ -141,6 +141,15 @@ internal static partial class CampaignAcceptedPlanPolicy
             w.Number(r.RuleVersion); w.Text(r.TermsFingerprint); w.Text(r.PayloadHash); w.Id(r.SellerId);
             w.Number(r.PublicationVersion); w.Number(r.Epoch); w.Text(p.Reference); w.Time(p.ValidFrom); w.Time(p.ValidUntil);
             w.Flag(c.CombinableWithCampaigns); w.Flag(c.InvariantClaimsComplete);
+            if (c.SelectionOrder is { } order)
+            {
+                Need(order.Policy == owner.Header.Policy && order.Scope == owner.Header.Scope);
+                Window(owner.Header, order.ValidFrom, order.ValidUntil);
+                proofs.Require(CampaignAcceptedProofKind.SelectionOrder, c.Id.RevisionId.ToString("N"),
+                    order.ProofReference, Version(order.Version));
+                w.Number(order.Rank); w.Number(order.Version); w.Text(order.ProofReference);
+                w.Time(order.ValidFrom); w.Time(order.ValidUntil);
+            }
             WriteIds(w, c.BenefitIds); WriteIds(w, c.MatchedLineIds); WriteIds(w, c.AuthorizedPaidSellers);
             foreach (var slice in w.SortedUnique(c.InvariantClaims, x => (ResourceOrder(x.Key), x.OffsetScaled),
                 Comparer<((int, Guid, Guid, Guid?, long?, Guid?, int?), long)>.Default))

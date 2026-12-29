@@ -5,7 +5,7 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 internal enum CampaignAcceptedProofKind
 {
     Checkout = 1, Partition = 2, CandidateSources = 3, Price = 4, Resource = 5, ShippingSelection = 6,
-    ShippingGroup = 7, Capacity = 8, Customer = 9, GiftSources = 10, DeferredSources = 11, FundingSources = 12, Payment = 13
+    ShippingGroup = 7, Capacity = 8, Customer = 9, GiftSources = 10, DeferredSources = 11, FundingSources = 12, Payment = 13, SelectionOrder = 14, CapacityCalendar = 15
 }
 
 internal sealed record CampaignAcceptedProof(CampaignAcceptedProofKind Kind, string Key, string Reference,

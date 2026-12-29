@@ -14,8 +14,7 @@ public static class CampaignCompositionPolicySnapshotFactory
         if (version <= 0 || scope is null || !scope.IsValid || string.IsNullOrWhiteSpace(approvalReference)
             || effectiveFrom >= effectiveTo || rules is null || rules.MaximumStack <= 0 || rules.PayableFloorMinor < 0
             || rules.CompetitionScope != CampaignCompetitionScope.CurrencyPartition
-            || rules.Objective != CampaignCompositionObjective.MaximizeDirectPayableReduction
-            || rules.Priority != CampaignCompositionPriority.NoPriority
+            || !CampaignCompositionSelectionPolicy.Valid(rules)
             || rules.Tie != CampaignCompositionTie.BlockDifferentCommitments
             || rules.PricePrecedence != CampaignPricePrecedence.SetPriceFirst
             || rules.Overlap != CampaignOverlapRule.DisallowSharedQuantity
@@ -38,7 +37,8 @@ public static class CampaignCompositionPolicySnapshotFactory
         bool giftExtended = frozen.GiftConsumption != CampaignGiftConsumptionRule.Unspecified;
         bool creditExtended = frozen.CreditOrderCap != CampaignCreditOrderCapRule.Unspecified;
         bool directExtended = frozen.DirectOrderCap != CampaignDirectOrderCapRule.Unspecified;
-        using var writer = new CampaignCanonicalWriter(directExtended ? "tooba.promotion.policy.direct-cap.v5" : creditExtended ? "tooba.promotion.policy.credit-cap.v4" : giftExtended ? "tooba.promotion.policy.gift.v3"
+        bool selectionExtended = frozen.Priority == CampaignCompositionPriority.ExplicitOwnerOrder;
+        using var writer = new CampaignCanonicalWriter(selectionExtended ? "tooba.promotion.policy.selection.v6" : directExtended ? "tooba.promotion.policy.direct-cap.v5" : creditExtended ? "tooba.promotion.policy.credit-cap.v4" : giftExtended ? "tooba.promotion.policy.gift.v3"
             : extended ? "tooba.promotion.policy.residual.v2" : "tooba.promotion.policy", budget, token);
         writer.Number(version);
         writer.Scope(scope);
@@ -55,14 +55,14 @@ public static class CampaignCompositionPolicySnapshotFactory
         writer.Number(frozen.PayableFloorMinor);
         writer.OrderedCount(ordered.Length);
         foreach (var family in ordered) writer.Number((int)family);
-        if (extended || giftExtended || creditExtended || directExtended)
+        if (extended || giftExtended || creditExtended || directExtended || selectionExtended)
         {
             writer.Number((int)frozen.ResidualQuantity);
             writer.Number((int)frozen.TierConsumption);
         }
-        if (giftExtended || creditExtended || directExtended) writer.Number((int)frozen.GiftConsumption);
-        if (creditExtended || directExtended) writer.Number((int)frozen.CreditOrderCap);
-        if (directExtended) writer.Number((int)frozen.DirectOrderCap);
+        if (giftExtended || creditExtended || directExtended || selectionExtended) writer.Number((int)frozen.GiftConsumption);
+        if (creditExtended || directExtended || selectionExtended) writer.Number((int)frozen.CreditOrderCap);
+        if (directExtended || selectionExtended) writer.Number((int)frozen.DirectOrderCap);
         return new(version, scope, approvalReference, effectiveFrom, effectiveTo, frozen, writer.Complete());
     }
 }

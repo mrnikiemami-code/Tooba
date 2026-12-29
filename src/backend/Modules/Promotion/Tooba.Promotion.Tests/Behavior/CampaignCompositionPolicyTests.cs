@@ -63,13 +63,14 @@ public sealed class CampaignCompositionPolicyTests
         internal CampaignCompositionAuthorityFacts Authority { get; }
         internal CampaignCompositionCapacitySnapshot Capacity { get; }
 
-        internal Fixture(int max = 2)
+        internal Fixture(int max = 2, CampaignCompositionObjective objective = CampaignCompositionObjective.MaximizeDirectPayableReduction,
+            CampaignCompositionPriority priority = CampaignCompositionPriority.NoPriority)
         {
             Assert.True(CampaignRewardCurrency.TryCreate("IRR", 0, out var currency));
             Policy = CampaignCompositionPolicySnapshotFactory.Create(1, Scope, "TEST-ONLY-APPROVAL",
                 At.AddHours(-1), At.AddHours(1),
-                new(CampaignCompetitionScope.CurrencyPartition, max, CampaignCompositionObjective.MaximizeDirectPayableReduction,
-                    CampaignCompositionPriority.NoPriority, CampaignCompositionTie.BlockDifferentCommitments,
+                new(CampaignCompetitionScope.CurrencyPartition, max, objective,
+                    priority, CampaignCompositionTie.BlockDifferentCommitments,
                     CampaignPricePrecedence.SetPriceFirst, CampaignOverlapRule.DisallowSharedQuantity, 0,
                     [CampaignDiscountFamily.Percentage, CampaignDiscountFamily.Fixed, CampaignDiscountFamily.Tier]), Budget(), default);
             Authority = new(true, Scope, Id(901), 7, currency, At, Baseline, 1000, Policy.Identity,
@@ -255,5 +256,51 @@ public sealed class CampaignCompositionPolicyTests
         Assert.Equal(best, result.Winner!.DirectReductionMinor);
         Assert.Equal(expected.Count, calc.Calls.Count);
         Assert.True(expected.SetEquals(calc.Calls));
+    }
+
+    [Fact]
+    public void First_uses_approved_rank_not_id_or_best_score_and_stops_after_first_proved_grant()
+    {
+        var f = new Fixture(1, CampaignCompositionObjective.FirstEligibleByApprovedOrder, CampaignCompositionPriority.ExplicitOwnerOrder);
+        CampaignCompositionCandidate Rank(CampaignCompositionCandidate c, int rank) => c with { SelectionOrder = new(c.Id,
+            c.CommercialRevision, rank, 1, "TEST-ONLY-ORDER", Scope, f.Policy.Identity, At.AddMinutes(-1), At.AddMinutes(1)) };
+        var first = Rank(f.Candidate(2), 1);
+        var next = Rank(f.Candidate(1), 2);
+        var c = new Calculator(cs => new(cs[0].Id == first.Id ? 20L : 90L));
+        var result = f.Run(c, [next, first]);
+        Assert.Equal(CampaignCompositionReason.FirstEligible, result.Reason);
+        Assert.Equal(first.Id, Assert.Single(result.Winner!.CandidateIds));
+        Assert.Equal(20L, result.Winner.DirectReductionMinor);
+        Assert.Single(c.Calls);
+
+        var zero = f.Run(new(cs => new(cs[0].Id == first.Id ? 0L : 90L)), [first, next]);
+        Assert.Equal(next.Id, Assert.Single(zero.Winner!.CandidateIds));
+        var capacity = f.Run(new(cs => new(20, Demands: cs[0].Id == first.Id ? [new(Stock, 0, 3)] : [])), [first, next]);
+        Assert.Equal(next.Id, Assert.Single(capacity.Winner!.CandidateIds));
+        var unknown = new Calculator(_ => new(0, Status: CampaignCompositionAlternativeStatus.Unknown));
+        Assert.Null(f.Run(unknown, [first, next]).Winner);
+        Assert.Single(unknown.Calls);
+        Assert.Null(f.Run(Two(), [first, next with { SelectionOrder = next.SelectionOrder! with { Rank = 1 } }]).Winner);
+        Assert.Null(f.Run(Two(), [first, next with { SelectionOrder = null }]).Winner);
+        Assert.Null(f.Run(Two(), [first, next with { SelectionOrder = first.SelectionOrder }]).Winner);
+        Assert.Null(f.Run(Two(), [first, next with { SelectionOrder = next.SelectionOrder! with { ValidUntil = At } }]).Winner);
+
+        var forty = Enumerable.Range(1, 40).Select(i => Rank(f.Candidate(i), 41 - i)).ToArray();
+        var one = new Calculator(_ => new(1));
+        Assert.Equal(Id(40), Assert.Single(f.Run(one, forty).Winner!.CandidateIds).CampaignId);
+        Assert.Single(one.Calls);
+    }
+
+    [Fact]
+    public void Best_singleton_can_use_approved_priority_only_for_equal_positive_score()
+    {
+        var f = new Fixture(1, priority: CampaignCompositionPriority.ExplicitOwnerOrder);
+        CampaignCompositionCandidate Rank(CampaignCompositionCandidate c, int rank) => c with { SelectionOrder = new(c.Id,
+            c.CommercialRevision, rank, 1, "TEST-ONLY-ORDER", Scope, f.Policy.Identity, At.AddMinutes(-1), At.AddMinutes(1)) };
+        var a = Rank(f.Candidate(2), 1); var b = Rank(f.Candidate(1), 2);
+        Assert.Equal(a.Id, Assert.Single(f.Run(new(_ => new(25)), [b, a]).Winner!.CandidateIds));
+        Assert.Equal(b.Id, Assert.Single(f.Run(new(cs => new(cs[0].Id == b.Id ? 26 : 25)), [a, b]).Winner!.CandidateIds));
+        Assert.Null(f.Run(new(_ => new(0, HasGrant: true)), [a, b]).Winner);
+        Assert.NotEqual(f.Policy.Identity, new Fixture(1).Policy.Identity);
     }
 }

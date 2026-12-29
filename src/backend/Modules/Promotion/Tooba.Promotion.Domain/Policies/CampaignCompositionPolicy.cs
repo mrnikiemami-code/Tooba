@@ -80,12 +80,11 @@ public static class CampaignCompositionPolicy
             return new(CampaignCompositionStatus.NoEligible, CampaignCompositionReason.NoGrant);
         if (policy is null || !policy.IsCurrent(authority.CurrentApprovedPolicy, authority.Scope, authority.EvaluatedAt))
             return Block(CampaignCompositionReason.MissingOrStalePolicy);
-        // Only the explicitly modelled and approved rules are executable. No legacy priority,
-        // other objective, hidden commercial stack depth or economic fallback.
+        // Only explicitly modelled and approved rules: best complete compatible sets,
+        // first eligible singleton, or best singleton with approved priority tie-break.
         var rules = policy.Rules;
         if (rules.CompetitionScope != CampaignCompetitionScope.CurrencyPartition
-            || rules.Objective != CampaignCompositionObjective.MaximizeDirectPayableReduction
-            || rules.Priority != CampaignCompositionPriority.NoPriority
+            || !CampaignCompositionSelectionPolicy.Valid(rules)
             || rules.Tie != CampaignCompositionTie.BlockDifferentCommitments
             || rules.PricePrecedence != CampaignPricePrecedence.SetPriceFirst
             || rules.Overlap != CampaignOverlapRule.DisallowSharedQuantity || rules.MaximumStack <= 0
@@ -94,6 +93,8 @@ public static class CampaignCompositionPolicy
             return Block(CampaignCompositionReason.MissingOrStalePolicy);
         if (!CampaignCompositionInputFreeze.TryFreeze(set, authority, budget, token, out var basis, out var candidates))
             return Incomplete(CampaignCompositionReason.UnprovedInput);
+        if (!CampaignCompositionSelectionPolicy.TryOrder(candidates, basis, policy, budget, token, out candidates))
+            return Block(CampaignCompositionReason.MissingOrStalePolicy);
         foreach (var candidate in candidates)
         {
             token.ThrowIfCancellationRequested();
@@ -104,7 +105,7 @@ public static class CampaignCompositionPolicy
         if (capacities is null) return Incomplete(CampaignCompositionReason.UnprovedCapacity);
         if (repricer is null && selectedEvidence is null) return Incomplete(CampaignCompositionReason.UnprovedRecalculation);
 
-        var graph = CampaignCompositionConflictGraph.Build(candidates, budget, token);
+        var graph = CampaignCompositionConflictGraph.Build(candidates, budget, token, singletonOnly: rules.MaximumStack == 1);
         var selectedRepricer = selectedEvidence is null ? null : CampaignSelectedCompositionRepricer.Prepare(
             set, basis, candidates, policy, capacities, graph, selectedEvidence, budget, token);
         if (selectedEvidence is not null && selectedRepricer is null)
@@ -186,6 +187,14 @@ public static class CampaignCompositionPolicy
                     return Incomplete(CampaignCompositionReason.UnprovedCapacity);
                 if (capacityCheck == CampaignCompositionCapacityCheck.Fits && grant)
                 {
+                    if (rules.Objective == CampaignCompositionObjective.FirstEligibleByApprovedOrder)
+                    {
+                        // All earlier candidates were definitively rejected/no grant. A technical
+                        // failure or unknown earlier result would have returned above, never fallen through.
+                        winnerReceipt = receipt;
+                        return new(CampaignCompositionStatus.Evaluated, CampaignCompositionReason.FirstEligible,
+                            new(ids, remaining, score, alternative.CommitmentFingerprint!, demands));
+                    }
                     if (score > bestScore)
                     {
                         bestScore = score;
@@ -193,7 +202,7 @@ public static class CampaignCompositionPolicy
                         bestReceipt = receipt;
                         tie = false;
                     }
-                    else if (score == bestScore)
+                    else if (score == bestScore && (best is null || rules.Priority != CampaignCompositionPriority.ExplicitOwnerOrder))
                     {
                         // A zero direct reduction with a real grant is a tie against the
                         // unchanged cart, not an implied preference for a free gift or points.

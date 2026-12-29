@@ -35,7 +35,7 @@ public sealed partial class CampaignRewardGiftPolicyTests
             source.PayloadHash!, whole.Scope, whole.CartId, whole.CartVersion, whole.EvaluatedAt, whole.Money.Currency,
             authority.BaselineFingerprint, policy.Identity, 1, gate, []);
         CampaignSelectedCapacityBinding Bucket(CampaignSelectedMovementIdentity identity, string key) =>
-            new(identity, c.Id, c.CommercialRevision, c.TermsFingerprint, source.PayloadHash!, gate, key, 0,
+            new(identity, c.Id, c.CommercialRevision, c.TermsFingerprint, source.PayloadHash!, gate, CampaignCapacityBucketKey.Create(identity)!, 0,
                 "unlimited", null, 4, "TEST-ONLY-CAPACITY-" + key);
         var id = c.Id.CampaignId;
         var owner = new CampaignSelectedCapacityOwnerEvidence(true, whole.Scope, whole.CartId, whole.CartVersion,

@@ -13,11 +13,22 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         CampaignCompositionCapacitySnapshot Capacity);
 
     private static SearchFixture SearchStage(BenefitInput? secondBenefit = null, long? secondBudget = null,
-        long? secondRemaining = null, bool combinable = true)
+        long? secondRemaining = null, bool combinable = true,
+        CampaignCompositionObjective objective = CampaignCompositionObjective.MaximizeDirectPayableReduction,
+        CampaignCompositionPriority priority = CampaignCompositionPriority.NoPriority)
     {
-        var stage = Stage([Shipping("percentage")]);
+        var stage = Stage([Shipping("percentage")], objective: objective, priority: priority);
         stage = stage with { Source = stage.Source with { Candidate = stage.Source.Candidate with
             { CombinableWithCampaigns = combinable } } };
+        if (priority == CampaignCompositionPriority.ExplicitOwnerOrder)
+        {
+            var c1 = stage.Source.Candidate;
+            stage = stage with { Source = stage.Source with { Candidate = c1 with
+            {
+                SelectionOrder = new(c1.Id, c1.CommercialRevision, 1, 1, "TEST-ONLY-FIRST", stage.Basis.Scope,
+                    stage.Policy.Identity, At, At.AddHours(1))
+            } } };
+        }
         var (first, firstProof) = Fund(stage);
         var b = secondBenefit ?? Shipping("percentage");
         b = b with { BenefitId = Id(810) };
@@ -29,7 +40,9 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         var secondSource = first.Source with
         {
             Candidate = c with { Id = id, SellerPartyId = OtherSeller, BenefitIds = [b.BenefitId],
-                MatchedLineIds = [Id(2)], AuthorizedPaidSellers = [OtherSeller], Gates = gates },
+                MatchedLineIds = [Id(2)], AuthorizedPaidSellers = [OtherSeller], Gates = gates,
+                SelectionOrder = priority == CampaignCompositionPriority.ExplicitOwnerOrder ? new(id, c.CommercialRevision, 2, 1,
+                    "TEST-ONLY-SECOND", first.Basis.Scope, first.Policy.Identity, At, At.AddHours(1)) : null },
             Terms = first.Source.Terms with { CampaignId = id.CampaignId, RevisionId = id.RevisionId,
                 SellerPartyId = OtherSeller, PromotionId = Id(912), PromotionVersionId = Id(913),
                 Document = first.Source.Terms.Document with { Benefits = [b] } }
