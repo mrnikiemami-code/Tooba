@@ -527,7 +527,8 @@ public sealed class OrderDbContext : DbContext
             entity.Property(x => x.AcceptedPlanFingerprint).HasMaxLength(256);
             entity.Property(x => x.AcceptedSelectionsJson).HasColumnType("jsonb");
             entity.Property(x => x.Status).HasMaxLength(32);
-            entity.Property(x => x.PromotionReceiptJson).HasColumnType("jsonb");
+            entity.Property(x => x.PromotionReserveReceiptJson).HasColumnType("jsonb");
+            entity.Property(x => x.PromotionReleaseReceiptJson).HasColumnType("jsonb");
             entity.Property(x => x.LastFailureCode).HasMaxLength(128);
             entity.HasIndex(x => x.OperationId).IsUnique();
             entity.HasIndex(x => x.ClaimId).IsUnique();
