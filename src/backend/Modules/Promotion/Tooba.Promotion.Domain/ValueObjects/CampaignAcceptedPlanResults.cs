@@ -5,7 +5,7 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 internal enum CampaignAcceptedProofKind
 {
     Checkout = 1, Partition = 2, CandidateSources = 3, Price = 4, Resource = 5, ShippingSelection = 6,
-    ShippingGroup = 7, Capacity = 8, Customer = 9, GiftSources = 10, DeferredSources = 11, FundingSources = 12, Payment = 13, SelectionOrder = 14, CapacityCalendar = 15
+    ShippingGroup = 7, Capacity = 8, Customer = 9, GiftSources = 10, DeferredSources = 11, FundingSources = 12, Payment = 13, SelectionOrder = 14, CapacityCalendar = 15, CapacityInitialization = 16
 }
 
 internal sealed record CampaignAcceptedProof(CampaignAcceptedProofKind Kind, string Key, string Reference,
@@ -45,7 +45,8 @@ internal enum CampaignAcceptedPlanStatus { IncompleteFacts, PolicyBlocked, NoEli
 internal sealed record CampaignAcceptedLocalPublication(Guid CampaignId, Guid RevisionId, long CommercialRevision,
     string TermsFingerprint, string PayloadHash, long PublicationVersion, long Epoch);
 internal sealed record CampaignAcceptedLocalBucket(string BucketKey, CampaignSelectedMovementIdentity Identity, long OwnerVersion, string LimitMode,
-    long? EffectiveLimitUnits, long? AvailableUnits, int Scale, DateTimeOffset? WindowEnd = null);
+    long? EffectiveLimitUnits, long? AvailableUnits, int Scale, DateTimeOffset? WindowEnd = null,
+    CampaignCapacityInitializationProof? Initialization = null);
 
 internal sealed record CampaignAcceptedLocalVersions(CampaignPolicyScope Scope, long Generation,
     CampaignPolicyIdentity Policy, IReadOnlyList<CampaignAcceptedLocalPublication> Publications,

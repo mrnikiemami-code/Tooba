@@ -151,6 +151,7 @@ internal static partial class CampaignAcceptedPlanPolicy
             }
         }
         var result = new List<CampaignAcceptedLocalBucket>();
+        var initialization = new List<CampaignCapacityInitializationProof>();
         foreach (var b in w.SortedUnique(owner.Bindings, x => x.BucketKey, StringComparer.Ordinal))
         {
             token.ThrowIfCancellationRequested();
@@ -177,10 +178,36 @@ internal static partial class CampaignAcceptedPlanPolicy
             w.Number(b.EffectiveLimitUnits); w.Number(b.OwnerVersion); w.Text(b.ProofReference);
             entries.Remove(b.BucketKey, out var entry);
             Need(entry is null || entry.OwnerVersion == b.OwnerVersion && entry.Scale == b.Scale && entry.ProofReference == b.ProofReference);
-            result.Add(new(b.BucketKey, b.Identity, b.OwnerVersion, b.LimitMode, b.EffectiveLimitUnits, entry?.AvailableUnits, b.Scale, b.WindowEnd));
+            if (b.Initialization is { } init)
+            {
+                Need(init.Scope == h.Scope && init.Policy == h.Policy && init.CampaignId == k.CampaignId
+                    && init.RevisionId == b.CandidateId.RevisionId && init.BucketKey == b.BucketKey
+                    && init.DefinitionVersion > 0 && CampaignCanonicalWriter.IsFingerprint(init.DefinitionHash)
+                    && init.Version > 0 && b.OwnerVersion == 1
+                    && (b.LimitMode == "limited" && b.EffectiveLimitUnits is >= 0 && entry is not null && entry.AvailableUnits == b.EffectiveLimitUnits
+                        || b.LimitMode == "unlimited" && !b.EffectiveLimitUnits.HasValue && entry is null));
+                Required(init.Reference); Window(h, init.ValidFrom, init.ValidUntil);
+                proofs.Require(CampaignAcceptedProofKind.CapacityInitialization, "claim:" + b.BucketKey, init.Reference, Version(init.Version));
+                initialization.Add(init);
+            }
+            result.Add(new(b.BucketKey, b.Identity, b.OwnerVersion, b.LimitMode, b.EffectiveLimitUnits,
+                entry?.AvailableUnits, b.Scale, b.WindowEnd, b.Initialization));
         }
         // No orphan local bucket with no semantic capacity binding. Offer supply is externally owned.
         Need(entries.Count == 0);
+        // No-init plans retain their original encoding. Explicit initialization is an additional
+        // canonical proof section, ordered by the already sorted unique bucket keys.
+        if (initialization.Count > 0)
+        {
+            w.Text("capacity-initialization-v1"); w.OrderedCount(initialization.Count);
+            foreach (var init in initialization)
+            {
+                token.ThrowIfCancellationRequested();
+                w.Text(init.BucketKey); w.Id(init.CampaignId); w.Id(init.RevisionId);
+                w.Number(init.DefinitionVersion); w.Text(init.DefinitionHash); w.Number(init.Version);
+                w.Text(init.Reference); w.Time(init.ValidFrom); w.Time(init.ValidUntil);
+            }
+        }
         return result.ToArray();
     }
 }

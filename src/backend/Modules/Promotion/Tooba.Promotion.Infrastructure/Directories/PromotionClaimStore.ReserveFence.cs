@@ -33,6 +33,7 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
         public DateTimeOffset ValidUntil { get; set; }
         public DateTimeOffset UpdatedAt { get; set; }
         public long DefinitionVersion { get; set; }
+        public string DefinitionHash { get; set; } = "";
         public CampaignAcceptedLocalPublication ToLocalVersion() => new(CampaignId, RevisionId, CommercialRevision,
             TermsFingerprint, PayloadHash, PublicationVersion, Epoch);
     }
@@ -41,8 +42,8 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
         new(new(outcome), default, [], []);
 
     // All rows (including nonwinning and unlimited buckets) are locked in a fixed order and
-    // compared against the exact freshly revalidated local fence. Nothing is inserted here:
-    // a missing row requires owner-confirmed initialization, never a guessed zero balance.
+    // compared against the exact freshly revalidated local fence. A missing row requires
+    // explicit owner-confirmed initialization in the writer's effects savepoint.
     internal async Task<ReserveFence?> LockReserveAsync(PromotionReserveReceiptStore.Lease acquisition, CampaignAcceptedPlanReceipt receipt,
         CampaignCompositionPolicySnapshot policy, CampaignRewardWorkBudget budget, CancellationToken token)
     {
@@ -88,11 +89,13 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
         if (!publications.TryGetValue(winner.CampaignId, out var selected) || selected.RevisionId != winner.RevisionId)
             return null;
         var keys = new HashSet<string>(StringComparer.Ordinal);
+        var expectedBuckets = new Dictionary<string, CampaignAcceptedLocalBucket>(StringComparer.Ordinal);
         foreach (var b in expected.Buckets)
         {
             token.ThrowIfCancellationRequested();
             if (b is null || !CampaignCapacityBucketKey.Matches(b.Identity, b.BucketKey, b.Scale)
                 || !publications.ContainsKey(b.Identity.CampaignId) || !keys.Add(b.BucketKey)) return null;
+            expectedBuckets.Add(b.BucketKey, b);
             budget.ChargePayload(4L * b.BucketKey.Length);
         }
         var campaignIds = publications.Keys.ToArray();
@@ -114,7 +117,7 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
                    s.commercial_revision AS "CommercialRevision", p.publication_version AS "PublicationVersion",
                    s.epoch AS "Epoch", p.terms_fingerprint AS "TermsFingerprint", p.payload_hash AS "PayloadHash",
                    proof.evidence_hash AS "EvidenceHash", proof.valid_until AS "ValidUntil",
-                   s.updated_at AS "UpdatedAt", d.definition_version AS "DefinitionVersion"
+                   s.updated_at AS "UpdatedAt", d.definition_version AS "DefinitionVersion", d.definition_hash AS "DefinitionHash"
             FROM promotion.campaign_execution_state s
             JOIN promotion.commercial_campaigns c ON c.campaign_id = s.campaign_id
             JOIN promotion.campaign_publications p ON p.campaign_id = s.campaign_id AND p.revision_id = s.current_revision_id
@@ -138,13 +141,14 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
             """).ToArrayAsync(token);
         if (!SameScope()) return null;
         if (current.Length != publications.Count) return Rejected(CampaignClaimDomainOutcome.RepriceRequired);
-        var definitions = new Dictionary<Guid, long>();
+        var definitions = new Dictionary<Guid, ReservePublication>();
         foreach (var row in current)
         {
             token.ThrowIfCancellationRequested();
             if (!publications.TryGetValue(row.CampaignId, out var prior) || row.ToLocalVersion() != prior
                 || row.DefinitionVersion <= 0 || !CampaignCanonicalWriter.IsFingerprint(row.EvidenceHash)
-                || !definitions.TryAdd(row.CampaignId, row.DefinitionVersion)) return null;
+                || !CampaignCanonicalWriter.IsFingerprint(row.DefinitionHash)
+                || !definitions.TryAdd(row.CampaignId, row)) return null;
         }
         // Claim/checkout uniqueness is checked before bucket locks. A concurrent absent-row
         // race is still arbitrated by the existing unique indexes in the future atomic writer.
@@ -156,6 +160,59 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
             """).ToArrayAsync(token);
         if (!SameScope()) return null;
         if (collisions.Length != 0) return Rejected(CampaignClaimDomainOutcome.Conflict);
+        // Insert only exact owner-proven never-used canonical buckets. Existing counters
+        // are untouched by ON CONFLICT, including historical/successor revision balances.
+        var seeds = new List<CampaignAcceptedLocalBucket>();
+        foreach (var b in expected.Buckets)
+        {
+            token.ThrowIfCancellationRequested();
+            if (b.Initialization is not { } init) continue;
+            var d = definitions[b.Identity.CampaignId];
+            if (init.Scope != h.Scope || init.Policy != h.Policy || init.CampaignId != d.CampaignId
+                || init.RevisionId != d.RevisionId || init.DefinitionVersion != d.DefinitionVersion
+                || init.DefinitionHash != d.DefinitionHash || init.BucketKey != b.BucketKey || init.Version <= 0
+                || string.IsNullOrWhiteSpace(init.Reference) || init.ValidFrom > h.AcceptedFrom
+                || init.ValidUntil < h.AcceptedUntil || b.OwnerVersion != 1
+                || !(b.LimitMode == "limited" && b.EffectiveLimitUnits is >= 0 && b.AvailableUnits == b.EffectiveLimitUnits
+                    || b.LimitMode == "unlimited" && b.EffectiveLimitUnits is null && b.AvailableUnits is null))
+                return Rejected(CampaignClaimDomainOutcome.RepriceRequired);
+            seeds.Add(b);
+        }
+        if (seeds.Count > 0)
+        {
+            // One bounded set-based initialization, stable insert order. No RPC, no per-row
+            // query, no UPDATE of an existing bucket. Any later rejection rolls back these rows.
+            var ids = seeds.Select(x => x.Identity.CampaignId).ToArray();
+            var names = seeds.Select(x => x.BucketKey).ToArray();
+            var kinds = seeds.Select(x => (int)x.Identity.Kind).ToArray();
+            var scales = seeds.Select(x => x.Scale).ToArray();
+            var currencies = seeds.Select(x => x.Identity.Currency).ToArray();
+            var roles = seeds.Select(x => x.Identity.PartyType).ToArray();
+            var providers = seeds.Select(x => x.Identity.ProviderId).ToArray();
+            var customers = seeds.Select(x => x.Identity.CustomerId).ToArray();
+            var periods = seeds.Select(x => x.Identity.Period).ToArray();
+            var starts = seeds.Select(x => x.Identity.WindowStart).ToArray();
+            var ends = seeds.Select(x => x.WindowEnd).ToArray();
+            var versions = seeds.Select(x => x.Initialization!.DefinitionVersion).ToArray();
+            var modes = seeds.Select(x => x.LimitMode).ToArray();
+            var caps = seeds.Select(x => x.EffectiveLimitUnits).ToArray();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO promotion.promotion_capacity
+                    (campaign_id, bucket_key, kind, scale, currency, funder_role, provider_id, customer_id,
+                     period, window_start, window_end, definition_version, limit_mode, effective_limit_units, reserved, consumed, version)
+                SELECT x.*, 0, 0, 1
+                FROM unnest(CAST({ids} AS uuid[]), CAST({names} AS text[]), CAST({kinds} AS integer[]),
+                    CAST({scales} AS integer[]), CAST({currencies} AS text[]), CAST({roles} AS text[]),
+                    CAST({providers} AS uuid[]), CAST({customers} AS uuid[]), CAST({periods} AS text[]),
+                    CAST({starts} AS timestamptz[]), CAST({ends} AS timestamptz[]), CAST({versions} AS bigint[]),
+                    CAST({modes} AS text[]), CAST({caps} AS bigint[]))
+                    AS x(campaign_id, bucket_key, kind, scale, currency, funder_role, provider_id, customer_id,
+                         period, window_start, window_end, definition_version, limit_mode, effective_limit_units)
+                ORDER BY x.bucket_key COLLATE "C"
+                ON CONFLICT (campaign_id, bucket_key) DO NOTHING
+                """, token);
+            if (!SameScope()) return null;
+        }
         var rows = await db.Set<PromotionCapacityRow>().FromSqlInterpolated($"""
             SELECT * FROM promotion.promotion_capacity
             WHERE campaign_id = ANY({campaignIds}) AND bucket_key = ANY({bucketKeys})
@@ -177,15 +234,19 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
         foreach (var row in rows)
         {
             token.ThrowIfCancellationRequested();
-            if (!definitions.TryGetValue(row.CampaignId, out var version) || row.DefinitionVersion != version
-                || !keys.Remove(row.BucketKey)) return null;
+            if (!definitions.TryGetValue(row.CampaignId, out var definition) || row.DefinitionVersion != definition.DefinitionVersion
+                || !keys.Remove(row.BucketKey) || !expectedBuckets.TryGetValue(row.BucketKey, out var priorBucket)) return null;
+            var init = priorBucket.Initialization;
+            if (init is not null && (row.Version != 1 || row.Reserved != 0 || row.Consumed != 0
+                || now < init.ValidFrom || now >= init.ValidUntil))
+                return Rejected(CampaignClaimDomainOutcome.RepriceRequired);
             var identity = new CampaignSelectedMovementIdentity((CampaignSelectedMovementKind)row.Kind,
                 row.CampaignId, row.Currency, row.FunderRole, row.ProviderId, row.CustomerId, row.Period, row.WindowStart);
             var balance = new CampaignClaimBucketBalance(row.BucketKey, identity, row.Scale, row.LimitMode,
                 row.EffectiveLimitUnits, row.Reserved, row.Consumed, row.Version);
             if (!CampaignClaimLifecycle.TryAvailable(balance, out var available)) return null;
             actualBuckets.Add(new(row.BucketKey, identity, row.Version, row.LimitMode, row.EffectiveLimitUnits,
-                available, row.Scale, row.WindowEnd));
+                available, row.Scale, row.WindowEnd, init));
             balances.Add(balance);
         }
         var actual = new CampaignAcceptedLocalVersions(h.Scope, generation[0], h.Policy,

@@ -13,7 +13,14 @@ internal sealed record CampaignSelectedMovementIdentity(CampaignSelectedMovement
 internal sealed record CampaignSelectedCapacityBinding(CampaignSelectedMovementIdentity Identity,
     CampaignCompositionCandidateId CandidateId, long CommercialRevision, string TermsFingerprint, string PayloadHash,
     string GateProofReference, string BucketKey, int Scale, string LimitMode, long? EffectiveLimitUnits,
-    long OwnerVersion, string ProofReference, DateTimeOffset? WindowEnd = null, CampaignCapacityCalendarApproval? Calendar = null);
+    long OwnerVersion, string ProofReference, DateTimeOffset? WindowEnd = null, CampaignCapacityCalendarApproval? Calendar = null,
+    CampaignCapacityInitializationProof? Initialization = null);
+
+/// <summary>Explicit local capacity-owner proof of a never-used canonical bucket at the current
+/// immutable definition. Absence alone, a successor revision, or an inferred zero is not authority.</summary>
+internal sealed record CampaignCapacityInitializationProof(CampaignPolicyScope Scope, CampaignPolicyIdentity Policy,
+    Guid CampaignId, Guid RevisionId, long DefinitionVersion, string DefinitionHash, string BucketKey,
+    long Version, string Reference, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil);
 
 /// <summary>Bound to the exact invocation. No inferred customer, calendar, usage or unlimited mode.
 /// Owner supplies approved calendar and exact window; the pure domain independently validates boundaries.</summary>

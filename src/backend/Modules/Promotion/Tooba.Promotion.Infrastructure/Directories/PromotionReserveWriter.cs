@@ -72,6 +72,8 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
             var acquired = await receipts.AcquireAsync(key, token);
             if (acquired.Disposition != ReserveReceiptDisposition.Acquired || acquired.Acquisition is not { } lease)
                 return Replay(key, acquired); // nothing acquired; disposal rolls back an empty transaction
+            // Includes owner-proven bucket initialization as well as all winner effects.
+            await tx.CreateSavepointAsync("reserve_effects", token);
             var fence = await lockStore.LockReserveAsync(lease, plan, policy, budget, token);
             if (fence is null) return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
             var state = fence.Domain.State;
@@ -87,12 +89,13 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
                     _ => null
                 };
                 if (error is null) return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
+                await tx.RollbackToSavepointAsync("reserve_effects", token);
+                db.ChangeTracker.Clear();
                 final = Rejected(key, error);
             }
             else
             {
                 if (state is null || changes is not { Count: > 0 }) return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
-                await tx.CreateSavepointAsync("reserve_effects", token);
                 try
                 {
                     var staged = Stage(key, plan, fence, state, changes, allocations, eventId, budget, token);
