@@ -27,6 +27,23 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         Assert.Equal(3, plan.Receipt.LocalFence.Buckets.Count);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void V11_coupon_fixture_uses_real_accepted_plan_with_bound_reference_and_both_gates(bool marketplace)
+    {
+        var scope = new CampaignPolicyScope("v11-test", marketplace ? ToobaEdition.Marketplace : ToobaEdition.SingleStore,
+            marketplace ? null : "v11-tenant", Guid.NewGuid(), "IR");
+        var subject = new CampaignPlanSubject(Guid.NewGuid(), Guid.NewGuid(), null);
+        var code = (TokenId: Guid.NewGuid(), ReferenceId: Guid.NewGuid());
+        var plan = PrepareV09Fence(scope, subject, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, At,
+            V09Identity.Create(), coupon: code);
+        Assert.True(plan.Receipt.Revalidated);
+        Assert.Equal(code.TokenId, plan.Receipt.Coupon!.TokenId);
+        Assert.Equal(code.ReferenceId, plan.Receipt.Coupon.Reference);
+        Assert.Equal(subject, plan.Receipt.Coupon.Subject);
+    }
+
     internal sealed record V09Identity(Guid CampaignId, Guid RevisionId, Guid PromotionId, Guid PromotionVersionId)
     {
         internal static V09Identity Create() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
@@ -36,7 +53,8 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     // No fabricated Revalidated flag, production registration or owner approval.
     internal static PromotionReservePreparedPlan PrepareV09Fence(CampaignPolicyScope scope, CampaignPlanSubject subject,
         Guid cartId, Guid checkoutId, Guid orderIntentId, Guid paymentId, long generation, DateTimeOffset at,
-        V09Identity? identity = null, bool lastUnit = false, Action<CampaignRewardSnapshot>? captureSnapshot = null, int acceptedWindowSeconds = 300)
+        V09Identity? identity = null, bool lastUnit = false, Action<CampaignRewardSnapshot>? captureSnapshot = null, int acceptedWindowSeconds = 300,
+        (Guid TokenId, Guid ReferenceId)? coupon = null)
     {
         var benefit = Shipping("percentage");
         var terms = Terms(benefit);
@@ -46,10 +64,20 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         if (lastUnit)
             terms = terms with { Document = terms.Document with
                 { Limits = terms.Document.Limits! with { MaxCampaignOrders = 1 } } };
+        if (coupon is not null)
+            terms = terms with { HasCoupon = true, Document = terms.Document with
+                { Limits = terms.Document.Limits! with { ClaimPolicy = "code", CouponCode = null } } };
         var (f, funding) = Fund(Stage([benefit], maximumStack: 1,
             secondSeller: scope.Edition == ToobaEdition.Marketplace,
             scopeOverride: scope, atOverride: at, cartOverride: cartId, termsOverride: terms));
-        if (captureSnapshot is not null || lastUnit)
+        if (coupon is { } code)
+        {
+            var selected = f.Source.Candidate;
+            f = f with { Source = f.Source with { Coupon = new(code.ReferenceId, code.TokenId, scope, subject,
+                cartId, f.Authority.CartVersion, selected.Id.CampaignId, selected.Id.RevisionId,
+                selected.CommercialRevision, f.Policy.Identity, at.AddMinutes(-1), at.AddSeconds(acceptedWindowSeconds).AddMinutes(1)) } };
+        }
+        if (captureSnapshot is not null || lastUnit || coupon is not null)
         {
             var snapshot = CampaignRewardSnapshotCodec.Encode(f.Source.Terms);
             f = f with { Source = f.Source with { PayloadHash = snapshot.PayloadHash } };
@@ -100,7 +128,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
             CapacityOwner(f, bindings, subject.CustomerId));
         var owner = new CampaignAcceptedOwnerEvidence(true, header, a.BaselineFingerprint, at,
             new(scope, header.Policy, 1, "TEST-ONLY-TTL", 300, at, at.AddHours(1)),
-            new(paymentId, false, "TEST-ONLY-PAYMENT", "1"), null, [publication], [], proofs, [reversal]);
+            new(paymentId, false, "TEST-ONLY-PAYMENT", "1"), coupon?.ReferenceId, [publication], [], proofs, [reversal]);
         var set = new CampaignCompositionCandidateSet(true, [c]);
         var capacity = lastUnit ? CapacitySnapshot(f, CapacityEntry(bindings[1], 1)) : CapacitySnapshot(f);
         var accepted = CampaignAcceptedPlanPolicy.Evaluate(set, a, capacity, f.Policy, evidence, owner, StageBudget(), default);

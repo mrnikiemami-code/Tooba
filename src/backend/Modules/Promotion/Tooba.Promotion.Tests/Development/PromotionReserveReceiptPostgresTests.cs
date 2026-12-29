@@ -49,7 +49,8 @@ public sealed partial class PromotionReserveReceiptPostgresTests(PromotionV09Pos
         internal DateTimeOffset AcceptedUntil => Prepared?.Receipt.Header.AcceptedUntil ?? Now.AddMinutes(5);
         internal Scenario(bool marketplace, long? acceptedGeneration = null,
             Scenario? shared = null, CampaignRewardShippingCreditPolicyTests.V09Identity? identity = null, bool lastUnit = false,
-            Scenario? sameCheckout = null, int acceptedWindowSeconds = 300)
+            Scenario? sameCheckout = null, int acceptedWindowSeconds = 300,
+            (Guid TokenId, Guid ReferenceId)? coupon = null)
         {
             var route = new ConnectionReference(marketplace ? "v09-marketplace" : "v09-single-store");
             var edition = marketplace ? ToobaEdition.Marketplace : ToobaEdition.SingleStore;
@@ -82,7 +83,7 @@ public sealed partial class PromotionReserveReceiptPostgresTests(PromotionV09Pos
                 CampaignRewardSnapshot? snapshot = null;
                 Prepared = CampaignRewardShippingCreditPolicyTests.PrepareV09Fence(Scope, Subject,
                     Request.CartId, Request.CheckoutId, Request.OrderIntentId, payment, acceptedGeneration.Value, Now,
-                    identity, lastUnit, lastUnit ? x => snapshot = x : null, acceptedWindowSeconds);
+                    identity, lastUnit, lastUnit || coupon is not null ? x => snapshot = x : null, acceptedWindowSeconds, coupon);
                 Snapshot = snapshot;
                 var plan = Prepared.Receipt;
                 Request = Request with
@@ -90,7 +91,7 @@ public sealed partial class PromotionReserveReceiptPostgresTests(PromotionV09Pos
                     CartVersion = plan.Header.CartVersion,
                     AcceptedPlanFingerprint = plan.Hashes.PlanFingerprint,
                     PolicyVersion = plan.Header.Policy.Version,
-                    Selections = new(new("IRR", payment), 5, [])
+                    Selections = new(new("IRR", payment), 5, [], coupon?.ReferenceId)
                 };
             }
         }

@@ -15,7 +15,7 @@ namespace Tooba.Promotion.Tests.Development;
 internal static class PromotionV09PublishedFixture
 {
     internal static async Task<long> SeedLastUnitAsync(PromotionDbContext db, PromotionReservePreparedPlan prepared,
-        CampaignRewardSnapshot snapshot, CancellationToken token)
+        CampaignRewardSnapshot snapshot, CancellationToken token, bool coupon = false)
     {
         var plan = prepared.Receipt;
         var h = plan.Header;
@@ -25,7 +25,13 @@ internal static class PromotionV09PublishedFixture
         Assert.Equal(pub.PayloadHash, snapshot.PayloadHash);
         Assert.Equal(pub.CampaignId, snapshot.CampaignId);
         Assert.Equal(pub.RevisionId, snapshot.RevisionId);
-        Assert.Equal(1L, terms!.Document.Limits!.MaxCampaignOrders);
+        if (coupon)
+        {
+            Assert.True(terms!.HasCoupon);
+            Assert.Equal("code", terms.Document.Limits!.ClaimPolicy);
+            Assert.Null(terms.Document.Limits.MaxCampaignOrders);
+        }
+        else Assert.Equal(1L, terms!.Document.Limits!.MaxCampaignOrders);
         var seller = terms.SellerPartyId;
         Assert.NotNull(seller);
         var at = h.AcceptedFrom;
@@ -48,6 +54,13 @@ internal static class PromotionV09PublishedFixture
         db.Add(commercial);
         db.Add(revision);
         await db.SaveChangesAsync(token);
+        if (coupon)
+        {
+            // Synthetic legacy authoring only in the disposable DB. The accepted reward
+            // snapshot still contains no raw code and the M2 writer never queries this text.
+            db.Add(CampaignLimits.Create(pub.RevisionId, terms.Document.Limits! with { CouponCode = "TEST-ONLY-V11" }, created));
+            await db.SaveChangesAsync(token);
+        }
 
         // The writer does not evaluate the S12 eligibility payload. These bounded seed rows
         // satisfy the real publication FK/material guard; the accepted plan itself was calculated

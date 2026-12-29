@@ -87,6 +87,15 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
         var active = ActiveScope(now, facts.Market, [facts.Currency], sellers,
             context.Edition.Edition == ToobaEdition.Marketplace);
         if (rewardTargetRevision is Guid target) active = active.Where(r => r.RevisionId == target);
+        else if (compositionInput)
+        {
+            // Only the protected targeted lane may evaluate a code campaign.
+            // Automatic Best/First must never consider or be blocked by a
+            // code-required campaign. Anti-seek on the one-per-revision limits PK
+            // happens before candidate fanout; no coupon text is projected.
+            var code = db.Set<CampaignLimits>().AsNoTracking().Where(l => l.ClaimPolicy == "code");
+            active = active.Where(r => !code.Any(l => l.RevisionId == r.RevisionId));
+        }
         var keys = new HashSet<Guid>();
         foreach (var line in lines) AddPurchaseKeys(keys, line);
 

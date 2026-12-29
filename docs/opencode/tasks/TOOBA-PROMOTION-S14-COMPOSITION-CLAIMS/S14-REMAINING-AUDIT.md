@@ -10,6 +10,10 @@ S14-07 local publication source infrastructure updated through `ec23e1de9f2c3b00
 
 S14-08 and S14-09 independent source protocols are now source-complete on the architect branch. See [S14-08-CHECKPOINT.md](S14-08-CHECKPOINT.md) and [S14-09-CHECKPOINT.md](S14-09-CHECKPOINT.md); the dated historical audit below is retained unchanged. Next source package is S14-10/M2, with authentic owner integration in S14-11/S15 and V08–V10 runtime acceptance still NOT_RUN. No release or economic activation.
 
+## وضعیت تحویل جدیدتر — S14-10
+
+Local protected-coupon and atomic M2 source work through S14-10 is now recorded as SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2. [S14-10-CHECKPOINT.md](S14-10-CHECKPOINT.md) is the authoritative handoff; historical audited HEAD/table below is unchanged. V11 and performance NOT_RUN, owner/key/rate real host capabilities and S14-11/S15 remain blocked, no activation. Stopped before S14-11 at owner direction.
+
 ## تصمیم معمار
 S14 **OPEN / ECONOMIC_EXECUTION_BLOCKED**. Foundation through S14-06 substantially exists; S14-07 is only partial; S14-08–12 are not closed. S14-00/01/02/03 also have real integration/evidence gaps; do not interpret pure-domain success as a reservable checkout. No source percentage or runtime completion estimate derived from commit count.
 

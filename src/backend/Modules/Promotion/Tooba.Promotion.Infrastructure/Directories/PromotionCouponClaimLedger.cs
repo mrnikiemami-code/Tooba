@@ -46,7 +46,12 @@ internal sealed class PromotionCouponClaimLedger(PromotionDbContext db)
             SELECT * FROM promotion.promotion_coupon_tokens
             WHERE token_id={expected.TokenId} AND scope_fingerprint={ns} FOR UPDATE
             """).AsNoTracking().SingleOrDefaultAsync(ct);
-        if (t is null) return null;
+        // A contending checkout that sees an exhausted/revoked token denies
+        // before reading its binding or taking any capacity locks. The full
+        // DB-clock/window fence still runs after all remaining locks.
+        if (t is null || !CampaignCouponTokenPolicy.HasValidShape(Facts(t, expected.Scope))
+            || t.RevokedAt is not null || t.Version == long.MaxValue || t.Reserved + t.Spent == long.MaxValue
+            || t.UseLimit is long cap && t.Reserved + t.Spent >= cap) return null;
         var b = await db.Set<PromotionCouponBindingRow>().AsNoTracking().SingleOrDefaultAsync(x =>
             x.ReferenceId == expected.Reference && x.TokenId == t.TokenId, ct);
         return b is not null && Binding(t, b, expected.Scope) == expected ? new(t, b) : null;
