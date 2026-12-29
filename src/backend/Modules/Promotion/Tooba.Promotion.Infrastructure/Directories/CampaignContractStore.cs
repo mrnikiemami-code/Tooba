@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
+using Tooba.Persistence;
 using Tooba.Catalog.Contracts;
 using Tooba.Localization.Contracts.Ports;
 using Tooba.Offer.Contracts.Dtos;
@@ -26,7 +27,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
     IOfferGiftEligibilityLookup giftEligibility, IOfferLookupGateway offers,
     IOfferBundleLookup bundles, IPriceLookupGateway prices, IPromotionItemScopeResolver scopeResolver,
     ILanguageLookup languages, ICurrentEdition? edition = null, ICatalogCartQuantityPolicyGateway? giftQuantityPolicies = null,
-    ICurrencyReferenceReader? currencyReferences = null, ICurrentCommerceContext? commerce = null)
+    ICurrencyReferenceReader? currencyReferences = null, ICurrentCommerceContext? commerce = null,
+    IIntegrationEventSerializer? economicEvents = null)
     : ICampaignContractStore, ICampaignEligibilityRecovery
 {
     private const string ZeroFingerprint = "0000000000000000000000000000000000000000000000000000000000000000";
@@ -396,9 +398,25 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
     }
 
     /// <summary>Promotion infrastructure public member.</summary>
-    public async Task<CampaignContractTransitionResult> TransitionAsync(PromotionCampaignScope scope,
+    public Task<CampaignContractTransitionResult> TransitionAsync(PromotionCampaignScope scope,
         long expectedRevision, Guid revisionId, string nextStatus, string? reason, Guid? actorPartyId,
-        CancellationToken token)
+        CancellationToken token) => TransitionCoreAsync(scope, expectedRevision, revisionId, nextStatus, reason,
+            actorPartyId, null, null, token);
+
+    // Server-only, not registered or exposed by the S11 command or transport. Owner proof
+    // must be produced before entering the existing serializable transition.
+    internal Task<CampaignContractTransitionResult> TransitionEconomicAsync(PromotionCampaignScope scope,
+        long expectedRevision, Guid revisionId, string nextStatus, string? reason, Guid actorPartyId,
+        CampaignEconomicPublicationApproval approval, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(approval);
+        ArgumentNullException.ThrowIfNull(budget);
+        return TransitionCoreAsync(scope, expectedRevision, revisionId, nextStatus, reason, actorPartyId, approval, budget, token);
+    }
+
+    private async Task<CampaignContractTransitionResult> TransitionCoreAsync(PromotionCampaignScope scope,
+        long expectedRevision, Guid revisionId, string nextStatus, string? reason, Guid? actorPartyId,
+        CampaignEconomicPublicationApproval? approval, ICampaignCompositionWorkBudget? budget, CancellationToken token)
     {
         await guard.EnsureCanMutateAsync(token);
         if (db.ChangeTracker.HasChanges()) Invalid();
@@ -542,6 +560,9 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 && (revision.EffectiveTo is not { } endAt || now < endAt))
                 Invalid();
 
+            var economic = approval is null ? null : await PrepareEconomicPublicationAsync(campaign, revision,
+                nextStatus, actorPartyId, approval, budget!, advancing: true, token);
+            if (economic is not null) now = economic.At;
             var fromStatus = revision.Lifecycle;
             if (!participationConfirmation)
                 campaign.BumpRevision(expectedRevision, now);
@@ -561,14 +582,15 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             if (eligibility is not null)
                 await FreezeRewardAsync(revision, eligibility, document, giftCommitments ?? [],
                     giftCommitmentShares ?? [], frozenCurrencyScale, token);
+            if (economic is not null) await ApplyEconomicPublicationAsync(campaign, revision, economic, budget!, token);
             var commitments = await ReadGiftCommitmentsAsync(revision.RevisionId, token);
             await tx.CommitAsync(token);
             return new CampaignContractTransitionResult(ToSnapshot(campaign, revision, document) with { GiftCommitments = commitments },
                 transition.TransitionId);
         }
         catch (Exception ex) when (ex is DbUpdateConcurrencyException
-            || ex is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation } }
-            || ex is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
+            || ex is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.LockNotAvailable } }
+            || ex is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.LockNotAvailable })
         {
             throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
         }

@@ -89,6 +89,9 @@ public sealed class PromotionOutboxRegistration : IOutboxModuleRegistration
             return CampaignParticipationRequestedIntegrationEvent.EventTypeName;
         }
 
+        if (integrationEventType == typeof(CampaignEconomicStateChangedIntegrationEvent))
+            return CampaignEconomicStateChangedIntegrationEvent.EventTypeName;
+
         throw new ContractOperationException(PromotionErrorCodes.OutboxUnmappedEventType);
     }
 
@@ -101,6 +104,7 @@ public sealed class PromotionOutboxRegistration : IOutboxModuleRegistration
             PromotionChangedIntegrationEvent.EventTypeName => typeof(PromotionChangedIntegrationEvent),
             PromotionExpiredIntegrationEvent.EventTypeName => typeof(PromotionExpiredIntegrationEvent),
             CampaignParticipationRequestedIntegrationEvent.EventTypeName => typeof(CampaignParticipationRequestedIntegrationEvent),
+            CampaignEconomicStateChangedIntegrationEvent.EventTypeName => typeof(CampaignEconomicStateChangedIntegrationEvent),
             _ => null,
         };
 }
