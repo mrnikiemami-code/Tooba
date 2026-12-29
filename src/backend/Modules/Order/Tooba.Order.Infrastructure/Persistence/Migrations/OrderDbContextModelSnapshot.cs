@@ -385,6 +385,49 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations
                     b.ToTable("payment_inbox", "order");
                 });
 
+            modelBuilder.Entity("Tooba.Order.Domain.Checkout.AcceptedPromotionIntent", b =>
+                {
+                    b.Property<Guid>("IntentId").HasColumnType("uuid").HasColumnName("intent_id");
+                    b.Property<Guid>("OperationId").HasColumnType("uuid").HasColumnName("operation_id");
+                    b.Property<Guid>("ClaimId").HasColumnType("uuid").HasColumnName("claim_id");
+                    b.Property<Guid>("CheckoutId").HasColumnType("uuid").HasColumnName("checkout_id");
+                    b.Property<Guid>("CartId").HasColumnType("uuid").HasColumnName("cart_id");
+                    b.Property<int>("CartVersion").HasColumnType("integer").HasColumnName("cart_version");
+                    b.Property<Guid>("CustomerId").HasColumnType("uuid").HasColumnName("customer_id");
+                    b.Property<Guid>("StoreId").HasColumnType("uuid").HasColumnName("store_id");
+                    b.Property<string>("CommerceScope").IsRequired().HasMaxLength(256)
+                        .HasColumnType("character varying(256)").HasColumnName("commerce_scope");
+                    b.Property<string>("AcceptedPlanFingerprint").IsRequired().HasMaxLength(256)
+                        .HasColumnType("character varying(256)").HasColumnName("accepted_plan_fingerprint");
+                    b.Property<long>("PolicyVersion").HasColumnType("bigint").HasColumnName("policy_version");
+                    b.Property<string>("AcceptedSelectionsJson").IsRequired()
+                        .HasColumnType("jsonb").HasColumnName("accepted_selections_json");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32)
+                        .HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<string>("PromotionReserveReceiptJson")
+                        .HasColumnType("jsonb").HasColumnName("promotion_reserve_receipt_json");
+                    b.Property<string>("PromotionReleaseReceiptJson")
+                        .HasColumnType("jsonb").HasColumnName("promotion_release_receipt_json");
+                    b.Property<string>("LastFailureCode").HasMaxLength(128)
+                        .HasColumnType("character varying(128)").HasColumnName("last_failure_code");
+                    b.Property<DateTimeOffset>("AcceptedAt").HasColumnType("timestamp with time zone").HasColumnName("accepted_at");
+                    b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+
+                    b.HasKey("IntentId").HasName("pk_accepted_promotion_intents");
+                    b.HasIndex("OperationId").IsUnique().HasDatabaseName("ux_accepted_promotion_intents_operation");
+                    b.HasIndex("ClaimId").IsUnique().HasDatabaseName("ux_accepted_promotion_intents_claim");
+                    b.HasIndex("CheckoutId").IsUnique().HasDatabaseName("ux_accepted_promotion_intents_checkout");
+                    b.HasIndex("CustomerId", "StoreId", "AcceptedAt")
+                        .HasDatabaseName("ix_accepted_promotion_intents_customer_store_time");
+                    b.ToTable("accepted_promotion_intents", "order", t =>
+                    {
+                        t.HasCheckConstraint("ck_order_promotion_intents_versions",
+                            "cart_version > 0 AND policy_version > 0");
+                        t.HasCheckConstraint("ck_order_promotion_intents_status",
+                            "status IN ('Accepted','ReservePending','Reserved','CompensationPending','Released')");
+                    });
+                });
+
             modelBuilder.Entity("Tooba.Persistence.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
