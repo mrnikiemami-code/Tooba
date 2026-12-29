@@ -60,6 +60,24 @@ public sealed class AcceptedPromotionIntentTests
     }
 
     [Fact]
+    public void Malformed_or_non_object_json_is_rejected_for_plan_and_both_receipts()
+    {
+        Assert.Throws<Tooba.BuildingBlocks.ContractOperationException>(() =>
+            AcceptedPromotionIntent.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+                Guid.NewGuid(), Guid.NewGuid(), 1, Guid.NewGuid(), Guid.NewGuid(),
+                "scope", "fingerprint", 1, "not-json", Now));
+
+        var intent = Create();
+        intent.MarkReservePending(Now.AddSeconds(1));
+        Assert.Throws<Tooba.BuildingBlocks.ContractOperationException>(() =>
+            intent.RecordReservedReceipt("[]", Now.AddSeconds(2)));
+        intent.RecordReservedReceipt("""{"status":"Reserved"}""", Now.AddSeconds(2));
+        intent.MarkCompensationPending("order.failed", Now.AddSeconds(3));
+        Assert.Throws<Tooba.BuildingBlocks.ContractOperationException>(() =>
+            intent.MarkReleased("not-json", Now.AddSeconds(4)));
+    }
+
+    [Fact]
     public void Invalid_owner_identity_or_plan_is_rejected()
     {
         Assert.Throws<Tooba.BuildingBlocks.ContractOperationException>(() =>
