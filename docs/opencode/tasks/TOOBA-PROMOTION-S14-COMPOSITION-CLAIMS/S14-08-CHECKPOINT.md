@@ -467,3 +467,13 @@ Final branch-head audit: `e639f7a94d0675ccc0b50aa315fc28a98a1e0a52`.
 - No GitHub Actions run was present for the reviewed push. No local build, .NET tests, or PostgreSQL execution is claimed.
 
 Therefore AQ-08 is **PASS by independent source/diff audit**. The automated architecture test remains **NOT_RUN** and is an outstanding execution item; it is not being represented as a passing test. AQ-07 and formal Structure execution remain open, so S14-08 is not architect-certified or closed.
+
+## Durable Promotion foreign-layer guard — 2026-12-29
+
+Added a focused assertion to the existing `PromotionArchitectureGuardTests` so the source boundary found during AQ-08 review is machine-checked on the next authorized runner:
+- `Infrastructure_has_no_foreign_implementation_layer_project_or_source_reference` scans Promotion Infrastructure project references and all its production C# sources.
+- It permits the Promotion module's own Application/Domain/Infrastructure layers and rejects foreign module Application/Domain/Infrastructure references. Contracts references such as `Tooba.Order.Contracts` remain allowed.
+- The test does not alter production behavior, public registration, or Host composition.
+- Commits: `2a12fa4e9f6e869d3c7e321be8e1d2e34ee850e2` (initial guard), `42ec7a3a68b4c01957c89622666d31cd1a8edc5b` and `aa78ca967e4ce162d98c0db3e712ea8b91731316` (regex/source-filter corrections), `7f44167eaa3200018b08cbcf706aeec394891a27` (final corrected guard body).
+
+**Execution status:** guard source is committed but not executed. No local checkout or command was run. The next authorized runner must execute `dotnet test src/backend/Modules/Promotion/Tooba.Promotion.Tests/Tooba.Promotion.Tests.csproj --filter FullyQualifiedName~PromotionArchitectureGuardTests` and the Order architecture guard tests, then report raw output and exit codes. Any compile/test failure must be fixed before AQ-08 automated execution can be marked PASS.
