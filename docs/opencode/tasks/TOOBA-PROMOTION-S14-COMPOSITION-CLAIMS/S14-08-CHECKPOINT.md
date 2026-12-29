@@ -200,3 +200,13 @@ Added source-level negative cases in `PromotionReserveAuthorizationTests.Exact_o
 The tests exercise the receipt binding gate directly; they do not claim to exercise a production Order capability issuer (none exists yet), and no receipt lookup or database mutation is performed by these new negative cases. GitHub branch head after this test-only commit: `6f1c0a5620b2097600cc97081486e21cfdd72776`.
 
 Execution status: these tests have been **added but NOT RUN** in this GitHub-only session. CI check-runs queried for the commit returned an empty list. Do not interpret source presence as passing tests. S14-08 remains `PARTIAL_SOURCE / OWNER_INTEGRATION_BLOCKED`.
+
+
+## Additional owner-proof rejection cases — 2026-12-29
+
+Extended `PromotionReserveAuthorizationTests` again to reject:
+- blank service-principal reference and blank authority reference;
+- proof carrying a different CommerceContext object/namespace;
+- non-canonical sub-10-tick validity boundaries and a validity window already elapsed.
+
+These are source-level negative cases at the receipt binding gate only. They do not provide the missing Order issuer or a production verifier. No local build/test runner is available in this session; the test additions are NOT RUN. The only repository workflow discovered is a manually dispatched Tailscale connectivity check, not a .NET test workflow; no CI run or check result is being claimed.
