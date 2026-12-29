@@ -40,20 +40,27 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
     // All rows (including nonwinning and unlimited buckets) are locked in a fixed order and
     // compared against the exact freshly revalidated local fence. Nothing is inserted here:
     // a missing row requires owner-confirmed initialization, never a guessed zero balance.
-    internal async Task<ReserveFence?> LockReserveAsync(Guid claimId, CampaignAcceptedPlanReceipt receipt,
+    internal async Task<ReserveFence?> LockReserveAsync(PromotionReserveReceiptStore.Lease acquisition, CampaignAcceptedPlanReceipt receipt,
         CampaignCompositionPolicySnapshot policy, CampaignRewardWorkBudget budget, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var transaction = db.Database.CurrentTransaction;
         var context = commerce.Current;
         var store = storeCommerce.Current;
-        if (claimId == Guid.Empty || receipt is not { Revalidated: true }
+        if (acquisition is null || acquisition.Identity.ClaimId == Guid.Empty || receipt is not { Revalidated: true }
             || receipt.Winner.CandidateIds is not { Count: 1 }
             || policy is null || !CampaignCompositionSelectionPolicy.AllowsEconomicExecution(policy.Rules)
             || budget is null || !db.Database.IsNpgsql() || transaction is null
             || transaction.GetDbTransaction().IsolationLevel != IsolationLevel.ReadCommitted
             || db.ChangeTracker.HasChanges()) return null;
         var h = receipt.Header;
+        var key = acquisition.Identity;
+        var claimId = key.ClaimId;
+        if (!ReferenceEquals(acquisition.Transaction, transaction) || !ReferenceEquals(key.Context, context)
+            || !ReferenceEquals(key.Store, store) || key.Scope != h.Scope || key.Subject != h.Subject
+            || key.CartId != h.CartId || key.CartVersion != h.CartVersion || key.CheckoutId != h.CheckoutId
+            || key.OrderIntentId != h.OrderIntentId || key.AcceptedFingerprint != receipt.Hashes.PlanFingerprint
+            || key.PolicyVersion != h.Policy.Version) return null;
         var expected = receipt.LocalFence;
         // The current M1 lane cannot prove Marketplace platform/consent-based participation.
         if (expected.Consents is not { Count: 0 } || expected.Publications is not { Count: > 0 }
@@ -155,7 +162,7 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
             """).ToArrayAsync(token);
         if (times.Length != 1 || !SameScope()) return null;
         var now = times[0];
-        if (!policy.IsCurrent(expected.Policy, expected.Scope, now)
+        if (now < key.ValidFrom || now >= key.ValidUntil || !policy.IsCurrent(expected.Policy, expected.Scope, now)
             || current.Any(x => x.ValidUntil <= now || x.ValidUntil < h.AcceptedUntil || x.UpdatedAt > now))
             return null;
         var actualBuckets = new List<CampaignAcceptedLocalBucket>(rows.Length);
