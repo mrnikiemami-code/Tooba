@@ -125,7 +125,7 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
                         // EF orders member, allocation parent/share, demand and movement FKs.
                         // One SaveChanges (provider-batched); no per-line/benefit write roundtrip.
                         if (await db.SaveChangesAsync(token) != staged.Value)
-                            throw new DbUpdateConcurrencyException("Incomplete economic reservation write.");
+                            throw new DbUpdateConcurrencyException(PromotionErrorCodes.CheckoutV2Unavailable);
                         final = new(key.OperationId, key.ClaimId,
                             new(key.ClaimId, key.CheckoutId, PromotionClaimStatus.Reserved, 1, state.ExpiresAt), eventId);
                     }

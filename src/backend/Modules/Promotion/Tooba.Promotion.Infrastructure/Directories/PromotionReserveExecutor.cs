@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
 using Tooba.Persistence;
@@ -18,7 +19,8 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 // approved policy and fresh-plan producer. No IPromotionClaimsV2 registration yet.
 internal sealed class PromotionReserveExecutor(DbContextOptions<PromotionDbContext> options,
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext storeCommerce,
-    ICurrentAuthenticatedUser user, IClock clock, IIntegrationEventSerializer events, IPromotionClaimAuthorizer authorizer)
+    ICurrentAuthenticatedUser user, IClock clock, IIntegrationEventSerializer events, IPromotionClaimAuthorizer authorizer,
+    ILogger<PromotionReserveExecutor> logger)
 {
     private const int MaxAttempts = 3;
 
@@ -93,10 +95,11 @@ internal sealed class PromotionReserveExecutor(DbContextOptions<PromotionDbConte
                     budget, token);
                 return result;
             }
-            catch (Exception) when (result is not null)
+            catch (Exception ex) when (result is not null)
             {
                 // Disposal failure must not replace a known committed result or convert
-                // an unknown commit to a deterministic rejection.
+                // an unknown commit to a deterministic rejection. No SQL/credentials/IDs in logs.
+                logger.LogWarning("Promotion reserve context disposal failed: {FailureType}", ex.GetType().Name);
                 return result!;
             }
         }
@@ -124,9 +127,11 @@ internal sealed class PromotionReserveExecutor(DbContextOptions<PromotionDbConte
                 recovered = new(receipt, receipt.RejectionCode);
                 return recovered;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // Unknown is not a definite failure. No new command or operation ID.
+                // The exception type is diagnostic only; no SQL, identifiers or secrets.
+                logger.LogWarning("Promotion reserve receipt recovery incomplete: {FailureType}", ex.GetType().Name);
                 return recovered is not null && Current() ? recovered : unknown;
             }
         }

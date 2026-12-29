@@ -82,3 +82,13 @@ The internal source writer and projection are implemented, not accepted. First a
 ## Receipt exactness hardening (source continuation)
 
 Finalization and pending acquisition use one materialized PostgreSQL `clock_timestamp()` for the stored timestamp and all authorization/expiry predicates, avoiding divergent timestamps at the boundary. Bind requires UTC/microsecond-exact owner proof times. The original canonical event ID algorithm is computed at binding and must match both finalized and replayed receipt; the reader also checks exact namespace/principal/operation identity and successful receipt commit timestamp strictly before expiry, with exact durable result/claim versions. All checks are local; no extra database roundtrip. SaveChanges must return the exact staged entity count, not merely a lower bound. No new wire contract, schema, activation or test execution.
+
+## Current handoff (supersedes previous source remainder lists)
+
+| Commit | Completed source slice |
+|---|---|
+| `05cd4f37327753323cfe4dfd19a97575216c29b2` | Authenticated bounded retry, fresh context and primary exact-receipt recovery |
+| `df26badd746d69e028c8127eb6fae8a2464fe41e` | Primary snapshot canonical local balance/no-history fact reader |
+| `6f0ceeb8b15df9220549fe803bfaf5fc32138135` | Exact event/receipt identity, DB clock and exact write count |
+
+The follow-up source pass also fixes the existing exception prose and broad unreported recovery catch rather than changing the Promotion architecture guard. Retry and local no-history producer are no longer outstanding source implementations. Remaining hard dependency: `IPromotionClaimAuthorizer` still lacks genuine Checkout/Order capability binding claim ID, order intent, authenticated service principal and buyer. Current `ICheckoutPaymentAccessReader` gives checkout payability and ownership, and the existing checkout ownership seam proves actor/cart/checkout only; neither proves that authority. No fabricated implementation or registration. The accepted-plan producer still needs to connect these local capacity facts to real owner-approved caps, calendar, funding, payment, inventory, reversal and TTL facts, and complete the exact all-candidate partition. Missing local row proves no persisted bucket, not an approved cap or unlimited budget. V08/V09 and targeted backend Build/guards/Graphify on the authorized runner remain NOT_RUN; no economic activation/ARCHITECT_ACCEPT. Preserve singleton Best/First and do not restore composition or start S14-09 until the gate is closed.
