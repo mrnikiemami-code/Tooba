@@ -4499,16 +4499,8 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
 
                     b.ToTable("campaign_capacity_definitions", "promotion", t =>
                     {
-                        t.HasCheckConstraint("ck_pcdef_currency", "currency ~ '^[A-Z]{3}
-        }
-    }
-}
- AND currency_scale BETWEEN 0 AND 4");
-                        t.HasCheckConstraint("ck_pcdef_version", "definition_version > 0 AND char_length(proof_reference) > 0 AND definition_hash ~ '^[0-9a-f]{64}
-        }
-    }
-}
-");
+                        t.HasCheckConstraint("ck_pcdef_currency", "currency ~ '^[A-Z]{3}$' AND currency_scale BETWEEN 0 AND 4");
+                        t.HasCheckConstraint("ck_pcdef_version", "definition_version > 0 AND char_length(proof_reference) > 0 AND definition_hash ~ '^[0-9a-f]{64}$'");
                         t.HasCheckConstraint("ck_pcdef_calendar", "((customer_period IS NULL OR customer_period = 'campaign') AND calendar = 0 AND zone_id IS NULL AND zone_rules_version IS NULL AND week_start IS NULL AND ((customer_period IS NULL AND campaign_start IS NULL) OR (customer_period IS NOT NULL AND customer_period = 'campaign' AND campaign_start IS NOT NULL))) OR (customer_period IS NOT NULL AND customer_period IN ('day','week','month') AND calendar IN (1,2) AND zone_id IS NOT NULL AND char_length(zone_id)>0 AND zone_rules_version IS NOT NULL AND char_length(zone_rules_version)>0 AND campaign_start IS NULL AND ((customer_period = 'week' AND week_start BETWEEN 0 AND 6 AND week_start IS NOT NULL) OR (customer_period <> 'week' AND week_start IS NULL)))");
                     });
                 });
@@ -4539,36 +4531,8 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("campaign_publications", "promotion", t =>
                     {
                         t.HasCheckConstraint("ck_cpub_versions", "publication_version > 0 AND published_commercial_revision > 0 AND rule_version > 0 AND policy_version > 0");
-                        t.HasCheckConstraint("ck_cpub_hashes", "terms_fingerprint ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND payload_hash ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND scope_fingerprint ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND policy_fingerprint ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND capacity_definition_hash ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND admission_evidence_hash ~ '^[0-9a-f]{64}
-        }
-    }
-}
-");
-                        t.HasCheckConstraint("ck_cpub_currency", "currency ~ '^[A-Z]{3}
-        }
-    }
-}
- AND currency_scale BETWEEN 0 AND 4");
+                        t.HasCheckConstraint("ck_cpub_hashes", "terms_fingerprint ~ '^[0-9a-f]{64}$' AND payload_hash ~ '^[0-9a-f]{64}$' AND scope_fingerprint ~ '^[0-9a-f]{64}$' AND policy_fingerprint ~ '^[0-9a-f]{64}$' AND capacity_definition_hash ~ '^[0-9a-f]{64}$' AND admission_evidence_hash ~ '^[0-9a-f]{64}$'");
+                        t.HasCheckConstraint("ck_cpub_currency", "currency ~ '^[A-Z]{3}$' AND currency_scale BETWEEN 0 AND 4");
                         t.HasCheckConstraint("ck_cpub_ids", "revision_id <> '00000000-0000-0000-0000-000000000000'::uuid AND campaign_id <> '00000000-0000-0000-0000-000000000000'::uuid AND promotion_id <> '00000000-0000-0000-0000-000000000000'::uuid AND promotion_version_id <> '00000000-0000-0000-0000-000000000000'::uuid AND actor_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                     });
                 });
@@ -4589,11 +4553,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("campaign_execution_state", "promotion", t =>
                     {
                         t.HasCheckConstraint("ck_cstate_version", "epoch > 0 AND commercial_revision > 0");
-                        t.HasCheckConstraint("ck_cstate_open", "(NOT admission_open AND admission_evidence_hash IS NULL AND admission_valid_until IS NULL) OR (admission_open AND current_revision_id IS NOT NULL AND admission_evidence_hash IS NOT NULL AND admission_evidence_hash ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND admission_valid_until IS NOT NULL AND admission_valid_until > updated_at)");
+                        t.HasCheckConstraint("ck_cstate_open", "(NOT admission_open AND admission_evidence_hash IS NULL AND admission_valid_until IS NULL) OR (admission_open AND current_revision_id IS NOT NULL AND admission_evidence_hash IS NOT NULL AND admission_evidence_hash ~ '^[0-9a-f]{64}$' AND admission_valid_until IS NOT NULL AND admission_valid_until > updated_at)");
                     });
                 });
             modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimRow", b =>
@@ -4630,29 +4590,9 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.HasIndex("ExpiresAt", "ClaimId").HasFilter("status = 'reserved'").HasDatabaseName("ix_pclaim_expiry");
                     b.ToTable("promotion_claims", "promotion", t =>
                     {
-                        t.HasCheckConstraint("ck_pclaim_identity", "scope_fingerprint ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND plan_id ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND accepted_fingerprint ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND policy_fingerprint ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND cart_version > 0 AND policy_version > 0 AND generation > 0 AND (claim_id <> '00000000-0000-0000-0000-000000000000'::uuid AND cart_id <> '00000000-0000-0000-0000-000000000000'::uuid AND checkout_id <> '00000000-0000-0000-0000-000000000000'::uuid AND order_intent_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
+                        t.HasCheckConstraint("ck_pclaim_identity", "scope_fingerprint ~ '^[0-9a-f]{64}$' AND plan_id ~ '^[0-9a-f]{64}$' AND accepted_fingerprint ~ '^[0-9a-f]{64}$' AND policy_fingerprint ~ '^[0-9a-f]{64}$' AND cart_version > 0 AND policy_version > 0 AND generation > 0 AND (claim_id <> '00000000-0000-0000-0000-000000000000'::uuid AND cart_id <> '00000000-0000-0000-0000-000000000000'::uuid AND checkout_id <> '00000000-0000-0000-0000-000000000000'::uuid AND order_intent_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
                         t.HasCheckConstraint("ck_pclaim_subject", "(actor_user_id IS NULL) <> (guest_binding IS NULL) AND (actor_user_id IS NULL OR actor_user_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (guest_binding IS NULL OR guest_binding <> '00000000-0000-0000-0000-000000000000'::uuid) AND (customer_id IS NULL OR customer_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
-                        t.HasCheckConstraint("ck_pclaim_currency", "currency ~ '^[A-Z]{3}
-        }
-    }
-}
- AND currency_scale BETWEEN 0 AND 4");
+                        t.HasCheckConstraint("ck_pclaim_currency", "currency ~ '^[A-Z]{3}$' AND currency_scale BETWEEN 0 AND 4");
                         t.HasCheckConstraint("ck_pclaim_time", "accepted_from <= created_at AND created_at < expires_at AND (terminal_at IS NULL OR terminal_at >= created_at)");
                         t.HasCheckConstraint("ck_pclaim_state", "(status = 'reserved' AND version = 1 AND consumed_order_id IS NULL AND terminal_at IS NULL AND terminal_reason IS NULL) OR (status = 'consumed' AND version = 2 AND consumed_order_id IS NOT NULL AND consumed_order_id <> '00000000-0000-0000-0000-000000000000'::uuid AND terminal_at IS NOT NULL AND terminal_at < expires_at AND terminal_reason IS NULL) OR (status IN ('released','expired') AND version = 2 AND consumed_order_id IS NULL AND terminal_at IS NOT NULL AND terminal_reason IS NOT NULL AND char_length(terminal_reason)>0 AND (status <> 'expired' OR terminal_at >= expires_at))");
                     });
@@ -4680,23 +4620,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("promotion_claim_campaigns", "promotion", t =>
                     {
                         t.HasCheckConstraint("ck_pcc_version", "commercial_revision > 0 AND publication_version > 0 AND epoch > 0 AND policy_version > 0");
-                        t.HasCheckConstraint("ck_pcc_hashes", "terms_fingerprint ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND payload_hash ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND policy_fingerprint ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND evidence_hash ~ '^[0-9a-f]{64}
-        }
-    }
-}
-");
+                        t.HasCheckConstraint("ck_pcc_hashes", "terms_fingerprint ~ '^[0-9a-f]{64}$' AND payload_hash ~ '^[0-9a-f]{64}$' AND policy_fingerprint ~ '^[0-9a-f]{64}$' AND evidence_hash ~ '^[0-9a-f]{64}$'");
                         t.HasCheckConstraint("ck_pcc_window", "window_until IS NULL OR window_until > window_from");
                         t.HasCheckConstraint("ck_pcc_order", "order_id IS NULL OR order_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                     });
@@ -4733,11 +4657,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     {
                         t.HasCheckConstraint("ck_pca_shape", "ordinal >= 0 AND dimension > 0 AND benefit_id <> '00000000-0000-0000-0000-000000000000'::uuid AND ((row_kind = 'award' AND parent_ordinal IS NULL AND funder_role IS NULL AND provider_id IS NULL AND funding_allocation_id IS NULL AND residual_minor IS NULL) OR (row_kind = 'share' AND parent_ordinal IS NOT NULL AND parent_ordinal >= 0 AND parent_ordinal < ordinal AND amount_minor IS NOT NULL AND quantity_scaled IS NULL AND original_minor IS NULL AND remaining_minor IS NULL AND funder_role IS NOT NULL AND ((funder_role = 'platform' AND provider_id IS NULL) OR (funder_role IN ('seller','partner') AND provider_id IS NOT NULL)) AND funding_allocation_id IS NOT NULL))");
                         t.HasCheckConstraint("ck_pca_amount", "(amount_minor IS NULL OR amount_minor >= 0) AND ((quantity_scaled IS NULL AND quantity_scale IS NULL) OR (quantity_scaled IS NOT NULL AND quantity_scaled > 0 AND quantity_scale IS NOT NULL AND quantity_scale BETWEEN 0 AND 9)) AND ((original_minor IS NULL AND remaining_minor IS NULL) OR (original_minor IS NOT NULL AND remaining_minor IS NOT NULL AND original_minor >= remaining_minor AND remaining_minor >= 0)) AND (residual_minor IS NULL OR residual_minor >= 0) AND (amount_minor IS NOT NULL OR quantity_scaled IS NOT NULL)");
-                        t.HasCheckConstraint("ck_pca_snapshot", "snapshot_version > 0 AND char_length(snapshot) > 0 AND snapshot_hash ~ '^[0-9a-f]{64}
-        }
-    }
-}
-");
+                        t.HasCheckConstraint("ck_pca_snapshot", "snapshot_version > 0 AND char_length(snapshot) > 0 AND snapshot_hash ~ '^[0-9a-f]{64}$'");
                     });
                 });
             modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCapacityRow", b =>
@@ -4767,15 +4687,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         t.HasCheckConstraint("ck_pcap_key", "char_length(bucket_key) BETWEEN 1 AND 256 AND bucket_key LIKE 'pc1:%'");
                         t.HasCheckConstraint("ck_pcap_version", "version > 0 AND definition_version > 0 AND scale BETWEEN 0 AND 4 AND reserved >= 0 AND consumed >= 0");
                         t.HasCheckConstraint("ck_pcap_limit", "(limit_mode = 'limited' AND effective_limit_units IS NOT NULL AND effective_limit_units >= 0) OR (limit_mode = 'unlimited' AND effective_limit_units IS NULL)");
-                        t.HasCheckConstraint("ck_pcap_shape", "(kind=1 AND currency IS NOT NULL AND currency ~ '^[A-Z]{3}
-        }
-    }
-}
- AND funder_role IS NULL AND provider_id IS NULL AND customer_id IS NULL AND period IS NULL AND window_start IS NULL AND window_end IS NULL) OR (kind=2 AND scale=0 AND currency IS NULL AND funder_role IS NULL AND provider_id IS NULL AND customer_id IS NULL AND period IS NULL AND window_start IS NULL AND window_end IS NULL) OR (kind=3 AND scale=0 AND currency IS NULL AND funder_role IS NULL AND provider_id IS NULL AND customer_id IS NOT NULL AND customer_id <> '00000000-0000-0000-0000-000000000000'::uuid AND period IN ('campaign','day','week','month') AND period IS NOT NULL AND window_start IS NOT NULL AND ((window_end IS NOT NULL AND window_end>window_start) OR (window_end IS NULL AND period='campaign'))) OR (kind=4 AND currency IS NOT NULL AND currency ~ '^[A-Z]{3}
-        }
-    }
-}
- AND funder_role IS NOT NULL AND ((funder_role='platform' AND provider_id IS NULL) OR (funder_role IN ('seller','partner') AND provider_id IS NOT NULL AND provider_id <> '00000000-0000-0000-0000-000000000000'::uuid)) AND customer_id IS NULL AND period IS NULL AND window_start IS NULL AND window_end IS NULL)");
+                        t.HasCheckConstraint("ck_pcap_shape", "(kind=1 AND currency IS NOT NULL AND currency ~ '^[A-Z]{3}$' AND funder_role IS NULL AND provider_id IS NULL AND customer_id IS NULL AND period IS NULL AND window_start IS NULL AND window_end IS NULL) OR (kind=2 AND scale=0 AND currency IS NULL AND funder_role IS NULL AND provider_id IS NULL AND customer_id IS NULL AND period IS NULL AND window_start IS NULL AND window_end IS NULL) OR (kind=3 AND scale=0 AND currency IS NULL AND funder_role IS NULL AND provider_id IS NULL AND customer_id IS NOT NULL AND customer_id <> '00000000-0000-0000-0000-000000000000'::uuid AND period IN ('campaign','day','week','month') AND period IS NOT NULL AND window_start IS NOT NULL AND ((window_end IS NOT NULL AND window_end>window_start) OR (window_end IS NULL AND period='campaign'))) OR (kind=4 AND currency IS NOT NULL AND currency ~ '^[A-Z]{3}$' AND funder_role IS NOT NULL AND ((funder_role='platform' AND provider_id IS NULL) OR (funder_role IN ('seller','partner') AND provider_id IS NOT NULL AND provider_id <> '00000000-0000-0000-0000-000000000000'::uuid)) AND customer_id IS NULL AND period IS NULL AND window_start IS NULL AND window_end IS NULL)");
                     });
                 });
             modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimDemandRow", b =>
@@ -4832,15 +4744,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClaimId").HasDatabaseName("ix_por_claim");
                     b.ToTable("promotion_operation_receipts", "promotion", t =>
                     {
-                        t.HasCheckConstraint("ck_por_identity", "char_length(trusted_namespace) BETWEEN 1 AND 128 AND principal_scope ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND intent_hash ~ '^[0-9a-f]{64}
-        }
-    }
-}
- AND operation_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        t.HasCheckConstraint("ck_por_identity", "char_length(trusted_namespace) BETWEEN 1 AND 128 AND principal_scope ~ '^[0-9a-f]{64}$' AND intent_hash ~ '^[0-9a-f]{64}$' AND operation_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                         t.HasCheckConstraint("ck_por_result", "kind IN ('reserve','commit','release','expire') AND char_length(result_code)>0 AND receipt_schema>0 AND char_length(result_payload)>0 AND (result_version IS NULL OR result_version>0)");
                     });
                 });

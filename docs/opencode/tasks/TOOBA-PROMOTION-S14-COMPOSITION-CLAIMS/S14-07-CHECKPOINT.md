@@ -25,3 +25,7 @@ No new network/DB calls per composition alternative or benefit, no cached grant,
 4. S14-08: implement local PostgreSQL writer (reserve, exact idempotency receipt, consume/release/expire, journal/outbox) against M1 tables and S14-06 pure changeset; verify canonical nonwinning and unlimited bucket fences, atomic rollback, generation shared lock + globally ordered row locks, expiry reaper and concurrency V09+. M2 token/lease/coupon only per subsequent plan. No speculative schema repair or reset.
 
 AQ-01/03/05 N/A to this source-only package; AQ-02/04/06/07/08 source reviewed, execution NOT_RUN. S14 remains OPEN. No production economic execution authorized.
+
+## Follow-up 2026-12-29 — M1 model snapshot compile defect
+
+Remote source review at `822261ad7b23daefc9e96488075a341ffc49a83b` found 24 corrupted regex terminators inserted into C# CHECK-constraint string literals in PromotionDbContextModelSnapshot.cs (embedded closing-brace/newline sequences instead of SQL regex end anchor). Restored exactly the 24 anchors; all 30 economic CHECK expressions now match the existing runtime mapping strings byte-for-byte. No migration SQL, model meaning, data, guard or baseline changed. This is a confirmed source defect fixed directly; build, Npgsql model parity and live DB execution remain NOT_RUN. Economic admission stays blocked.
