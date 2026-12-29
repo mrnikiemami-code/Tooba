@@ -1,0 +1,281 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Security;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Contracts.Checkout.V2;
+using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Infrastructure.Directories;
+using Tooba.Promotion.Infrastructure.Persistence;
+using Tooba.StoreContext.Contracts.Current;
+using Xunit;
+
+namespace Tooba.Promotion.Tests.Development;
+
+/// <summary>V09 receipt transaction protocol on real PostgreSQL, using exact test-only owner capabilities.
+/// Does not assert a commercial approval or the positive allocation/capacity writer (covered separately).</summary>
+[Collection("PromotionV09Postgres")]
+public sealed class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFixture fixture)
+{
+    private sealed record Commerce(CommerceContext? Current) : ICurrentCommerceContext;
+    private sealed record Store(StoreCommerceContext? Current) : ICurrentStoreCommerceContext;
+    private sealed record User(Guid? UserId) : ICurrentAuthenticatedUser
+    {
+        public bool IsAuthenticated => UserId.HasValue;
+    }
+
+    private sealed class Scenario
+    {
+        internal readonly DateTimeOffset Now = Truncate(DateTimeOffset.UtcNow);
+        internal readonly Commerce CommerceAccessor;
+        internal readonly Store StoreAccessor;
+        internal readonly User Actor;
+        internal readonly CampaignPolicyScope Scope;
+        internal readonly CampaignPlanSubject Subject = new(Guid.NewGuid(), Guid.NewGuid(), null);
+        internal readonly ReservePromotionClaimRequest Request = new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), Guid.NewGuid(), 7, 1, new string('a', 64), 3, new(new("IRR", Guid.NewGuid()), 12, []));
+        internal DateTimeOffset AcceptedFrom => Now.AddMinutes(-1);
+        internal DateTimeOffset AcceptedUntil => Now.AddMinutes(5);
+        internal Scenario(bool marketplace)
+        {
+            var route = new ConnectionReference(marketplace ? "v09-marketplace" : "v09-single-store");
+            var edition = marketplace ? ToobaEdition.Marketplace : ToobaEdition.SingleStore;
+            TenantContext? tenant = marketplace ? null : new(new TenantId("v09-tenant"), TenantStatus.Active, route,
+                null, null, null, "v09.invalid", null);
+            var context = new CommerceContext(new(edition, "v09-test-only"), tenant, route, "v09-fixture");
+            Scope = new(context.Edition.DeploymentId, edition, tenant?.TenantId.Value, Guid.NewGuid(), "IR");
+            CommerceAccessor = new(context);
+            StoreAccessor = new(new StoreCommerceContext("IR", "IRR", "Marketplace")
+            {
+                MerchandisingStoreId = Scope.StoreId, AllowedMarkets = ["IR"]
+            });
+            Actor = new(Subject.ActorUserId);
+        }
+
+        internal PromotionReserveReceiptStore StoreFor(PromotionDbContext db, DateTimeOffset? now = null) =>
+            new(db, CommerceAccessor, StoreAccessor, Actor, new FixedClock(now ?? Now));
+
+        internal PromotionClaimAuthorization Proof(ReservePromotionClaimRequest input, bool replayOnly = false,
+            DateTimeOffset? observedAt = null)
+        {
+            var observed = observedAt ?? Now;
+            const string principal = "v09-test-only-order";
+            var digest = CampaignClaimIntentHash.Reserve(Scope, principal, Subject, input, Budget(), default);
+            return new(PromotionClaimOperation.Reserve, CommerceAccessor.Current!, Scope.StoreId, input.OperationId,
+                input.CheckoutId, input.ClaimId, input.CartId, input.OrderIntentId, null, null,
+                Subject.ActorUserId, principal, "v09-test-only-authority", observed.AddMinutes(-1), observed.AddMinutes(1),
+                new(Subject.CustomerId, digest, new string('e', 64), new string('f', 64), 1, "IRR", 0,
+                    AcceptedFrom, AcceptedUntil, replayOnly, "v09-test-only-acceptance"));
+        }
+
+        internal PromotionReserveReceiptStore.Key Bind(PromotionReserveReceiptStore store, ReservePromotionClaimRequest? input = null,
+            bool replayOnly = false, DateTimeOffset? observedAt = null)
+        {
+            var request = input ?? Request;
+            var key = store.Bind(Scope, Proof(request, replayOnly, observedAt), Subject, request, Budget(), default);
+            Assert.NotNull(key);
+            return key!;
+        }
+
+        internal PromotionClaimReceipt Reject() => new(Request.OperationId, Request.ClaimId, null, null,
+            PromotionErrorCodes.CheckoutV2Capacity);
+
+        private static DateTimeOffset Truncate(DateTimeOffset value) =>
+            new(value.UtcTicks - value.UtcTicks % 10, TimeSpan.Zero);
+    }
+
+    private static CampaignRewardWorkBudget Budget() => new(new(100_000, 1_000_000));
+    private void RequireContainer() =>
+        Skip.If(!fixture.Enabled, "V09 requires explicit disposable Testcontainers opt-in (TOOBA_S14_V09_CONTAINER=CONFIRMED).");
+
+    [SkippableTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Concurrent_exact_receipt_claim_waits_then_replays_the_one_finalized_result(bool marketplace)
+    {
+        RequireContainer();
+        var f = new Scenario(marketplace);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var token = deadline.Token;
+        // Explicitly distinct connections. Use pg_blocking_pids in the isolated provider to
+        // observe actual wait on the unique operation row instead of inferring it from a sleep.
+        await using var a = fixture.CreateContext(marketplace);
+        await using var b = fixture.CreateContext(marketplace);
+        await a.Database.OpenConnectionAsync(token);
+        await b.Database.OpenConnectionAsync(token);
+        var pidA = ((NpgsqlConnection)a.Database.GetDbConnection()).ProcessID;
+        var pidB = ((NpgsqlConnection)b.Database.GetDbConnection()).ProcessID;
+        Assert.NotEqual(pidA, pidB);
+        var storeA = f.StoreFor(a); var storeB = f.StoreFor(b);
+        var keyA = f.Bind(storeA); var keyB = f.Bind(storeB);
+        await using var txA = await a.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        await using var txB = await b.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        var first = await storeA.AcquireAsync(keyA, token);
+        Assert.Equal(ReserveReceiptDisposition.Acquired, first.Disposition);
+        Assert.NotNull(first.Acquisition);
+        var competing = storeB.AcquireAsync(keyB, token);
+        try
+        {
+            await WaitForBlockAsync(marketplace, pidB, pidA, token);
+            Assert.False(competing.IsCompleted);
+            Assert.True(await storeA.FinalizeAsync(first.Acquisition!, f.Reject(), token));
+            await txA.CommitAsync(token);
+            var replay = await competing;
+            Assert.Equal(ReserveReceiptDisposition.Replay, replay.Disposition);
+            Assert.Equal(f.Reject(), PromotionReserveReceiptStore.Decode(keyB, replay.Stored!));
+            await txB.RollbackAsync(token);
+            await AssertReceiptCountAsync(marketplace, f, 1, token);
+        }
+        finally
+        {
+            // Never dispose a context with a concurrent provider command in progress.
+            if (!competing.IsCompleted)
+            {
+                deadline.Cancel();
+                try { await competing; } catch (OperationCanceledException) { }
+            }
+        }
+    }
+
+    [SkippableTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Deferred_pending_guard_and_explicit_rollback_leave_same_operation_retryable(bool marketplace)
+    {
+        RequireContainer();
+        var f = new Scenario(marketplace);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var token = deadline.Token;
+        await using (var db = fixture.CreateContext(marketplace))
+        {
+            var store = f.StoreFor(db);
+            var key = f.Bind(store);
+            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+            Assert.Equal(ReserveReceiptDisposition.Acquired, (await store.AcquireAsync(key, token)).Disposition);
+            var failure = await Assert.ThrowsAnyAsync<Exception>(() => tx.CommitAsync(token));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, Postgres(failure)?.SqlState);
+            Assert.Contains("Pending economic operation receipt", Postgres(failure)!.MessageText);
+        }
+        await AssertReceiptCountAsync(marketplace, f, 0, token);
+        await using (var db = fixture.CreateContext(marketplace))
+        {
+            var store = f.StoreFor(db);
+            var key = f.Bind(store);
+            Assert.Equal(ReserveReceiptDisposition.Missing, (await store.LookupPrimaryAsync(key, token)).Disposition);
+            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+            var acquired = await store.AcquireAsync(key, token);
+            Assert.Equal(ReserveReceiptDisposition.Acquired, acquired.Disposition);
+            Assert.True(await store.FinalizeAsync(acquired.Acquisition!, f.Reject(), token));
+            // Even a finalized row must disappear if the owning transaction rolls back.
+            await tx.RollbackAsync(token);
+        }
+        await AssertReceiptCountAsync(marketplace, f, 0, token);
+        await RecordRejectionAsync(marketplace, f, token);
+        await AssertReceiptCountAsync(marketplace, f, 1, token);
+    }
+
+    [SkippableTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Finalized_receipt_is_immutable_changed_intent_conflicts_and_expired_replay_never_prepares(bool marketplace)
+    {
+        RequireContainer();
+        var f = new Scenario(marketplace);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var token = deadline.Token;
+        await RecordRejectionAsync(marketplace, f, token);
+        await using (var db = fixture.CreateContext(marketplace))
+        {
+            var store = f.StoreFor(db);
+            var changed = f.Request with { CartVersion = f.Request.CartVersion + 1 };
+            var key = f.Bind(store, changed);
+            Assert.Equal(ReserveReceiptDisposition.Conflict, (await store.LookupPrimaryAsync(key, token)).Disposition);
+        }
+
+        // These negative SQL probes run only on the container constructed by this fixture.
+        // No disable-trigger, reset, mutation of durable evidence or cleanup via deletion.
+        foreach (var delete in new[] { false, true })
+        {
+            await using var db = fixture.CreateContext(marketplace);
+            var key = f.Bind(f.StoreFor(db));
+            var failure = await Assert.ThrowsAnyAsync<Exception>(async () =>
+            {
+                if (delete)
+                    await db.Database.ExecuteSqlInterpolatedAsync($"""
+                        DELETE FROM promotion.promotion_operation_receipts
+                        WHERE trusted_namespace={key.Namespace} AND principal_scope={key.Principal} AND operation_id={key.OperationId}
+                        """, token);
+                else
+                    await db.Database.ExecuteSqlInterpolatedAsync($"""
+                        UPDATE promotion.promotion_operation_receipts SET result_code='changed'
+                        WHERE trusted_namespace={key.Namespace} AND principal_scope={key.Principal} AND operation_id={key.OperationId}
+                        """, token);
+            });
+            Assert.Equal(PostgresErrorCodes.CheckViolation, Postgres(failure)?.SqlState);
+        }
+
+        // Simulate lost application response AFTER real durable commit; a fresh writer recovers
+        // the original rejection with a replay-only owner capability and no fresh calculation.
+        // This is not transport-level "connection interrupted during COMMIT" evidence.
+        var expired = f.AcceptedUntil.AddSeconds(1);
+        await using (var db = fixture.CreateContext(marketplace))
+        {
+            var writer = new PromotionReserveWriter(db, f.CommerceAccessor, f.StoreAccessor,
+                f.Actor, new FixedClock(expired), null!);
+            var result = await writer.ReserveAsync(f.Scope, f.Proof(f.Request, true, expired), f.Subject,
+                f.Request, _ => throw new InvalidOperationException("Replay must not evaluate facts."), Budget(), token);
+            Assert.Equal(f.Reject(), result.Receipt);
+            Assert.Equal(f.Reject().RejectionCode, result.ErrorCode);
+            var absent = f.Request with { OperationId = Guid.NewGuid() };
+            var unknown = await writer.ReserveAsync(f.Scope, f.Proof(absent, true, expired), f.Subject,
+                absent, _ => throw new InvalidOperationException("Expired missing receipt cannot create a hold."), Budget(), token);
+            Assert.Null(unknown.Receipt);
+            Assert.Equal(PromotionErrorCodes.CheckoutV2UnknownOutcome, unknown.ErrorCode);
+        }
+        await AssertReceiptCountAsync(marketplace, f, 1, token);
+    }
+
+    private async Task RecordRejectionAsync(bool marketplace, Scenario f, CancellationToken token)
+    {
+        await using var db = fixture.CreateContext(marketplace);
+        var store = f.StoreFor(db);
+        var key = f.Bind(store);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        var result = await store.AcquireAsync(key, token);
+        Assert.Equal(ReserveReceiptDisposition.Acquired, result.Disposition);
+        Assert.True(await store.FinalizeAsync(result.Acquisition!, f.Reject(), token));
+        Assert.False(await store.FinalizeAsync(result.Acquisition!, f.Reject(), token));
+        await tx.CommitAsync(token);
+    }
+
+    private async Task AssertReceiptCountAsync(bool marketplace, Scenario f, int expected, CancellationToken token)
+    {
+        await using var db = fixture.CreateContext(marketplace);
+        Assert.Equal(expected, await db.Set<PromotionOperationReceiptRow>().CountAsync(x => x.OperationId == f.Request.OperationId, token));
+        Assert.False(await db.Set<PromotionClaimRow>().AnyAsync(x => x.ClaimId == f.Request.ClaimId, token));
+        Assert.False(await db.Set<PromotionCapacityMovementRow>().AnyAsync(x => x.OperationId == f.Request.OperationId, token));
+        var key = f.Bind(f.StoreFor(db));
+        Assert.False(await db.OutboxMessages.AnyAsync(x => x.Id == key.ReservedEventId, token));
+    }
+
+    private async Task WaitForBlockAsync(bool marketplace, int blockedPid, int blockingPid, CancellationToken token)
+    {
+        await using var observer = new NpgsqlConnection(fixture.Connection(marketplace));
+        await observer.OpenAsync(token);
+        await using var cmd = new NpgsqlCommand("SELECT @blocker = ANY(pg_blocking_pids(@blocked))", observer);
+        cmd.Parameters.AddWithValue("blocked", blockedPid);
+        cmd.Parameters.AddWithValue("blocker", blockingPid);
+        for (var i = 0; i < 100; i++)
+        {
+            if (await cmd.ExecuteScalarAsync(token) is true) return;
+            await Task.Delay(50, token);
+        }
+        Assert.Fail("The second PostgreSQL connection did not wait on the operation receipt lock.");
+    }
+
+    private static PostgresException? Postgres(Exception? failure) =>
+        failure is null ? null : failure as PostgresException ?? Postgres(failure.InnerException);
+}
