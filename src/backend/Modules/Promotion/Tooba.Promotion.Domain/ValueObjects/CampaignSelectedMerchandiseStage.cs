@@ -5,7 +5,7 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 public sealed record CampaignSelectedMerchandiseCampaign(CampaignCompositionCandidate Candidate,
     CampaignRewardSnapshotTerms Terms, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof> SetPriceProofs,
     IReadOnlyDictionary<Guid, CampaignRewardEconomicBundleProof>? EconomicBundleProofs = null,
-    string? PayloadHash = null);
+    string? PayloadHash = null, CampaignCouponBinding? Coupon = null);
 
 public enum CampaignSelectedMerchandiseStageStatus { IncompleteFacts, PolicyBlocked, ResourceLimit, Prepared }
 public enum CampaignSelectedMerchandiseStageReason

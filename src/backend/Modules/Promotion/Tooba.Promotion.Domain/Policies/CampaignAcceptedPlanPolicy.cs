@@ -21,7 +21,8 @@ internal static partial class CampaignAcceptedPlanPolicy
             || owner.InvocationBaselineFingerprint != authority.BaselineFingerprint || owner.EvaluatedAt != authority.EvaluatedAt
             || owner.Header.AcceptedFrom > authority.EvaluatedAt || owner.Header.AcceptedUntil <= authority.EvaluatedAt)
             return new(CampaignAcceptedPlanStatus.IncompleteFacts);
-        if (!CampaignCompositionSelectionPolicy.AllowsEconomicExecution(policy.Rules))
+        if (!CampaignCompositionSelectionPolicy.AllowsEconomicExecution(policy.Rules)
+            || !CampaignCouponPlanFence.MatchesAcceptance(owner, evidence, authority, policy))
             return new(CampaignAcceptedPlanStatus.PolicyBlocked);
         try
         {
@@ -64,7 +65,8 @@ internal static partial class CampaignAcceptedPlanPolicy
                 Array.AsReadOnly(publications), Array.AsReadOnly(buckets), Array.AsReadOnly(consents));
             var claimEvidence = FreezeClaimEvidence(winner, authority, evidence, reversals.Values, budget, token);
             return new(CampaignAcceptedPlanStatus.Prepared,
-                new(owner.Header, new(planId, w.Complete()), winner, local, ClaimEvidence: claimEvidence));
+                new(owner.Header, new(planId, w.Complete()), winner, local, ClaimEvidence: claimEvidence,
+                    Coupon: owner.ProtectedCouponReference.HasValue ? evidence.Sources[0].Coupon : null));
         }
         catch (CampaignCompositionBudgetExceededException)
         {

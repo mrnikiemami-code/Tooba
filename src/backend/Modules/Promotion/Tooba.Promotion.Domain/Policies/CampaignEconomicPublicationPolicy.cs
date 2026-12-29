@@ -12,7 +12,8 @@ internal static class CampaignEconomicPublicationPolicy
     {
         token.ThrowIfCancellationRequested();
         if (approval is not { Scope: { IsValid: true }, Policy: not null, Gates: { AllSatisfied: true }, Definition: not null }
-            || terms is null || terms.Document is null || terms.HasCoupon // coupon writer and proof remain S14-10
+            || terms is null || terms.Document is null
+            || terms.HasCoupon != (terms.Document.Limits?.ClaimPolicy == "code")
             || approval.CampaignId != terms.CampaignId || approval.RevisionId != terms.RevisionId
             || approval.TermsFingerprint != terms.TermsFingerprint || approval.PayloadHash != payloadHash
             || !CampaignCanonicalWriter.IsFingerprint(payloadHash) || approval.ActorId == Guid.Empty
@@ -48,6 +49,11 @@ internal static class CampaignEconomicPublicationPolicy
             token.ThrowIfCancellationRequested();
             if (id is null || !CampaignExecutionGateCatalog.IsKnown(id)) return null;
             budget.ChargePayload(4L * id.Length); gates.Add(id);
+        }
+        if (terms.HasCoupon)
+        {
+            gates.Add("GATE-COUPON-CODE-POLICY");
+            gates.Add("GATE-COUPON-ORDERING-EXCLUSIVITY");
         }
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var gate in w.SortedUnique(approval.Gates.Decisions, x => x.GateId, StringComparer.Ordinal))

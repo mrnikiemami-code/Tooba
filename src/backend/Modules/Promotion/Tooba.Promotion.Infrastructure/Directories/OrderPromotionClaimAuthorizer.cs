@@ -31,7 +31,7 @@ internal sealed class OrderPromotionClaimAuthorizer(IOrderPromotionReserveIntent
         bool Current() => System.Transactions.Transaction.Current is null && actor is Guid id && id != Guid.Empty
             && user.IsAuthenticated && user.UserId == actor && ReferenceEquals(context, commerce.Current)
             && ReferenceEquals(store, storeCommerce.Current) && context is not null && store is not null;
-        if (!Current() || input is null || input.GuestSecret is not null || input.Selections?.ProtectedCouponReference is not null)
+        if (!Current() || input is null || input.GuestSecret is not null)
             throw Denied();
         var budget = new CampaignRewardWorkBudget(CampaignRewardEvaluationSettings.FromConfiguration(configuration));
         var max = (int)Math.Min(int.MaxValue, Math.Min(budget.RemainingWork, budget.RemainingSnapshotBytes / 256));
@@ -44,7 +44,9 @@ internal sealed class OrderPromotionClaimAuthorizer(IOrderPromotionReserveIntent
             || fact.ClaimId != request.ClaimId || fact.CheckoutId != request.CheckoutId || fact.CartId != request.CartId
             || fact.CartVersion != request.CartVersion || fact.IntentSchemaVersion != request.IntentSchemaVersion
             || fact.AcceptedPlanFingerprint != request.AcceptedPlanFingerprint || fact.PolicyVersion != request.PolicyVersion
-            || fact.Material is not { Version: 1, Scope: not null, Selections: { Gifts: not null } choices } material
+            || fact.Material is not { Version: 1 or 2, Scope: not null, Selections: { Gifts: not null } choices } material
+            || (material.Version == 2) != choices.ProtectedCouponReference.HasValue
+            || choices.ProtectedCouponReference == Guid.Empty
             || choices.Gifts.Count > max || !CampaignCanonicalWriter.IsFingerprint(material.PolicyFingerprint)
             || !CampaignCanonicalWriter.IsFingerprint(material.PlanId) || material.Generation <= 0
             || material.Currency is not { Length: 3 } || !material.Currency.All(c => c is >= 'A' and <= 'Z')
@@ -66,7 +68,7 @@ internal sealed class OrderPromotionClaimAuthorizer(IOrderPromotionReserveIntent
             fact.AcceptedPlanFingerprint, fact.PolicyVersion,
             new(choices.Payment is { } p ? new(p.Currency, p.MethodId) : null, choices.ShippingSelectionRevision,
                 choices.Gifts.Select(x => new CheckoutGiftSelection(x.CampaignId, x.RevisionId, x.TermsFingerprint,
-                    x.BenefitId, x.RowId, x.EffectiveCommitmentId, x.CompositionFingerprint)).ToArray())), max);
+                    x.BenefitId, x.RowId, x.EffectiveCommitmentId, x.CompositionFingerprint)).ToArray(), choices.ProtectedCouponReference)), max);
         var subject = new CampaignPlanSubject(fact.ActorUserId, fact.CustomerId, null);
         var expected = CampaignClaimIntentHash.Reserve(scope, Principal, subject, frozen, budget, token);
         var caller = CampaignClaimIntentHash.Reserve(scope, Principal, subject, request, budget, token);

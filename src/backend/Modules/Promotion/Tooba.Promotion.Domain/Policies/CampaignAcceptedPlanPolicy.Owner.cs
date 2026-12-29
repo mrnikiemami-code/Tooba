@@ -71,12 +71,18 @@ internal static partial class CampaignAcceptedPlanPolicy
         index.Require(CampaignAcceptedProofKind.Checkout, h.CheckoutId.ToString("N"));
         index.Require(CampaignAcceptedProofKind.Partition, h.CartId.ToString("N"));
         var payment = owner.Payment;
-        Need(payment is not null && payment.NoPaymentRequired == !payment.MethodId.HasValue && payment.MethodId != Guid.Empty
-            && owner.ProtectedCouponReference is null); // Coupon admission remains unsupported.
+        Need(payment is not null && payment.NoPaymentRequired == !payment.MethodId.HasValue && payment.MethodId != Guid.Empty);
         Required(payment.Reference); Required(payment.Version);
         index.Require(CampaignAcceptedProofKind.Payment, h.CheckoutId.ToString("N"), payment.Reference, payment.Version);
         w.Id(payment.MethodId); w.Flag(payment.NoPaymentRequired); w.Text(payment.Reference); w.Text(payment.Version);
         w.Id(owner.ProtectedCouponReference);
+        if (owner.ProtectedCouponReference.HasValue)
+        {
+            var binding = evidence.Sources[0].Coupon!;
+            // Additional coupon-only material; noncoupon accepted fingerprints remain byte-identical.
+            w.Id(binding.TokenId); w.Id(binding.CampaignId); w.Id(binding.RevisionId);
+            w.Number(binding.CommercialRevision); w.Time(binding.ValidFrom); w.Time(binding.ValidUntil);
+        }
         Need(evidence.CapacityOwner is not null && evidence.CapacityOwner.CustomerId == h.Subject.CustomerId);
         if (h.Subject.CustomerId.HasValue)
         {

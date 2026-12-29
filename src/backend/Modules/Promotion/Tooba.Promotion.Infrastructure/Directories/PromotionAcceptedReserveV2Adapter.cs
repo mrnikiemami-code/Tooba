@@ -96,8 +96,7 @@ internal sealed class PromotionAcceptedReserveV2Adapter(DbContextOptions<Promoti
         PromotionAcceptedReserveIdentity expected, Invocation invocation, CampaignPlanSubject? requiredSubject,
         CampaignRewardWorkBudget budget, CancellationToken token)
     {
-        if (!Current(invocation) || request.GuestSecret is not null || request.Selections.ProtectedCouponReference is not null
-            || db.Database.CurrentTransaction is not null || db.ChangeTracker.Entries().Any()) return null;
+        if (!Current(invocation) || request.GuestSecret is not null || db.Database.CurrentTransaction is not null || db.ChangeTracker.Entries().Any()) return null;
         var sources = readers.Take(2).ToArray();
         if (sources.Length != 1) return null; // no fallback, no arbitrary provider selection
         var facts = await sources[0].ReadAsync(db, request, expected, budget, token);
@@ -112,15 +111,27 @@ internal sealed class PromotionAcceptedReserveV2Adapter(DbContextOptions<Promoti
         var header = new CampaignPlanHeader(invocation.Scope, subject, request.CartId, request.CartVersion,
             request.CheckoutId, request.OrderIntentId, expected.Currency, expected.CurrencyScale,
             new(request.PolicyVersion, expected.PolicyFingerprint), expected.Generation, expected.AcceptedFrom, expected.AcceptedUntil);
-        if (facts.Owner.Header != header) return null;
+        if (facts.Owner.Header != header || facts.Owner.ProtectedCouponReference != request.Selections.ProtectedCouponReference)
+            return null;
+        var evidence = facts.Evidence;
+        if (request.Selections.ProtectedCouponReference is Guid reference)
+        {
+            // This is a real locally bound reference, not the caller DTO or a
+            // proof invented by an accepted-facts producer. Fresh read before locks.
+            var binding = await new PromotionCouponAdmissionStore(db).ReadBindingAsync(header, reference, budget, token);
+            if (binding is null || evidence.Sources is not { Count: 1 } || !Current(invocation)
+                || evidence.Sources[0].Candidate.Id != new CampaignCompositionCandidateId(binding.CampaignId, binding.RevisionId))
+                return null;
+            evidence = evidence with { Sources = [evidence.Sources[0] with { Coupon = binding }] };
+        }
         budget.ChargeWork(facts.Owner.Proofs.Count);
         // The provider must verify the real checkout reference. Matching strings alone
         // are not authority; the engine below also hashes its full proof/version/window.
         if (!facts.Owner.Proofs.Any(p => p.Kind == CampaignAcceptedProofKind.Checkout
                 && p.Key == request.CheckoutId.ToString("N") && p.Reference == expected.AcceptanceReference)
-            || !ExactGiftChoices(request, facts.Evidence, budget, token)) return null;
+            || !ExactGiftChoices(request, evidence, budget, token)) return null;
         var result = CampaignAcceptedPlanPolicy.Revalidate(header, new(expected.PlanId, request.AcceptedPlanFingerprint),
-            facts.Candidates, facts.Authority, facts.Capacity, facts.Policy, facts.Evidence, facts.Owner, budget, token);
+            facts.Candidates, facts.Authority, facts.Capacity, facts.Policy, evidence, facts.Owner, budget, token);
         return Current(invocation) && result.Receipt is { Revalidated: true } receipt
             ? new(facts.Policy, receipt) : null;
     }

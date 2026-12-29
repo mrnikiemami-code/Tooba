@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 PARTIAL_SOURCE (A+B+D1) · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 PARTIAL_SOURCE (A+B+C1+D1) · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -363,3 +363,6 @@
 | S14-07 — M1 economic publication checkpoint | SOURCE_IMPLEMENTED_PARTIAL · V08 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED | والد ebba220aba460ad983d0832fd36fa5dcbb98048e. مدل انتشار immutable، تعریف ظرفیت ثابت، epoch/generation، M1 migration با 11 جدول و seed فقط فنی، مسیر داخلی انتشار/فعال‌سازی/adoption با proof و outbox اتمیک؛ trigger بستن state قدیمی در mutationهای S11 و NOWAIT؛ تست‌های منبع V08. هیچ owner approval واقعی، migration/CI/PG/benchmark یا grant ثبت نشده. ادامه: binder/reader واقعی و invalidation event/consumer، اعتبارسنجی PG دو edition و سپس S14-08 writer/receipt/journal/reaper. دستور کار و قیود عملکرد در [S14-07-CHECKPOINT.md](S14-07-CHECKPOINT.md). S14 OPEN. |
 
 | S14 — remaining-work audit | OPEN · ECONOMIC_EXECUTION_BLOCKED | ممیزی HEAD d4ee03552278046b38315a3c41a60c572dab6ad0؛ V01–V13 فاقد شواهد پذیرش، S14-07 partial، S14-08–12 باز. مسیر پنج بسته منسجم، اولویت P0 مالکیت/PG/application و شروط کارایی در [S14-REMAINING-AUDIT.md](S14-REMAINING-AUDIT.md). صرفاً مستند؛ تغییر سورس یا اجرای تست انجام نشد. |
+
+### تحویل S14-10/C1 — protected admission & acceptance (2026-12-29)
+**PARTIAL_SOURCE · V11 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED**. والد `b7b0527d3aec35e364c00a3ce8cf98e439ccb950`. مسیر محافظت‌شده با نرخ مشترک مصوب قبل از lookup، HMAC حداکثر دو alias، reference مقید به مالک/سبد/نسخه/سیاست؛ پذیرش تک‌کمپین code با دو gate و قرارداد durable Order نسخه ۲ بدون تغییر JSON v1. صدور/چرخش، candidate preparation و reconciliation M2 هنوز باز؛ جزئیات [S14-10-CHECKPOINT.md](S14-10-CHECKPOINT.md). هیچ اتصال host، fake provider یا اجرای DEV/benchmark انجام نشد.

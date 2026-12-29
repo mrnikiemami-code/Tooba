@@ -75,7 +75,7 @@ internal sealed class PromotionClaimRecoveryReader(DbContextOptions<PromotionDbC
                         fact.PolicyVersion, new(choices.Payment is { } pay ? new(pay.Currency, pay.MethodId) : null,
                             choices.ShippingSelectionRevision, choices.Gifts.Select(x => new CheckoutGiftSelection(x.CampaignId,
                                 x.RevisionId, x.TermsFingerprint, x.BenefitId, x.RowId, x.EffectiveCommitmentId,
-                                x.CompositionFingerprint)).ToArray())), max);
+                                x.CompositionFingerprint)).ToArray(), choices.ProtectedCouponReference)), max);
                     proof = await reserveAuthority.RequireReserveAsync(reserve, token);
                     if (!Current() || proof is null || proof.ReserveBinding is not { } b || b.CustomerId != fact.CustomerId
                         || b.PlanId != material.PlanId || b.PolicyFingerprint != material.PolicyFingerprint

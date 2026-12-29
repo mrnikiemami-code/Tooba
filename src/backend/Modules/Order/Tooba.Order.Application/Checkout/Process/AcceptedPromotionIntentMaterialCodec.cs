@@ -11,6 +11,7 @@ namespace Tooba.Order.Application.Checkout.Process;
 public static class AcceptedPromotionIntentMaterialCodec
 {
     public const int Version = 1;
+    public const int CouponVersion = 2;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         MaxDepth = 16, PropertyNameCaseInsensitive = false, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
@@ -55,13 +56,14 @@ public static class AcceptedPromotionIntentMaterialCodec
 
     private static bool Valid(OrderPromotionAcceptedMaterial? value)
     {
-        if (value is null || value.Version != Version || !ValidScope(value.Scope)
+        if (value is null || value.Version is not (Version or CouponVersion) || !ValidScope(value.Scope)
             || !Fingerprint(value.PolicyFingerprint) || !Fingerprint(value.PlanId) || value.Generation <= 0
             || value.Currency is not { Length: 3 } || !value.Currency.All(c => c is >= 'A' and <= 'Z')
             || value.CurrencyScale is < 0 or > 4 || !Utc(value.ValidFrom) || !Utc(value.ValidUntil)
             || value.ValidUntil <= value.ValidFrom || !Text(value.AcceptanceReference, 256)
             || value.Selections is not { Gifts: not null } s || s.ShippingSelectionRevision is <= 0
-            || s.Gifts.Count > 128) return false;
+            || s.Gifts.Count > 128 || s.ProtectedCouponReference == Guid.Empty
+            || (value.Version == CouponVersion) != s.ProtectedCouponReference.HasValue) return false;
         if (s.Payment is { } payment && (payment.MethodId == Guid.Empty || payment.Currency is not { Length: 3 }
             || !payment.Currency.All(c => c is >= 'A' and <= 'Z') || payment.Currency != value.Currency)) return false;
         var keys = new HashSet<(Guid, Guid)>();

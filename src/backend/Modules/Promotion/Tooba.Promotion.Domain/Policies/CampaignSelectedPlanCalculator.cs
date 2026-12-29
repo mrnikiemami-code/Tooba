@@ -120,7 +120,7 @@ public static class CampaignSelectedPlanCalculator
                 || terms.SellerPartyId != candidate.SellerPartyId || terms.TermsFingerprint != candidate.TermsFingerprint
                 || document.Currency != basis.Money.Currency.Code || terms.CurrencyScale != basis.Money.Currency.Scale
                 || terms.PromotionId == Guid.Empty || terms.PromotionVersionId == Guid.Empty || terms.RuleVersion <= 0
-                || source.SetPriceProofs is null || terms.HasCoupon || document.Limits?.ClaimPolicy == "code"
+                || source.SetPriceProofs is null || !CampaignCouponPlanFence.Matches(source, frozenAuthority, policy)
                 || document.Benefits.Count != candidate.BenefitIds.Count)
                 return Unknown(CampaignSelectedMerchandiseStageReason.UnprovedInput);
             budget.ChargeWork((long)document.Benefits.Count + candidate.BenefitIds.Count + source.SetPriceProofs.Count

@@ -1,6 +1,6 @@
 # S14-10 — Protected coupon / M2
 
-Status: **A+B+D1 SOURCE_IMPLEMENTED · V11 NOT_RUN · protected use case / acceptance and V11 integration OPEN · ECONOMIC_EXECUTION_BLOCKED**.
+Status: **A+B+C1+D1 SOURCE_IMPLEMENTED · V11 NOT_RUN · issuance, reconciliation, protected candidate preparation and V11 integration OPEN · ECONOMIC_EXECUTION_BLOCKED**.
 Branch: `architect/s11-f04-f09-parallel`. Parent of A: `7bb499de62cb4e0007fe38278a7d61303544e779`.
 Exact A commit is the commit introducing this checkpoint. S14-09 acceptance/runtime, real owner finalization and activation gates remain independent.
 
@@ -34,3 +34,8 @@ The following original B execution checklist remains the reference; item 1 is im
 
 ## Decisions / safety
 No new commercial defaults, no bulk/random coupon issuance or UI, no economic execution. The current production owner gates GATE-COUPON-CODE-POLICY and GATE-COUPON-ORDERING-EXCLUSIVITY still hold; A is a primitive, not an authority verifier. Scope hash uses the existing M1 canonical method, one stable token per independent claim. Any unexpected alias row, unknown policy, missing key, unknown legacy balance or unsupported proof must deny without automatic alternative discount. Single-campaign Best/First remains the only allowed economic selection policy.
+
+## C1 — protected admission and accepted plan (source; no registration or activation)
+- The server-only `PromotionProtectedCouponUseCase` requires a uniquely supplied authenticated cart/network owner proof, a shared bounded attempt limiter, and managed key authority. No owner, limiter or key implementation is fabricated. Rate precedes lookup; one bounded alias query for at most two current/prior indexed digests; same public denial, metadata generation and primary-clock recheck, no financial effect or fallback. Binding uses random opaque reference, exact scope/subject/cart/revision/policy window. Sensitive SQL logging and detailed provider errors forbidden.
+- `CampaignCouponPlanFence` requires both approved coupon gates, exact singleton code candidate with bound reference and window; unrelated automatic campaigns never substitute. Auto acceptance unchanged. `PromotionAcceptedReserveV2Adapter` rereads the local binding rather than trusting caller proof; the writer still checks the locked binding and quota independently. Order material v2 iff protected reference; version 1 JSON remains unchanged and both authorization and recovery reconstruct the exact selection. No public endpoint or DI registration. S14-11 still owns end-to-end checkout composition and actual capability producers.
+- C2 remaining: owner-authorized issuance/rotation writer (no legacy plaintext export), targeted proof-only candidate input, reconciliation of M2 balance and claims, targeted V11 source fixtures; V11 real runner remains NOT_RUN. This checkpoint does not assert compile, tests, provider execution, benchmarking or activation.

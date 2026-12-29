@@ -83,8 +83,8 @@ internal sealed class PromotionReserveExecutor(DbContextOptions<PromotionDbConte
         }
         catch (CampaignCompositionBudgetExceededException) { PromotionClaimTelemetry.Technical("reserve", "resource_limit"); return Unavailable(); }
 
-        if (request.GuestSecret is not null || request.Selections.ProtectedCouponReference is not null)
-            return Unavailable(); // no guest/coupon capability has been admitted for economic reserve
+        if (request.GuestSecret is not null)
+            return Unavailable(); // guest owner capability remains unavailable
 
         string? principal = null;
         async Task<PromotionClaimAuthorization?> AuthorizeAsync()

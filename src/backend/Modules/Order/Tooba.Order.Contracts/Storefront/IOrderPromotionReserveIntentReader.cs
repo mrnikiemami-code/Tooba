@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Tooba.Order.Contracts.Storefront;
 
 /// <summary>Exact owner namespace, not a client-supplied authority.</summary>
@@ -8,9 +10,10 @@ public sealed record OrderPromotionPaymentChoice(string Currency, Guid MethodId)
 public sealed record OrderPromotionGiftChoice(Guid CampaignId, Guid RevisionId, string TermsFingerprint,
     Guid BenefitId, Guid RowId, Guid EffectiveCommitmentId, string? CompositionFingerprint = null);
 
-/// <summary>Frozen selections from the accepted plan; no secret or coupon in the singleton reserve scope.</summary>
+/// <summary>Frozen singleton selections. V2 may contain only the opaque protected coupon reference, never code or key.</summary>
 public sealed record OrderPromotionIntentSelections(OrderPromotionPaymentChoice? Payment,
-    long? ShippingSelectionRevision, IReadOnlyList<OrderPromotionGiftChoice> Gifts)
+    long? ShippingSelectionRevision, IReadOnlyList<OrderPromotionGiftChoice> Gifts,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProtectedCouponReference = null)
 {
     public override string ToString() => nameof(OrderPromotionIntentSelections);
 }
