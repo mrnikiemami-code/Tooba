@@ -252,3 +252,23 @@ Then a durable Order orchestration/reconciliation protocol must persist the Prom
 The repository has no current owner source for the accepted V2 plan/intent and no existing trusted service-capability primitive. A production issuer, verifier, DI registration, or migration built without those authorities would be security theater and could create economic reservations from unsigned or incomplete data. No safe implementation can be completed from the present source facts alone.
 
 No build, tests, database migration, CI, or Graphify execution is claimed. S14-08 remains `PARTIAL_SOURCE / OWNER_INTEGRATION_BLOCKED`. Existing Best/First policy and composition deferral remain unchanged; S14-09 remains untouched.
+
+
+## V2 checkout call-graph audit — 2026-12-29
+
+Followed the actual Order checkout directory call graph across every current `CheckoutDirectory*.cs` partial:
+- The main `CheckoutDirectory` constructor depends on the legacy `ICheckoutPromotionPort` and `CheckoutDirectory.cs` has no V2 evaluation/claim dependency.
+- None of the six checkout directory partials contains a reference to `IPromotionEvaluationV2`, `IPromotionClaimsV2`, or a Promotion claim contract.
+- `PromotionModule` registers `IPromotionEvaluationV2` to `PromotionEvaluationV2Adapter`, but no Order checkout consumer was found in the inspected checkout directory call graph.
+- The actual submit flow still calculates legacy seller-order quotes before opening its Order `TransactionScope`; no V2 selected-benefit assessment/accepted-plan handoff is made at the point where Order owns the final cart and seller-order facts.
+
+This confirms the blocker is earlier than the missing claim authorizer: there is currently no Order-owned V2 checkout integration point that produces and retains the accepted selected-plan evidence consumed by the internal reserve writer. Wiring only an `IPromotionClaimAuthorizer` would therefore still leave the writer without a legitimate `CampaignAcceptedPlanReceipt` revalidation producer.
+
+### Required implementation order (no bypass)
+1. Define an Order-owned checkout application port and a Promotion-owned internal V2 orchestration contract with explicit request/response data. Keep Order dependent only on Promotion.Contracts; do not add a reference to Promotion.Application/Infrastructure.
+2. At a reviewed point in Order's pre-submit flow, obtain the current cart version, buyer/actor, exact gift/payment/shipping selections and approved campaign policy; call the read-only V2 assessment/revalidation path and persist the accepted intent in Order's own transaction before issuing any Promotion economic capability.
+3. Design the durable two-module operation state and compensation/reconciliation before calling the independent Promotion transaction. Order must recover the exact same operation/claim/intent and know whether a Promotion commit occurred if its own inventory/order/cart transaction fails.
+4. Only then implement the authenticated owner issuer/verifier, register `IPromotionClaimsV2` behind that owner boundary, and add integration tests proving stale cart, wrong buyer/store, guest, capacity race, Order rollback after Promotion commit, unknown Promotion commit, and same-operation replay.
+5. Preserve the existing legacy checkout path until the V2 path is explicitly enabled by the reviewed cutover policy; no implicit fallback from an attempted economic V2 reserve to legacy pricing.
+
+This is a source-call-graph audit and integration design checkpoint only. No source service, route, migration, DI registration, economic execution, build, test, database or Graphify run is claimed. S14-08 remains blocked and S14-09 remains untouched.
