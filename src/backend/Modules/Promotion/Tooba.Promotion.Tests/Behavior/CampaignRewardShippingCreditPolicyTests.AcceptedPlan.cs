@@ -68,6 +68,89 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     }
 
     [Fact]
+    public void Primary_local_fact_fence_rejects_nonwinner_drift_missing_bucket_or_counter_reset()
+    {
+        var f = SearchStage(secondBudget: 400000, secondRemaining: 249999, maximumStack: 1);
+        var (set, evidence, owner) = Acceptance(f);
+        owner = owner with { Publications = owner.Publications.Select(p => p with
+            { Reference = new string('a', 64) }).ToArray() };
+        var facts = new CampaignAcceptedPlanFacts(set, f.First.Authority, f.Capacity, f.First.Policy, evidence, owner);
+        var publications = owner.Publications.Select(p =>
+        {
+            var r = p.Revision;
+            return new CampaignLocalEconomicPublication(new(r.CampaignId, r.RevisionId, r.CommercialRevision,
+                r.TermsFingerprint, r.PayloadHash, r.PublicationVersion, r.Epoch),
+                new(r.CampaignId, owner.Header.Currency, owner.Header.CurrencyScale, null,
+                    CampaignCapacityCalendar.Unspecified, null, null, null, null),
+                1, "TEST-ONLY-DEFINITION", new string('b', 64), p.Reference, p.ValidUntil!.Value, p.ValidFrom);
+        }).ToArray();
+        var localCapacity = evidence.CapacityOwner.Bindings.Select(b =>
+        {
+            var entry = f.Capacity.Entries.SingleOrDefault(e => e.Key.BucketKey == b.BucketKey);
+            var available = entry?.AvailableUnits;
+            var reserved = b.EffectiveLimitUnits.HasValue && available.HasValue
+                ? b.EffectiveLimitUnits.Value - available.Value : 0L;
+            return new CampaignLocalCapacityFact(b.BucketKey,
+                new(b.CandidateId.RevisionId, b.Identity, b.Scale, b.WindowEnd, b.Calendar),
+                new(b.BucketKey, b.Identity, b.Scale, b.LimitMode, b.EffectiveLimitUnits, reserved, 0, b.OwnerVersion),
+                available, owner.Proofs.Single(p => p.Kind == CampaignAcceptedProofKind.Capacity && p.Key == "claim:" + b.BucketKey),
+                null, null, At.AddHours(1));
+        }).ToArray();
+        var local = new CampaignLocalEconomicRead(owner.Header.Generation, owner.Header.Scope, owner.Header.Policy, publications, localCapacity);
+        bool Match(CampaignLocalEconomicRead? snapshot, CampaignAcceptedPlanFacts? supplied = null) =>
+            CampaignAcceptedLocalFactsFence.Matches(supplied ?? facts, snapshot, StageBudget(), default);
+
+        Assert.True(Match(local));
+        Assert.False(Match(local with { Generation = local.Generation + 1 }));
+        Assert.False(Match(local with { Publications = publications.Select(p => p.Identity.CampaignId == f.Second.Source.Candidate.Id.CampaignId
+            ? p with { Identity = p.Identity with { Epoch = p.Identity.Epoch + 1 } } : p).ToArray() }));
+        Assert.False(Match(local with { Publications = publications.Select((p, i) => i == 0
+            ? p with { AdmissionEvidenceHash = new string('c', 64) } : p).ToArray() }));
+        Assert.False(Match(local with { Capacity = localCapacity.Skip(1).ToArray() }));
+        Assert.False(Match(local with { Capacity = localCapacity.Select((p, i) => i == 0
+            ? p with { Balance = null, BalanceProof = null, AvailableUnits = null } : p).ToArray() }));
+        Assert.False(Match(local with { Capacity = localCapacity.Select((p, i) => i == 0
+            ? p with { Balance = p.Balance! with { Version = p.Balance.Version + 1 } } : p).ToArray() }));
+        var firstLimited = Array.FindIndex(localCapacity, p => p.Balance!.LimitMode == "limited");
+        Assert.True(firstLimited >= 0);
+        Assert.False(Match(local with { Capacity = localCapacity.Select((p, i) => i == firstLimited
+            ? p with { Balance = p.Balance! with { EffectiveLimitUnits = p.Balance.EffectiveLimitUnits + 1 } } : p).ToArray() }));
+        Assert.False(Match(local, facts with { Owner = owner with { Proofs = owner.Proofs.Where(p =>
+            p.Key != "claim:" + localCapacity[0].BucketKey).ToArray() } }));
+
+        var selected = evidence.CapacityOwner.Bindings[firstLimited];
+        var key = "claim:" + selected.BucketKey;
+        var init = new CampaignCapacityInitializationProof(owner.Header.Scope, owner.Header.Policy,
+            selected.Identity.CampaignId, selected.CandidateId.RevisionId, 1, new string('b', 64),
+            selected.BucketKey, 1, new string('d', 64), At, At.AddHours(1));
+        var initStamp = new CampaignAcceptedProof(CampaignAcceptedProofKind.CapacityInitialization, key,
+            init.Reference, "1", init.ValidFrom, init.ValidUntil);
+        var capacityStamp = initStamp with { Kind = CampaignAcceptedProofKind.Capacity };
+        var initializedFacts = facts with
+        {
+            Evidence = evidence with { CapacityOwner = evidence.CapacityOwner with { Bindings =
+                evidence.CapacityOwner.Bindings.Select((b, i) => i == firstLimited
+                    ? b with { Initialization = init, OwnerVersion = 1, ProofReference = init.Reference } : b).ToArray() } },
+            Owner = owner with { Proofs = owner.Proofs.Where(p => p.Key != key).Append(initStamp).Append(capacityStamp).ToArray() },
+            Capacity = facts.Capacity with { Entries = facts.Capacity.Entries.Select(e => e.Key.BucketKey == selected.BucketKey
+                ? e with { OwnerVersion = 1, ProofReference = init.Reference, AvailableUnits = selected.EffectiveLimitUnits } : e).ToArray() }
+        };
+        var absent = localCapacity[firstLimited] with { Balance = null, BalanceProof = null,
+            AvailableUnits = null, Initialization = init, InitializationStamp = initStamp };
+        CampaignLocalEconomicRead Snapshot(CampaignLocalCapacityFact bucket) =>
+            local with { Capacity = localCapacity.Select((p, i) => i == firstLimited ? bucket : p).ToArray() };
+        Assert.True(Match(Snapshot(absent), initializedFacts));
+        var pristine = absent with
+        {
+            Balance = new(selected.BucketKey, selected.Identity, selected.Scale, selected.LimitMode,
+                selected.EffectiveLimitUnits, 0, 0, 1), AvailableUnits = selected.EffectiveLimitUnits
+        };
+        Assert.True(Match(Snapshot(pristine), initializedFacts));
+        Assert.False(Match(Snapshot(pristine with { Balance = pristine.Balance! with { Reserved = 1 } }), initializedFacts));
+        Assert.False(Match(Snapshot(absent with { InitializationStamp = null }), initializedFacts));
+    }
+
+    [Fact]
     public void Shadow_compares_actual_selected_shipping_without_certifying_legacy_funding_or_baseline_drift()
     {
         var f = SearchStage(secondBudget: 400000, secondRemaining: 249999, maximumStack: 1);

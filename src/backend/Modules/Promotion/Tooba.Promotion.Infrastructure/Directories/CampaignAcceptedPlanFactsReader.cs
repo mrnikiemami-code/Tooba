@@ -13,7 +13,11 @@ internal sealed record CampaignAcceptedPlanFacts(CampaignCompositionCandidateSet
 
 /// <summary>Required authoritative producer for S14-11 integration. Verify the acceptance reference
 /// with Checkout, the current subject, exact persisted selections, all candidate versions and all
-/// funding/stock/capacity/calendar/TTL/gate proofs. Return null if any owner is unavailable.
+/// funding/stock/calendar/TTL/gate proofs. Use the captured accepted local evidence: the adapter
+/// independently re-reads current primary publication/capacity in one batch. Local publication
+/// Reference is the admission evidence hash; capacity proof is the local balance stamp or, for
+/// a proof-initialized v1 bucket, its initialization stamp with Capacity kind and version 1.
+/// Return null if any owner is unavailable.
 /// Reads only; release any snapshot/transaction before returning. Never reserve or publish here.</summary>
 internal interface ICampaignAcceptedPlanFactsReader
 {

@@ -18,7 +18,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 /// but authentic durable receipts remain recoverable without owner pricing or policy I/O.</summary>
 internal sealed class PromotionAcceptedReserveV2Adapter(DbContextOptions<PromotionDbContext> options,
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
-    ICurrentAuthenticatedUser user, CampaignRewardEvaluationSettings settings, PromotionReserveExecutor executor,
+    ICurrentAuthenticatedUser user, IClock clock, CampaignRewardEvaluationSettings settings, PromotionReserveExecutor executor,
     IEnumerable<ICampaignAcceptedPlanFactsReader> readers) : IPromotionAcceptedReserveV2, IPromotionShadowComparisonReader
 {
     private static PromotionAcceptedReserveAttempt Unavailable() => new(null, PromotionErrorCodes.CheckoutV2Unavailable);
@@ -162,6 +162,10 @@ internal sealed class PromotionAcceptedReserveV2Adapter(DbContextOptions<Promoti
         if (!facts.Owner.Proofs.Any(p => p.Kind == CampaignAcceptedProofKind.Checkout
                 && p.Key == request.CheckoutId.ToString("N") && p.Reference == expected.AcceptanceReference)
             || !ExactGiftChoices(request, evidence, budget, token)) return null;
+        // The external proof producer cannot substitute local epochs, balances or a replica read.
+        // One batched primary snapshot for the complete candidate set; no work on receipt-only replay.
+        if (!await CampaignAcceptedLocalFactsFence.VerifyAsync(db, commerce, stores, clock, facts, budget, token)
+            || !Current(invocation) || db.Database.CurrentTransaction is not null || db.ChangeTracker.Entries().Any()) return null;
         var result = CampaignAcceptedPlanPolicy.Revalidate(header, new(expected.PlanId, request.AcceptedPlanFingerprint),
             facts.Candidates, facts.Authority, facts.Capacity, facts.Policy, evidence, facts.Owner, budget, token);
         if (!Current(invocation)) return null;
