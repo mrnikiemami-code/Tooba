@@ -128,6 +128,18 @@ public sealed class OrderPromotionReservePostgresTests(OrderV09PostgresFixture f
         Assert.Equal(key.OperationId, authority.OperationId);
         var expired = await f.Reader(a, f.Input.Material.ValidUntil).ReadAsync(key, token);
         Assert.True(expired!.ReplayOnly);
+        var recoveryKey = new OrderPromotionClaimRecoveryLookup(key.CheckoutId, key.CartId, key.ClaimId, null);
+        var operationKey = recoveryKey with { ClaimId = null, ReserveOperationId = key.OperationId };
+        foreach (var readKey in new[] { recoveryKey, operationKey })
+        {
+            var recovered = await f.Reader(a, f.Input.Material.ValidUntil).ReadRecoveryAsync(readKey, token);
+            Assert.NotNull(recovered);
+            Assert.True(recovered!.ReplayOnly);
+            Assert.Equal(key.ClaimId, recovered.ClaimId);
+            Assert.Equal(key.OperationId, recovered.OperationId);
+        }
+        Assert.Null(await f.Reader(a).ReadRecoveryAsync(recoveryKey with { CartId = Guid.NewGuid() }, token));
+        Assert.Null(await f.Reader(a).ReadRecoveryAsync(recoveryKey with { ReserveOperationId = key.OperationId }, token));
 
         // Even with the exact operation and a known buyer, wrong actor/store/market/
         // tenant/connection or a different identity must not authorize or mutate the row.
@@ -138,6 +150,9 @@ public sealed class OrderPromotionReservePostgresTests(OrderV09PostgresFixture f
             { MerchandisingStoreId = f.Input.Material.Scope.StoreId, AllowedMarkets = ["US"] });
         var wrongConnection = f.Database with { Connection = fixture.Connection(!marketplace) };
         Assert.Null(await f.Reader(a, actor: actor).ReadAsync(key, token));
+        Assert.Null(await f.Reader(a, actor: actor).ReadRecoveryAsync(recoveryKey, token));
+        Assert.Null(await f.Reader(a, store: wrongStore).ReadRecoveryAsync(operationKey, token));
+        Assert.Null(await f.Reader(a, store: wrongMarket).ReadRecoveryAsync(recoveryKey, token));
         Assert.Null(await f.Reader(a, store: wrongStore).ReadAsync(key, token));
         Assert.Null(await f.Reader(a, store: wrongMarket).ReadAsync(key, token));
         Assert.Null(await f.Reader(a, database: wrongConnection).ReadAsync(key, token));
