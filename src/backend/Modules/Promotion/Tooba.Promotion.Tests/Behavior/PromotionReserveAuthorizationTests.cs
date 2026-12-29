@@ -127,6 +127,12 @@ public sealed class PromotionReserveAuthorizationTests
 
         Assert.Null(f.Receipts.Bind(f.Scope, f.Proof, f.Subject with { CustomerId = null },
             f.Request, Fixture.Budget(), default));
+        Assert.Null(f.Receipts.Bind(f.Scope, f.Proof, f.Subject with { ActorUserId = Guid.NewGuid() },
+            f.Request, Fixture.Budget(), default));
+        Assert.Null(f.Receipts.Bind(f.Scope, f.Proof, f.Subject with { GuestBinding = Guid.NewGuid() },
+            f.Request, Fixture.Budget(), default));
+        Assert.Null(f.Receipts.Bind(f.Scope, f.Proof with { ReserveBinding = f.Proof.ReserveBinding! with
+            { CustomerId = null } }, f.Subject, f.Request, Fixture.Budget(), default));
         // Both markets are allowed by the resolved store, but only one was authorized by the owner.
         Assert.Null(f.Receipts.Bind(f.Scope with { Market = "US" }, f.Proof, f.Subject,
             f.Request, Fixture.Budget(), default));
