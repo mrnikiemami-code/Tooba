@@ -129,6 +129,29 @@ internal sealed class PromotionCouponAdmissionStore(PromotionDbContext db)
         t.Access == (int)CampaignCouponAccess.Public
         || (t.ActorUserId == subject.ActorUserId && t.CustomerId == subject.CustomerId && t.GuestBinding == subject.GuestBinding);
 
+    // Exact reference-only diagnostic under the caller's read snapshot. No code alias,
+    // quota mutation, binding creation, or acceptance header is manufactured.
+    internal async Task<CampaignCouponBinding?> ReadCurrentReferenceAsync(string ns, CampaignPolicyScope scope,
+        CampaignPlanSubject subject, CampaignPolicyIdentity policy, Guid cart, int version, Guid reference,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        if (reference == Guid.Empty || !SafeContext(db) || db.Database.CurrentTransaction is null) return null;
+        var row = await FindBindingAsync(subject, cart, version, reference, ct);
+        if (row is null || row.ValidFrom > now || row.ValidUntil <= now) return null;
+        var current = await ReadCurrentAsync(ns, scope, policy, row.TokenId, now, ct);
+        if (current is not { } found || !SubjectMatches(found.Token, subject)
+            || row.ValidFrom < found.Token.ValidFrom || row.ValidUntil > found.Token.ValidUntil
+            || row.ValidUntil > found.AdmissionUntil) return null;
+        return PromotionCouponClaimLedger.Binding(found.Token, row, scope);
+    }
+
+    private Task<PromotionCouponBindingRow?> FindBindingAsync(CampaignPlanSubject subject, Guid cart,
+        int version, Guid reference, CancellationToken ct) =>
+        db.Set<PromotionCouponBindingRow>().AsNoTracking().SingleOrDefaultAsync(x =>
+            x.ReferenceId == reference && x.CartId == cart && x.CartVersion == version
+            && x.ActorUserId == subject.ActorUserId && x.CustomerId == subject.CustomerId
+            && x.GuestBinding == subject.GuestBinding, ct);
+
     // Used by the accepted-plan reader, not the raw-code operation. This is a
     // pre-transaction proof; the writer independently locks/revalidates M2.
     internal async Task<CampaignCouponBinding?> ReadBindingAsync(CampaignPlanHeader header, Guid reference,
@@ -138,10 +161,7 @@ internal sealed class PromotionCouponAdmissionStore(PromotionDbContext db)
         var ns = CampaignEconomicPublicationPolicy.ScopeHash(header.Scope, budget, ct);
         var now = await PrimaryNowAsync(ct);
         if (now is null || now < header.AcceptedFrom || now >= header.AcceptedUntil) return null;
-        var row = await db.Set<PromotionCouponBindingRow>().AsNoTracking().SingleOrDefaultAsync(x =>
-            x.ReferenceId == reference && x.CartId == header.CartId && x.CartVersion == header.CartVersion
-            && x.ActorUserId == header.Subject.ActorUserId && x.CustomerId == header.Subject.CustomerId
-            && x.GuestBinding == header.Subject.GuestBinding, ct);
+        var row = await FindBindingAsync(header.Subject, header.CartId, header.CartVersion, reference, ct);
         if (row is null || row.ValidFrom > header.AcceptedFrom || header.AcceptedUntil > row.ValidUntil) return null;
         var current = await ReadCurrentAsync(ns, header.Scope, header.Policy, row.TokenId, now.Value, ct);
         if (current is not { } found || !SubjectMatches(found.Token, header.Subject)

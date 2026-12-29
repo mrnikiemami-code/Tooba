@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Domain.Policies;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
@@ -10,6 +11,19 @@ internal sealed record PromotionCouponAccessProof(CampaignPolicyScope Scope, Cam
     Guid CartId, int CartVersion, CampaignCompositionPolicySnapshot Policy, string VerifiedNetworkBinding,
     string RatePolicyReference, long MaximumBindingSeconds, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil)
 {
+    internal bool Matches(CampaignPolicyScope scope, Guid actor, Guid cart, int version) =>
+        Scope == scope && CartId == cart && CartVersion == version
+        && Subject is { ActorUserId: Guid buyer, CustomerId: Guid customer, GuestBinding: null }
+        && buyer == actor && customer != Guid.Empty && Policy is not null && Policy.Scope == scope
+        && CampaignCompositionSelectionPolicy.AllowsEconomicExecution(Policy.Rules)
+        && VerifiedNetworkBinding is { Length: > 0 and <= 256 } && !string.IsNullOrWhiteSpace(VerifiedNetworkBinding)
+        && RatePolicyReference is { Length: > 0 and <= 256 } && !string.IsNullOrWhiteSpace(RatePolicyReference)
+        && MaximumBindingSeconds > 0 && ValidUntil > ValidFrom
+        && ValidFrom.UtcTicks % 10 == 0 && ValidUntil.UtcTicks % 10 == 0;
+
+    internal bool IsCurrentAt(DateTimeOffset at) =>
+        ValidFrom <= at && at < ValidUntil && Policy.IsCurrent(Policy.Identity, Scope, at);
+
     public override string ToString() => "[protected coupon access proof]";
 }
 internal interface IPromotionCouponAccessAuthority

@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B/C) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -383,3 +383,7 @@
 
 ### S14-11 — تحویل B (2026-12-30)
 کنترل استقلال و یکتایی مالک و provider، تثبیت ورودی پذیرفته‌شده قبل از await، تطبیق دقیق کل intent و محدودسازی رد قطعی مطابق receipt واقعی در هر دو مسیر رزرو تکمیل شد. جزئیات و ضدنمونه‌ها در [S14-11-CHECKPOINT.md](S14-11-CHECKPOINT.md). V12 NOT_RUN؛ S14-11 باز است.
+
+
+### S14-11 — تحویل C (2026-12-30)
+مسیر واقعی ارزیابی خواندنی مرجع محافظت‌شدهٔ کوپن به CQRS و همان یک گذر S12/S13 وصل شد؛ فقط Revision اثبات‌شده، بازاعتبارسنجی قبل از پاسخ، بدون fallback خودکار یا اثر مالی. مسیر خودکار بدون I/O اضافی. رجوع به [S14-11-CHECKPOINT.md](S14-11-CHECKPOINT.md). producer واقعی و V12 هنوز باز؛ V11/V12 NOT_RUN / NOT_MEASURED.

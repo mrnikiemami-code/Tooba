@@ -37,17 +37,7 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
         try
         {
             var proof = await authorities[0].VerifyAsync(scope, actor!.Value, cart, version, ct);
-            if (!Current() || proof is null || proof.Scope != scope || proof.CartId != cart || proof.CartVersion != version
-                || proof.Subject is not { ActorUserId: Guid buyer, CustomerId: Guid customer, GuestBinding: null }
-                || buyer != actor || customer == Guid.Empty || proof.Policy is null || proof.Policy.Scope != scope
-                || !CampaignCompositionSelectionPolicy.AllowsEconomicExecution(proof.Policy.Rules)
-                || proof.VerifiedNetworkBinding is not { Length: > 0 and <= 256 }
-                || string.IsNullOrWhiteSpace(proof.VerifiedNetworkBinding)
-                || proof.RatePolicyReference is not { Length: > 0 and <= 256 }
-                || string.IsNullOrWhiteSpace(proof.RatePolicyReference)
-                || proof.MaximumBindingSeconds <= 0 || proof.ValidUntil <= proof.ValidFrom
-                || proof.ValidFrom.UtcTicks % 10 != 0 || proof.ValidUntil.UtcTicks % 10 != 0)
-                return null;
+            if (!Current() || proof is null || !proof.Matches(scope, actor!.Value, cart, version)) return null;
             // The approved limiter records attempts (also malformed/unknown codes)
             // before the key reader and before any coupon lookup. No local fallback.
             if (!await limiters[0].TryRecordAsync(proof, ct) || !Current()) return null;
@@ -65,7 +55,7 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
             await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
             {
                 var now = await reader.PrimaryNowAsync(ct);
-                if (now is null || !Valid(proof, now.Value) || !Current()
+                if (now is null || !proof.IsCurrentAt(now.Value) || !Current()
                     || !await reader.RotationMatchesAsync(ns, keys, false, ct)) return null;
                 checkedAt = now.Value;
                 var aliases = keys.Aliases(ns, raw, checkedAt);
@@ -98,7 +88,7 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
                 """).SingleOrDefaultAsync(ct);
             if (generation <= 0 || !Current() || !await reader.RotationMatchesAsync(ns, keys, false, ct)) return null;
             var at = await reader.PrimaryNowAsync(ct);
-            if (at is null || !Valid(proof, at.Value) || !Current()) return null;
+            if (at is null || !proof.IsCurrentAt(at.Value) || !Current()) return null;
             // Expiring previous-key grace between lookup and binding must not grant
             // access on a retired alias; conservatively deny and ask for a new attempt.
             if (keys.PreviousUntil is { } grace && checkedAt < grace && at.Value >= grace) return null;
@@ -130,7 +120,4 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
             return null;
         }
     }
-
-    private static bool Valid(PromotionCouponAccessProof p, DateTimeOffset now) =>
-        p.ValidFrom <= now && now < p.ValidUntil && p.Policy.IsCurrent(p.Policy.Identity, p.Scope, now);
 }

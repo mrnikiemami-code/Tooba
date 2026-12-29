@@ -11,7 +11,8 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader eligibility,
     CampaignRewardSnapshotReader rewards, CampaignRewardFactsReader factsReader,
     CampaignRewardEvaluationSettings settings, CampaignRewardSetPriceProofReader? setPriceProofReader = null,
-    CampaignRewardEconomicBundleProofReader? economicBundleProofReader = null) : ICampaignRewardBatchReader, ICampaignRewardGiftChoiceBatchReader, ICampaignFullRewardBatchReader
+    CampaignRewardEconomicBundleProofReader? economicBundleProofReader = null,
+    IPromotionCouponReferenceReader? protectedReferences = null) : ICampaignRewardBatchReader, ICampaignRewardGiftChoiceBatchReader, ICampaignFullRewardBatchReader
 {
     public Task<CampaignRewardBatchPreparation> ReadAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment, CancellationToken token) =>
@@ -43,8 +44,8 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
     }
 
     // Only an authenticated internal caller which has read the exact durable binding
-    // via PromotionCouponAdmissionStore may use this targeted path. The interface
-    // above still rejects a bare reference. Never discover unrelated auto campaigns.
+    // via PromotionCouponAdmissionStore may use this targeted path. The full interface
+    // resolves opaque references independently; never discover unrelated auto campaigns.
     internal Task<CampaignRewardBatchPreparation> ReadProtectedCompleteAsync(Guid cartId, int expectedCartVersion,
         Guid authenticatedUserId, CampaignSelectedPaymentMethod? selectedPayment,
         IReadOnlyList<CheckoutGiftSelection>? selections, CampaignCouponBinding verifiedBinding,
@@ -65,6 +66,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         var budget = new CampaignRewardWorkBudget(settings);
         CampaignFullGiftChoices? fullChoices = null;
         string? selectionError = null;
+        bool resolveReference = protectedCouponReference.HasValue && coupon is null;
         if (expectedCartVersion.HasValue)
         {
             try
@@ -73,6 +75,12 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                     selectionError = "COMPOSITION_CHOICE_UNAVAILABLE";
             }
             catch (CampaignRewardResourceLimitException) { selectionError = CampaignRewardResourceLimitException.Code; }
+            if (selectionError is null && resolveReference && protectedCouponReference is Guid reference
+                && authenticatedUserId is Guid buyer && guestSecret is null && protectedReferences is not null)
+            {
+                try { coupon = await protectedReferences.ReadAsync(buyer, cartId, expectedCartVersion.Value, reference, budget, token); }
+                catch (CampaignCompositionBudgetExceededException) { selectionError = CampaignRewardResourceLimitException.Code; }
+            }
             if (selectionError is null && (protectedCouponReference.HasValue || coupon is not null)
                 && (coupon is null || coupon.Reference == Guid.Empty || coupon.Reference != protectedCouponReference
                     || coupon.TokenId == Guid.Empty || coupon.RevisionId == Guid.Empty || coupon.CampaignId == Guid.Empty
@@ -392,13 +400,30 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             }
             eligibility.RequirePreparedScope(prepared, token);
         }
+        if (resolveReference && coupon is not null)
+        {
+            // A mid-flight revocation, quota exhaustion, policy/subject/scope change
+            // must discard the entire targeted batch. No second S12/S13 pass.
+            try
+            {
+                var fresh = await protectedReferences!.ReadAsync(authenticatedUserId!.Value, cartId,
+                    expectedCartVersion!.Value, coupon.Reference, budget, token);
+                eligibility.RequirePreparedScope(prepared, token);
+                if (fresh != coupon)
+                    return new(verified with { Decisions = [] }, [], RequestStatus: "COMPOSITION_COUPON_UNPROVED");
+            }
+            catch (CampaignCompositionBudgetExceededException)
+            {
+                return new(verified with { Decisions = [] }, [], RequestStatus: CampaignRewardResourceLimitException.Code);
+            }
+        }
         var choiceStatus = ResolveChoiceRequestStatus(request, candidates, limited, choiceTargetSeen);
         // Invalid/foreign target returns no campaign decision or unrelated candidate.
         if (request is not null && (!choiceTargetSeen || choiceStatus == CampaignRewardGiftChoiceStatus.InvalidChoice))
             return new(verified with { Decisions = [] }, [], choiceStatus,
                 limited ? CampaignRewardResourceLimitException.Code : null);
         return new(verified, candidates, choiceStatus, limited ? CampaignRewardResourceLimitException.Code : null,
-            composition, choiceRequirements, compositionProjection);
+            composition, choiceRequirements, compositionProjection, resolveReference ? coupon : null);
     }
 
     internal static bool ProposalsMatch(CampaignCartEligibilityDecision decision, int currencyScale,

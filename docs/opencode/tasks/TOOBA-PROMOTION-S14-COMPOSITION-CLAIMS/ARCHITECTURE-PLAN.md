@@ -22,3 +22,7 @@ See [S14-11-CHECKPOINT.md](S14-11-CHECKPOINT.md#delivery-a--in-process-claim-por
 
 ## S14-11 delivery B — acceptance/authority fence
 Base `16bb7dc57f5edb8507068533047b9dc389b5df6f`. Corrected owner cardinality and immutable acceptance through direct Order and Claims V2 paths, matching primary receipt rejection vocabulary. See [S14-11 checkpoint B](S14-11-CHECKPOINT.md#delivery-b--exact-order-acceptance-and-reserve-authority-fences-2026-12-30). No new economics/feature switch. Actual owner producers, terminal lifecycle, protected authority, shadow and V12 remain OPEN.
+
+
+## S14-11 delivery C — protected reference diagnostic route
+Base `5234234e05d505165b9d1912f47bcf742a0b22d4`. Connected existing CQRS full checkout assessment to exact primary binding and one targeted shared S13 pass; recheck ref and gate at completion; no automatic fallback/mutation. See [checkpoint C](S14-11-CHECKPOINT.md#delivery-c--protected-reference-resolves-the-targeted-read-only-assessment-2026-12-30). Real owners/gates, accepted facts, terminal barrier, shadow and V12 remain OPEN. No runtime evidence claimed.

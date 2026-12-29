@@ -127,8 +127,33 @@ public sealed partial class PromotionReserveReceiptPostgresTests
         var admitted = Assert.IsType<PromotionCouponReference>(await access.ValidateAsync(a.Scope, a.Request.CartId,
             a.Request.CartVersion, raw, Budget(), ct));
         Assert.Equal(new[] { "owner", "rate", "key" }, calls);
+        // The read-only reference route uses genuine persisted binding/token/publication
+        // and the existing owner/gate fixtures, without re-reading a code or creating a binding.
+        var referenceOwner = new V11Access(a, calls);
+        var references = new PromotionCouponReferenceReader(opts, resolver, a.CommerceAccessor, a.StoreAccessor, a.Actor,
+            [referenceOwner], gates);
+        var actor = a.Subject.ActorUserId!.Value;
+        calls.Clear();
+        var read = Assert.IsType<CampaignCouponBinding>(await references.ReadAsync(actor, a.Request.CartId,
+            a.Request.CartVersion, admitted.Reference, Budget(), ct));
+        Assert.Equal(admitted.Reference, read.Reference);
+        Assert.Equal(tokenId, read.TokenId);
+        Assert.Equal(a.Subject, read.Subject);
+        Assert.Equal(new[] { "owner" }, calls);
+        Assert.Null(await references.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion, Guid.NewGuid(), Budget(), ct));
+        Assert.Null(await references.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion + 1, admitted.Reference, Budget(), ct));
+        Assert.Null(await references.ReadAsync(Guid.NewGuid(), a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
+        var withoutOwner = new PromotionCouponReferenceReader(opts, resolver, a.CommerceAccessor, a.StoreAccessor,
+            a.Actor, [], gates);
+        var duplicate = new PromotionCouponReferenceReader(opts, resolver, a.CommerceAccessor, a.StoreAccessor,
+            a.Actor, [referenceOwner, referenceOwner], gates);
+        calls.Clear();
+        Assert.Null(await withoutOwner.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
+        Assert.Null(await duplicate.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
+        Assert.Empty(calls);
         await using (var db = TerminalFixture.CreateContext(marketplace))
         {
+            Assert.Single(await db.Set<PromotionCouponBindingRow>().Where(x => x.TokenId == tokenId).ToArrayAsync(ct));
             var actual = await db.Set<PromotionCouponBindingRow>().SingleAsync(x => x.ReferenceId == admitted.Reference, ct);
             Assert.Equal(tokenId, actual.TokenId);
             Assert.Equal(a.Subject.ActorUserId, actual.ActorUserId);
@@ -221,7 +246,9 @@ public sealed partial class PromotionReserveReceiptPostgresTests
         }
         await using (var db = TerminalFixture.CreateContext(marketplace))
             Assert.Equal(successful.Receipt, (await Run(db, winner)).Receipt);
+        Assert.Null(await references.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
         Assert.True(await admin.RevokeAsync(a.Scope, tokenId, Budget(), ct));
+        Assert.Null(await references.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
         Assert.True(await admin.RevokeAsync(a.Scope, tokenId, Budget(), ct)); // monotone idempotency
         Assert.Null(await access.ValidateAsync(a.Scope, a.Request.CartId, a.Request.CartVersion, raw, Budget(), ct));
 

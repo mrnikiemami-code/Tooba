@@ -9,6 +9,7 @@ using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Infrastructure.Adapters;
 using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Domain.Policies;
 using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
@@ -307,6 +308,55 @@ public sealed class PromotionCheckoutAssessmentTests
         reader.Batch = reader.Batch with { ChoiceRequirements = [requirement] };
         reader.DuringRead = () => user.UserId = Guid.NewGuid();
         Assert.True((await handler.Handle(new(new(Cart, 7)), default)).IsFailure);
+    }
+
+    [Fact]
+    public async Task Only_exact_verified_target_can_return_identity_only_coupon_choices()
+    {
+        var reader = new Reader();
+        var user = new Principal();
+        var handler = new EvaluateCheckoutQueryHandler(reader, user);
+        var campaign = Guid.NewGuid(); var revision = Guid.NewGuid(); var reference = Guid.NewGuid();
+        var promotion = Guid.NewGuid(); var version = Guid.NewGuid(); var fp = new string('a', 64);
+        var scope = new CampaignPolicyScope("test", ToobaEdition.Marketplace, null, Guid.NewGuid(), "IR");
+        var d = new CampaignCartEligibilityDecision("IRR", campaign, revision, 1, promotion, version, 1,
+            fp, true, "TEST", [], [], [], []);
+        var terms = new CampaignRewardSnapshotTerms(1, 1, campaign, revision, null, fp, promotion, version, 1, 0,
+            new("IRR", null, [], [], new("unlimited", null, null, null, null, null, "code", null, [])), true, []);
+        var selection = new CheckoutGiftSelection(campaign, revision, fp, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var requirement = new CheckoutGiftChoiceRequirement(Cart, 7, "IRR", [new(selection, "offer", Guid.NewGuid(), null, null)]);
+        var binding = new CampaignCouponBinding(reference, Guid.NewGuid(), scope,
+            new(user.UserId, Guid.NewGuid(), null), Cart, 7, campaign, revision, 1, new(1, fp),
+            DateTimeOffset.UnixEpoch.AddMinutes(-1), DateTimeOffset.UnixEpoch.AddMinutes(1));
+        reader.Batch = new(reader.Batch.Eligibility with { Decisions = [d] },
+            [new(d, "TEST", terms, fp, new(0, null, [], []))], Composition: Evidence(), ChoiceRequirements: [requirement],
+            VerifiedCoupon: binding);
+        var projection = FixtureProjection(reader.Batch)!;
+        var exact = reader.Batch with { CompositionProjection = projection with { Scope = scope } };
+        reader.Batch = exact;
+        var request = new EvaluateCheckoutQuery(new(Cart, 7, ProtectedCouponReference: reference));
+        var result = await handler.Handle(request, default);
+        Assert.Equal(CheckoutAssessmentStatus.ChoiceRequired, result.Value.Status);
+        Assert.Equal(selection, Assert.Single(Assert.Single(result.Value.GiftChoices!).Options).Selection);
+        foreach (var changed in new CampaignRewardBatchPreparation[]
+        {
+            exact with { VerifiedCoupon = null },
+            exact with { VerifiedCoupon = binding with { Reference = Guid.NewGuid() } },
+            exact with { VerifiedCoupon = binding with { CartVersion = 8 } },
+            exact with { VerifiedCoupon = binding with { Subject = binding.Subject with { ActorUserId = Guid.NewGuid() } } },
+            exact with { VerifiedCoupon = binding with { ValidUntil = DateTimeOffset.UnixEpoch } },
+            exact with { ChoiceRequirements = [requirement with { Options =
+                [new(selection with { RevisionId = Guid.NewGuid() }, "offer", Guid.NewGuid(), null, null)] }] }
+        })
+        {
+            reader.Batch = changed;
+            var denied = await handler.Handle(request, default);
+            Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts, denied.Value.Status);
+            Assert.Null(denied.Value.GiftChoices);
+        }
+        reader.Batch = exact;
+        Assert.Equal(CheckoutAssessmentStatus.IncompleteFacts,
+            (await handler.Handle(new(new(Cart, 7)), default)).Value.Status);
     }
 
     [Fact]

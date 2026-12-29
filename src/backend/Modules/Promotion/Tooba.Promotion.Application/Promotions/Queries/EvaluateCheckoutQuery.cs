@@ -8,6 +8,7 @@ using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Application.Validation;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Domain.Policies;
 
 namespace Tooba.Promotion.Application.Promotions.Queries;
 
@@ -47,7 +48,7 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignFullRewardBatchReader 
             token.ThrowIfCancellationRequested();
             if (authenticated != user.IsAuthenticated || buyer != user.UserId || batch.Eligibility.CartId != input.CartId)
                 throw Unavailable();
-            var status = Assess(input, batch, token);
+            var status = Assess(input, batch, buyer, token);
             return new CheckoutAssessment(status, status == CheckoutAssessmentStatus.ChoiceRequired ? batch.ChoiceRequirements : null);
         });
 
@@ -104,7 +105,7 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignFullRewardBatchReader 
     }
 
     private static CheckoutAssessmentStatus Assess(CheckoutAssessmentRequest input,
-        CampaignRewardBatchPreparation batch, CancellationToken token)
+        CampaignRewardBatchPreparation batch, Guid? buyer, CancellationToken token)
     {
         if (batch.Eligibility.CartVersion != input.ExpectedCartVersion)
             return CheckoutAssessmentStatus.RepriceRequired;
@@ -115,13 +116,32 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignFullRewardBatchReader 
             || batch.Composition is not { Complete: true, Selections: { } selections } composition
             || batch.ChoiceRequirements is null || decisions.Count != batch.Candidates.Count
             || !ProjectionMatches(batch, composition, token)
-            || input.ProtectedCouponReference.HasValue || selections.ShippingGroups is null || selections.CartId != input.CartId
+            || selections.ShippingGroups is null || selections.CartId != input.CartId
             || selections.CartVersion != input.ExpectedCartVersion || selections.ShippingSelectionRevision != input.ShippingSelectionRevision
             || (input.ShippingSelectionRevision.HasValue ? selections.ShippingGroups.Count == 0 : selections.ShippingGroups.Count != 0)
             || selections.Payment != (input.Payment is { } payment
                 ? new CampaignSelectedPaymentMethod(input.CartId, input.ExpectedCartVersion, payment.Currency, payment.MethodId) : null)
             || input.Payment is { } method && !composition.Currencies.Contains(method.Currency))
             return CheckoutAssessmentStatus.IncompleteFacts;
+
+        var binding = batch.VerifiedCoupon;
+        bool targeted = input.ProtectedCouponReference.HasValue;
+        if (targeted)
+        {
+            // A targeted batch cannot stand in for a complete automatic batch or
+            // expose a choice without the same exact subject and durable reference.
+            if (binding is null || binding.TokenId == Guid.Empty || binding.Scope is not { IsValid: true }
+                || binding.Reference != input.ProtectedCouponReference
+                || binding.CartId != input.CartId || binding.CartVersion != input.ExpectedCartVersion
+                || buyer is null || input.GuestSecret is not null
+                || binding.Subject is not { ActorUserId: Guid actor, CustomerId: Guid customer, GuestBinding: null }
+                || actor != buyer || customer == Guid.Empty || binding.Scope != batch.CompositionProjection!.Scope
+                || binding.ValidFrom > batch.Eligibility.EvaluatedAt || binding.ValidUntil <= batch.Eligibility.EvaluatedAt
+                || decisions.Count != 1 || decisions[0].Eligible != true
+                || decisions[0].CampaignId != binding.CampaignId || decisions[0].RevisionId != binding.RevisionId)
+                return CheckoutAssessmentStatus.IncompleteFacts;
+        }
+        else if (binding is not null) return CheckoutAssessmentStatus.IncompleteFacts;
 
         // The full S13 batch maps each verified decision in order. A targeted or
         // truncated projection cannot establish that no campaign is eligible.
@@ -143,8 +163,9 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignFullRewardBatchReader 
                 continue;
             }
             if (candidate.Terms is null || candidate.PayloadHash is null || candidate.Facts is null
-                || candidate.Facts.UnresolvedGates.Count != 0 || candidate.Terms.HasCoupon
-                || candidate.Terms.Document.Limits?.ClaimPolicy == "code")
+                || candidate.Facts.UnresolvedGates.Count != 0
+                || (targeted ? !candidate.Terms.HasCoupon || candidate.Terms.Document.Limits?.ClaimPolicy != "code"
+                    : candidate.Terms.HasCoupon || candidate.Terms.Document.Limits?.ClaimPolicy == "code"))
                 return CheckoutAssessmentStatus.IncompleteFacts;
             positive = true;
         }
@@ -153,7 +174,10 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignFullRewardBatchReader 
         if (batch.ChoiceRequirements.Count > 0)
             return positive && batch.ChoiceRequirements.All(c => c.CartId == input.CartId
                 && c.CartVersion == input.ExpectedCartVersion && composition.Currencies.Contains(c.Currency)
-                && c.Options.Count is >= 1 and <= 20)
+                && c.Options.Count is >= 1 and <= 20
+                && (!targeted || c.Currency == decisions[0].Currency && c.Options.All(o => o.Selection.CampaignId == binding!.CampaignId
+                    && o.Selection.RevisionId == binding.RevisionId
+                    && o.Selection.TermsFingerprint == decisions[0].TermsFingerprint)))
                 ? CheckoutAssessmentStatus.ChoiceRequired : CheckoutAssessmentStatus.IncompleteFacts;
         if (!positive) return CheckoutAssessmentStatus.NoEligible;
         // ChoiceRequired remains a safe identity-only diagnostic. A positive batch

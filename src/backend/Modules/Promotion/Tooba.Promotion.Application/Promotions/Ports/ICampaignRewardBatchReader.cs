@@ -1,5 +1,7 @@
+using System.Text.Json.Serialization;
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Domain.Policies;
 
 namespace Tooba.Promotion.Application.Promotions.Ports;
 
@@ -25,7 +27,8 @@ public sealed record CampaignRewardBatchPreparation(CampaignCartEligibilityPrevi
     CampaignRewardGiftChoiceStatus? GiftChoiceRequestStatus = null,
     string? RequestStatus = null, CampaignCompositionEvidence? Composition = null,
     IReadOnlyList<CheckoutGiftChoiceRequirement>? ChoiceRequirements = null,
-    CampaignCompositionBatchProjection? CompositionProjection = null);
+    CampaignCompositionBatchProjection? CompositionProjection = null,
+    [property: JsonIgnore] CampaignCouponBinding? VerifiedCoupon = null);
 
 /// <summary>Internal use case; customer identity is resolved by the MediatR handler.</summary>
 public interface ICampaignRewardBatchReader
