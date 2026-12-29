@@ -17,7 +17,9 @@ public sealed class AcceptedPromotionIntent
     public Guid CheckoutId { get; private set; }
     public Guid CartId { get; private set; }
     public int CartVersion { get; private set; }
+    public int IntentSchemaVersion { get; private set; }
     public Guid CustomerId { get; private set; }
+    public Guid ActorUserId { get; private set; }
     public Guid StoreId { get; private set; }
     public string CommerceScope { get; private set; } = string.Empty;
     public string AcceptedPlanFingerprint { get; private set; } = string.Empty;
@@ -31,13 +33,14 @@ public sealed class AcceptedPromotionIntent
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public static AcceptedPromotionIntent Create(Guid intentId, Guid operationId, Guid claimId,
-        Guid checkoutId, Guid cartId, int cartVersion, Guid customerId, Guid storeId,
+        Guid checkoutId, Guid cartId, int cartVersion, int intentSchemaVersion,
+        Guid customerId, Guid actorUserId, Guid storeId,
         string commerceScope, string acceptedPlanFingerprint, long policyVersion,
         string acceptedSelectionsJson, DateTimeOffset now)
     {
         if (intentId == Guid.Empty || operationId == Guid.Empty || claimId == Guid.Empty
-            || checkoutId == Guid.Empty || cartId == Guid.Empty || cartVersion <= 0
-            || customerId == Guid.Empty || storeId == Guid.Empty || policyVersion <= 0
+            || checkoutId == Guid.Empty || cartId == Guid.Empty || cartVersion <= 0 || intentSchemaVersion <= 0
+            || customerId == Guid.Empty || actorUserId == Guid.Empty || storeId == Guid.Empty || policyVersion <= 0
             || string.IsNullOrWhiteSpace(commerceScope) || commerceScope.Length > 256
             || string.IsNullOrWhiteSpace(acceptedPlanFingerprint) || acceptedPlanFingerprint.Length > 256
             || !IsJsonObject(acceptedSelectionsJson))
@@ -46,8 +49,8 @@ public sealed class AcceptedPromotionIntent
         return new AcceptedPromotionIntent
         {
             IntentId = intentId, OperationId = operationId, ClaimId = claimId,
-            CheckoutId = checkoutId, CartId = cartId, CartVersion = cartVersion,
-            CustomerId = customerId, StoreId = storeId, CommerceScope = commerceScope.Trim(),
+            CheckoutId = checkoutId, CartId = cartId, CartVersion = cartVersion, IntentSchemaVersion = intentSchemaVersion,
+            CustomerId = customerId, ActorUserId = actorUserId, StoreId = storeId, CommerceScope = commerceScope.Trim(),
             AcceptedPlanFingerprint = acceptedPlanFingerprint.Trim(), PolicyVersion = policyVersion,
             AcceptedSelectionsJson = acceptedSelectionsJson, Status = "Accepted",
             AcceptedAt = now, UpdatedAt = now
