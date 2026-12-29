@@ -62,6 +62,11 @@ public partial class AddAcceptedPromotionIntents : Migration
             CREATE OR REPLACE FUNCTION "order".guard_accepted_promotion_intent_identity()
             RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
+                IF TG_OP = 'DELETE' THEN
+                    RAISE EXCEPTION 'order.accepted_promotion_intent.delete_forbidden'
+                        USING ERRCODE = '23514';
+                END IF;
+
                 IF NEW.intent_id IS DISTINCT FROM OLD.intent_id
                    OR NEW.operation_id IS DISTINCT FROM OLD.operation_id
                    OR NEW.claim_id IS DISTINCT FROM OLD.claim_id
@@ -78,10 +83,48 @@ public partial class AddAcceptedPromotionIntents : Migration
                     RAISE EXCEPTION 'order.accepted_promotion_intent.identity_immutable'
                         USING ERRCODE = '23514';
                 END IF;
+
                 IF OLD.status = 'Released' THEN
                     RAISE EXCEPTION 'order.accepted_promotion_intent.terminal'
                         USING ERRCODE = '23514';
                 END IF;
+
+                IF NEW.status IS DISTINCT FROM OLD.status
+                   AND NOT (
+                       (OLD.status = 'Accepted' AND NEW.status = 'ReservePending')
+                       OR (OLD.status = 'ReservePending' AND NEW.status IN ('Reserved','CompensationPending'))
+                       OR (OLD.status = 'Reserved' AND NEW.status = 'CompensationPending')
+                       OR (OLD.status = 'CompensationPending' AND NEW.status = 'Released')
+                   ) THEN
+                    RAISE EXCEPTION 'order.accepted_promotion_intent.transition_invalid'
+                        USING ERRCODE = '23514';
+                END IF;
+
+                IF OLD.promotion_reserve_receipt_json IS NOT NULL
+                   AND NEW.promotion_reserve_receipt_json IS DISTINCT FROM OLD.promotion_reserve_receipt_json THEN
+                    RAISE EXCEPTION 'order.accepted_promotion_intent.reserve_receipt_immutable'
+                        USING ERRCODE = '23514';
+                END IF;
+                IF NEW.promotion_reserve_receipt_json IS NOT NULL AND NEW.status <> 'Reserved'
+                   AND NEW.status <> 'CompensationPending' AND NEW.status <> 'Released' THEN
+                    RAISE EXCEPTION 'order.accepted_promotion_intent.reserve_receipt_state_invalid'
+                        USING ERRCODE = '23514';
+                END IF;
+
+                IF OLD.promotion_release_receipt_json IS NOT NULL
+                   AND NEW.promotion_release_receipt_json IS DISTINCT FROM OLD.promotion_release_receipt_json THEN
+                    RAISE EXCEPTION 'order.accepted_promotion_intent.release_receipt_immutable'
+                        USING ERRCODE = '23514';
+                END IF;
+                IF NEW.status = 'Released' AND NEW.promotion_release_receipt_json IS NULL THEN
+                    RAISE EXCEPTION 'order.accepted_promotion_intent.release_receipt_required'
+                        USING ERRCODE = '23514';
+                END IF;
+                IF NEW.updated_at < OLD.updated_at THEN
+                    RAISE EXCEPTION 'order.accepted_promotion_intent.updated_at_regressed'
+                        USING ERRCODE = '23514';
+                END IF;
+
                 RETURN NEW;
             END;
             $$;
@@ -100,6 +143,7 @@ public partial class AddAcceptedPromotionIntents : Migration
             """
             DROP TRIGGER IF EXISTS trg_accepted_promotion_intent_identity
                 ON "order".accepted_promotion_intents;
+            DROP FUNCTION IF EXISTS "order".reject_accepted_promotion_intent_delete();
             DROP FUNCTION IF EXISTS "order".guard_accepted_promotion_intent_identity();
             DROP TABLE IF EXISTS "order".accepted_promotion_intents;
             """);
