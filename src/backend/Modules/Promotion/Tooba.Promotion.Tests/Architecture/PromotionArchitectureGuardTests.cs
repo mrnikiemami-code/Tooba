@@ -78,8 +78,9 @@ public sealed class PromotionArchitectureGuardTests
             RegexOptions.CultureInvariant);
         var sourceViolations = Sources("Tooba.Promotion.Infrastructure")
             .SelectMany(x => sourcePattern.Matches(x.Text)
-                .Select(m => $"{x.Path}:{m.Value}"))
-            .Where(x => !x.Contains("Tooba.Promotion.", StringComparison.Ordinal))
+                .Select(m => (x.Path, Module: m.Groups["module"].Value, Reference: m.Value)))
+            .Where(x => !string.Equals(x.Module, "Promotion", StringComparison.Ordinal))
+            .Select(x => $"{x.Path}:{x.Reference}")
             .ToList();
         Assert.True(sourceViolations.Count == 0,
             "foreign implementation-layer source references: " + string.Join("; ", sourceViolations));
