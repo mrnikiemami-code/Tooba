@@ -45,7 +45,7 @@ internal enum CampaignAcceptedPlanStatus { IncompleteFacts, PolicyBlocked, NoEli
 internal sealed record CampaignAcceptedLocalPublication(Guid CampaignId, Guid RevisionId, long CommercialRevision,
     string TermsFingerprint, string PayloadHash, long PublicationVersion, long Epoch);
 internal sealed record CampaignAcceptedLocalBucket(string BucketKey, CampaignSelectedMovementIdentity Identity, long OwnerVersion, string LimitMode,
-    long? EffectiveLimitUnits, long? AvailableUnits, int Scale);
+    long? EffectiveLimitUnits, long? AvailableUnits, int Scale, DateTimeOffset? WindowEnd = null);
 
 internal sealed record CampaignAcceptedLocalVersions(CampaignPolicyScope Scope, long Generation,
     CampaignPolicyIdentity Policy, IReadOnlyList<CampaignAcceptedLocalPublication> Publications,

@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-07 LOCAL_SOURCE_IMPLEMENTED · OWNER_INTEGRATION_BLOCKED · V08 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 PARTIAL_SOURCE · OWNER_INTEGRATION_BLOCKED · V08/V09 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -29,6 +29,10 @@
 ### وضعیت اجرایی به‌روز S14-07 — 2026-12-29
 
 زیرساخت سورس انتشار محلی M1، Store binding، batch reader، outbox ابطال، proof immutable هر epoch و policy revocation در شاخه معمار تا `ec23e1de9f2c3b00c65b3563b16fa96f0f7d53ee` ثبت شده است. مرجع انتقال کار و SHA هر بخش: [S14-07-CHECKPOINT.md](S14-07-CHECKPOINT.md). تأیید واقعی سیاست/مجوز مالک، handler و اتصال producerهای معتبر، و V08 از runner مجاز هنوز لازم‌اند؛ هیچ گیت اقتصادی یا S14-08 باز نشده است. اجرای build/Graphify/DB در نشست GitHub انجام نشده. وضعیت تاریخی و معیارهای پذیرش پایین بدون حذف محفوظ‌اند.
+
+### S14-08 — شروع سورس مستقل، بدون فعال‌سازی اقتصادی
+
+[checkpoint S14-08](S14-08-CHECKPOINT.md): قفل عضویت تک‌کمپینی در PostgreSQL، پیاده‌سازی پیش‌شرط lock/read اتمیک محلی (generation shared، state/claim/bucket مرتب، مقایسه دقیق nonwinner/unlimited و زمان واقعی DB). هیچ counter، claim، receipt یا outbox نوشته نمی‌شود؛ تکمیل writer یکپارچه، owner proof، canonical bucket seed، allocation projection و V08/V09 همچنان مانع پذیرش‌اند. اجرای تست/Graphify/DB در GitHub ممکن نبود؛ گیت اقتصادی بسته است.
 
 ## ۱. شواهد ممیزی و اثر تصمیم‌ها
 

@@ -177,7 +177,7 @@ internal static partial class CampaignAcceptedPlanPolicy
             w.Number(b.EffectiveLimitUnits); w.Number(b.OwnerVersion); w.Text(b.ProofReference);
             entries.Remove(b.BucketKey, out var entry);
             Need(entry is null || entry.OwnerVersion == b.OwnerVersion && entry.Scale == b.Scale && entry.ProofReference == b.ProofReference);
-            result.Add(new(b.BucketKey, b.Identity, b.OwnerVersion, b.LimitMode, b.EffectiveLimitUnits, entry?.AvailableUnits, b.Scale));
+            result.Add(new(b.BucketKey, b.Identity, b.OwnerVersion, b.LimitMode, b.EffectiveLimitUnits, entry?.AvailableUnits, b.Scale, b.WindowEnd));
         }
         // No orphan local bucket with no semantic capacity binding. Offer supply is externally owned.
         Need(entries.Count == 0);

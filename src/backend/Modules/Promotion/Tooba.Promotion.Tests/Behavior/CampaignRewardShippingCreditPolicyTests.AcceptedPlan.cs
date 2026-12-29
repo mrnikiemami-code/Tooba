@@ -107,6 +107,10 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         Assert.False(CampaignAcceptedPlanPolicy.MatchesLockedVersions(receipt, receipt.LocalFence with { Generation = 4 }, At, StageBudget(), default));
         Assert.False(CampaignAcceptedPlanPolicy.MatchesLockedVersions(receipt, receipt.LocalFence with { Buckets =
             receipt.LocalFence.Buckets.Select(b => b.Identity.CampaignId == f.Second.Source.Candidate.Id.CampaignId && b.Identity.Kind == CampaignSelectedMovementKind.OrderCount ? b with { OwnerVersion = 8 } : b).ToArray() }, At, StageBudget(), default));
+        Assert.False(CampaignAcceptedPlanPolicy.MatchesLockedVersions(receipt, receipt.LocalFence with
+        {
+            Buckets = receipt.LocalFence.Buckets.Select((b, i) => i == 0 ? b with { WindowEnd = At.AddHours(1) } : b).ToArray()
+        }, At, StageBudget(), default));
         Assert.False(CampaignAcceptedPlanPolicy.MatchesLockedVersions(receipt, receipt.LocalFence, o.Header.AcceptedUntil, StageBudget(), default));
     }
 
