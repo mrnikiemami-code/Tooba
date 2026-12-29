@@ -23,8 +23,9 @@ namespace Tooba.Promotion.Tests.Development;
 /// <summary>V09 receipt transaction protocol on real PostgreSQL, using exact test-only owner capabilities.
 /// Does not assert a commercial approval or the positive allocation/capacity writer (covered separately).</summary>
 [Collection("PromotionV09Postgres")]
-public sealed class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFixture fixture)
+public sealed partial class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFixture fixture)
 {
+    private PromotionV09PostgresFixture TerminalFixture => fixture;
     private sealed record Commerce(CommerceContext? Current) : ICurrentCommerceContext;
     private sealed record Store(StoreCommerceContext? Current) : ICurrentStoreCommerceContext;
     private sealed record User(Guid? UserId) : ICurrentAuthenticatedUser
