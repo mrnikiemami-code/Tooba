@@ -299,9 +299,9 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
                 policy.Identity, "TEST-ONLY-GATE", policy.EffectiveFrom, policy.EffectiveTo);
     }
 
-    private static EligibilityPurchase StagePurchase(int number, Guid seller) =>
+    private static EligibilityPurchase StagePurchase(int number, Guid seller, long priceMinor = 5000000) =>
         new(Id(number), Id(100 + number), seller, Id(200 + number), Id(300 + number),
-            1, 5000000, 5000000, null, PriceId: Id(400 + number))
+            1, priceMinor, priceMinor, null, PriceId: Id(400 + number))
         {
             RewardFacts = new(Id(number), new(Id(703), 0, null, QuantityRoundingMode.Nearest),
                 new(Id(100 + number), Id(200 + number), seller, true, false, null), null,
@@ -319,10 +319,10 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     }
 
     private static ShippingFixture Stage(BenefitInput[] benefits, CampaignRewardShippingSelection? selection = null,
-        Guid[]? matched = null, bool secondSeller = true, long? orderCap = null, bool creditCapApproved = false, bool directCapApproved = false, bool tierApproved = false)
+        Guid[]? matched = null, bool secondSeller = true, long? orderCap = null, bool creditCapApproved = false, bool directCapApproved = false, bool tierApproved = false, long purchaseMinor = 5000000)
     {
         var seller2 = secondSeller ? OtherSeller : Seller;
-        var paid = new[] { StagePurchase(1, Seller), StagePurchase(2, seller2) };
+        var paid = new[] { StagePurchase(1, Seller, purchaseMinor), StagePurchase(2, seller2, purchaseMinor) };
         var scope = new CampaignPolicyScope("test", ToobaEdition.Marketplace, null, Id(880), "IR");
         var basis = CampaignSelectedMerchandiseBasisCompiler.Prepare(scope, Id(999), 2, At, "IRR", 0,
             QuantityRoundingMode.Nearest, paid, StageBudget(), default).Basis!;

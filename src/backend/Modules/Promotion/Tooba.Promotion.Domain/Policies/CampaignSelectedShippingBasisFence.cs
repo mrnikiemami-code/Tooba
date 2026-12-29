@@ -89,7 +89,58 @@ internal static class CampaignSelectedShippingBasisFence
         CampaignCompositionInputFreeze.ChargeSort(selection.NonShippablePaidLineIds.Count, budget);
         var frozen = selection with { Groups = Array.AsReadOnly(groups.OrderBy(g => g.GroupId).ToArray()),
             NonShippablePaidLineIds = Array.AsReadOnly(selection.NonShippablePaidLineIds.Order().ToArray()) };
+        // Immutable direct membership index from the fully verified selection. Null is
+        // an explicit owner non-shippable fact, never a missing lookup.
+        budget.ChargeWork((long)coveredLines.Count + frozen.Groups.Count);
+        budget.ChargePayload(40L * coveredLines.Count + 32L * frozen.Groups.Count);
+        var byId = new Dictionary<Guid, CampaignRewardShippingGroup>();
+        var byLine = new Dictionary<Guid, CampaignRewardShippingGroup?>();
+        foreach (var line in frozen.NonShippablePaidLineIds!)
+        {
+            token.ThrowIfCancellationRequested();
+            byLine.Add(line, null);
+        }
+        foreach (var group in frozen.Groups)
+        {
+            token.ThrowIfCancellationRequested();
+            byId.Add(group.GroupId, group);
+            foreach (var line in group.PaidLineIds)
+            {
+                token.ThrowIfCancellationRequested();
+                byLine.Add(line, group);
+            }
+        }
         return new(frozen, new ReadOnlyDictionary<Guid, Guid>(sellers),
-            new ReadOnlyDictionary<Guid, CampaignCompositionResourceAuthority>(resources), fee);
+            new ReadOnlyDictionary<Guid, CampaignCompositionResourceAuthority>(resources), fee,
+            new ReadOnlyDictionary<Guid, CampaignRewardShippingGroup>(byId),
+            new ReadOnlyDictionary<Guid, CampaignRewardShippingGroup?>(byLine));
+    }
+
+    /// <summary>Exact candidate read scope projected only from the already complete frozen partition.
+    /// Retain ENTIRE intersecting groups, including unmatched lines: the S13 policy must still
+    /// reject a partly matching eligible shipment, and method exclusion is evaluated by that policy.
+    /// This derived selection is internal to the selected calculation, never an owner proof or transport DTO.</summary>
+    internal static CampaignRewardShippingSelection? Project(CampaignSelectedShippingBasis basis,
+        CampaignCompositionCandidate candidate, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        budget.ChargeWork(candidate.MatchedLineIds.Count);
+        budget.ChargePayload(32L * candidate.MatchedLineIds.Count);
+        var groups = new Dictionary<Guid, CampaignRewardShippingGroup>();
+        var nonShippable = new List<Guid>();
+        var matched = new HashSet<Guid>();
+        foreach (var line in candidate.MatchedLineIds)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!matched.Add(line) || !basis.GroupByLine.TryGetValue(line, out var group)) return null;
+            if (group is null) nonShippable.Add(line);
+            else groups.TryAdd(group.GroupId, group);
+        }
+        CampaignCompositionInputFreeze.ChargeSort(groups.Count, budget);
+        CampaignCompositionInputFreeze.ChargeSort(nonShippable.Count, budget);
+        return basis.Selection with
+        {
+            Groups = Array.AsReadOnly(groups.Values.OrderBy(g => g.GroupId).ToArray()),
+            NonShippablePaidLineIds = Array.AsReadOnly(nonShippable.Order().ToArray())
+        };
     }
 }

@@ -128,7 +128,7 @@ internal static class CampaignSelectedGiftPhase
                 return Fail(CampaignSelectedGiftPhaseReason.MissingGateEvidence, CampaignSelectedGiftPhaseStatus.PolicyBlocked);
             CampaignSelectedMerchandiseScope? scope = job.Tier?.TierGiftArithmeticScope;
             bool residual = false;
-            if (job.Tier is null && !TryAvailable(basis, candidate, merchandise, quantities, policy.Rules,
+            if (job.Tier is null && !TryAvailable(execution.Money, candidate, quantities, policy.Rules,
                 budget, token, out scope, out residual))
                 return Fail(CampaignSelectedGiftPhaseReason.ResidualQuantityUnproved);
             if (scope is null) return Fail(CampaignSelectedGiftPhaseReason.GiftCalculationUnproved);
@@ -151,7 +151,7 @@ internal static class CampaignSelectedGiftPhase
                     return Fail(CampaignSelectedGiftPhaseReason.GiftConsumptionUnproved, CampaignSelectedGiftPhaseStatus.PolicyBlocked);
                 // A gift-only tier may have been evaluated before another tier consumed
                 // the line. Never reselect it or silently consume a different scope.
-                if (job.Tier is not null && (!TryAvailable(basis, candidate, merchandise, quantities, policy.Rules,
+                if (job.Tier is not null && (!TryAvailable(execution.Money, candidate, quantities, policy.Rules,
                     budget, token, out var available, out residual) || !SameScope(scope, available!, budget, token)))
                     return Fail(CampaignSelectedGiftPhaseReason.ResidualQuantityUnproved);
                 if (!quantities.TryRecordGift(scope, award.Calculation, residual, budget, token, out paid))
@@ -162,7 +162,7 @@ internal static class CampaignSelectedGiftPhase
             results.Add(new(award, paid, grants));
         }
         if (!CampaignSelectedGiftDemandPolicy.TryAggregate(basis, results.Select(s => s.Recalculation).ToArray(),
-            budget, token, out var aggregate))
+            budget, token, out var aggregate, execution.Money.Index))
             return Fail(CampaignSelectedGiftPhaseReason.GiftDemandUnproved);
         var deferred = merchandise.DeferredBenefits.Where(pending.Contains).ToArray();
         if (!CampaignSelectedMerchandiseInvariantFence.Matches(execution.Candidates, merchandise.Steps, deferred,
@@ -185,15 +185,14 @@ internal static class CampaignSelectedGiftPhase
         && authority.SalesChannel is > 0 && proof.SalesChannel == authority.SalesChannel
         && proof.Facts is not null && proof.Choices is not null && proof.GrantBindingsComplete && proof.GrantBindings is not null;
 
-    private static bool TryAvailable(CampaignSelectedMerchandiseBasis basis, CampaignCompositionCandidate candidate,
-        CampaignSelectedMerchandisePreview merchandise, CampaignSelectedQuantityFence quantities, CampaignCompositionRules rules,
+    private static bool TryAvailable(CampaignSelectedMoneyLedger money, CampaignCompositionCandidate candidate,
+        CampaignSelectedQuantityFence quantities, CampaignCompositionRules rules,
         ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseScope? scope,
         out bool residual)
     {
         residual = !quantities.IsUntouched(candidate.MatchedLineIds, budget);
         scope = null;
-        if (!CampaignSelectedMerchandiseCalculator.TryProject(basis, candidate, merchandise.RemainingByLine, budget,
-            token, out var full) || full is null) return false;
+        if (!money.TryProject(candidate, budget, token, out var full) || full is null) return false;
         if (!residual) { scope = full; return true; }
         return rules.ResidualQuantity == CampaignResidualQuantityRule.ExactUnconsumedNativeScope
             && CampaignSelectedResidualMerchandise.TryPrepare(full, quantities, budget, token, out scope);

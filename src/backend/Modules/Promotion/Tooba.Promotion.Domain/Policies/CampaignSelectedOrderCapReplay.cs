@@ -1,3 +1,4 @@
+using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
@@ -12,6 +13,7 @@ internal sealed class CampaignSelectedOrderCapReplay
         IReadOnlyDictionary<Guid, CampaignSelectedShippingStep> ProtectedShipping);
 
     private readonly Dictionary<CampaignCompositionCandidateId, Plan> plans = new();
+    private string? protectedFingerprint;
     internal bool IsReplaying { get; private set; }
     internal bool NeedsReplay { get; private set; }
 
@@ -34,10 +36,31 @@ internal sealed class CampaignSelectedOrderCapReplay
 
     internal bool Begin(int expectedCandidates)
     {
-        if (IsReplaying || !NeedsReplay || plans.Count != expectedCandidates
+        if (IsReplaying || !NeedsReplay || protectedFingerprint is null || plans.Count != expectedCandidates
             || plans.Values.Any(p => p.Evaluation.OrderCapMinor.HasValue && !p.UniquePhaseOrder)) return false;
         IsReplaying = true;
         return true;
+    }
+
+    internal bool FenceProtected(CampaignSelectedShippingPhasePreview preview, CampaignSelectedMerchandiseExecution execution,
+        IReadOnlyList<CampaignSelectedGiftOwnerEvidence> evidence, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!NeedsReplay) return false;
+        try
+        {
+            var fingerprint = CampaignSelectedCommitmentWriter.ProtectedReplay(preview, execution, evidence,
+                id => !plans.TryGetValue(id.CandidateId, out var p) || !p.Divisible.Contains(id.BenefitId), budget, token);
+            if (IsReplaying) return protectedFingerprint == fingerprint;
+            if (protectedFingerprint is not null) return false;
+            protectedFingerprint = fingerprint;
+            return true;
+        }
+        catch (Exception ex) when (ex is ContractOperationException or ArgumentException or OverflowException)
+        {
+            token.ThrowIfCancellationRequested();
+            return false;
+        }
     }
 
     internal Plan? For(CampaignCompositionCandidateId id) => IsReplaying ? plans.GetValueOrDefault(id) : null;

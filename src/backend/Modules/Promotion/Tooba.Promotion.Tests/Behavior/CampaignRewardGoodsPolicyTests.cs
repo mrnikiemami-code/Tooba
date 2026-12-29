@@ -720,4 +720,64 @@ public sealed class CampaignRewardGoodsPolicyTests
         Assert.Equal(CampaignSelectedMerchandiseStageReason.QuantityUnproved, result.Reason);
         Assert.Null(result.Preview);
     }
+    [Fact]
+    public void V06_setprice_1000_to_800_then_ten_percent_is_720_arithmetic_but_shared_quantity_is_not_admitted()
+    {
+        var paid = Purchase(1, 1, 1, 1000);
+        var basis = PrepareSelected([paid]).Basis!;
+        var (unit, proof) = UnitPrice(paid, 800);
+        foreach (var policy in new[] { StagePolicy(), StagePolicy(residual: true) })
+        {
+            var authority = StageAuthority(basis, policy);
+            var set = StageCampaign(1, basis, policy, paid.LineId, [unit], proof);
+            var percent = StageCampaign(2, basis, policy, paid.LineId, [Cash(bps: 1000)]);
+            var first = CampaignSelectedPlanCalculator.CalculateMerchandise(basis, authority, [set], policy, SelectedBudget(), default);
+            Assert.Equal(800L, first.Preview!.RemainingMinor);
+            Assert.True(CampaignSelectedMerchandiseCalculator.TryRecalculateCash(basis, percent.Candidate,
+                Cash(bps: 1000), first.Preview.RemainingByLine, SelectedBudget(), default, out var arithmetic));
+            Assert.Equal(80L, arithmetic!.Proposal.Calculation!.DiscountMinor);
+            Assert.Equal(720L, arithmetic.TotalRemainingMinor);
+            // The existing approved rule models exclusive native consumption, not same-unit stacking.
+            // Do not turn the arithmetic example into economic authority or a fabricated 720 winner.
+            var selected = CampaignSelectedPlanCalculator.CalculateMerchandise(basis, authority,
+                [percent, set], policy, SelectedBudget(), default);
+            Assert.Equal(CampaignSelectedMerchandiseStageReason.ResidualQuantityUnproved, selected.Reason);
+            Assert.Null(selected.Preview);
+        }
+    }
+
+    [Fact]
+    public void Indexed_ledger_preserves_original_rounded_group_allocations_and_never_reuses_mutated_alternatives()
+    {
+        var p = Purchase(1, 1, 0.5m, 3, precision: 1, step: 0.1m);
+        var q = Purchase(2, 1, 0.5m, 3, precision: 1, step: 0.1m);
+        var other = Purchase(3, 3, 1, 100);
+        var basis = PrepareSelected([p, q, other]).Basis!;
+        var policy = StagePolicy();
+        var source = StageCampaign(1, basis, policy, p.LineId, [Cash(bps: 10000)]);
+        var c = source.Candidate;
+        var work = SelectedBudget();
+        var index = CampaignSelectedMoneyIndex.Create(basis, [c], work, default)!;
+        var ledger = index.NewLedger(); var fresh = index.NewLedger();
+        var original = CampaignSelectedMerchandiseCalculator.InitialRemaining(basis, work, default);
+        Assert.True(CampaignSelectedMerchandiseCalculator.TryProject(basis, c, original, work, default, out var oldScope));
+        Assert.True(ledger.TryProject(c, work, default, out var scope));
+        Assert.Equal(oldScope!.Original.TotalMinor, scope!.Original.TotalMinor);
+        Assert.Equal(oldScope.Original.Groups.SelectMany(g => g.Lines), scope.Original.Groups.SelectMany(g => g.Lines));
+        Assert.Equal(oldScope.RemainingByLine.ToArray(), scope.RemainingByLine.ToArray());
+        Assert.True(CampaignSelectedMerchandiseCalculator.TryRecalculateCash(basis, c, Cash(bps: 10000), original, work, default, out var cash));
+        var calc = cash!.Proposal.Calculation!;
+        Assert.True(ledger.TryApply(scope, calc.Lines, calc.DiscountMinor, calc.PostBenefitMinor, work, default));
+        Assert.False(ledger.TryApply(scope, calc.Lines, calc.DiscountMinor, calc.PostBenefitMinor, work, default));
+        Assert.False(ledger.TryProject(c with { MatchedLineIds = [q.LineId] }, work, default, out _));
+        var snapshot = ledger.Freeze();
+        Assert.Equal(cash.TotalRemainingMinor, ledger.RemainingMinor);
+        Assert.Equal(cash.RemainingByLine.OrderBy(x => x.Key).ToArray(), snapshot.OrderBy(x => x.Key).ToArray());
+        Assert.True(fresh.TryProject(c, work, default, out var initialAgain));
+        Assert.Equal(scope.TotalRemainingMinor, initialAgain!.TotalRemainingMinor);
+        Assert.False(ledger.TryApply(scope, calc.Lines, calc.DiscountMinor, calc.PostBenefitMinor, work, default));
+        Assert.Equal(original[other.LineId], snapshot[other.LineId]);
+        Assert.Equal(cash.TotalRemainingMinor, snapshot.Values.Sum());
+    }
+
 }

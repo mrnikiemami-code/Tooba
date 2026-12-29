@@ -13,6 +13,7 @@ internal sealed class CampaignSelectedSearchPreparation
     private readonly CampaignCompositionCandidate[] candidates;
     private readonly CampaignCompositionConflictGraph graph;
     private readonly CampaignSelectedQuantityFence ledgerTemplate;
+    private readonly CampaignSelectedMoneyIndex money;
     private readonly CampaignSelectedShippingOwnerEvidence shippingEvidence;
     private readonly CampaignSelectedShippingBasis shipping;
     private readonly CampaignSelectedCapacityOwnerEvidence owner;
@@ -21,13 +22,13 @@ internal sealed class CampaignSelectedSearchPreparation
 
     internal CampaignSelectedSearchPreparation(CampaignSelectedMerchandiseBasis basis, CampaignCompositionAuthorityFacts authority,
         CampaignCompositionPolicySnapshot policy, CampaignCompositionCandidate[] candidates, CampaignCompositionConflictGraph graph,
-        CampaignSelectedQuantityFence ledgerTemplate, CampaignSelectedShippingOwnerEvidence shippingEvidence,
+        CampaignSelectedQuantityFence ledgerTemplate, CampaignSelectedMoneyIndex money, CampaignSelectedShippingOwnerEvidence shippingEvidence,
         CampaignSelectedShippingBasis shipping, CampaignSelectedCapacityOwnerEvidence owner,
         IReadOnlyDictionary<CampaignCompositionCandidateId, IReadOnlyList<CampaignSelectedCapacityBinding>> bindings,
         ICampaignCompositionWorkBudget budget)
     {
         this.basis = basis; this.authority = authority; this.policy = policy; this.candidates = candidates; this.graph = graph;
-        this.ledgerTemplate = ledgerTemplate; this.shippingEvidence = shippingEvidence; this.shipping = shipping;
+        this.ledgerTemplate = ledgerTemplate; this.money = money; this.shippingEvidence = shippingEvidence; this.shipping = shipping;
         this.owner = owner; this.bindings = bindings; this.budget = budget;
         budget.ChargeWork(candidates.Length); budget.ChargePayload(48L * candidates.Length);
         indexes = candidates.Select((c, i) => (c.Id, i)).ToDictionary(x => x.Id, x => x.i);
@@ -55,6 +56,7 @@ internal sealed class CampaignSelectedSearchPreparation
     }
 
     internal CampaignSelectedQuantityFence NewLedger() => ledgerTemplate.NewLedger();
+    internal CampaignSelectedMoneyLedger NewMoneyLedger() => money.NewLedger();
 
     internal CampaignSelectedShippingBasis? ResolveShipping(CampaignSelectedShippingOwnerEvidence? evidence,
         CampaignCompositionAuthorityFacts actualAuthority) =>

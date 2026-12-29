@@ -462,7 +462,7 @@ public sealed partial class CampaignRewardGiftPolicyTests
     }
 
     private static CampaignCompositionPolicySnapshot GiftStagePolicy(CampaignSelectedMerchandiseBasis basis,
-        bool gift = true, bool tier = false, bool residual = false) =>
+        bool gift = true, bool tier = false, bool residual = false, bool directCap = false) =>
         CampaignCompositionPolicySnapshotFactory.Create(1, basis.Scope, "TEST-ONLY-APPROVAL", At.AddDays(-1), At.AddDays(1),
             new(CampaignCompetitionScope.CurrencyPartition, 4, CampaignCompositionObjective.MaximizeDirectPayableReduction,
                 CampaignCompositionPriority.NoPriority, CampaignCompositionTie.BlockDifferentCommitments,
@@ -470,7 +470,8 @@ public sealed partial class CampaignRewardGiftPolicyTests
                 [CampaignDiscountFamily.Percentage, CampaignDiscountFamily.Fixed, CampaignDiscountFamily.Tier],
                 residual ? CampaignResidualQuantityRule.ExactUnconsumedNativeScope : CampaignResidualQuantityRule.Unspecified,
                 tier ? CampaignTierConsumptionRule.WholeAvailableScopeWithResidualThreshold : CampaignTierConsumptionRule.Unspecified,
-                gift ? CampaignGiftConsumptionRule.WholeAvailableScope : CampaignGiftConsumptionRule.Unspecified),
+                gift ? CampaignGiftConsumptionRule.WholeAvailableScope : CampaignGiftConsumptionRule.Unspecified,
+                DirectOrderCap: directCap ? CampaignDirectOrderCapRule.UniqueMonetaryBenefitPerPhase : CampaignDirectOrderCapRule.Unspecified),
             SelectedBudget(), default);
 
     private static (CampaignSelectedMerchandiseCampaign Source, CampaignCompositionAuthorityFacts Authority,

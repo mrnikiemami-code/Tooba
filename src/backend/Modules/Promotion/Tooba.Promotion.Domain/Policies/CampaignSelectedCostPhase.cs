@@ -89,8 +89,7 @@ internal static class CampaignSelectedCostPhase
                 if (!partners.ToHashSet().SetEquals(proof.EligiblePartnerIds))
                     return Fail(CampaignSelectedCostPhaseReason.FundingOwnerUnproved);
             }
-            if (!CampaignSelectedMerchandiseCalculator.TryProject(basis, candidate, merch.RemainingByLine,
-                budget, token, out var full) || full is null)
+            if (!execution.Money.TryProject(candidate, budget, token, out var full) || full is null)
                 return Fail(CampaignSelectedCostPhaseReason.CostAttributionUnproved);
             var stamp = new CampaignRewardScopeStamp(authority.CartId, authority.CartVersion, candidate.Id.CampaignId,
                 candidate.Id.RevisionId, candidate.TermsFingerprint, authority.Currency.Code!, authority.Currency.Scale,

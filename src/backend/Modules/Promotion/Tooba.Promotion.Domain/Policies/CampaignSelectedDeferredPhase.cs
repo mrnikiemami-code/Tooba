@@ -65,6 +65,12 @@ internal static class CampaignSelectedDeferredPhase
             }, CampaignSelectedDeferredPhaseReason.ShippingStageBlocked, ShippingReason: ship.Reason, GiftReason: ship.GiftReason,
                 MerchandiseReason: ship.MerchandiseReason);
         var result = CalculateCore(basis!, selected!, policy!, preview, execution, deferredEvidence, budget, token, replay);
+        // The first-pass witnesses exist only inside this invocation. Guard all protected
+        // applications (including gifts) before beginning or accepting the single replay.
+        if (replay is not null && (result.Reason == CampaignSelectedDeferredPhaseReason.InternalReplayRequired
+            || replay.IsReplaying && result.Status == CampaignSelectedDeferredPhaseStatus.Prepared)
+            && !replay.FenceProtected(preview, execution, giftEvidence!, budget, token))
+            return Fail(CampaignSelectedDeferredPhaseReason.OrderCapRecalculationUnproved, CampaignSelectedDeferredPhaseStatus.PolicyBlocked);
         if (result.Status == CampaignSelectedDeferredPhaseStatus.Prepared && result.Preview is not null) completed = execution;
         return result;
     }
@@ -121,7 +127,7 @@ internal static class CampaignSelectedDeferredPhase
                 if (!CampaignSelectedDeferredGrantFence.TryPrepare(source, authority, policy, proof, dimensions, resources,
                     budget, token, out byBenefit))
                     return Fail(CampaignSelectedDeferredPhaseReason.UnprovedDeferredEvidence);
-                if (!TryNet(basis, candidate, terms, stamp, merch.RemainingByLine, budget, token, out var net) || net is null)
+                if (!TryNet(execution.Money, candidate, terms, stamp, budget, token, out var net) || net is null)
                     return Fail(CampaignSelectedDeferredPhaseReason.UnprovedDeferredNet);
                 CampaignCompositionInputFreeze.ChargeSort(benefits.Length, budget);
                 foreach (var benefit in benefits.OrderBy(b => CampaignRewardCreditPolicy.Supports(b) ? 0 : 1).ThenBy(b => b.BenefitId))
@@ -190,12 +196,12 @@ internal static class CampaignSelectedDeferredPhase
             new(shipping, steps.AsReadOnly(), receipts.AsReadOnly()));
     }
 
-    private static bool TryNet(CampaignSelectedMerchandiseBasis basis, CampaignCompositionCandidate candidate,
-        CampaignRewardSnapshotTerms terms, CampaignRewardScopeStamp stamp, IReadOnlyDictionary<Guid, long> remaining,
+    private static bool TryNet(CampaignSelectedMoneyLedger money, CampaignCompositionCandidate candidate,
+        CampaignRewardSnapshotTerms terms, CampaignRewardScopeStamp stamp,
         ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignRewardNetAmounts? net)
     {
         net = null;
-        if (!CampaignSelectedMerchandiseCalculator.TryProject(basis, candidate, remaining, budget, token, out var scope)
+        if (!money.TryProject(candidate, budget, token, out var scope)
             || scope is null) return false;
         var rows = new List<CampaignRewardSelectedNetLine>();
         foreach (var group in scope.Original.Groups)
@@ -210,7 +216,7 @@ internal static class CampaignSelectedDeferredPhase
         CampaignCompositionInputFreeze.ChargeSort(rows.Count, budget);
         return CampaignRewardDeferredBasisPolicy.TryResolveNetAmounts(terms, stamp, scope.Original, rows, out net)
             && net is not null && net.NetMinor == scope.TotalRemainingMinor
-            && net.Lines.All(l => remaining.TryGetValue(l.LineId, out var amount) && amount == l.NetMinor);
+            && net.Lines.All(l => scope.RemainingByLine.TryGetValue(l.LineId, out var amount) && amount == l.NetMinor);
     }
 
     private static CampaignSelectedDeferredPhaseResult Fail(CampaignSelectedDeferredPhaseReason reason,

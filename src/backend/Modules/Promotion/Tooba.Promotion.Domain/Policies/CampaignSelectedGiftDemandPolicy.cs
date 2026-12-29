@@ -12,7 +12,7 @@ internal static class CampaignSelectedGiftDemandPolicy
 
     internal static bool TryAggregate(CampaignSelectedMerchandiseBasis basis,
         IReadOnlyList<CampaignSelectedGiftRecalculation> selected,
-        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedGiftAggregate? aggregate)
+        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedGiftAggregate? aggregate, CampaignSelectedMoneyIndex? paidIndex = null)
     {
         aggregate = null;
         token.ThrowIfCancellationRequested();
@@ -95,6 +95,25 @@ internal static class CampaignSelectedGiftDemandPolicy
         // Full-cart paid demand comes from the owner reader, including other currency
         // partitions and paid bundle components. Reject even a lower-bound mismatch
         // with the directly purchased Offers visible in this partition.
+        if (paidIndex is not null)
+        {
+            if (!ReferenceEquals(paidIndex.Basis, basis)) return false;
+            foreach (var pool in pools.Values)
+            {
+                token.ThrowIfCancellationRequested(); budget.ChargeWork(1);
+                if (!paidIndex.TryObserved(pool.OfferId, pool.SupplierPartyId, pool.VariantId, pool.QuantityPolicy,
+                    budget, token, out var directlyPaid) || directlyPaid > pool.PaidQuantity) return false;
+            }
+        }
+        else if (pools.Count > 0 && !CheckObservedPaid(basis, pools, budget, token)) return false;
+        CampaignCompositionInputFreeze.ChargeSort(pools.Count, budget);
+        aggregate = new(cost, Array.AsReadOnly(pools.Values.OrderBy(p => p.OfferId).ToArray()));
+        return true;
+    }
+
+    private static bool CheckObservedPaid(CampaignSelectedMerchandiseBasis basis, Dictionary<Guid, CampaignSelectedGiftDemand> pools,
+        ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
         var observed = new Dictionary<Guid, decimal>();
         foreach (var group in basis.Money.Groups)
         {
@@ -114,8 +133,6 @@ internal static class CampaignSelectedGiftDemandPolicy
             budget.ChargeWork(1);
             if (paid > pools[offer].PaidQuantity) return false;
         }
-        CampaignCompositionInputFreeze.ChargeSort(pools.Count, budget);
-        aggregate = new(cost, Array.AsReadOnly(pools.Values.OrderBy(p => p.OfferId).ToArray()));
         return true;
     }
 }

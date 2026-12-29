@@ -37,18 +37,7 @@ internal static partial class CampaignSelectedCommitmentWriter
         foreach (var s in money) WriteMerchandise(w, s, execution.Quantities);
         var gifts = gift.Gifts.Where(g => g.Recalculation.Calculation.Rows.Count > 0).ToArray();
         w.OrderedCount(gifts.Length);
-        // Index once, never scan all candidate/commitment supply rows per component.
-        budget.ChargeWork(giftEvidence.Count);
-        var supplies = new Dictionary<(CampaignCompositionCandidateId, Guid), CampaignRewardGiftSupply>();
-        foreach (var evidence in giftEvidence)
-        {
-            token.ThrowIfCancellationRequested();
-            var rows = evidence.Facts.GiftSupply ?? [];
-            budget.ChargeWork(rows.Count);
-            budget.ChargePayload(48L * rows.Count);
-            foreach (var row in rows)
-                if (!supplies.TryAdd((evidence.Id, row.EffectiveCommitmentId), row)) CampaignCanonicalWriter.Invalid();
-        }
+        var supplies = IndexGiftSupplies(giftEvidence, budget, token);
         var awardedGiftBenefits = new HashSet<CampaignSelectedBenefitId>();
         foreach (var g in gifts)
         {
@@ -66,6 +55,55 @@ internal static partial class CampaignSelectedCommitmentWriter
         WriteFunding(w, cost, awardedGiftBenefits, budget, token);
         WriteCapacity(w, preview, token);
         return w.Complete();
+    }
+
+    /// <summary>During the one permitted aggregate-cap replay protect the exact first-pass
+    /// non-divisible obligations, not just their totals. Positive gifts are always protected,
+    /// including zero-cost gifts, and never participate in the monetary allowance.</summary>
+    internal static string ProtectedReplay(CampaignSelectedShippingPhasePreview preview,
+        CampaignSelectedMerchandiseExecution execution, IReadOnlyList<CampaignSelectedGiftOwnerEvidence> giftEvidence,
+        Func<CampaignSelectedBenefitId, bool> isProtected, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        using var w = new CampaignCanonicalWriter("tooba.promotion.protected-cap-replay", budget, token);
+        var gift = preview.GiftPhase;
+        budget.ChargeWork((long)gift.Merchandise.Steps.Count + gift.Gifts.Count + preview.Shipping.Count);
+        var money = gift.Merchandise.Steps.Where(s => isProtected(s.Id) && (s.DiscountMinor > 0 || s.QuantitySlices.Count > 0)).ToArray();
+        w.OrderedCount(money.Length);
+        foreach (var step in money) WriteMerchandise(w, step, execution.Quantities);
+        var actualGifts = gift.Gifts.Where(g => g.Recalculation.Calculation.Rows.Count > 0).ToArray();
+        w.OrderedCount(actualGifts.Length);
+        if (actualGifts.Length > 0)
+        {
+            var supplies = IndexGiftSupplies(giftEvidence, budget, token);
+            foreach (var step in actualGifts)
+            {
+                w.Flag(step.Recalculation.ReusesMonetaryTierApplication);
+                WriteGift(w, step, supplies, execution.Quantities, budget);
+            }
+        }
+        var shipments = preview.Shipping.Where(s => isProtected(s.Id) &&
+            (s.Proposal.Calculation!.DiscountMinor > 0 || s.ShipmentSlices.Count > 0)).ToArray();
+        w.OrderedCount(shipments.Length);
+        foreach (var step in shipments) WriteShipping(w, step, execution.Quantities);
+        return w.Complete();
+    }
+
+    private static Dictionary<(CampaignCompositionCandidateId, Guid), CampaignRewardGiftSupply> IndexGiftSupplies(
+        IReadOnlyList<CampaignSelectedGiftOwnerEvidence> giftEvidence, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        // Index once, never scan all candidate/commitment supply rows per component.
+        budget.ChargeWork(giftEvidence.Count);
+        var supplies = new Dictionary<(CampaignCompositionCandidateId, Guid), CampaignRewardGiftSupply>();
+        foreach (var evidence in giftEvidence)
+        {
+            token.ThrowIfCancellationRequested();
+            var rows = evidence.Facts.GiftSupply ?? [];
+            budget.ChargeWork(rows.Count);
+            budget.ChargePayload(48L * rows.Count);
+            foreach (var row in rows)
+                if (!supplies.TryAdd((evidence.Id, row.EffectiveCommitmentId), row)) CampaignCanonicalWriter.Invalid();
+        }
+        return supplies;
     }
 
     private static void WriteId(CampaignCanonicalWriter w, CampaignSelectedBenefitId id)

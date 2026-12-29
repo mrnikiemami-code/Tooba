@@ -4,7 +4,7 @@ namespace Tooba.Promotion.Domain.Policies;
 
 // Invocation-local ledger, never a caller-provided preview.
 internal sealed record CampaignSelectedMerchandiseExecution(CampaignCompositionAuthorityFacts Authority,
-    IReadOnlyList<CampaignCompositionCandidate> Candidates, CampaignSelectedQuantityFence Quantities);
+    IReadOnlyList<CampaignCompositionCandidate> Candidates, CampaignSelectedQuantityFence Quantities, CampaignSelectedMoneyLedger Money);
 
 /// <summary>Ordered S14 merchandise stage, on the complete frozen basis. Deliberately
 /// NOT ICampaignCompositionRepricer: no complete economic result until all downstream
@@ -66,6 +66,7 @@ public static class CampaignSelectedPlanCalculator
         CampaignCompositionAuthorityFacts frozenAuthority;
         CampaignCompositionCandidate[] candidates;
         CampaignSelectedQuantityFence? quantities;
+        CampaignSelectedMoneyLedger? money;
         if (prepared is null)
         {
             if (!CampaignCompositionInputFreeze.TryFreeze(new(true, selected.Select(s => s.Candidate).ToArray()),
@@ -83,6 +84,7 @@ public static class CampaignSelectedPlanCalculator
                     return Block(CampaignSelectedMerchandiseStageReason.MissingGateEvidence);
             }
             quantities = CampaignSelectedQuantityFence.Create(basis, frozenAuthority, budget, token);
+            money = CampaignSelectedMoneyIndex.Create(basis, candidates, budget, token)?.NewLedger();
         }
         else
         {
@@ -92,8 +94,10 @@ public static class CampaignSelectedPlanCalculator
                 return Unknown(CampaignSelectedMerchandiseStageReason.UnprovedInput);
             frozenAuthority = authority;
             quantities = prepared.NewLedger();
+            money = prepared.NewMoneyLedger();
         }
         if (quantities is null) return Unknown(CampaignSelectedMerchandiseStageReason.QuantityUnproved);
+        if (money is null) return Unknown(CampaignSelectedMerchandiseStageReason.UnprovedInput);
 
         var order = new List<CampaignSelectedMerchandiseFamily> { CampaignSelectedMerchandiseFamily.SetPrice };
         foreach (var family in rules.MerchandiseOrder)
@@ -159,7 +163,6 @@ public static class CampaignSelectedPlanCalculator
                 return Unknown(CampaignSelectedMerchandiseStageReason.UnprovedInput);
         }
 
-        IReadOnlyDictionary<Guid, long> remaining = CampaignSelectedMerchandiseCalculator.InitialRemaining(basis, budget, token);
         var steps = new List<CampaignSelectedMerchandiseStep>();
         foreach (var family in order)
         {
@@ -190,22 +193,23 @@ public static class CampaignSelectedPlanCalculator
                     || job.Family == CampaignSelectedMerchandiseFamily.Tier
                         && rules.TierConsumption != CampaignTierConsumptionRule.WholeAvailableScopeWithResidualThreshold))
                     return Unknown(CampaignSelectedMerchandiseStageReason.ResidualQuantityUnproved);
-                if (!TryCalculateStep(basis, job, remaining, quantities, rules, residual, budget, token,
+                if (!TryCalculateStep(basis, job, money, quantities, rules, residual, budget, token,
                     replay?.Ceiling(job.Id, CampaignRewardCostDimension.Merchandise),
-                    out var step, out var after, out var reason))
+                    out var step, out var reason))
                     return reason == CampaignSelectedMerchandiseStageReason.MissingGateEvidence ? Block(reason) : Unknown(reason);
                 steps.Add(step!);
-                remaining = after!;
             }
         }
         if (!CampaignSelectedMerchandiseInvariantFence.Matches(candidates, steps, deferred, budget, token))
             return Unknown(CampaignSelectedMerchandiseStageReason.InvariantClaimsUnproved);
-        if (!CampaignRewardMath.TrySumMinor(remaining.Values, out var net)
-            || !CampaignRewardMath.TrySumMinor(steps.Select(s => s.DiscountMinor), out var totalDiscount)
+        budget.ChargeWork(steps.Count);
+        var net = money.RemainingMinor;
+        if (!CampaignRewardMath.TrySumMinor(steps.Select(s => s.DiscountMinor), out var totalDiscount)
             || !CampaignRewardMath.TrySubtractMinor(basis.Money.TotalMinor, totalDiscount, out var expectedNet)
             || net != expectedNet) return Unknown(CampaignSelectedMerchandiseStageReason.CalculationUnproved);
         CampaignCompositionInputFreeze.ChargeSort(deferred.Count, budget);
-        execution = new(frozenAuthority, candidates, quantities);
+        var remaining = money.Freeze();
+        execution = new(frozenAuthority, candidates, quantities, money);
         return new(CampaignSelectedMerchandiseStageStatus.Prepared, CampaignSelectedMerchandiseStageReason.MerchandisePrepared,
             new(basis.MerchandiseFingerprint, authority.BaselineFingerprint, policy.Identity,
                 Array.AsReadOnly(candidates.Select(c => c.Id).ToArray()), basis.Money.TotalMinor, net, remaining, steps.AsReadOnly(),
@@ -214,12 +218,12 @@ public static class CampaignSelectedPlanCalculator
     }
 
     private static bool TryCalculateStep(CampaignSelectedMerchandiseBasis basis, Work job,
-        IReadOnlyDictionary<Guid, long> remaining, CampaignSelectedQuantityFence quantities,
+        CampaignSelectedMoneyLedger money, CampaignSelectedQuantityFence quantities,
         CampaignCompositionRules rules, bool residual,
         ICampaignCompositionWorkBudget budget, CancellationToken token, long? orderCeiling, out CampaignSelectedMerchandiseStep? step,
-        out IReadOnlyDictionary<Guid, long>? after, out CampaignSelectedMerchandiseStageReason reason)
+        out CampaignSelectedMerchandiseStageReason reason)
     {
-        step = null; after = null; reason = CampaignSelectedMerchandiseStageReason.CalculationUnproved;
+        step = null; reason = CampaignSelectedMerchandiseStageReason.CalculationUnproved;
         CampaignRewardGoodsProposal? cash = null;
         CampaignRewardSetPriceProposal? set = null;
         CampaignRewardEconomicBundleProposal? pack = null;
@@ -227,7 +231,7 @@ public static class CampaignSelectedPlanCalculator
         IReadOnlyList<CampaignRewardGoodsLine> lines;
         IReadOnlyList<string> gates;
         long discount;
-        if (!CampaignSelectedMerchandiseCalculator.TryProject(basis, job.Candidate, remaining, budget, token, out var full)
+        if (!money.TryProject(job.Candidate, budget, token, out var full)
             || full is null) return false;
         var scope = full;
         if (residual)
@@ -269,7 +273,7 @@ public static class CampaignSelectedPlanCalculator
                 budget.ChargePayload(96L * proof.Components.Count + 48L * proof.FullPaidOfferDemand.Count);
                 budget.ChargeProduct(n, 1L + proof.Components.Count);
                 token.ThrowIfCancellationRequested();
-                if (!HasObservedPaidDemand(basis, proof, budget, token)) return false;
+                if (!HasObservedPaidDemand(money.Index, proof, budget, token)) return false;
                 pack = CampaignRewardEconomicBundlePolicy.CalculateSelected(job.Benefit, scope.Original,
                     scope.RemainingByLine.Keys.ToArray(), job.Candidate.SellerPartyId, basis.Scope.Market,
                     basis.Money.Currency.Code!, proof, scope.RemainingByLine);
@@ -335,8 +339,7 @@ public static class CampaignSelectedPlanCalculator
                 budget, token, out var restored, out var fullPost)) return false;
             lines = restored; post = fullPost;
         }
-        if (!CampaignSelectedMerchandiseMoneyFence.TryApply(full, remaining, lines, discount, post,
-            budget, token, out after, out _)) return false;
+        if (!money.TryApply(full, lines, discount, post, budget, token)) return false;
         budget.ChargeWork(gates.Count);
         if (!gates.All(job.VerifiedGates.Contains))
         {
@@ -359,29 +362,21 @@ public static class CampaignSelectedPlanCalculator
     // The proof reader owns complete cart demand (including paid bundle components).
     // Independently reject a proof that cannot even cover all directly paid component
     // Offers on this frozen partition, not merely the candidate's matched subset.
-    private static bool HasObservedPaidDemand(CampaignSelectedMerchandiseBasis basis,
+    private static bool HasObservedPaidDemand(CampaignSelectedMoneyIndex money,
         CampaignRewardEconomicBundleProof proof, ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
-        var observed = new Dictionary<Guid, decimal>();
+        if (proof.FullPaidOfferDemand is not { } demand || proof.Components.Count != demand.Count) return false;
+        var observed = new HashSet<Guid>();
         foreach (var component in proof.Components)
         {
             token.ThrowIfCancellationRequested();
             budget.ChargeWork(1);
-            if (component is null || !observed.TryAdd(component.OfferId, 0)) return false;
+            if (component is null || !observed.Add(component.OfferId)
+                || !demand.TryGetValue(component.OfferId, out var total)
+                || !money.TryObserved(component.OfferId, component.SellerId, component.VariantId, component.QuantityPolicy,
+                    budget, token, out var directlyPaid) || total < directlyPaid) return false;
         }
-        if (proof.FullPaidOfferDemand is not { } demand || observed.Count != demand.Count) return false;
-        foreach (var group in basis.Money.Groups)
-        {
-            token.ThrowIfCancellationRequested();
-            budget.ChargeWork(1);
-            if (group.Key.Bundle is not null || group.Key.OfferId is not Guid offer
-                || !observed.TryGetValue(offer, out var quantity)) continue;
-            if (!CampaignRewardMath.TryQuantityFactor(group.Key.QuantityPrecision, out var factor)) return false;
-            try { observed[offer] = quantity + (decimal)group.ScaledQuantity / factor; }
-            catch (OverflowException) { return false; }
-        }
-        budget.ChargeWork(observed.Count);
-        return observed.All(x => demand.TryGetValue(x.Key, out var total) && total >= x.Value);
+        return true;
     }
 
     private static CampaignSelectedMerchandiseStageResult Unknown(CampaignSelectedMerchandiseStageReason reason) =>

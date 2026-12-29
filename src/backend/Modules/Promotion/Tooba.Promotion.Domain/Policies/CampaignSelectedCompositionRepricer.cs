@@ -65,8 +65,9 @@ internal sealed class CampaignSelectedCompositionRepricer : ICampaignComposition
         if (bindings is null) return null;
         var quantity = CampaignSelectedQuantityFence.Create(basis, authority, budget, token);
         var shipping = CampaignSelectedShippingBasisFence.Prepare(basis, authority, policy, evidence.Shipping, budget, token);
-        if (quantity is null || shipping is null) return null;
-        var prepared = new CampaignSelectedSearchPreparation(basis, authority, policy, frozen, graph, quantity,
+        var money = CampaignSelectedMoneyIndex.Create(basis, frozen, budget, token);
+        if (quantity is null || shipping is null || money is null) return null;
+        var prepared = new CampaignSelectedSearchPreparation(basis, authority, policy, frozen, graph, quantity, money,
             evidence.Shipping, shipping, evidence.CapacityOwner, bindings, budget);
         return new(evidence, authority, policy, capacity, budget, prepared, sources, gifts, deferred, funding);
 

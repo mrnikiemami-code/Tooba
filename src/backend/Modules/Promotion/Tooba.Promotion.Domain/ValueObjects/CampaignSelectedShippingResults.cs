@@ -13,7 +13,8 @@ internal sealed record CampaignSelectedShippingOwnerEvidence(CampaignPolicyScope
 internal sealed record CampaignSelectedShippingBasis(CampaignRewardShippingSelection Selection,
     IReadOnlyDictionary<Guid, Guid> PaidSellers,
     IReadOnlyDictionary<Guid, CampaignCompositionResourceAuthority> ResourcesByGroup,
-    long OriginalChargeMinor);
+    long OriginalChargeMinor, IReadOnlyDictionary<Guid, CampaignRewardShippingGroup> GroupsById,
+    IReadOnlyDictionary<Guid, CampaignRewardShippingGroup?> GroupByLine);
 
 internal sealed record CampaignSelectedShippingStep(CampaignSelectedBenefitId Id,
     CampaignRewardShippingProposal Proposal, IReadOnlyList<CampaignSelectedQuantitySlice> ShipmentSlices);

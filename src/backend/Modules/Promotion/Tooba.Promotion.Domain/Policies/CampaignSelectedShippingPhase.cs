@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.ObjectModel;
 using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
@@ -53,12 +55,12 @@ internal static class CampaignSelectedShippingPhase
     {
         var authority = execution.Authority;
         var selection = shipping.Selection;
-        budget.ChargeWork((long)selected.Count + gifts.DeferredBenefits.Count + selection.Groups.Count);
+        budget.ChargeWork((long)selected.Count + gifts.DeferredBenefits.Count);
         var sources = selected.ToDictionary(s => s.Candidate.Id);
         var pending = gifts.DeferredBenefits.ToHashSet();
         var steps = new List<CampaignSelectedShippingStep>();
-        var groups = selection.Groups.ToDictionary(g => g.GroupId);
-        var remaining = selection.Groups.ToDictionary(g => g.GroupId, g => g.Charge!.ChargeMinor);
+        var groups = shipping.GroupsById;
+        var remaining = new Dictionary<Guid, long>();
         var readGroups = new HashSet<Guid>();
         long totalDiscount = 0;
         foreach (var candidate in execution.Candidates)
@@ -68,6 +70,8 @@ internal static class CampaignSelectedShippingPhase
             budget.ChargeWork((long)terms.Document.Benefits.Count + candidate.Gates!.Decisions.Count);
             var benefits = terms.Document.Benefits.Where(CampaignRewardShippingPolicy.Supports).ToArray();
             if (benefits.Length == 0) continue;
+            var projected = CampaignSelectedShippingBasisFence.Project(shipping, candidate, budget, token);
+            if (projected is null) return Fail(CampaignSelectedShippingPhaseReason.UnprovedShippingBasis);
             var gates = candidate.Gates.Decisions.Select(d => d.GateId).ToHashSet(StringComparer.Ordinal);
             var stamp = new CampaignRewardScopeStamp(authority.CartId, authority.CartVersion, candidate.Id.CampaignId,
                 candidate.Id.RevisionId, candidate.TermsFingerprint, authority.Currency.Code!, authority.Currency.Scale,
@@ -78,19 +82,19 @@ internal static class CampaignSelectedShippingPhase
                 token.ThrowIfCancellationRequested();
                 var id = new CampaignSelectedBenefitId(candidate.Id, benefit.BenefitId);
                 if (!pending.Remove(id)) return Fail(CampaignSelectedShippingPhaseReason.ShippingCalculationUnproved);
-                // S13 scans the full selection for attribution. Charge this actual work
-                // for each benefit, even where only one group or no group is eligible.
-                budget.ChargeWork((long)selection.Groups.Count + selection.NonShippablePaidLineIds!.Count
+                // The complete owner partition was already verified. Only candidate-intersecting
+                // full groups and explicit non-shippable matched lines reach the same S13 allocator.
+                budget.ChargeWork((long)projected.Groups.Count + projected.NonShippablePaidLineIds!.Count
                     + candidate.MatchedLineIds.Count + terms.Document.Benefits.Count + (benefit.ShippingMethods?.Count ?? 0));
-                foreach (var group in selection.Groups)
+                foreach (var group in projected.Groups)
                 {
                     token.ThrowIfCancellationRequested();
                     budget.ChargeWork(group.PaidLineIds.Count);
                     CampaignCompositionInputFreeze.ChargeSort(group.PaidLineIds.Count, budget);
                 }
-                CampaignCompositionInputFreeze.ChargeSort(selection.Groups.Count, budget);
+                CampaignCompositionInputFreeze.ChargeSort(projected.Groups.Count, budget);
                 var proposal = CampaignRewardShippingPolicy.CalculateSelectedDemand(terms, benefit, stamp, authority.Currency.Scale,
-                    authority.EvaluatedAt, shipping.PaidSellers, selection, replay?.Ceiling(id, CampaignRewardCostDimension.Shipping));
+                    authority.EvaluatedAt, shipping.PaidSellers, projected, replay?.Ceiling(id, CampaignRewardCostDimension.Shipping));
                 token.ThrowIfCancellationRequested();
                 if (proposal.Status is not (CampaignRewardDeferredStatus.Calculated or CampaignRewardDeferredStatus.NoAward)
                     || proposal.BenefitId != benefit.BenefitId || proposal.Calculation is not { } calc
@@ -119,7 +123,8 @@ internal static class CampaignSelectedShippingPhase
                     // no second benefit may price the same original group.
                     if (!readGroups.Add(row.Charge.GroupId))
                         return Fail(CampaignSelectedShippingPhaseReason.SharedShipmentOrderUnproved, CampaignSelectedShippingPhaseStatus.PolicyBlocked);
-                    remaining[row.Charge.GroupId] = after;
+                    budget.ChargePayload(32);
+                    remaining.Add(row.Charge.GroupId, after);
                     if (row.DiscountMinor > 0)
                     {
                         var resource = shipping.ResourcesByGroup[row.Charge.GroupId];
@@ -136,22 +141,40 @@ internal static class CampaignSelectedShippingPhase
         if (!CampaignSelectedMerchandiseInvariantFence.Matches(execution.Candidates, gifts.Merchandise.Steps, deferred,
             budget, token, gifts.Gifts, steps))
             return Fail(CampaignSelectedShippingPhaseReason.InvariantClaimsUnproved);
-        if (!CampaignRewardMath.TrySumMinor(remaining.Values, out var netShipping)
-            || !CampaignRewardMath.TrySubtractMinor(shipping.OriginalChargeMinor, totalDiscount, out var expectedShipping)
-            || netShipping != expectedShipping
+        // Each group was applied at most once and every row reconciled against its original
+        // authoritative charge. The sparse overrides therefore conserve the original total.
+        if (!CampaignRewardMath.TrySubtractMinor(shipping.OriginalChargeMinor, totalDiscount, out var netShipping)
             || !CampaignRewardMath.TryAddMinor(gifts.Merchandise.RemainingMinor, netShipping, out var direct)
             || !CampaignRewardMath.TrySubtractMinor(authority.OriginalDirectPayableMinor, direct, out var directSaving)
             || !CampaignRewardMath.TrySubtractMinor(gifts.Merchandise.OriginalMinor, gifts.Merchandise.RemainingMinor, out var merchandiseSaving)
             || !CampaignRewardMath.TryAddMinor(merchandiseSaving, totalDiscount, out var expectedSaving)
             || directSaving != expectedSaving)
             return Fail(CampaignSelectedShippingPhaseReason.ShippingAttributionUnproved);
-        budget.ChargeWork(selection.Groups.Count);
-        budget.ChargePayload(64L * selection.Groups.Count);
-        var balances = selection.Groups.Select(g => new CampaignSelectedShippingGroupBalance(g.Charge!, g.PaidLineIds,
-            remaining[g.GroupId])).ToArray();
+        var balances = new BalanceView(selection.Groups, new ReadOnlyDictionary<Guid, long>(remaining));
         return new(CampaignSelectedShippingPhaseStatus.Prepared, CampaignSelectedShippingPhaseReason.Prepared,
             new(gifts, shipping.OriginalChargeMinor, netShipping, authority.OriginalDirectPayableMinor, direct,
-                Array.AsReadOnly(balances), steps.AsReadOnly(), Array.AsReadOnly(deferred)));
+                balances, steps.AsReadOnly(), Array.AsReadOnly(deferred)));
+    }
+
+    // Complete immutable balances are available for diagnostics/commitment readers without
+    // allocating a new full partition for every alternative. Overrides never mutate after return.
+    private sealed class BalanceView(IReadOnlyList<CampaignRewardShippingGroup> groups, IReadOnlyDictionary<Guid, long> overrides)
+        : IReadOnlyList<CampaignSelectedShippingGroupBalance>
+    {
+        public int Count => groups.Count;
+        public CampaignSelectedShippingGroupBalance this[int index]
+        {
+            get
+            {
+                var g = groups[index];
+                return new(g.Charge!, g.PaidLineIds, overrides.GetValueOrDefault(g.GroupId, g.Charge!.ChargeMinor));
+            }
+        }
+        public IEnumerator<CampaignSelectedShippingGroupBalance> GetEnumerator()
+        {
+            for (int i = 0; i < Count; i++) yield return this[i];
+        }
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     private static CampaignSelectedShippingPhaseResult Fail(CampaignSelectedShippingPhaseReason reason,
