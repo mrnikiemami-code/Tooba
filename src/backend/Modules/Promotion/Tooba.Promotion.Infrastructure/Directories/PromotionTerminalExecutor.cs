@@ -32,6 +32,15 @@ internal sealed class PromotionTerminalExecutor(DbContextOptions<PromotionDbCont
     internal async Task<PromotionTerminalWriteResult> ExecuteAsync(PromotionTerminalCommand command,
         CampaignRewardWorkBudget budget, CancellationToken token, PromotionTerminalTarget? target = null, bool skipLocked = false)
     {
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        var result = await ExecuteCoreAsync(command, budget, token, target, skipLocked);
+        PromotionClaimTelemetry.Operation("terminal", PromotionClaimTelemetry.Outcome(result.ErrorCode), start);
+        return result;
+    }
+
+    private async Task<PromotionTerminalWriteResult> ExecuteCoreAsync(PromotionTerminalCommand command,
+        CampaignRewardWorkBudget budget, CancellationToken token, PromotionTerminalTarget? target, bool skipLocked)
+    {
         token.ThrowIfCancellationRequested();
         var context = commerce.Current; var store = stores.Current; var actor = user.UserId;
         var authenticated = user.IsAuthenticated;

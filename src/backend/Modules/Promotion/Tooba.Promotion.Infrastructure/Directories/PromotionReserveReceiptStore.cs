@@ -79,9 +79,7 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
         var principal = writer.Complete();
         var namespaceHash = CampaignEconomicPublicationPolicy.ScopeHash(scope, budget, token);
         // Same canonical event identity on first write and every authorized replay.
-        using var eventHash = new CampaignCanonicalWriter("tooba.promotion.claim.reserved-event.v1", budget, token);
-        eventHash.Text(namespaceHash); eventHash.Id(request.ClaimId); eventHash.Id(request.OperationId); eventHash.Number(1);
-        var eventId = Guid.ParseExact(eventHash.Complete()[..32], "N");
+        var eventId = PromotionClaimEventIdentity.Reserved(namespaceHash, request.ClaimId, request.OperationId, budget, token);
         if (eventId == Guid.Empty) return null;
         return new(scope, context, store, namespaceHash,
             principal, intent, request.OperationId, request.ClaimId, request.CheckoutId, eventId, request.CartId,

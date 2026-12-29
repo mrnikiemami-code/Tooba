@@ -35,6 +35,7 @@ internal sealed class PromotionExpiryScanner(DbContextOptions<PromotionDbContext
         public Guid CustomerId { get; set; }
         public long Version { get; set; }
         public DateTimeOffset ExpiresAt { get; set; }
+        public DateTimeOffset ScannedAt { get; set; }
     }
 
     internal async Task<PromotionExpiryPage?> ScanAsync(CampaignPolicyScope scope, PromotionExpiryCursor? after, int limit,
@@ -64,7 +65,7 @@ internal sealed class PromotionExpiryScanner(DbContextOptions<PromotionDbContext
             FormattableString query = after is null ? $"""
                 SELECT claim_id AS "ClaimId", checkout_id AS "CheckoutId", order_intent_id AS "OrderIntentId",
                     cart_id AS "CartId", actor_user_id AS "ActorUserId", customer_id AS "CustomerId",
-                    version AS "Version", expires_at AS "ExpiresAt"
+                    version AS "Version", expires_at AS "ExpiresAt", statement_timestamp() AS "ScannedAt"
                 FROM promotion.promotion_claims WHERE scope_fingerprint={ns} AND status='reserved'
                     AND version=1 AND guest_binding IS NULL AND actor_user_id IS NOT NULL AND customer_id IS NOT NULL
                     AND expires_at <= statement_timestamp() AND NOT pg_is_in_recovery()
@@ -72,7 +73,7 @@ internal sealed class PromotionExpiryScanner(DbContextOptions<PromotionDbContext
                 """ : $"""
                 SELECT claim_id AS "ClaimId", checkout_id AS "CheckoutId", order_intent_id AS "OrderIntentId",
                     cart_id AS "CartId", actor_user_id AS "ActorUserId", customer_id AS "CustomerId",
-                    version AS "Version", expires_at AS "ExpiresAt"
+                    version AS "Version", expires_at AS "ExpiresAt", statement_timestamp() AS "ScannedAt"
                 FROM promotion.promotion_claims WHERE scope_fingerprint={ns} AND status='reserved'
                     AND version=1 AND guest_binding IS NULL AND actor_user_id IS NOT NULL AND customer_id IS NOT NULL
                     AND expires_at <= statement_timestamp() AND NOT pg_is_in_recovery()
@@ -94,7 +95,10 @@ internal sealed class PromotionExpiryScanner(DbContextOptions<PromotionDbContext
             // A blocked/unapproved oldest claim does not starve later rows. A caller retains
             // the returned cursor for its next scheduled batch and wraps when Next is null.
             var next = rows.Length == limit ? new PromotionExpiryCursor(scope, rows[^1].ExpiresAt, rows[^1].ClaimId) : null;
-            return Current() ? new(candidates.AsReadOnly(), next) : null;
+            if (!Current()) return null;
+            PromotionClaimTelemetry.ExpiryPage(rows.Length, rows.Length == limit,
+                after is null && rows.Length > 0 ? (rows[0].ScannedAt - rows[0].ExpiresAt).TotalSeconds : null);
+            return new(candidates.AsReadOnly(), next);
         }
         catch (Exception ex) when (ex is NpgsqlException or CampaignCompositionBudgetExceededException)
         {

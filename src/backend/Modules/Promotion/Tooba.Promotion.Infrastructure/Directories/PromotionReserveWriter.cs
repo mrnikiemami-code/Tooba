@@ -95,7 +95,10 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
                 return Replay(key, acquired); // nothing acquired; disposal rolls back an empty transaction
             // Includes owner-proven bucket initialization as well as all winner effects.
             await tx.CreateSavepointAsync("reserve_effects", token);
-            var fence = await lockStore.LockReserveAsync(lease, plan, policy, budget, token);
+            var fenceStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            PromotionClaimStore.ReserveFence? fence;
+            try { fence = await lockStore.LockReserveAsync(lease, plan, policy, budget, token); }
+            finally { PromotionClaimTelemetry.Fence("reserve", fenceStart); }
             if (fence is null) return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
             var state = fence.Domain.State;
             var changes = fence.Domain.Changes;
@@ -184,10 +187,12 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
         {
             // The internal authenticated executor retries only a known aborted transaction,
             // with fresh context/proof, the same operation/key and bounded backoff.
+            PromotionClaimTelemetry.Technical("reserve", Postgres(ex)?.SqlState == PostgresErrorCodes.LockNotAvailable ? "lock_timeout" : "serialization_or_deadlock");
             return new(ErrorCode: PromotionErrorCodes.CheckoutV2Retryable);
         }
         catch (CampaignCompositionBudgetExceededException)
         {
+            PromotionClaimTelemetry.Technical("reserve", "resource_limit");
             token.ThrowIfCancellationRequested();
             return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
         }
@@ -272,7 +277,7 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
             null, 1, h.Scope.TenantId, h.Scope.DeploymentId, h.Scope.Edition);
         var evt = new PromotionClaimReservedIntegrationEvent
         {
-            Metadata = metadata, ClaimId = key.ClaimId, CheckoutId = key.CheckoutId, CampaignId = candidate.CampaignId,
+            Metadata = metadata, ScopeFingerprint = key.Namespace, ClaimId = key.ClaimId, CheckoutId = key.CheckoutId, CampaignId = candidate.CampaignId,
             ClaimVersion = state.Version, ExpiresAt = state.ExpiresAt
         };
         db.OutboxMessages.Add(new OutboxMessage

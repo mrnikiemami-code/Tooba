@@ -52,8 +52,10 @@ internal sealed class PromotionTerminalWriter(PromotionDbContext db, ICurrentCom
             if (acquired.Disposition != TerminalReceiptDisposition.Acquired || acquired.Acquisition is not { } lease)
                 return Replay(key, acquired);
             await tx.CreateSavepointAsync("terminal_effects", token);
-            var fence = await new PromotionTerminalClaimStore(db, commerce, storeCommerce)
-                .LockTerminalAsync(lease, budget, skipLocked, token);
+            var fenceStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            PromotionTerminalClaimStore.TerminalFence? fence;
+            try { fence = await new PromotionTerminalClaimStore(db, commerce, storeCommerce).LockTerminalAsync(lease, budget, skipLocked, token); }
+            finally { PromotionClaimTelemetry.Fence("terminal", fenceStart); }
             if (fence is null || !receipts.Current(key)) return Unavailable();
             PromotionClaimReceipt final;
             if (fence.Domain.Outcome == CampaignClaimDomainOutcome.Conflict)
@@ -93,10 +95,12 @@ internal sealed class PromotionTerminalWriter(PromotionDbContext db, ICurrentCom
         catch (Exception ex) when (ownsTransaction && Postgres(ex) is { SqlState: PostgresErrorCodes.SerializationFailure
             or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.LockNotAvailable })
         {
+            PromotionClaimTelemetry.Technical("terminal", Postgres(ex)?.SqlState == PostgresErrorCodes.LockNotAvailable ? "lock_timeout" : "serialization_or_deadlock");
             return new(ErrorCode: PromotionErrorCodes.CheckoutV2Retryable);
         }
         catch (CampaignCompositionBudgetExceededException)
         {
+            PromotionClaimTelemetry.Technical("terminal", "resource_limit");
             token.ThrowIfCancellationRequested();
             return Unavailable();
         }
@@ -202,7 +206,7 @@ internal sealed class PromotionTerminalWriter(PromotionDbContext db, ICurrentCom
             null, 1, h.Scope.TenantId, h.Scope.DeploymentId, h.Scope.Edition);
         var evt = new PromotionClaimTerminalIntegrationEvent
         {
-            Metadata = metadata, ClaimId = state.ClaimId, CheckoutId = cmd.CheckoutId, CampaignId = member.CampaignId,
+            Metadata = metadata, ScopeFingerprint = key.Namespace, ClaimId = state.ClaimId, CheckoutId = cmd.CheckoutId, CampaignId = member.CampaignId,
             ClaimVersion = 2, TerminalState = status, OrderId = state.ConsumedOrderId, ExpiresAt = state.ExpiresAt
         };
         db.AddRange(journal);

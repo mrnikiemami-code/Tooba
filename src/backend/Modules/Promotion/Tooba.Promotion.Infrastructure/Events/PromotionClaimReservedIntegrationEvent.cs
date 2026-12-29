@@ -15,6 +15,8 @@ public sealed class PromotionClaimReservedIntegrationEvent : IIntegrationEvent
 
     /// <summary>Exact claim identity.</summary>
     public Guid ClaimId { get; init; }
+    /// <summary>Canonical store/market namespace fingerprint, for scoped consistency checks.</summary>
+    public string ScopeFingerprint { get; init; } = "";
     /// <summary>Exact checkout identity.</summary>
     public Guid CheckoutId { get; init; }
     /// <summary>Reserved campaign identity.</summary>

@@ -130,14 +130,9 @@ internal sealed class PromotionTerminalReceiptStore(PromotionDbContext db, ICurr
         CampaignPlanFingerprint.WriteSubject(principalWriter, subject);
         var principal = principalWriter.Complete();
         var ns = CampaignEconomicPublicationPolicy.ScopeHash(scope, budget, token);
-        Guid Event(PromotionClaimStatus state)
-        {
-            using var w = new CampaignCanonicalWriter("tooba.promotion.claim.terminal-event.v1", budget, token);
-            w.Text(ns); w.Id(command.ClaimId); w.Number(2); w.Number((int)state);
-            return Guid.ParseExact(w.Complete()[..32], "N");
-        }
-        var eventId = Event(command.Destination);
-        var expiredEvent = command.Destination == PromotionClaimStatus.Expired ? eventId : Event(PromotionClaimStatus.Expired);
+        var eventId = PromotionClaimEventIdentity.Terminal(ns, command.ClaimId, command.Destination, budget, token);
+        var expiredEvent = command.Destination == PromotionClaimStatus.Expired ? eventId
+            : PromotionClaimEventIdentity.Terminal(ns, command.ClaimId, PromotionClaimStatus.Expired, budget, token);
         if (eventId == Guid.Empty || expiredEvent == Guid.Empty) return null;
         var key = new Key(scope, context!, store!, command, subject, cart, ns, principal, intent, eventId, expiredEvent,
             proof.ValidFrom, proof.ValidUntil, binding.LifecycleReference, binding.ExpiryBarrierReference, binding.ReplayOnly, authenticated, observedUser, binding.ExpectedClaimExpiresAt);

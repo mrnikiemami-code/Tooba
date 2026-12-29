@@ -41,6 +41,18 @@ internal sealed class PromotionReserveExecutor(DbContextOptions<PromotionDbConte
             Task<PromotionReservePreparedPlan?>> prepare, CampaignRewardWorkBudget budget, CancellationToken token,
         PromotionAcceptedReserveIdentity? expected = null)
     {
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        var result = await ReserveCoreAsync(scope, subject, input, prepare, budget, token, expected);
+        PromotionClaimTelemetry.Operation("reserve", PromotionClaimTelemetry.Outcome(result.ErrorCode), start);
+        return result;
+    }
+
+    private async Task<PromotionReserveWriteResult> ReserveCoreAsync(CampaignPolicyScope scope,
+        CampaignPlanSubject subject, ReservePromotionClaimRequest input,
+        Func<PromotionDbContext, ReservePromotionClaimRequest, CampaignRewardWorkBudget, CancellationToken,
+            Task<PromotionReservePreparedPlan?>> prepare, CampaignRewardWorkBudget budget, CancellationToken token,
+        PromotionAcceptedReserveIdentity? expected)
+    {
         token.ThrowIfCancellationRequested();
         var context = commerce.Current;
         var store = storeCommerce.Current;
@@ -69,7 +81,7 @@ internal sealed class PromotionReserveExecutor(DbContextOptions<PromotionDbConte
         {
             return new(ErrorCode: PromotionErrorCodes.CheckoutV2Invalid);
         }
-        catch (CampaignCompositionBudgetExceededException) { return Unavailable(); }
+        catch (CampaignCompositionBudgetExceededException) { PromotionClaimTelemetry.Technical("reserve", "resource_limit"); return Unavailable(); }
 
         if (request.GuestSecret is not null || request.Selections.ProtectedCouponReference is not null)
             return Unavailable(); // no guest/coupon capability has been admitted for economic reserve
