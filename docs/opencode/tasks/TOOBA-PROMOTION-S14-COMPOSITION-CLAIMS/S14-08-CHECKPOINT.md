@@ -153,3 +153,37 @@ Acceptance remains blocked until:
 - V08/V09 PostgreSQL concurrency, rollback, injected failure, commit-unknown recovery and architecture/EF/Build/Graphify gates pass on the authorized runner.
 
 No source, migration, DI registration, public route, economic activation or S14-09 work is claimed by this audit. Build/tests/DB/Graphify remain NOT_RUN in this GitHub-only session. S14-08 remains `PARTIAL_SOURCE / OWNER_INTEGRATION_BLOCKED`; singleton Best/First policy and composition deferral remain unchanged.
+
+
+## Order authoritative-fact inventory — continuation 2026-12-29
+
+A second focused source trace was made against the same branch HEAD before deciding whether an owner capability can safely be issued.
+
+| Existing Order source | Fact it actually establishes | Why it is not yet a Promotion reserve grant |
+|---|---|---|
+| `SubmitStorefrontCheckoutCommand` + `StorefrontCheckoutService.SubmitAsync` | Cart locator, guest proof, expected cart version, idempotency key, shipping input and coupon code; server-side actor is resolved by Order | No Promotion claim ID, accepted Promotion plan/fingerprint, or independent owner approval of campaign funding/limits |
+| `CheckoutProcessManager.SubmitAsync` + `CheckoutProcessTracker` | Order-owned process ID, submission key, cart ID, later checkout ID and submit milestones | Process row is a submit tracker, not a Promotion intent/authorization record; it has no buyer-bound grant or selected-benefit digest |
+| `CheckoutDirectory.AcceptCapturedShippingAsync` | Validated captured shipping evidence for the current Order submit | This is shipping evidence only; it does not authorize Promotion award, funding, gift, stock or claim capacity |
+| `CheckoutDirectory.PersistCheckoutAsync` / `CheckoutGroup` | Durable buyer/actor, cart, checkout, seller-order lines, committed prices and reservation IDs | These facts exist only after the current legacy reservation/Order transaction; they cannot retroactively authorize a pre-commit Promotion reserve |
+| `CustomerCheckoutOwnershipBridge` | Exact persisted checkout/cart/placed-by actor relation | Read-only ownership proof; no economic intent or service capability |
+| `CheckoutPaymentAccessBridge` | Order ownership and a payment-access amount projection | Access/payability is not approval to create a Promotion claim |
+| `OrderPaymentFreshPayabilityService` | Current cycle state and live Inventory-held status for persisted Order reservations | A post-submit read-only payment predicate; not the accepted Promotion plan or reserve owner approval |
+| `OrderPaymentHoldPreparationService` | Order access, persisted reservation set, active cycle and method-specific payment hold deadline | A later payment preparation operation; it does not establish campaign funding or permit Promotion reservation |
+
+### Consequence for implementation
+
+There is no honest source from which to construct the missing grant today. In particular, generating an `OrderIntentId` from the submission key, treating `CheckoutProcess.ProcessId` as an approved claim, deriving buyer authority from the storefront guest sentinel, or reusing a payment-access amount as campaign funding would all manufacture authority.
+
+Therefore this continuation deliberately does **not** add a grant DTO, migration, DI registration, or fake `IPromotionClaimAuthorizer`. Such a contract would be constructible without the missing owner decision and would weaken, not close, the boundary. The current legacy submit remains unchanged.
+
+### Exact owner decision needed to resume code integration
+
+The Order/Promotion owners must decide where the Promotion accepted plan becomes binding relative to Order inventory and checkout persistence, and name the authoritative producers for:
+- buyer identity (including whether guest checkout can ever receive a Promotion grant);
+- stable Promotion claim and order-intent identity/idempotency;
+- the exact selected campaign/benefit fingerprint and accepted policy version;
+- campaign/funder approved caps and local capacity initialization;
+- stock/inventory proof, payment-state semantics, reversal routes and absolute expiry/TTL;
+- durable handling when the independent Promotion commit succeeds but the later Order transaction fails.
+
+Once these are identified, implementation can add an owner-issued capability and independent verifier against real source facts. Until then, S14-08 stays `PARTIAL_SOURCE / OWNER_INTEGRATION_BLOCKED`; no build, tests, DB, V08/V09, Graphify or economic activation is claimed.
