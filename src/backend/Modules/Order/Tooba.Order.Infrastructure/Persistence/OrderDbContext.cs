@@ -515,7 +515,9 @@ public sealed class OrderDbContext : DbContext
             entity.ToTable("accepted_promotion_intents", table =>
             {
                 table.HasCheckConstraint("ck_order_promotion_intents_versions",
-                    "cart_version > 0 AND policy_version > 0");
+                    "cart_version > 0 AND intent_schema_version > 0 AND policy_version > 0");
+                table.HasCheckConstraint("ck_order_promotion_intents_ids",
+                    "operation_id <> '00000000-0000-0000-0000-000000000000' AND claim_id <> '00000000-0000-0000-0000-000000000000' AND checkout_id <> '00000000-0000-0000-0000-000000000000' AND customer_id <> '00000000-0000-0000-0000-000000000000' AND actor_user_id <> '00000000-0000-0000-0000-000000000000' AND store_id <> '00000000-0000-0000-0000-000000000000'");
                 table.HasCheckConstraint("ck_order_promotion_intents_status",
                     "status IN ('Accepted','ReservePending','Reserved','CompensationPending','Released')");
             });
