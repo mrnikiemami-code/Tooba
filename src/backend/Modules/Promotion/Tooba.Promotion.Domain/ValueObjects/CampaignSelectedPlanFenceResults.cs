@@ -4,7 +4,7 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 
 internal enum CampaignSelectedPlanFenceStatus { IncompleteFacts, PolicyBlocked, ChoiceRequired, ResourceLimit, Prepared }
 
-internal enum CampaignSelectedPlanFenceReason { CapacityStageBlocked, MaterialUnproved, ResourceExhausted, Prepared }
+internal enum CampaignSelectedPlanFenceReason { CapacityStageBlocked, MaterialUnproved, ResourceExhausted, Prepared, PayableFloorExceeded }
 
 /// <summary>Immutable invocation-local material hashes from actual selected arithmetic.
 /// CommitmentFingerprint describes actual economic obligations (search tie identity).
@@ -18,4 +18,4 @@ internal sealed record CampaignSelectedPlanMaterialReceipt(string CommitmentFing
 
 internal sealed record CampaignSelectedPlanFenceResult(CampaignSelectedPlanFenceStatus Status,
     CampaignSelectedPlanFenceReason Reason, CampaignSelectedPlanMaterialReceipt? Receipt = null,
-    CampaignSelectedCapacityPhaseReason? CapacityReason = null);
+    CampaignSelectedCapacityPhaseReason? CapacityReason = null, CampaignSelectedCostPhaseReason? CostReason = null);

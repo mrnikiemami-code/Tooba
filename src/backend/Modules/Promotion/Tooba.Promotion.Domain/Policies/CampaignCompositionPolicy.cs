@@ -1,3 +1,4 @@
+using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
@@ -26,7 +27,7 @@ public static class CampaignCompositionPolicy
         token.ThrowIfCancellationRequested();
         try
         {
-            return EvaluateCore(set, authority, capacity, policy, repricer, budget, token);
+            return EvaluateCore(set, authority, capacity, policy, repricer, null, budget, token, out _);
         }
         catch (CampaignCompositionBudgetExceededException)
         {
@@ -35,11 +36,40 @@ public static class CampaignCompositionPolicy
         }
     }
 
+    /// <summary>Server-only real selected arithmetic path. The diagnostic winner is bound to
+    /// the exact material receipt retained by the search, never recomputed after choosing.</summary>
+    internal static CampaignSelectedCompositionEvaluation EvaluateSelected(CampaignCompositionCandidateSet? set,
+        CampaignCompositionAuthorityFacts? authority, CampaignCompositionCapacitySnapshot? capacity,
+        CampaignCompositionPolicySnapshot? policy, CampaignSelectedCompositionEvidence? evidence,
+        ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (evidence?.Sources is null || set?.Candidates is null || evidence.Sources.Count != set.Candidates.Count)
+            return new(Incomplete(CampaignCompositionReason.UnprovedInput));
+        try
+        {
+            var result = EvaluateCore(set, authority, capacity, policy, null, evidence, budget, token, out var receipt);
+            return new(result, receipt);
+        }
+        catch (CampaignCompositionBudgetExceededException)
+        {
+            token.ThrowIfCancellationRequested();
+            return new(new(CampaignCompositionStatus.ResourceLimit, CampaignCompositionReason.ResourceExhausted));
+        }
+        catch (Exception ex) when (ex is ContractOperationException or ArgumentException or OverflowException)
+        {
+            token.ThrowIfCancellationRequested();
+            return new(Incomplete(CampaignCompositionReason.UnprovedRecalculation));
+        }
+    }
+
     private static CampaignCompositionResult EvaluateCore(CampaignCompositionCandidateSet? set,
         CampaignCompositionAuthorityFacts? authority, CampaignCompositionCapacitySnapshot? capacity,
         CampaignCompositionPolicySnapshot? policy, ICampaignCompositionRepricer? repricer,
-        ICampaignCompositionWorkBudget budget, CancellationToken token)
+        CampaignSelectedCompositionEvidence? selectedEvidence, ICampaignCompositionWorkBudget budget, CancellationToken token,
+        out CampaignSelectedPlanMaterialReceipt? winnerReceipt)
     {
+        winnerReceipt = null;
         if (set is not { Complete: true, Candidates: not null }
             || authority is not { Complete: true, Scope: { IsValid: true } } || authority.CartId == Guid.Empty
             || authority.CartVersion <= 0 || !authority.Currency.IsValid
@@ -72,15 +102,20 @@ public static class CampaignCompositionPolicy
         }
         var capacities = CampaignCompositionCapacityPolicy.Freeze(capacity, basis, budget, token);
         if (capacities is null) return Incomplete(CampaignCompositionReason.UnprovedCapacity);
-        if (repricer is null) return Incomplete(CampaignCompositionReason.UnprovedRecalculation);
+        if (repricer is null && selectedEvidence is null) return Incomplete(CampaignCompositionReason.UnprovedRecalculation);
 
         var graph = CampaignCompositionConflictGraph.Build(candidates, budget, token);
+        var selectedRepricer = selectedEvidence is null ? null : CampaignSelectedCompositionRepricer.Prepare(
+            set, basis, candidates, policy, capacities, graph, selectedEvidence, budget, token);
+        if (selectedEvidence is not null && selectedRepricer is null)
+            return Incomplete(CampaignCompositionReason.UnprovedRecalculation);
         var depth = Math.Min(rules.MaximumStack, candidates.Length);
         budget.ChargeWork(depth);
         var path = new List<int>(depth);
         var next = 0;
         long bestScore = 0; // the unchanged cart has no monetary reduction and no new grant
         CampaignCompositionWinner? best = null;
+        CampaignSelectedPlanMaterialReceipt? bestReceipt = null;
         bool tie = false;
 
         // Iterative ordered DFS; one reversible path, no recursive stack and no powerset.
@@ -104,14 +139,17 @@ public static class CampaignCompositionPolicy
             budget.ChargePayload(32L * path.Count);
             var selected = Array.AsReadOnly(path.Select(i => candidates[i]).ToArray());
             var ids = Array.AsReadOnly(selected.Select(c => c.Id).ToArray());
-            var alternative = repricer.Reprice(basis, selected, capacities.Snapshot, policy, budget, token);
+            CampaignSelectedPlanMaterialReceipt? receipt = null;
+            var alternative = selectedRepricer is null
+                ? repricer!.Reprice(basis, selected, capacities.Snapshot, policy, budget, token)
+                : selectedRepricer.RepriceWithReceipt(basis, selected, capacities.Snapshot, policy, budget, token, out receipt);
             token.ThrowIfCancellationRequested();
             if (!MatchesAlternative(alternative, basis, ids, policy))
                 return Incomplete(CampaignCompositionReason.UnprovedRecalculation);
             if (alternative.Status == CampaignCompositionAlternativeStatus.Rejected)
             {
                 if (alternative.RemainingDirectPayableMinor.HasValue || alternative.HasGrant.HasValue
-                    || alternative.CommitmentFingerprint is not null || alternative.AdditionalDemands is not null)
+                    || alternative.CommitmentFingerprint is not null || alternative.AdditionalDemands is not null || receipt is not null)
                     return Incomplete(CampaignCompositionReason.UnprovedRecalculation);
             }
             else if (alternative.Status == CampaignCompositionAlternativeStatus.Calculated)
@@ -124,7 +162,26 @@ public static class CampaignCompositionPolicy
                     || !grant && (score != 0 || alternative.AdditionalDemands is not { Count: 0 }))
                     return Incomplete(CampaignCompositionReason.UnprovedRecalculation);
 
-                var capacityCheck = capacities.Check(alternative.AdditionalDemands, budget, token, out var demands);
+                CampaignCompositionCapacityCheck capacityCheck;
+                IReadOnlyList<CampaignCompositionAdditionalDemand> demands;
+                if (selectedRepricer is not null)
+                {
+                    // Internal selected calculation checked the exact same frozen index and
+                    // normalized the actual demands. Reuse that receipt; external repricers
+                    // still go through the independent capacity check below.
+                    if (receipt is null || receipt.InvocationBaselineFingerprint != basis.BaselineFingerprint
+                        || receipt.Policy != policy.Identity || receipt.Currency != basis.Currency
+                        || receipt.RemainingDirectPayableMinor != remaining || receipt.HasGrant != grant
+                        || receipt.CommitmentFingerprint != alternative.CommitmentFingerprint
+                        || !CampaignCanonicalWriter.IsFingerprint(receipt.SelectedEvidenceFingerprint)
+                        || !receipt.CandidateIds.SequenceEqual(ids)
+                        || !ReferenceEquals(receipt.Calculation.Capacity, capacities.Snapshot)
+                        || !ReferenceEquals(receipt.Calculation.AdditionalDemands, alternative.AdditionalDemands))
+                        return Incomplete(CampaignCompositionReason.UnprovedRecalculation);
+                    demands = receipt.Calculation.AdditionalDemands;
+                    capacityCheck = CampaignCompositionCapacityCheck.Fits;
+                }
+                else capacityCheck = capacities.Check(alternative.AdditionalDemands, budget, token, out demands);
                 if (capacityCheck == CampaignCompositionCapacityCheck.Unknown)
                     return Incomplete(CampaignCompositionReason.UnprovedCapacity);
                 if (capacityCheck == CampaignCompositionCapacityCheck.Fits && grant)
@@ -133,6 +190,7 @@ public static class CampaignCompositionPolicy
                     {
                         bestScore = score;
                         best = new(ids, remaining, score, alternative.CommitmentFingerprint!, demands);
+                        bestReceipt = receipt;
                         tie = false;
                     }
                     else if (score == bestScore)
@@ -153,9 +211,10 @@ public static class CampaignCompositionPolicy
 
         token.ThrowIfCancellationRequested();
         if (tie) return Block(CampaignCompositionReason.DifferentCommitmentsTie);
-        return best is null
-            ? new(CampaignCompositionStatus.NoEligible, CampaignCompositionReason.NoGrant)
-            : new(CampaignCompositionStatus.Evaluated, CampaignCompositionReason.ExactMaximum, best);
+        if (best is null) return new(CampaignCompositionStatus.NoEligible, CampaignCompositionReason.NoGrant);
+        if (selectedEvidence is not null && bestReceipt is null) return Incomplete(CampaignCompositionReason.UnprovedRecalculation);
+        winnerReceipt = bestReceipt;
+        return new(CampaignCompositionStatus.Evaluated, CampaignCompositionReason.ExactMaximum, best);
     }
 
     private static bool MatchesAlternative(CampaignCompositionAlternative? alternative,

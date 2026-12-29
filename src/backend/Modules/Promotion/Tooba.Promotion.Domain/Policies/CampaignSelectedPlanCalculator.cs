@@ -38,7 +38,7 @@ public static class CampaignSelectedPlanCalculator
     internal static CampaignSelectedMerchandiseStageResult CalculateForGiftPhase(
         CampaignSelectedMerchandiseBasis? basis, CampaignCompositionAuthorityFacts? authority,
         IReadOnlyList<CampaignSelectedMerchandiseCampaign>? selected, CampaignCompositionPolicySnapshot? policy,
-        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseExecution? execution, CampaignSelectedOrderCapReplay? replay = null)
+        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseExecution? execution, CampaignSelectedOrderCapReplay? replay = null, CampaignSelectedSearchPreparation? prepared = null)
     {
         execution = null;
         if (basis is null || authority is not { Complete: true, Resources: not null }
@@ -63,21 +63,36 @@ public static class CampaignSelectedPlanCalculator
             if (source?.Candidate?.Id is not { } id || !sources.TryAdd(id, source))
                 return Unknown(CampaignSelectedMerchandiseStageReason.UnprovedInput);
         }
-        if (!CampaignCompositionInputFreeze.TryFreeze(new(true, selected.Select(s => s.Candidate).ToArray()),
-            authority, budget, token, out var frozenAuthority, out var candidates))
-            return Unknown(CampaignSelectedMerchandiseStageReason.UnprovedInput);
-        var graph = CampaignCompositionConflictGraph.Build(candidates, budget, token);
-        var path = new List<int>();
-        for (var i = 0; i < candidates.Length; i++)
+        CampaignCompositionAuthorityFacts frozenAuthority;
+        CampaignCompositionCandidate[] candidates;
+        CampaignSelectedQuantityFence? quantities;
+        if (prepared is null)
         {
-            token.ThrowIfCancellationRequested();
-            if (!graph.CanAppend(i, path, budget, token))
-                return Block(CampaignSelectedMerchandiseStageReason.IncompatibleCampaigns);
-            path.Add(i);
-            if (!CampaignCompositionPolicy.GatesMatch(candidates[i], frozenAuthority, policy, budget, token))
-                return Block(CampaignSelectedMerchandiseStageReason.MissingGateEvidence);
+            if (!CampaignCompositionInputFreeze.TryFreeze(new(true, selected.Select(s => s.Candidate).ToArray()),
+                authority, budget, token, out frozenAuthority, out candidates))
+                return Unknown(CampaignSelectedMerchandiseStageReason.UnprovedInput);
+            var graph = CampaignCompositionConflictGraph.Build(candidates, budget, token);
+            var path = new List<int>();
+            for (var i = 0; i < candidates.Length; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!graph.CanAppend(i, path, budget, token))
+                    return Block(CampaignSelectedMerchandiseStageReason.IncompatibleCampaigns);
+                path.Add(i);
+                if (!CampaignCompositionPolicy.GatesMatch(candidates[i], frozenAuthority, policy, budget, token))
+                    return Block(CampaignSelectedMerchandiseStageReason.MissingGateEvidence);
+            }
+            quantities = CampaignSelectedQuantityFence.Create(basis, frozenAuthority, budget, token);
         }
-        var quantities = CampaignSelectedQuantityFence.Create(basis, frozenAuthority, budget, token);
+        else
+        {
+            // Authority, graph, gate and quantity basis were checked once by the
+            // search. Each calculation (including the bounded cap replay) gets a new ledger.
+            if (!prepared.TrySelect(basis, authority, policy, selected, budget, token, out candidates))
+                return Unknown(CampaignSelectedMerchandiseStageReason.UnprovedInput);
+            frozenAuthority = authority;
+            quantities = prepared.NewLedger();
+        }
         if (quantities is null) return Unknown(CampaignSelectedMerchandiseStageReason.QuantityUnproved);
 
         var order = new List<CampaignSelectedMerchandiseFamily> { CampaignSelectedMerchandiseFamily.SetPrice };

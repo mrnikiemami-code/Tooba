@@ -14,13 +14,13 @@ internal static class CampaignSelectedPlanFence
         CampaignSelectedShippingOwnerEvidence? shippingEvidence, IReadOnlyList<CampaignSelectedDeferredOwnerEvidence>? deferredEvidence,
         IReadOnlyList<CampaignSelectedFundingOwnerEvidence>? fundingEvidence, CampaignCompositionCapacitySnapshot? capacity,
         CampaignSelectedCapacityOwnerEvidence? owner, ICampaignCompositionWorkBudget budget, CancellationToken token,
-        CampaignCompositionCapacityPolicy? preparedCapacity = null)
+        CampaignCompositionCapacityPolicy? preparedCapacity = null, CampaignSelectedSearchPreparation? prepared = null)
     {
         token.ThrowIfCancellationRequested();
         try
         {
             var result = CampaignSelectedCapacityPhase.CalculateForPlanFence(basis, authority, selected, policy,
-                giftEvidence, shippingEvidence, deferredEvidence, fundingEvidence, capacity, owner, budget, token, out var execution, preparedCapacity);
+                giftEvidence, shippingEvidence, deferredEvidence, fundingEvidence, capacity, owner, budget, token, out var execution, preparedCapacity, prepared);
             if (result.Preview is not { } preview || execution is null)
                 return new(result.Status switch
                 {
@@ -28,13 +28,14 @@ internal static class CampaignSelectedPlanFence
                     CampaignSelectedCapacityPhaseStatus.ChoiceRequired => CampaignSelectedPlanFenceStatus.ChoiceRequired,
                     CampaignSelectedCapacityPhaseStatus.ResourceLimit => CampaignSelectedPlanFenceStatus.ResourceLimit,
                     _ => CampaignSelectedPlanFenceStatus.IncompleteFacts
-                }, CampaignSelectedPlanFenceReason.CapacityStageBlocked, CapacityReason: result.Reason);
+                }, CampaignSelectedPlanFenceReason.CapacityStageBlocked, CapacityReason: result.Reason, CostReason: result.CostReason);
             var ship = preview.Calculation.Calculation.ShippingPhase;
             if (!CampaignRewardMath.TrySubtractMinor(execution.Authority.OriginalDirectPayableMinor,
                 ship.RemainingDirectPayableMinor, out var reduction)
-                || ship.RemainingDirectPayableMinor < policy!.Rules.PayableFloorMinor
                 || (!preview.HasGrant && (reduction != 0 || preview.AdditionalDemands.Count != 0 || preview.Movements.Count != 0)))
                 return new(CampaignSelectedPlanFenceStatus.PolicyBlocked, CampaignSelectedPlanFenceReason.MaterialUnproved);
+            if (ship.RemainingDirectPayableMinor < policy!.Rules.PayableFloorMinor)
+                return new(CampaignSelectedPlanFenceStatus.PolicyBlocked, CampaignSelectedPlanFenceReason.PayableFloorExceeded);
             var commitment = CampaignSelectedCommitmentWriter.Compute(preview, basis!, execution, giftEvidence!, budget, token);
             var evidence = WriteSelectedEvidence(commitment, execution, selected!, owner!, budget, token);
             budget.ChargeWork(execution.Candidates.Count);

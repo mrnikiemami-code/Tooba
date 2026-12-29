@@ -16,14 +16,14 @@ internal static class CampaignSelectedShippingPhase
         CampaignCompositionAuthorityFacts? authority, IReadOnlyList<CampaignSelectedMerchandiseCampaign>? selected,
         CampaignCompositionPolicySnapshot? policy, IReadOnlyList<CampaignSelectedGiftOwnerEvidence>? giftEvidence,
         CampaignSelectedShippingOwnerEvidence? shippingEvidence, ICampaignCompositionWorkBudget budget, CancellationToken token,
-        out CampaignSelectedMerchandiseExecution? completed, CampaignSelectedOrderCapReplay? replay = null)
+        out CampaignSelectedMerchandiseExecution? completed, CampaignSelectedOrderCapReplay? replay = null, CampaignSelectedSearchPreparation? prepared = null)
     {
         completed = null;
         token.ThrowIfCancellationRequested();
         try
         {
             var gifts = CampaignSelectedGiftPhase.CalculateForShippingPhase(basis, authority, selected, policy,
-                giftEvidence, budget, token, out var execution, replay);
+                giftEvidence, budget, token, out var execution, replay, prepared);
             if (gifts.Preview is not { } preview || execution is null)
                 return new(gifts.Status switch
                 {
@@ -32,8 +32,9 @@ internal static class CampaignSelectedShippingPhase
                     CampaignSelectedGiftPhaseStatus.ChoiceRequired => CampaignSelectedShippingPhaseStatus.ChoiceRequired,
                     _ => CampaignSelectedShippingPhaseStatus.IncompleteFacts
                 }, CampaignSelectedShippingPhaseReason.GiftStageBlocked, GiftReason: gifts.Reason, MerchandiseReason: gifts.MerchandiseReason);
-            var shipping = CampaignSelectedShippingBasisFence.Prepare(basis!, execution.Authority, policy!, shippingEvidence,
-                budget, token);
+            var shipping = prepared is null
+                ? CampaignSelectedShippingBasisFence.Prepare(basis!, execution.Authority, policy!, shippingEvidence, budget, token)
+                : prepared.ResolveShipping(shippingEvidence, execution.Authority);
             if (shipping is null) return Fail(CampaignSelectedShippingPhaseReason.UnprovedShippingBasis);
             var result = CalculateCore(selected!, preview, execution, shipping, budget, token, replay);
             if (result.Status == CampaignSelectedShippingPhaseStatus.Prepared && result.Preview is not null) completed = execution;

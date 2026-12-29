@@ -23,14 +23,14 @@ internal static class CampaignSelectedGiftPhase
     internal static CampaignSelectedGiftPhaseResult CalculateForShippingPhase(CampaignSelectedMerchandiseBasis? basis,
         CampaignCompositionAuthorityFacts? authority, IReadOnlyList<CampaignSelectedMerchandiseCampaign>? selected,
         CampaignCompositionPolicySnapshot? policy, IReadOnlyList<CampaignSelectedGiftOwnerEvidence>? evidence,
-        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseExecution? completed, CampaignSelectedOrderCapReplay? replay = null)
+        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseExecution? completed, CampaignSelectedOrderCapReplay? replay = null, CampaignSelectedSearchPreparation? prepared = null)
     {
         completed = null;
         token.ThrowIfCancellationRequested();
         try
         {
             var merchandise = CampaignSelectedPlanCalculator.CalculateForGiftPhase(basis, authority, selected,
-                policy, budget, token, out var execution, replay);
+                policy, budget, token, out var execution, replay, prepared);
             if (merchandise.Preview is not { } preview || execution is null)
                 return new(merchandise.Status switch
                 {
@@ -57,8 +57,7 @@ internal static class CampaignSelectedGiftPhase
         var authority = execution.Authority;
         var quantities = execution.Quantities;
         if (evidence is null) return Fail(CampaignSelectedGiftPhaseReason.UnprovedGiftEvidence);
-        budget.ChargeWork((long)selected.Count + evidence.Count + merchandise.Steps.Count + merchandise.DeferredBenefits.Count
-            + authority.Resources.Count);
+        budget.ChargeWork((long)selected.Count + evidence.Count + merchandise.Steps.Count + merchandise.DeferredBenefits.Count);
         var sources = selected.ToDictionary(s => s.Candidate.Id);
         var proofs = new Dictionary<CampaignCompositionCandidateId, CampaignSelectedGiftOwnerEvidence>();
         foreach (var e in evidence)
@@ -68,7 +67,7 @@ internal static class CampaignSelectedGiftPhase
         }
         var pending = merchandise.DeferredBenefits.ToHashSet();
         var tiers = merchandise.Steps.Where(s => s.Family == CampaignSelectedMerchandiseFamily.Tier).ToDictionary(s => s.Id);
-        var resources = authority.Resources.ToDictionary(r => r.Key);
+        var resources = execution.Quantities.ResourceIndex;
         var work = new List<Work>();
         var bindings = new Dictionary<CampaignSelectedBenefitId, IEnumerable<CampaignSelectedGiftGrantBinding>>();
         var phaseLines = new HashSet<Guid>();

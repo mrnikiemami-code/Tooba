@@ -17,7 +17,7 @@ internal static class CampaignSelectedDeferredPhase
         CampaignCompositionAuthorityFacts? authority, IReadOnlyList<CampaignSelectedMerchandiseCampaign>? selected,
         CampaignCompositionPolicySnapshot? policy, IReadOnlyList<CampaignSelectedGiftOwnerEvidence>? giftEvidence,
         CampaignSelectedShippingOwnerEvidence? shippingEvidence, IReadOnlyList<CampaignSelectedDeferredOwnerEvidence>? deferredEvidence,
-        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseExecution? completed)
+        ICampaignCompositionWorkBudget budget, CancellationToken token, out CampaignSelectedMerchandiseExecution? completed, CampaignSelectedSearchPreparation? prepared = null)
     {
         completed = null;
         token.ThrowIfCancellationRequested();
@@ -26,14 +26,14 @@ internal static class CampaignSelectedDeferredPhase
             var replay = policy?.Rules.DirectOrderCap == CampaignDirectOrderCapRule.UniqueMonetaryBenefitPerPhase
                 ? new CampaignSelectedOrderCapReplay() : null;
             var result = RunPass(basis, authority, selected, policy, giftEvidence, shippingEvidence, deferredEvidence,
-                budget, token, replay, out completed);
+                budget, token, replay, out completed, prepared);
             if (result.Reason != CampaignSelectedDeferredPhaseReason.InternalReplayRequired) return result;
             // One bounded replay from the original frozen inputs. In particular, never
             // carry first-pass paid quantities, shipping balances, gift stock or grant slices.
             if (replay is null || selected is null || !replay.Begin(selected.Count))
                 return Fail(CampaignSelectedDeferredPhaseReason.OrderCapRecalculationUnproved, CampaignSelectedDeferredPhaseStatus.PolicyBlocked);
             result = RunPass(basis, authority, selected, policy, giftEvidence, shippingEvidence, deferredEvidence,
-                budget, token, replay, out completed);
+                budget, token, replay, out completed, prepared);
             return result.Reason == CampaignSelectedDeferredPhaseReason.InternalReplayRequired
                 ? Fail(CampaignSelectedDeferredPhaseReason.OrderCapRecalculationUnproved, CampaignSelectedDeferredPhaseStatus.PolicyBlocked)
                 : result;
@@ -50,11 +50,11 @@ internal static class CampaignSelectedDeferredPhase
         CampaignCompositionPolicySnapshot? policy, IReadOnlyList<CampaignSelectedGiftOwnerEvidence>? giftEvidence,
         CampaignSelectedShippingOwnerEvidence? shippingEvidence, IReadOnlyList<CampaignSelectedDeferredOwnerEvidence>? deferredEvidence,
         ICampaignCompositionWorkBudget budget, CancellationToken token, CampaignSelectedOrderCapReplay? replay,
-        out CampaignSelectedMerchandiseExecution? completed)
+        out CampaignSelectedMerchandiseExecution? completed, CampaignSelectedSearchPreparation? prepared)
     {
         completed = null;
         var ship = CampaignSelectedShippingPhase.CalculateForDeferredPhase(basis, authority, selected, policy,
-            giftEvidence, shippingEvidence, budget, token, out var execution, replay);
+            giftEvidence, shippingEvidence, budget, token, out var execution, replay, prepared);
         if (ship.Preview is not { } preview || execution is null)
             return new(ship.Status switch
             {
@@ -78,10 +78,10 @@ internal static class CampaignSelectedDeferredPhase
         var authority = execution.Authority;
         if (evidence is null) return Fail(CampaignSelectedDeferredPhaseReason.UnprovedDeferredEvidence);
         var merch = shipping.GiftPhase.Merchandise;
-        budget.ChargeWork((long)evidence.Count + selected.Count + authority.Resources.Count + shipping.DeferredBenefits.Count
+        budget.ChargeWork((long)evidence.Count + selected.Count + shipping.DeferredBenefits.Count
             + merch.Steps.Count + shipping.Shipping.Count);
         var sources = selected.ToDictionary(s => s.Candidate.Id);
-        var resources = authority.Resources.ToDictionary(r => r.Key);
+        var resources = execution.Quantities.ResourceIndex;
         var pending = shipping.DeferredBenefits.ToHashSet();
         var proofs = new Dictionary<CampaignCompositionCandidateId, CampaignSelectedDeferredOwnerEvidence>();
         foreach (var proof in evidence)

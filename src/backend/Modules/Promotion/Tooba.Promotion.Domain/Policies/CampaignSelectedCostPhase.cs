@@ -20,14 +20,14 @@ internal static class CampaignSelectedCostPhase
         CampaignCompositionPolicySnapshot? policy, IReadOnlyList<CampaignSelectedGiftOwnerEvidence>? giftEvidence,
         CampaignSelectedShippingOwnerEvidence? shippingEvidence, IReadOnlyList<CampaignSelectedDeferredOwnerEvidence>? deferredEvidence,
         IReadOnlyList<CampaignSelectedFundingOwnerEvidence>? fundingEvidence, ICampaignCompositionWorkBudget budget,
-        CancellationToken token, out CampaignSelectedMerchandiseExecution? completed)
+        CancellationToken token, out CampaignSelectedMerchandiseExecution? completed, CampaignSelectedSearchPreparation? prepared = null)
     {
         completed = null;
         token.ThrowIfCancellationRequested();
         try
         {
             var deferred = CampaignSelectedDeferredPhase.CalculateForCostPhase(basis, authority, selected, policy, giftEvidence,
-                shippingEvidence, deferredEvidence, budget, token, out var execution);
+                shippingEvidence, deferredEvidence, budget, token, out var execution, prepared);
             if (deferred.Preview is not { } preview || execution is null)
                 return new(deferred.Status switch
                 {

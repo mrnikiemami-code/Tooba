@@ -65,6 +65,11 @@ internal sealed class CampaignSelectedQuantityFence
     internal CampaignCompositionResourceAuthority? FindResource(CampaignCompositionResourceKey key) =>
         resources.GetValueOrDefault(key);
 
+    // Only the invocation-local consumed quantities are mutable. The authority
+    // index and paid/component maps are immutable after Create.
+    internal CampaignSelectedQuantityFence NewLedger() => new(lines, components, resources);
+    internal IReadOnlyDictionary<CampaignCompositionResourceKey, CampaignCompositionResourceAuthority> ResourceIndex => resources;
+
     internal bool TryRecord(IReadOnlyList<CampaignRewardGoodsLine> rows, long discount, bool residualProved,
         ICampaignCompositionWorkBudget budget, CancellationToken token, out IReadOnlyList<CampaignSelectedQuantitySlice> slices)
     => TryRecordCore(rows.Select(r => (r.LineId, r.ConsumedQuantityScaled)), discount != 0, residualProved,

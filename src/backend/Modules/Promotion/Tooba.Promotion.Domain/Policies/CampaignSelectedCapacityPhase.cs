@@ -24,14 +24,14 @@ internal static class CampaignSelectedCapacityPhase
         CampaignSelectedShippingOwnerEvidence? shippingEvidence, IReadOnlyList<CampaignSelectedDeferredOwnerEvidence>? deferredEvidence,
         IReadOnlyList<CampaignSelectedFundingOwnerEvidence>? fundingEvidence, CampaignCompositionCapacitySnapshot? capacity,
         CampaignSelectedCapacityOwnerEvidence? owner, ICampaignCompositionWorkBudget budget, CancellationToken token,
-        out CampaignSelectedMerchandiseExecution? completed, CampaignCompositionCapacityPolicy? preparedCapacity = null)
+        out CampaignSelectedMerchandiseExecution? completed, CampaignCompositionCapacityPolicy? preparedCapacity = null, CampaignSelectedSearchPreparation? prepared = null)
     {
         completed = null;
         token.ThrowIfCancellationRequested();
         try
         {
             var cost = CampaignSelectedCostPhase.CalculateForCapacityPhase(basis, authority, selected, policy, giftEvidence,
-                shippingEvidence, deferredEvidence, fundingEvidence, budget, token, out var execution);
+                shippingEvidence, deferredEvidence, fundingEvidence, budget, token, out var execution, prepared);
             if (cost.Preview is not { } preview || execution is null)
                 return new(cost.Status switch
                 {
@@ -40,7 +40,7 @@ internal static class CampaignSelectedCapacityPhase
                     CampaignSelectedCostPhaseStatus.ResourceLimit => CampaignSelectedCapacityPhaseStatus.ResourceLimit,
                     _ => CampaignSelectedCapacityPhaseStatus.IncompleteFacts
                 }, CampaignSelectedCapacityPhaseReason.CostStageBlocked, CostReason: cost.Reason);
-            var result = Check(preview, execution, selected!, policy!, capacity, owner, budget, token, preparedCapacity);
+            var result = Check(preview, execution, selected!, policy!, capacity, owner, budget, token, preparedCapacity, prepared);
             if (result.Status == CampaignSelectedCapacityPhaseStatus.Prepared && result.Preview is not null) completed = execution;
             return result;
         }
@@ -55,18 +55,14 @@ internal static class CampaignSelectedCapacityPhase
         CampaignSelectedMerchandiseExecution execution, IReadOnlyList<CampaignSelectedMerchandiseCampaign> selected,
         CampaignCompositionPolicySnapshot policy, CampaignCompositionCapacitySnapshot? capacity,
         CampaignSelectedCapacityOwnerEvidence? owner, ICampaignCompositionWorkBudget budget, CancellationToken token,
-        CampaignCompositionCapacityPolicy? preparedCapacity)
+        CampaignCompositionCapacityPolicy? preparedCapacity, CampaignSelectedSearchPreparation? prepared)
     {
         var authority = execution.Authority;
         var frozen = preparedCapacity is null ? CampaignCompositionCapacityPolicy.Freeze(capacity, authority, budget, token)
             : preparedCapacity.Matches(capacity, authority) ? preparedCapacity : null;
         if (frozen is null) return Fail(CampaignSelectedCapacityPhaseReason.CapacitySnapshotUnproved);
-        if (owner is not { Complete: true, Bindings: not null } || owner.Scope != authority.Scope
-            || owner.CartId != authority.CartId || owner.CartVersion != authority.CartVersion
-            || owner.EvaluatedAt != authority.EvaluatedAt || owner.Currency != authority.Currency
-            || owner.BaselineFingerprint != authority.BaselineFingerprint || owner.Policy != policy.Identity
-            || authority.SalesChannel is not > 0 || owner.SalesChannel != authority.SalesChannel
-            || owner.CustomerId == Guid.Empty || (owner.CustomerId.HasValue != !string.IsNullOrWhiteSpace(owner.CustomerProofReference)))
+        if (!MatchesOwner(owner, authority, policy) || owner is null
+            || prepared is not null && !prepared.MatchesProjectedOwner(owner, execution.Candidates, budget, token))
             return Fail(CampaignSelectedCapacityPhaseReason.MovementBindingUnproved);
 
         budget.ChargeWork((long)owner.Bindings.Count + execution.Candidates.Count + selected.Count + preview.Campaigns.Count);
@@ -151,24 +147,16 @@ internal static class CampaignSelectedCapacityPhase
             budget.ChargeWork(1L + req.Candidate.Gates!.Decisions.Count);
             if (!bindings.Remove(req.Identity, out var binding) || !Matches(req, binding))
                 return Fail(CampaignSelectedCapacityPhaseReason.MovementBindingUnproved);
-            var key = new CampaignCompositionCapacityKey(CampaignCompositionCapacityKind.ClaimBucket, BucketKey: binding.BucketKey);
-            if (binding.LimitMode == "limited")
-            {
-                if (binding.EffectiveLimitUnits is not long effective || effective < 0
-                    || req.AuthoredCap is long authored && effective > authored
-                    || frozen.Find(key) is not { } entry || entry.Scale != req.Scale
-                    || entry.OwnerVersion != binding.OwnerVersion || entry.ProofReference != binding.ProofReference
-                    || entry.BaselineDemand != 0 || entry.AvailableUnits is not long available || available > effective)
-                    return Fail(CampaignSelectedCapacityPhaseReason.MovementBindingUnproved);
-                demands.Add(new(key, req.Scale, req.Units));
-                movements.Add(new(binding, req.Units, req.AuthoredCap, available));
-            }
-            else if (binding.LimitMode == "unlimited" && binding.EffectiveLimitUnits is null
-                && req.AuthoredCap is null && frozen.Find(key) is null)
-                movements.Add(new(binding, req.Units, null, null));
-            else return Fail(CampaignSelectedCapacityPhaseReason.MovementBindingUnproved);
+            if (!TryResolveBinding(binding, req.Scale, req.AuthoredCap, frozen, out var available))
+                return Fail(CampaignSelectedCapacityPhaseReason.MovementBindingUnproved);
+            if (available.HasValue)
+                demands.Add(new(new(CampaignCompositionCapacityKind.ClaimBucket, BucketKey: binding.BucketKey), req.Scale, req.Units));
+            movements.Add(new(binding, req.Units, req.AuthoredCap, available));
         }
-        if (bindings.Count != 0) return Fail(CampaignSelectedCapacityPhaseReason.MovementBindingUnproved);
+        // Direct callers must prove the exact actual movement set. Search callers
+        // have a once-validated potential binding partition; unused zero-award
+        // rows never generate demand or movement, and cannot cross candidate boundaries.
+        if (bindings.Count != 0 && prepared is null) return Fail(CampaignSelectedCapacityPhaseReason.MovementBindingUnproved);
 
         foreach (var pool in gift.Aggregate.Demand)
         {
@@ -195,7 +183,34 @@ internal static class CampaignSelectedCapacityPhase
                 Array.AsReadOnly(normalized.Select(d => frozen.Find(d.Key)!).ToArray())));
     }
 
-    private static bool ValidWindow(DateTimeOffset? end, DateTimeOffset start, DateTimeOffset evaluated, string period) =>
+    internal static bool MatchesOwner(CampaignSelectedCapacityOwnerEvidence? owner,
+        CampaignCompositionAuthorityFacts authority, CampaignCompositionPolicySnapshot policy) =>
+        owner is { Complete: true, Bindings: not null } && owner.Scope == authority.Scope
+        && owner.CartId == authority.CartId && owner.CartVersion == authority.CartVersion
+        && owner.EvaluatedAt == authority.EvaluatedAt && owner.Currency == authority.Currency
+        && owner.BaselineFingerprint == authority.BaselineFingerprint && owner.Policy == policy.Identity
+        && authority.SalesChannel is > 0 && owner.SalesChannel == authority.SalesChannel
+        && owner.CustomerId != Guid.Empty && (owner.CustomerId.HasValue == !string.IsNullOrWhiteSpace(owner.CustomerProofReference));
+
+    internal static bool TryResolveBinding(CampaignSelectedCapacityBinding binding, int scale, long? authoredCap,
+        CampaignCompositionCapacityPolicy frozen, out long? available)
+    {
+        available = null;
+        if (binding.Scale != scale || string.IsNullOrWhiteSpace(binding.BucketKey)
+            || string.IsNullOrWhiteSpace(binding.ProofReference) || binding.OwnerVersion <= 0) return false;
+        var key = new CampaignCompositionCapacityKey(CampaignCompositionCapacityKind.ClaimBucket, BucketKey: binding.BucketKey);
+        if (binding.LimitMode == "unlimited")
+            return binding.EffectiveLimitUnits is null && authoredCap is null && frozen.Find(key) is null;
+        if (binding.LimitMode != "limited" || binding.EffectiveLimitUnits is not long effective || effective < 0
+            || authoredCap is long authored && effective > authored
+            || frozen.Find(key) is not { } entry || entry.Scale != scale || entry.OwnerVersion != binding.OwnerVersion
+            || entry.ProofReference != binding.ProofReference || entry.BaselineDemand != 0
+            || entry.AvailableUnits is not long remaining || remaining > effective) return false;
+        available = remaining;
+        return true;
+    }
+
+    internal static bool ValidWindow(DateTimeOffset? end, DateTimeOffset start, DateTimeOffset evaluated, string period) =>
         end is DateTimeOffset until ? until.Offset == TimeSpan.Zero && until > start && evaluated < until : period == "campaign";
 
     private static bool Matches(Requirement req, CampaignSelectedCapacityBinding b)
