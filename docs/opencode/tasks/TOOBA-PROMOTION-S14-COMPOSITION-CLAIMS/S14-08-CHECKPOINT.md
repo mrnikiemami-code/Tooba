@@ -389,3 +389,25 @@ This table uses the current owner-mandated AQ definitions, not the older AQ numb
 - AQ-07 is `NOT_RUN`; therefore this is **not architect-certified** and must not be accepted as a complete gate packet.
 - No local access, build, test, PostgreSQL migration, database proof, CI success or Graphify run is claimed.
 - No Order↔Promotion runtime authorization, V2 reserve, compensation worker, or route activation has been added. Guest economic reservation remains fail-closed. S14-08 remains open; S14-09 remains untouched.
+
+
+## Authenticated actor binding and Structure evidence — 2026-12-29
+
+A further contract review found that a customer/buyer identifier and the authenticated user principal must be distinct. The owner record now stores both `CustomerId` and non-empty `ActorUserId`, plus the exact `IntentSchemaVersion` required by the Promotion V2 reserve request. These fields are immutable in the PostgreSQL guard and represented in EF mapping, migration and model snapshot. Negative domain coverage rejects an empty actor.
+
+Additional commits:
+- `708a6181cb5ccd79d60e2954c004667215ffaa81` — persist authenticated actor and intent schema version.
+- `2c311ef7cd78f88c48b84a2579b42bcbf8c04449` — update domain lifecycle tests.
+- `01ff3e946f74467ebcd7e76cc6d576c3b2c73856` — update persistence test.
+- `740a2807e140a4855097409d61a5a448c240fd60` — EF mapping.
+- `2d4a6ddce1725235c4df6933da5208b23a3780e4` — migration columns and identity constraints.
+- `bf4356b9d2a9b74fe9c33abd9a857428f6c493a5` — model snapshot.
+- `0535dffae57a5b4449e2062d61fb7e6cd8c5c9dd` and `0fc9e0af59449cc3945eef39b896da9cd3fd7b47` — EF and snapshot check constraints.
+- `18d47b3d5962399caab86c8148b99dda8ab13f1f` — actor negative test.
+- `e554702eefed40b732e9f76e7616fac2eeceee4d` through `9d895c7e91d58c7d9dcfb7419f775846c3c6cb26` — nine Structure evidence artifacts.
+- `25d8da9b73644a0f9a529b902a3ef4bb5ec577a7` — AQ checkpoint corrected to the active owner-mandated AQ definitions.
+
+Structure evidence files:
+`structure/physical-tree-before.md`, `physical-tree-after.md`, `folder-granularity.md`, `capability-map.md`, `solution-explorer.md`, `path-namespace.md`, `root-allowlist.md`, `stale-duplicate-copy.md`, `cohesion-balance.md`, `manifest-structure.md`, `validation.md`.
+
+The formal Structure result is BLOCKED pending execution of the focused Order structure/architecture guards. The current AQ packet has AQ-07 and AQ-08 as NOT_RUN; no architect acceptance is claimed.
