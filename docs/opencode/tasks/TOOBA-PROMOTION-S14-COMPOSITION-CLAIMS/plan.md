@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 PARTIAL_SOURCE (A) · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 PARTIAL_SOURCE (A+B) · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -33,6 +33,10 @@
 ### انتقال اجرایی معمار از 08 به 09 — Source Closeout (2026-12-29)
 
 طبق دستور صریح مالک، معیار شروع محور بعدی اتمام کدنویسی محور جاری در شاخه معمار است؛ پذیرش واقعی DEV/V09 و فعال‌سازی اقتصادی همچنان گیت مستقل و اجباری است. مبنای سورس `d4658cac43411662e8592049ea5f76565da1ec6e`، وضعیت **S14-08 SOURCE_COMPLETE_FOR_RESERVE_PROTOCOL; V09 NOT_RUN; NOT_MEASURED; ECONOMIC_EXECUTION_BLOCKED**. نویسنده اتمیک، قیود، رسید، recovery/retry، Order intent/CAS و آزمون‌های منبع مثبت/منفی و PostgreSQL مستقل هر دو Edition ثبت شده‌اند. هیچ تصمیم یا کدنویسی باقی‌مانده‌ای در هسته مستقل Reserve شناسایی نشد. producer حقیقی دادهٔ پذیرفته‌شده و اتصال checkout محصول در S14-11/S15 و مصوبات واقعی مالک انجام می‌شود؛ بهانه بازنویسی Reserve نیست. اجرای خطای transport-level و benchmark و build/guards/V08/V09 هنوز لازم است؛ Source Complete به معنی Architect ACCEPT یا مجوز deploy نیست. S14-09 به‌صورت سورس و بدون فعال‌سازی آغاز می‌شود؛ [S14-09-CHECKPOINT.md](S14-09-CHECKPOINT.md).
+
+### تحویل S14-10/B — M2 persistence (2026-12-29)
+
+**M2 SOURCE_IMPLEMENTED · V11 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED**. والد `2995f7c1ffc91b4256dde5ee5e32c9b8076110d5`. migration افزایشی 20261229133000، شش جدول token/rotation/lookup/binding/redemption/movement با FKهای محدود، شمارنده نسخه‌دار و قید quota بدون overflow، unique alias و unique movement به‌ازای نسخه token، guard چرخش و immutability و deferred proof claim/counter/movement. snapshot مستقل و mapping، تست metadata و اسکریپت و دو Edition PostgreSQL برای رقابت واقعی دو connection، rollback و منع commit شمارنده بدون movement؛ هیچ build/test/migration/guard اجرا نشده است. حالت فعال‌سازی و legacy تغییر نکرده. برای C/D: provider کلید/سیاست rate و حفاظت ورودی و سپس اتصال writer/terminal/reconciliation به S14-08/09 با قفل مرتب و V11. [مرجع ادامه](S14-10-CHECKPOINT.md).
 
 ### تحویل S14-10/A — هسته امن کوپن (2026-12-29)
 

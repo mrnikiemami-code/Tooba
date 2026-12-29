@@ -223,6 +223,59 @@ public sealed class PromotionAuthoringMigrationMetadataTests
         Assert.Contains("Cannot downgrade claim notification evidence", migrator.GenerateScript(after, before));
     }
 
+    [Fact]
+    public void M2_coupon_ledger_matches_frozen_model_and_preserves_existing_schema()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var actual = db.GetService<IDesignTimeModel>().Model;
+        var frozen = db.GetService<IModelRuntimeInitializer>().Initialize(
+            db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model, designTime: true);
+        Type[] types = [typeof(PromotionCouponRotationRow), typeof(PromotionCouponTokenRow),
+            typeof(PromotionCouponLookupRow), typeof(PromotionCouponBindingRow),
+            typeof(PromotionCouponRedemptionRow), typeof(PromotionCouponMovementRow)];
+        foreach (var type in types)
+        {
+            var runtime = actual.FindEntityType(type.FullName!)!;
+            var snapshot = frozen.FindEntityType(type.FullName!)!;
+            Assert.NotNull(runtime);
+            Assert.NotNull(snapshot);
+            Assert.Equal(Describe(runtime), Describe(snapshot));
+        }
+        var alias = actual.FindEntityType(typeof(PromotionCouponLookupRow))!;
+        Assert.Equal(new[] { "KeyVersion", "Digest" }, alias.FindPrimaryKey()!.Properties.Select(x => x.Name));
+        Assert.Equal("bytea", alias.FindProperty("Digest")!.GetColumnType());
+        Assert.True(alias.GetIndexes().Single(i => i.GetDatabaseName() == "ux_coupon_lookup_token_version").IsUnique);
+        var token = actual.FindEntityType(typeof(PromotionCouponTokenRow))!;
+        Assert.True(token.FindProperty("Version")!.IsConcurrencyToken);
+        Assert.DoesNotContain(token.GetProperties(), x => x.Name.Contains("Code") || x.Name.Contains("Secret") || x.Name == "Digest");
+        var redemption = actual.FindEntityType(typeof(PromotionCouponRedemptionRow))!;
+        Assert.Equal("ClaimId", Assert.Single(redemption.FindPrimaryKey()!.Properties).Name);
+        var migrator = db.GetService<IMigrator>();
+        const string before = "20261229132000_PromotionScopedClaimNotifications";
+        const string after = "20261229133000_PromotionProtectedCouponLedger";
+        var up = migrator.GenerateScript(before, after);
+        var down = migrator.GenerateScript(after, before);
+        foreach (var type in types)
+            Assert.Contains("CREATE TABLE promotion." + actual.FindEntityType(type.FullName!)!.GetTableName(), up);
+        Assert.Contains("PRIMARY KEY (key_version, digest)", up);
+        Assert.Contains("octet_length(digest) = 32", up);
+        Assert.Contains("FOR SHARE OF r", up);
+        Assert.Contains("CREATE CONSTRAINT TRIGGER trg_coupon_redemption_evidence", up);
+        Assert.Contains("CREATE CONSTRAINT TRIGGER trg_coupon_counter_evidence", up);
+        Assert.Contains("CREATE UNIQUE INDEX ux_coupon_movement_token_version", up);
+        Assert.Contains("DEFERRABLE INITIALLY DEFERRED", up);
+        Assert.DoesNotContain("coupon_code", up);
+        Assert.DoesNotContain("DROP TABLE", up);
+        Assert.DoesNotContain("UPDATE promotion.campaign_limits", up);
+        Assert.Contains("Cannot downgrade while coupon evidence exists", down);
+        Assert.Contains("DROP TRIGGER trg_coupon_claim_evidence ON promotion.promotion_claims", down);
+        foreach (var script in new[] { up, down })
+        {
+            Assert.DoesNotMatch(@"\b(?:DO|AS)\s+\$(?![\w$])|\bEND\s+\$(?![\w$])", script);
+            Assert.Equal(0, System.Text.RegularExpressions.Regex.Matches(script, @"(?<!\$)\$\$(?!\$)").Count % 2);
+        }
+    }
+
     private static string[] Describe(IEntityType entity)
     {
         var lines = new List<string> { $"table:{entity.GetSchema()}.{entity.GetTableName()}" };

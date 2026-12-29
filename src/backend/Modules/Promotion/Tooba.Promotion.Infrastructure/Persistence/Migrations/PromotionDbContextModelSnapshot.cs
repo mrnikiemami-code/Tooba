@@ -4805,6 +4805,134 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", null).WithMany().HasForeignKey("CampaignId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_pcdef_campaign");
                 });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRotationRow", b =>
+                {
+                    b.Property<string>("ScopeFingerprint").HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired().ValueGeneratedNever();
+                    b.Property<long>("Generation").HasColumnType("bigint").HasColumnName("generation").IsConcurrencyToken();
+                    b.Property<int>("CurrentKeyVersion").HasColumnType("integer").HasColumnName("current_key_version");
+                    b.Property<int?>("PreviousKeyVersion").HasColumnType("integer").HasColumnName("previous_key_version");
+                    b.Property<DateTimeOffset?>("PreviousUntil").HasColumnType("timestamp with time zone").HasColumnName("previous_until");
+                    b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+                    b.HasKey("ScopeFingerprint").HasName("pk_coupon_rotation");
+
+                    b.ToTable("promotion_coupon_rotation", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_coupon_rotation_identity", "scope_fingerprint ~ '^[0-9a-f]{64}$' AND generation > 0 AND current_key_version > 0");
+                        t.HasCheckConstraint("ck_coupon_rotation_previous", "(previous_key_version IS NULL AND previous_until IS NULL) OR (previous_key_version IS NOT NULL AND previous_until IS NOT NULL AND previous_key_version > 0 AND previous_key_version < current_key_version)");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponTokenRow", b =>
+                {
+                    b.Property<Guid>("TokenId").HasColumnType("uuid").HasColumnName("token_id").ValueGeneratedNever();
+                    b.Property<string>("ScopeFingerprint").HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired();
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id");
+                    b.Property<Guid>("RevisionId").HasColumnType("uuid").HasColumnName("revision_id");
+                    b.Property<long>("CommercialRevision").HasColumnType("bigint").HasColumnName("commercial_revision");
+                    b.Property<long>("PolicyVersion").HasColumnType("bigint").HasColumnName("policy_version");
+                    b.Property<string>("PolicyFingerprint").HasColumnType("text").HasColumnName("policy_fingerprint").IsRequired();
+                    b.Property<int>("Access").HasColumnType("integer").HasColumnName("access_mode");
+                    b.Property<Guid?>("ActorUserId").HasColumnType("uuid").HasColumnName("actor_user_id");
+                    b.Property<Guid?>("CustomerId").HasColumnType("uuid").HasColumnName("customer_id");
+                    b.Property<Guid?>("GuestBinding").HasColumnType("uuid").HasColumnName("guest_binding");
+                    b.Property<int>("Quota").HasColumnType("integer").HasColumnName("quota_mode");
+                    b.Property<long?>("UseLimit").HasColumnType("bigint").HasColumnName("use_limit");
+                    b.Property<int>("Reuse").HasColumnType("integer").HasColumnName("reuse_mode");
+                    b.Property<DateTimeOffset>("IssuedAt").HasColumnType("timestamp with time zone").HasColumnName("issued_at");
+                    b.Property<DateTimeOffset>("ValidFrom").HasColumnType("timestamp with time zone").HasColumnName("valid_from");
+                    b.Property<DateTimeOffset>("ValidUntil").HasColumnType("timestamp with time zone").HasColumnName("valid_until");
+                    b.Property<DateTimeOffset?>("RevokedAt").HasColumnType("timestamp with time zone").HasColumnName("revoked_at");
+                    b.Property<long>("Reserved").HasColumnType("bigint").HasColumnName("reserved_uses");
+                    b.Property<long>("Spent").HasColumnType("bigint").HasColumnName("spent_uses");
+                    b.Property<long>("Version").HasColumnType("bigint").HasColumnName("version").IsConcurrencyToken();
+                    b.HasKey("TokenId").HasName("pk_coupon_tokens");
+                    b.HasIndex("ScopeFingerprint", "CampaignId", "RevisionId").HasDatabaseName("ix_coupon_token_scope_publication");
+                    b.HasIndex("CampaignId", "RevisionId").HasDatabaseName("ix_coupon_token_publication");
+                    b.ToTable("promotion_coupon_tokens", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_coupon_token_identity", "token_id <> '00000000-0000-0000-0000-000000000000'::uuid AND campaign_id <> '00000000-0000-0000-0000-000000000000'::uuid AND revision_id <> '00000000-0000-0000-0000-000000000000'::uuid AND scope_fingerprint ~ '^[0-9a-f]{64}$' AND policy_fingerprint ~ '^[0-9a-f]{64}$' AND commercial_revision > 0 AND policy_version > 0 AND version > 0");
+                        t.HasCheckConstraint("ck_coupon_token_access", "(access_mode = 1 AND actor_user_id IS NULL AND customer_id IS NULL AND guest_binding IS NULL) OR (access_mode = 2 AND ((actor_user_id IS NULL) <> (guest_binding IS NULL) AND (actor_user_id IS NULL OR actor_user_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (customer_id IS NULL OR customer_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (guest_binding IS NULL OR guest_binding <> '00000000-0000-0000-0000-000000000000'::uuid)))");
+                        t.HasCheckConstraint("ck_coupon_token_quota", "reserved_uses >= 0 AND spent_uses >= 0 AND reserved_uses::numeric + spent_uses::numeric <= 9223372036854775807 AND ((quota_mode = 1 AND use_limit IS NOT NULL AND use_limit = 1 AND reserved_uses::numeric + spent_uses::numeric <= 1) OR (quota_mode = 2 AND use_limit IS NOT NULL AND use_limit > 0 AND reserved_uses::numeric + spent_uses::numeric <= use_limit) OR (quota_mode = 3 AND use_limit IS NULL))");
+                        t.HasCheckConstraint("ck_coupon_token_reuse", "reuse_mode IN (1,2)");
+                        t.HasCheckConstraint("ck_coupon_token_window", "valid_from < valid_until AND issued_at < valid_until AND (revoked_at IS NULL OR revoked_at >= issued_at)");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponLookupRow", b =>
+                {
+                    b.Property<int>("KeyVersion").HasColumnType("integer").HasColumnName("key_version").ValueGeneratedNever();
+                    b.Property<byte[]>("Digest").HasColumnType("bytea").HasColumnName("digest").IsRequired().ValueGeneratedNever();
+                    b.Property<Guid>("TokenId").HasColumnType("uuid").HasColumnName("token_id");
+                    b.Property<long>("RotationGeneration").HasColumnType("bigint").HasColumnName("rotation_generation");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                    b.HasKey("KeyVersion", "Digest").HasName("pk_coupon_lookup");
+                    b.HasIndex("TokenId", "KeyVersion").IsUnique().HasDatabaseName("ux_coupon_lookup_token_version");
+                    b.ToTable("promotion_coupon_lookup", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_coupon_lookup_identity", "key_version > 0 AND octet_length(digest) = 32 AND token_id <> '00000000-0000-0000-0000-000000000000'::uuid AND rotation_generation > 0");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponBindingRow", b =>
+                {
+                    b.Property<Guid>("ReferenceId").HasColumnType("uuid").HasColumnName("reference_id").ValueGeneratedNever();
+                    b.Property<Guid>("TokenId").HasColumnType("uuid").HasColumnName("token_id");
+                    b.Property<Guid?>("ActorUserId").HasColumnType("uuid").HasColumnName("actor_user_id");
+                    b.Property<Guid?>("CustomerId").HasColumnType("uuid").HasColumnName("customer_id");
+                    b.Property<Guid?>("GuestBinding").HasColumnType("uuid").HasColumnName("guest_binding");
+                    b.Property<Guid>("CartId").HasColumnType("uuid").HasColumnName("cart_id");
+                    b.Property<int>("CartVersion").HasColumnType("integer").HasColumnName("cart_version");
+                    b.Property<DateTimeOffset>("ValidFrom").HasColumnType("timestamp with time zone").HasColumnName("valid_from");
+                    b.Property<DateTimeOffset>("ValidUntil").HasColumnType("timestamp with time zone").HasColumnName("valid_until");
+                    b.HasKey("ReferenceId").HasName("pk_coupon_bindings");
+                    b.HasIndex("TokenId").HasDatabaseName("ix_coupon_binding_token");
+                    b.HasIndex("ValidUntil", "ReferenceId").HasDatabaseName("ix_coupon_binding_expiry");
+                    b.ToTable("promotion_coupon_bindings", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_coupon_binding_identity", "reference_id <> '00000000-0000-0000-0000-000000000000'::uuid AND token_id <> '00000000-0000-0000-0000-000000000000'::uuid AND cart_id <> '00000000-0000-0000-0000-000000000000'::uuid AND cart_version > 0 AND ((actor_user_id IS NULL) <> (guest_binding IS NULL) AND (actor_user_id IS NULL OR actor_user_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (customer_id IS NULL OR customer_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (guest_binding IS NULL OR guest_binding <> '00000000-0000-0000-0000-000000000000'::uuid))");
+                        t.HasCheckConstraint("ck_coupon_binding_window", "valid_from < valid_until");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRedemptionRow", b =>
+                {
+                    b.Property<Guid>("ClaimId").HasColumnType("uuid").HasColumnName("claim_id").ValueGeneratedNever();
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id");
+                    b.Property<Guid>("TokenId").HasColumnType("uuid").HasColumnName("token_id");
+                    b.Property<Guid>("ReferenceId").HasColumnType("uuid").HasColumnName("reference_id");
+                    b.Property<int>("FrozenReuse").HasColumnType("integer").HasColumnName("frozen_reuse");
+                    b.Property<string>("Status").HasColumnType("text").HasColumnName("status").IsRequired();
+                    b.Property<long>("ClaimVersion").HasColumnType("bigint").HasColumnName("claim_version").IsConcurrencyToken();
+                    b.Property<Guid>("ReserveOperationId").HasColumnType("uuid").HasColumnName("reserve_operation_id");
+                    b.Property<DateTimeOffset>("ReservedAt").HasColumnType("timestamp with time zone").HasColumnName("reserved_at");
+                    b.Property<Guid?>("TerminalOperationId").HasColumnType("uuid").HasColumnName("terminal_operation_id");
+                    b.Property<DateTimeOffset?>("TerminalAt").HasColumnType("timestamp with time zone").HasColumnName("terminal_at");
+                    b.Property<bool>("SpentUse").HasColumnType("boolean").HasColumnName("spent_use");
+                    b.HasKey("ClaimId").HasName("pk_coupon_redemptions");
+                    b.HasIndex("ClaimId", "CampaignId").HasDatabaseName("ix_coupon_redemption_member");
+                    b.HasIndex("TokenId", "Status").HasDatabaseName("ix_coupon_redemption_token");
+                    b.HasIndex("ReferenceId").HasDatabaseName("ix_coupon_redemption_binding");
+                    b.ToTable("promotion_coupon_redemptions", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_coupon_redemption_identity", "claim_id <> '00000000-0000-0000-0000-000000000000'::uuid AND campaign_id <> '00000000-0000-0000-0000-000000000000'::uuid AND token_id <> '00000000-0000-0000-0000-000000000000'::uuid AND reference_id <> '00000000-0000-0000-0000-000000000000'::uuid AND reserve_operation_id <> '00000000-0000-0000-0000-000000000000'::uuid AND (terminal_operation_id IS NULL OR terminal_operation_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND frozen_reuse IN (1,2)");
+                        t.HasCheckConstraint("ck_coupon_redemption_state", "(status = 'reserved' AND claim_version = 1 AND terminal_operation_id IS NULL AND terminal_at IS NULL AND NOT spent_use) OR (status IN ('committed','released','expired') AND claim_version = 2 AND terminal_operation_id IS NOT NULL AND terminal_operation_id <> reserve_operation_id AND terminal_at IS NOT NULL AND terminal_at >= reserved_at AND spent_use = (status = 'committed' OR frozen_reuse = 2))");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponMovementRow", b =>
+                {
+                    b.Property<Guid>("ClaimId").HasColumnType("uuid").HasColumnName("claim_id").ValueGeneratedNever();
+                    b.Property<long>("TransitionVersion").HasColumnType("bigint").HasColumnName("transition_version").ValueGeneratedNever();
+                    b.Property<Guid>("TokenId").HasColumnType("uuid").HasColumnName("token_id");
+                    b.Property<long>("TokenVersion").HasColumnType("bigint").HasColumnName("token_version");
+                    b.Property<Guid>("OperationId").HasColumnType("uuid").HasColumnName("operation_id");
+                    b.Property<string>("Kind").HasColumnType("text").HasColumnName("kind").IsRequired();
+                    b.Property<long>("ReservedDelta").HasColumnType("bigint").HasColumnName("reserved_delta");
+                    b.Property<long>("SpentDelta").HasColumnType("bigint").HasColumnName("spent_delta");
+                    b.Property<DateTimeOffset>("OccurredAt").HasColumnType("timestamp with time zone").HasColumnName("occurred_at");
+                    b.HasKey("ClaimId", "TransitionVersion").HasName("pk_coupon_movements");
+                    b.HasIndex("TokenId", "TokenVersion").IsUnique().HasDatabaseName("ux_coupon_movement_token_version");
+                    b.ToTable("promotion_coupon_movements", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_coupon_movement_identity", "claim_id <> '00000000-0000-0000-0000-000000000000'::uuid AND operation_id <> '00000000-0000-0000-0000-000000000000'::uuid AND token_id <> '00000000-0000-0000-0000-000000000000'::uuid AND token_version > 1");
+                        t.HasCheckConstraint("ck_coupon_movement_delta", "(transition_version = 1 AND kind = 'reserve' AND reserved_delta = 1 AND spent_delta = 0) OR (transition_version = 2 AND kind IN ('commit','release','expire') AND reserved_delta = -1 AND ((kind = 'commit' AND spent_delta = 1) OR (kind IN ('release','expire') AND spent_delta IN (0,1))))");
+                    });
+                });
             modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicPublicationRow", b =>
                 {
                     b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null).WithMany().HasForeignKey("RevisionId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_cpub_revision");
@@ -4923,6 +5051,29 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicAdmissionProofRow", b =>
                 {
                     b.HasOne("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicPublicationRow", null).WithMany().HasForeignKey("CampaignId", "RevisionId").HasPrincipalKey("CampaignId", "RevisionId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_economic_proofs_publication");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponTokenRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicPublicationRow", null).WithMany().HasForeignKey("CampaignId", "RevisionId").HasPrincipalKey("CampaignId", "RevisionId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_token_publication");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponLookupRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponTokenRow", null).WithMany().HasForeignKey("TokenId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_lookup_token");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponBindingRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponTokenRow", null).WithMany().HasForeignKey("TokenId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_binding_token");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRedemptionRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimCampaignRow", null).WithMany().HasForeignKey("ClaimId", "CampaignId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_redemption_member");
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponTokenRow", null).WithMany().HasForeignKey("TokenId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_redemption_token");
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponBindingRow", null).WithMany().HasForeignKey("ReferenceId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_redemption_binding");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponMovementRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRedemptionRow", null).WithMany().HasForeignKey("ClaimId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_movement_redemption");
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponTokenRow", null).WithMany().HasForeignKey("TokenId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_movement_token");
                 });
 #pragma warning restore 612, 618
         }

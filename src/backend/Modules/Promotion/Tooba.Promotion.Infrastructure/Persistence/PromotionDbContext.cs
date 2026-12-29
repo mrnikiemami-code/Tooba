@@ -193,6 +193,7 @@ public sealed class PromotionDbContext : DbContext
         CampaignConsentScopeMapping.Map(modelBuilder);
         CampaignEconomicPublicationMapping.Map(modelBuilder);
         PromotionClaimMapping.Map(modelBuilder);
+        PromotionCouponMapping.Map(modelBuilder);
         OutboxMessageMapping.Map(modelBuilder, Schema);
     }
 }
