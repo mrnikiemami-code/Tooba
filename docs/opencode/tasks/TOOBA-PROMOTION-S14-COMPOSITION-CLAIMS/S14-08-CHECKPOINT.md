@@ -477,3 +477,19 @@ Added a focused assertion to the existing `PromotionArchitectureGuardTests` so t
 - Commits: `2a12fa4e9f6e869d3c7e321be8e1d2e34ee850e2` (initial guard), `42ec7a3a68b4c01957c89622666d31cd1a8edc5b` and `aa78ca967e4ce162d98c0db3e712ea8b91731316` (regex/source-filter corrections), `7f44167eaa3200018b08cbcf706aeec394891a27` (final corrected guard body).
 
 **Execution status:** guard source is committed but not executed. No local checkout or command was run. The next authorized runner must execute `dotnet test src/backend/Modules/Promotion/Tooba.Promotion.Tests/Tooba.Promotion.Tests.csproj --filter FullyQualifiedName~PromotionArchitectureGuardTests` and the Order architecture guard tests, then report raw output and exit codes. Any compile/test failure must be fixed before AQ-08 automated execution can be marked PASS.
+
+## Continued S14-08 review — Order test compile defect and runner inventory (2026-12-29)
+
+Branch-head review continued from the full source slice. A concrete test-source defect was found in `AcceptedPromotionIntentTests.Invalid_owner_identity_or_plan_is_rejected`: the `Create(...)` call passed a `Guid` where `intentSchemaVersion` is an `int` and shifted the remaining arguments, which would prevent the Order test project from compiling. Corrected the call to pass five identity GUIDs, `cartVersion = 0`, `intentSchemaVersion = 1`, then customer/actor/store and the remaining arguments in the declared factory order.
+
+- Repair commit: `e7ca5d733ac8f4fd79726eb833375452316e3e7c`.
+- Classification: confirmed test-source defect; not a product behavior change. Root cause: the negative test was added without matching the full `AcceptedPromotionIntent.Create` signature. Prevention: retain the focused factory-validation test and run the Order test project compile/targeted tests on the authorized runner before any acceptance.
+- The corrected source was fetched again from the architect branch. This is source verification only; no C# compiler or test runner was executed here.
+
+### Runner / CI availability correction
+
+The branch contains exactly one GitHub Actions workflow, `.github/workflows/tailscale-test.yml`, and it only connects a Windows runner to Tailscale and prints status/IP. It does not build or test .NET. It is `workflow_dispatch` only; no workflow-dispatch action is available in the connected GitHub capability. No push-triggered run was returned for repair commit `e7ca5d733ac8f4fd79726eb833375452316e3e7c`. Thus the earlier phrase 'no workflows configured' is corrected: a Tailscale-only manual workflow exists, but there is no repository CI workflow that can execute these required .NET/DB gates.
+
+Current refs observed during this review: architect branch `e7ca5d733ac8f4fd79726eb833375452316e3e7c`; Cloud branch `9d58fe880f3bc555514961b61f7b99db95386d81`. Cloud remains untouched.
+
+**Still blocked, not waived:** Order/Promotion .NET build and architecture/test execution; EF/PostgreSQL migration parity and V08/V09 real concurrency/rollback/unknown-commit proof; AQ-07 and Structure execution; genuine Order-issued buyer-bound Promotion capability and authoritative accepted-plan/funding/stock/calendar/TTL facts. No owner grant or policy is fabricated, no public reserve path is registered, no migration is applied, and S14-09 remains untouched.
