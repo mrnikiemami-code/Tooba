@@ -22,7 +22,7 @@ internal interface IPromotionCouponReferenceReader
 internal sealed class PromotionCouponReferenceReader(DbContextOptions<PromotionDbContext> options,
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
     ICurrentAuthenticatedUser user, IEnumerable<IPromotionCouponAccessAuthority> authorities,
-    IEnumerable<ICampaignExecutionGateVerifier> verifiers, PromotionCouponCartFence cartFence) : IPromotionCouponReferenceReader
+    IEnumerable<ICampaignExecutionGateVerifier> verifiers, CampaignAuthenticatedCartFence cartFence) : IPromotionCouponReferenceReader
 {
     public async Task<CampaignCouponBinding?> ReadAsync(Guid actor, Guid cart, int version, Guid reference,
         CampaignRewardWorkBudget budget, CancellationToken token)

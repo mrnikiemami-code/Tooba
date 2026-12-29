@@ -133,7 +133,7 @@ public sealed partial class PromotionReserveReceiptPostgresTests
 
         var rate = new V11Rate(calls);
         var cartOwner = new V11Cart(a, calls);
-        var cartFence = new PromotionCouponCartFence([cartOwner]);
+        var cartFence = new CampaignAuthenticatedCartFence([cartOwner]);
         var access = new PromotionProtectedCouponUseCase(opts, resolver, a.CommerceAccessor, a.StoreAccessor, a.Actor,
             [new V11Access(a, calls)], [rate], [keys], gates, cartFence, NullLogger<PromotionProtectedCouponUseCase>.Instance);
         calls.Clear();
@@ -182,7 +182,7 @@ public sealed partial class PromotionReserveReceiptPostgresTests
         Assert.Null(await duplicate.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
         Assert.Empty(calls);
         var duplicateCart = new PromotionCouponReferenceReader(opts, resolver, a.CommerceAccessor, a.StoreAccessor,
-            a.Actor, [referenceOwner], gates, new PromotionCouponCartFence([cartOwner, cartOwner]));
+            a.Actor, [referenceOwner], gates, new CampaignAuthenticatedCartFence([cartOwner, cartOwner]));
         Assert.Null(await duplicateCart.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
         Assert.Equal(new[] { "owner" }, calls);
         await using (var db = TerminalFixture.CreateContext(marketplace))

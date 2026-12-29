@@ -18,7 +18,7 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
     ICurrentAuthenticatedUser user, IEnumerable<IPromotionCouponAccessAuthority> access,
     IEnumerable<IPromotionCouponAttemptRateBoundary> rate, IEnumerable<IPromotionCouponKeyAuthority> keyAuthority,
-    IEnumerable<ICampaignExecutionGateVerifier> verifiers, PromotionCouponCartFence cartFence,
+    IEnumerable<ICampaignExecutionGateVerifier> verifiers, CampaignAuthenticatedCartFence cartFence,
     ILogger<PromotionProtectedCouponUseCase> logger)
 {
     internal static readonly string[] RequiredGates = ["GATE-COUPON-CODE-POLICY", "GATE-COUPON-ORDERING-EXCLUSIVITY"];

@@ -3,10 +3,13 @@ using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
-/// <summary>Verify real Cart owner facts independently of the coupon access-policy provider.
+/// <summary>Verify real Cart owner facts independently of external checkout and coupon policy providers.
 /// A Cart user is not an approved economic CustomerId. All other owner gates remain mandatory.</summary>
-internal sealed class PromotionCouponCartFence(IEnumerable<ICartAuthenticatedAccessReader> readers)
+internal sealed class CampaignAuthenticatedCartFence(IEnumerable<ICartAuthenticatedAccessReader> readers)
 {
+    internal static bool Covers(AuthenticatedCartAccessSnapshot evidence, DateTimeOffset from, DateTimeOffset until) =>
+        from <= evidence.CheckedAt && evidence.CheckedAt < until && until <= evidence.ExpiresAt;
+
     internal async Task<AuthenticatedCartAccessSnapshot?> ReadAsync(CampaignPolicyScope scope, string? channel,
         Guid actor, Guid cart, int version, CampaignRewardWorkBudget budget, CancellationToken token)
     {
