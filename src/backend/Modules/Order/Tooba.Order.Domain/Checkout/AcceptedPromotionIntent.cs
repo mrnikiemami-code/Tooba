@@ -23,7 +23,8 @@ public sealed class AcceptedPromotionIntent
     public long PolicyVersion { get; private set; }
     public string AcceptedSelectionsJson { get; private set; } = string.Empty;
     public string Status { get; private set; } = "Accepted";
-    public string? PromotionReceiptJson { get; private set; }
+    public string? PromotionReserveReceiptJson { get; private set; }
+    public string? PromotionReleaseReceiptJson { get; private set; }
     public string? LastFailureCode { get; private set; }
     public DateTimeOffset AcceptedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -64,7 +65,7 @@ public sealed class AcceptedPromotionIntent
         RequireStatus("ReservePending");
         if (string.IsNullOrWhiteSpace(receiptJson) || receiptJson.Length > 32768)
             throw new ContractOperationException("order.promotion_intent.receipt.invalid");
-        PromotionReceiptJson = receiptJson;
+        PromotionReserveReceiptJson = receiptJson;
         Status = "Reserved";
         LastFailureCode = null;
         UpdatedAt = now;
@@ -84,7 +85,7 @@ public sealed class AcceptedPromotionIntent
         RequireStatus("CompensationPending");
         if (string.IsNullOrWhiteSpace(receiptJson) || receiptJson.Length > 32768)
             throw new ContractOperationException("order.promotion_intent.receipt.invalid");
-        PromotionReceiptJson = receiptJson;
+        PromotionReleaseReceiptJson = receiptJson;
         Status = "Released";
         UpdatedAt = now;
     }
