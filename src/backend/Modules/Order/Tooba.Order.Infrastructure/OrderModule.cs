@@ -104,6 +104,7 @@ public sealed class OrderModule : IToobaModule
         services.AddScoped<IOrderPaymentFreshPayabilityPort, Application.Checkout.Process.OrderPaymentFreshPayabilityService>();
         services.AddScoped<ICheckoutAbuseGate, CheckoutAbuseGate>();
         services.AddScoped<ICheckoutProcessTracker, CheckoutProcessTracker>();
+        services.AddScoped<IAcceptedPromotionIntentStore, AcceptedPromotionIntentStore>();
         services.AddScoped<IReservationCycleDirectory, ReservationCycleDirectory>();
         services.AddScoped<IReservationCycleCheckoutLineSource, ReservationCycleCheckoutLineSource>();
         services.AddScoped<IReservationCyclePolicyResolver, ReservationCyclePolicyResolver>();
