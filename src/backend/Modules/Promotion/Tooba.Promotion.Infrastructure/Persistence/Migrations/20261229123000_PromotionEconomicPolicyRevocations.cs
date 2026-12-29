@@ -29,7 +29,7 @@ public sealed class PromotionEconomicPolicyRevocations : Migration
         CREATE INDEX ix_cpub_policy_scope ON promotion.campaign_publications (scope_fingerprint, policy_version, policy_fingerprint);
         -- Set-based closure is mandatory even for a direct SQL insert; existing state triggers
         -- fence the generation and emit the old publication's routed outbox transactionally.
-        CREATE FUNCTION promotion.fn_economic_policy_revocation_close() RETURNS trigger LANGUAGE plpgsql AS $
+        CREATE FUNCTION promotion.fn_economic_policy_revocation_close() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
             UPDATE promotion.campaign_execution_state s
             SET admission_open = false, admission_evidence_hash = NULL, admission_valid_until = NULL,
@@ -40,7 +40,7 @@ public sealed class PromotionEconomicPolicyRevocations : Migration
             WHERE p.campaign_id = s.campaign_id AND p.revision_id = s.current_revision_id
                 AND s.admission_open;
             RETURN NULL;
-        END $;
+        END $$;
         CREATE TRIGGER trg_economic_policy_revocation_close AFTER INSERT ON promotion.campaign_economic_policy_revocations
             REFERENCING NEW TABLE AS revoked_policies FOR EACH STATEMENT
             EXECUTE FUNCTION promotion.fn_economic_policy_revocation_close();

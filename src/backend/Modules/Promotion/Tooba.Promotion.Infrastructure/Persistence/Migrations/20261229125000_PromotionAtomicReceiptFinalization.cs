@@ -12,7 +12,7 @@ public sealed class PromotionAtomicReceiptFinalization : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         LOCK TABLE promotion.promotion_operation_receipts IN ACCESS EXCLUSIVE MODE;
-        DO $ BEGIN
+        DO $$ BEGIN
             IF EXISTS (SELECT 1 FROM promotion.promotion_operation_receipts WHERE result_code = 'pending')
             THEN RAISE EXCEPTION 'Existing pending receipt requires owner reconciliation' USING ERRCODE = '23514';
             END IF;
@@ -58,7 +58,7 @@ public sealed class PromotionAtomicReceiptFinalization : Migration
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         LOCK TABLE promotion.promotion_operation_receipts IN ACCESS EXCLUSIVE MODE;
-        DO $ BEGIN
+        DO $$ BEGIN
             IF EXISTS (SELECT 1 FROM promotion.promotion_operation_receipts)
             THEN RAISE EXCEPTION 'Cannot downgrade receipt protocol with economic evidence' USING ERRCODE = '23514';
             END IF;

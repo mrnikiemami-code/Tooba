@@ -13,7 +13,7 @@ public sealed class PromotionEconomicPublicationRouting : Migration
         -- A pre-routing open publication cannot be assigned an owner by inference.
         -- Stop rather than silently close a real commitment or send a foreign event.
         LOCK TABLE promotion.campaign_publications, promotion.campaign_execution_state IN ACCESS EXCLUSIVE MODE NOWAIT;
-        DO $ BEGIN
+        DO $$ BEGIN
             IF EXISTS (SELECT 1 FROM promotion.campaign_execution_state WHERE admission_open)
             THEN RAISE EXCEPTION 'Existing economic admission requires approved owner reconciliation' USING ERRCODE = '23514';
             END IF;

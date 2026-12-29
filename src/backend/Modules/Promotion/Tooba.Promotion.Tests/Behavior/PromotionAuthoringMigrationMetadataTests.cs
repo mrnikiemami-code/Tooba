@@ -199,6 +199,23 @@ public sealed class PromotionAuthoringMigrationMetadataTests
         Assert.Contains("cannot drop frozen tier gift supplier provenance", down);
     }
 
+    [Fact]
+    public void S14_economic_migration_chain_has_valid_dollar_quote_delimiters_in_both_directions()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var migrator = db.GetService<IMigrator>();
+        const string before = "20261227110000_CampaignRewardSnapshots";
+        const string after = "20261229125000_PromotionAtomicReceiptFinalization";
+        foreach (var script in new[] { migrator.GenerateScript(before, after), migrator.GenerateScript(after, before) })
+        {
+            // This is a narrow regression for the observed single-$ typo, not a PostgreSQL parser.
+            Assert.DoesNotMatch(@"\b(?:DO|AS)\s+\$(?![\w$])|\bEND\s+\$(?![\w$])", script);
+            Assert.Equal(0, System.Text.RegularExpressions.Regex.Matches(script, @"(?<!\$)\$\$(?!\$)").Count % 2);
+        }
+        Assert.Contains("DO $$ BEGIN", migrator.GenerateScript(before, after));
+        Assert.Contains("CREATE CONSTRAINT TRIGGER trg_economic_receipt_no_pending", migrator.GenerateScript(before, after));
+    }
+
     private static string[] Describe(IEntityType entity)
     {
         var lines = new List<string> { $"table:{entity.GetSchema()}.{entity.GetTableName()}" };
