@@ -114,6 +114,9 @@ public sealed class OrderDbContext : DbContext
     /// <summary>فرآیند پایدار checkout (idempotency + milestones؛ موتور Saga نیست).</summary>
     public DbSet<CheckoutProcess> CheckoutProcesses => Set<CheckoutProcess>();
 
+    /// <summary>قصد پذیرفته‌شده و قابل‌بازیابی رزرو Promotion تحت مالکیت Order.</summary>
+    public DbSet<AcceptedPromotionIntent> AcceptedPromotionIntents => Set<AcceptedPromotionIntent>();
+
     /// <summary>رویداد تغییرناپذیر شروع رزرو Cycle #1.</summary>
     public DbSet<CheckoutReservationCommit> CheckoutReservationCommits => Set<CheckoutReservationCommit>();
 
@@ -506,6 +509,30 @@ public sealed class OrderDbContext : DbContext
             entity.HasIndex(x => x.CartId);
             entity.HasIndex(x => x.CheckoutId);
             entity.HasIndex(x => x.CorrelationId);
+        });
+        modelBuilder.Entity<AcceptedPromotionIntent>(entity =>
+        {
+            entity.ToTable("accepted_promotion_intents", table =>
+            {
+                table.HasCheckConstraint("ck_order_promotion_intents_versions",
+                    "cart_version > 0 AND policy_version > 0");
+                table.HasCheckConstraint("ck_order_promotion_intents_status",
+                    "status IN ('Accepted','ReservePending','Reserved','CompensationPending','Released')");
+            });
+            entity.HasKey(x => x.IntentId);
+            entity.Property(x => x.IntentId).ValueGeneratedNever();
+            entity.Property(x => x.OperationId).IsRequired();
+            entity.Property(x => x.ClaimId).IsRequired();
+            entity.Property(x => x.CommerceScope).HasMaxLength(256);
+            entity.Property(x => x.AcceptedPlanFingerprint).HasMaxLength(256);
+            entity.Property(x => x.AcceptedSelectionsJson).HasColumnType("jsonb");
+            entity.Property(x => x.Status).HasMaxLength(32);
+            entity.Property(x => x.PromotionReceiptJson).HasColumnType("jsonb");
+            entity.Property(x => x.LastFailureCode).HasMaxLength(128);
+            entity.HasIndex(x => x.OperationId).IsUnique();
+            entity.HasIndex(x => x.ClaimId).IsUnique();
+            entity.HasIndex(x => x.CheckoutId).IsUnique();
+            entity.HasIndex(x => new { x.CustomerId, x.StoreId, x.AcceptedAt });
         });
         OutboxMessageMapping.Map(modelBuilder, Schema);
     }
