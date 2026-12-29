@@ -80,6 +80,17 @@ public sealed class AcceptedPromotionIntentTests
     }
 
     [Fact]
+    public void Lifecycle_timestamps_cannot_move_backwards()
+    {
+        var intent = Create();
+        Assert.Throws<Tooba.BuildingBlocks.ContractOperationException>(
+            () => intent.MarkReservePending(Now.AddTicks(-1)));
+        intent.MarkReservePending(Now.AddSeconds(1));
+        Assert.Throws<Tooba.BuildingBlocks.ContractOperationException>(
+            () => intent.RecordReservedReceipt("""{"status":"Reserved"}""", Now));
+    }
+
+    [Fact]
     public void Missing_authenticated_actor_is_rejected()
     {
         Assert.Throws<Tooba.BuildingBlocks.ContractOperationException>(() =>
