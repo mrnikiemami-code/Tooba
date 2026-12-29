@@ -27,10 +27,12 @@ public sealed class OrderPromotionReserveCoordinator(IAcceptedPromotionIntentSto
             || input.Key.IntentId == Guid.Empty || input.Key.OperationId == Guid.Empty || input.Key.ClaimId == Guid.Empty
             || input.Key.CheckoutId == Guid.Empty || input.Key.CartId == Guid.Empty
             || input.CartVersion <= 0 || input.IntentSchemaVersion <= 0 || input.PolicyVersion <= 0
-            || AcceptedPromotionIntentMaterialCodec.Encode(input.Material) is not string serialized
+            || AcceptedPromotionIntentMaterialCodec.Freeze(input.Material) is not { } frozen
+            || AcceptedPromotionIntentMaterialCodec.Encode(frozen) is not string serialized
             || input.AcceptedPlanFingerprint is not { Length: 64 }
             || !input.AcceptedPlanFingerprint.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f')
-            || !ScopeMatches(input.Material.Scope, context!)) return Unavailable();
+            || !ScopeMatches(frozen.Scope, context!)) return Unavailable();
+        input = input with { Material = frozen };
         var existing = await intents.ReadOwnedAsync(input.Key, actor!.Value, token);
         if (!Current(actor, context)) return Unavailable();
         if (existing is not null)
@@ -99,13 +101,26 @@ public sealed class OrderPromotionReserveCoordinator(IAcceptedPromotionIntentSto
 
         // Now the durable pending intent can be read by Promotion's independent authorizer.
         // Replaying the same key is safe; an expired pending intent may only read the primary receipt.
-        var authority = await owner.ReadAsync(key, token);
+        OrderPromotionReserveAuthority? authority;
+        try { authority = await owner.ReadAsync(key, token); }
+        catch (Exception ex)
+        {
+            // Pending is already durable. A failed owner read is not permission to
+            // dispatch or a terminal result; retry must retain this same operation.
+            logger.LogWarning("Order promotion reserve authority unresolved: {FailureType}", ex.GetType().Name);
+            return Unknown();
+        }
         if (!Current(actor, context) || authority is null || authority.ActorUserId != actor
             || authority.CustomerId != record.CustomerId || authority.OperationId != record.OperationId
             || authority.IntentId != record.IntentId || authority.ClaimId != record.ClaimId
-            || authority.CheckoutId != record.CheckoutId || authority.CartId != record.CartId) return Unknown();
+            || authority.CheckoutId != record.CheckoutId || authority.CartId != record.CartId
+            || authority.CartVersion != record.CartVersion || authority.IntentSchemaVersion != record.IntentSchemaVersion
+            || authority.AcceptedPlanFingerprint != record.AcceptedPlanFingerprint || authority.PolicyVersion != record.PolicyVersion
+            || AcceptedPromotionIntentMaterialCodec.Encode(authority.Material) != AcceptedPromotionIntentMaterialCodec.Encode(material))
+            return Unknown();
         OrderPromotionReserveResult actual;
-        try { actual = await gateway.ReserveAsync(authority, token); }
+        // Dispatch the already-decoded immutable primary material, never the owner's mutable collection.
+        try { actual = await gateway.ReserveAsync(authority with { Material = material }, token); }
         catch (Exception ex)
         {
             logger.LogWarning("Promotion reserve outcome unresolved: {FailureType}", ex.GetType().Name);

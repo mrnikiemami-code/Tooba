@@ -14,7 +14,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 /// <summary>Promotion verifies the actual Order primary intent, independently resolving current commerce/store/actor.
 /// It never computes an authorization digest solely from the caller's request.</summary>
-internal sealed class OrderPromotionClaimAuthorizer(IOrderPromotionReserveIntentReader owner,
+internal sealed class OrderPromotionClaimAuthorizer(IEnumerable<IOrderPromotionReserveIntentReader> owners,
     ICurrentCommerceContext commerce, ICurrentStoreCommerceContext storeCommerce,
     ICurrentAuthenticatedUser user, IClock clock, IConfiguration configuration) : IPromotionClaimAuthorizer
 {
@@ -37,7 +37,11 @@ internal sealed class OrderPromotionClaimAuthorizer(IOrderPromotionReserveIntent
         var max = (int)Math.Min(int.MaxValue, Math.Min(budget.RemainingWork, budget.RemainingSnapshotBytes / 256));
         if (max <= 0) throw Denied();
         var request = PromotionCheckoutV2Validation.FreezeReserve(input, max);
-        var fact = await owner.ReadAsync(new(request.OperationId, request.OrderIntentId, request.ClaimId,
+        // The independent executor must enforce the same single-owner rule as the
+        // full Claims V2 facade, including the direct Order accepted-reserve route.
+        var providers = owners.Take(2).ToArray();
+        if (providers.Length != 1) throw Denied();
+        var fact = await providers[0].ReadAsync(new(request.OperationId, request.OrderIntentId, request.ClaimId,
             request.CheckoutId, request.CartId), token);
         if (!Current() || fact is null || fact.ActorUserId != actor || fact.CustomerId == Guid.Empty
             || fact.OperationId != request.OperationId || fact.IntentId != request.OrderIntentId

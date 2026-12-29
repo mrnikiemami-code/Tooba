@@ -106,7 +106,7 @@ internal sealed class PromotionClaimReserveUseCase(IEnumerable<IOrderPromotionRe
                 && claim.ExpiresAt == identity.AcceptedUntil)
                 return Result.Success(receipt);
             if (receipt.Claim is null && receipt.EventId is null && receipt.RejectionCode == attempt.ErrorCode
-                && KnownFailure(attempt.ErrorCode))
+                && DurableRejection(attempt.ErrorCode))
                 return Failed(attempt.ErrorCode!);
             return Failed(PromotionErrorCodes.CheckoutV2UnknownOutcome);
         }
@@ -117,10 +117,9 @@ internal sealed class PromotionClaimReserveUseCase(IEnumerable<IOrderPromotionRe
                 ? attempt.ErrorCode : PromotionErrorCodes.CheckoutV2UnknownOutcome);
     }
 
-    private static bool KnownFailure(string? code) => code is PromotionErrorCodes.CheckoutV2Invalid
-        or PromotionErrorCodes.CheckoutV2Unavailable or PromotionErrorCodes.CheckoutV2Stale
-        or PromotionErrorCodes.CheckoutV2Capacity or PromotionErrorCodes.CheckoutV2Conflict
-        or PromotionErrorCodes.CheckoutV2Retryable or PromotionErrorCodes.CheckoutV2UnknownOutcome;
+    // Exactly the three finalized rejection codes supported by PromotionReserveReceiptStore.
+    private static bool DurableRejection(string? code) => code is PromotionErrorCodes.CheckoutV2Stale
+        or PromotionErrorCodes.CheckoutV2Capacity or PromotionErrorCodes.CheckoutV2Conflict;
 
     private static Result<PromotionClaimReceipt> Failed(string code) => Result.Failure<PromotionClaimReceipt>(new SemanticError(code));
 }

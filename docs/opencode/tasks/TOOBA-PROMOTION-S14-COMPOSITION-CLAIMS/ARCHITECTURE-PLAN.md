@@ -18,3 +18,7 @@ Actual starting HEAD `a7abaf8438b178a511857d85a45cd34d2a635320`. See [S14-11-CHE
 
 ## S14-11 delivery A — remote source checkpoint
 See [S14-11-CHECKPOINT.md](S14-11-CHECKPOINT.md#delivery-a--in-process-claim-port-and-exact-protected-intent-2026-12-30). Exact Order v2 reference propagation, complete internal MediatR claim route, scoped DI and regression source delivered. Genuine accepted facts, terminal/expiry authority, protected owner services and shadow remain OPEN. V12/guards/build NOT_RUN; no live activation. Continue from the remote HEAD introducing this entry.
+
+
+## S14-11 delivery B — acceptance/authority fence
+Base `16bb7dc57f5edb8507068533047b9dc389b5df6f`. Corrected owner cardinality and immutable acceptance through direct Order and Claims V2 paths, matching primary receipt rejection vocabulary. See [S14-11 checkpoint B](S14-11-CHECKPOINT.md#delivery-b--exact-order-acceptance-and-reserve-authority-fences-2026-12-30). No new economics/feature switch. Actual owner producers, terminal lifecycle, protected authority, shadow and V12 remain OPEN.

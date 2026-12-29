@@ -24,6 +24,16 @@ public static class AcceptedPromotionIntentMaterialCodec
         return json.Length <= 32768 ? json : null;
     }
 
+    // Freeze the one caller-owned collection before any await of an independent owner.
+    // The original mutable list cannot change the identity verified by Promotion.
+    internal static OrderPromotionAcceptedMaterial? Freeze(OrderPromotionAcceptedMaterial? material)
+    {
+        if (material?.Selections?.Gifts is not { Count: <= 128 } gifts) return null;
+        var frozen = material with { Selections = material.Selections with
+            { Gifts = Array.AsReadOnly(gifts.ToArray()) } };
+        return Valid(frozen) ? frozen : null;
+    }
+
     /// <summary>Fixed versioned exact scope identity, independently recomputed from durable material.</summary>
     public static string? ScopeIdentity(OrderPromotionIntentScope? scope)
     {

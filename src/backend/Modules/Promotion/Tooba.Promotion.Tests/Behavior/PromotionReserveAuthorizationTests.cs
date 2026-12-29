@@ -193,7 +193,7 @@ public sealed class PromotionReserveAuthorizationTests
     {
         using var f = new Fixture();
         var source = new OwnerReader(OwnerFact(f));
-        OrderPromotionClaimAuthorizer Authorizer(OwnerReader reader) => new(reader, f.CommerceContextAccessor,
+        OrderPromotionClaimAuthorizer Authorizer(OwnerReader reader) => new([reader], f.CommerceContextAccessor,
             f.StoreAccessor, f.Actor, f.Clock, new ConfigurationBuilder().Build());
         var authorizer = Authorizer(source);
         var proof = await authorizer.RequireReserveAsync(f.Request, default);
@@ -223,11 +223,27 @@ public sealed class PromotionReserveAuthorizationTests
     }
 
     [Fact]
+    public async Task Missing_or_duplicate_order_owner_never_reads_or_authorizes_direct_reserve()
+    {
+        using var f = new Fixture();
+        var first = new OwnerReader(OwnerFact(f));
+        var second = new OwnerReader(OwnerFact(f));
+        foreach (IOrderPromotionReserveIntentReader[] sources in new IOrderPromotionReserveIntentReader[][] { [], [first, second] })
+        {
+            var authorizer = new OrderPromotionClaimAuthorizer(sources, f.CommerceContextAccessor, f.StoreAccessor,
+                f.Actor, f.Clock, new ConfigurationBuilder().Build());
+            await Assert.ThrowsAsync<ContractOperationException>(() => authorizer.RequireReserveAsync(f.Request, default));
+        }
+        Assert.Equal(0, first.Reads);
+        Assert.Equal(0, second.Reads);
+    }
+
+    [Fact]
     public async Task Changed_expected_identity_is_denied_even_on_replay_before_database_or_facts()
     {
         using var f = new Fixture();
         var source = new OwnerReader(OwnerFact(f, replayOnly: true));
-        var authorizer = new OrderPromotionClaimAuthorizer(source, f.CommerceContextAccessor, f.StoreAccessor,
+        var authorizer = new OrderPromotionClaimAuthorizer([source], f.CommerceContextAccessor, f.StoreAccessor,
             f.Actor, f.Clock, new ConfigurationBuilder().Build());
         var executor = new PromotionReserveExecutor(f.Options, null!, f.CommerceContextAccessor, f.StoreAccessor,
             f.Actor, f.Clock, null!, authorizer, NullLogger<PromotionReserveExecutor>.Instance);

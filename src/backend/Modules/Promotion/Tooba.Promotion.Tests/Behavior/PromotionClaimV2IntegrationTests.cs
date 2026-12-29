@@ -210,10 +210,15 @@ public sealed class PromotionClaimV2IntegrationTests
         f.Execution.Next = new(new(f.Request.OperationId, f.Request.ClaimId, null, null, PromotionErrorCodes.CheckoutV2Capacity),
             PromotionErrorCodes.CheckoutV2Capacity);
         Assert.Equal(PromotionErrorCodes.CheckoutV2Capacity, (await port.ReserveAsync(f.Request, default)).FirstError.Code);
+        // A receipt-shaped response with a technical, non-final code is not a
+        // finalized rejection in the real receipt store.
+        f.Execution.Next = new(new(f.Request.OperationId, f.Request.ClaimId, null, null, PromotionErrorCodes.CheckoutV2Retryable),
+            PromotionErrorCodes.CheckoutV2Retryable);
+        Assert.Equal(PromotionErrorCodes.CheckoutV2UnknownOutcome, (await port.ReserveAsync(f.Request, default)).FirstError.Code);
         f.Execution.Throw = true;
         Assert.Equal(PromotionErrorCodes.CheckoutV2UnknownOutcome, (await port.ReserveAsync(f.Request, default)).FirstError.Code);
         using var cancelled = new CancellationTokenSource(); cancelled.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => port.ReserveAsync(f.Request, cancelled.Token));
-        Assert.Equal(5, f.Execution.Calls);
+        Assert.Equal(6, f.Execution.Calls);
     }
 }

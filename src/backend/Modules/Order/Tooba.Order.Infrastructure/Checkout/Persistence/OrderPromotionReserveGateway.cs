@@ -1,19 +1,23 @@
 using Tooba.Order.Application.Checkout.Process;
 using Tooba.Order.Contracts.Storefront;
 using Tooba.Promotion.Contracts.Checkout.V2;
+using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Order.Infrastructure.Checkout.Persistence;
 
 /// <summary>Contracts-only adapter. No owner database, fabricated approval, price interpretation or
 /// terminal claim calls. Unknown/error without durable receipt is never a rejected operation.</summary>
-internal sealed class OrderPromotionReserveGateway(IPromotionAcceptedReserveV2 promotion) : IOrderPromotionReserveGateway
+internal sealed class OrderPromotionReserveGateway(IEnumerable<IPromotionAcceptedReserveV2> promotions) : IOrderPromotionReserveGateway
 {
     public async Task<OrderVerifiedPromotionPlan?> VerifyAcceptedAsync(AcceptOrderPromotionIntent input, CancellationToken token)
     {
-        if (System.Transactions.Transaction.Current is not null) return null;
+        token.ThrowIfCancellationRequested();
+        if (System.Transactions.Transaction.Current is not null || input is null) return null;
+        var providers = promotions.Take(2).ToArray();
+        if (providers.Length != 1) return null;
         var request = Request(input.Key, input.CartVersion, input.IntentSchemaVersion, input.AcceptedPlanFingerprint,
             input.PolicyVersion, input.Material);
-        var verified = await promotion.VerifyAcceptedAsync(request, Identity(input.Material), token);
+        var verified = await providers[0].VerifyAcceptedAsync(request, Identity(input.Material), token);
         return verified is not null && verified.ActorUserId != Guid.Empty && verified.CustomerId != Guid.Empty
             ? new(input.Key, input.CartVersion, input.IntentSchemaVersion, verified.ActorUserId, verified.CustomerId,
                 input.AcceptedPlanFingerprint, input.PolicyVersion, input.Material) : null;
@@ -21,13 +25,16 @@ internal sealed class OrderPromotionReserveGateway(IPromotionAcceptedReserveV2 p
 
     public async Task<OrderPromotionReserveResult> ReserveAsync(OrderPromotionReserveAuthority authority, CancellationToken token)
     {
-        if (System.Transactions.Transaction.Current is not null) return new(OrderPromotionReserveOutcome.UnknownOutcome);
+        token.ThrowIfCancellationRequested();
+        if (System.Transactions.Transaction.Current is not null || authority is null) return new(OrderPromotionReserveOutcome.UnknownOutcome);
+        var providers = promotions.Take(2).ToArray();
+        if (providers.Length != 1) return new(OrderPromotionReserveOutcome.UnknownOutcome);
         var key = new OrderPromotionReserveLookup(authority.OperationId, authority.IntentId, authority.ClaimId,
             authority.CheckoutId, authority.CartId);
         var request = Request(key, authority.CartVersion, authority.IntentSchemaVersion, authority.AcceptedPlanFingerprint,
             authority.PolicyVersion, authority.Material);
-        var result = await promotion.ReserveAcceptedAsync(request, Identity(authority.Material), authority.CustomerId, token);
-        if (result.Receipt is not { } receipt || receipt.OperationId != authority.OperationId || receipt.ClaimId != authority.ClaimId)
+        var result = await providers[0].ReserveAcceptedAsync(request, Identity(authority.Material), authority.CustomerId, token);
+        if (result?.Receipt is not { } receipt || receipt.OperationId != authority.OperationId || receipt.ClaimId != authority.ClaimId)
             return new(OrderPromotionReserveOutcome.UnknownOutcome);
         if (receipt.Claim is { Status: PromotionClaimStatus.Reserved, Version: 1 } claim
             && claim.ClaimId == receipt.ClaimId && claim.CheckoutId == authority.CheckoutId
@@ -35,7 +42,8 @@ internal sealed class OrderPromotionReserveGateway(IPromotionAcceptedReserveV2 p
             && receipt.RejectionCode is null && result.ErrorCode is null)
             return new(OrderPromotionReserveOutcome.Reserved, new(receipt.OperationId, receipt.ClaimId,
                 claim.CheckoutId, claim.Version, claim.ExpiresAt, evt, null));
-        if (receipt.Claim is null && receipt.EventId is null && receipt.RejectionCode is { Length: > 0 and <= 128 } code
+        if (receipt.Claim is null && receipt.EventId is null && receipt.RejectionCode is { } code
+            && code is (PromotionErrorCodes.CheckoutV2Stale or PromotionErrorCodes.CheckoutV2Capacity or PromotionErrorCodes.CheckoutV2Conflict)
             && result.ErrorCode == code)
             return new(OrderPromotionReserveOutcome.Rejected, new(receipt.OperationId, receipt.ClaimId, null, null, null, null, code));
         return new(OrderPromotionReserveOutcome.UnknownOutcome);

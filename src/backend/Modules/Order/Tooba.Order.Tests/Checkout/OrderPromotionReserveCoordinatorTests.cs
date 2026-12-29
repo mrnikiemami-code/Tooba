@@ -25,6 +25,7 @@ public sealed class OrderPromotionReserveCoordinatorTests
         internal int Writes;
         internal int Reads;
         internal bool LoseNextTransition;
+        internal Func<OrderPromotionReserveAuthority, OrderPromotionReserveAuthority>? ChangeAuthority;
 
         public Task<AcceptedPromotionIntent?> ReadOwnedAsync(OrderPromotionReserveLookup key, Guid actorId, CancellationToken token)
         {
@@ -62,9 +63,10 @@ public sealed class OrderPromotionReserveCoordinatorTests
             var x = Stored;
             if (x is null || x.Status != "ReservePending" || x.OperationId != key.OperationId)
                 return Task.FromResult<OrderPromotionReserveAuthority?>(null);
-            return Task.FromResult<OrderPromotionReserveAuthority?>(new(x.OperationId, x.IntentId, x.ClaimId,
+            var authority = new OrderPromotionReserveAuthority(x.OperationId, x.IntentId, x.ClaimId,
                 x.CheckoutId, x.CartId, x.CartVersion, x.IntentSchemaVersion, x.CustomerId, x.ActorUserId,
-                x.AcceptedPlanFingerprint, x.PolicyVersion, AcceptedPromotionIntentMaterialCodec.Decode(x)!, false));
+                x.AcceptedPlanFingerprint, x.PolicyVersion, AcceptedPromotionIntentMaterialCodec.Decode(x)!, false);
+            return Task.FromResult<OrderPromotionReserveAuthority?>(ChangeAuthority?.Invoke(authority) ?? authority);
         }
 
         private static AcceptedPromotionIntent Copy(AcceptedPromotionIntent x)
@@ -96,11 +98,13 @@ public sealed class OrderPromotionReserveCoordinatorTests
         internal bool Reject;
         internal bool WrongReceipt;
         internal bool Deny;
+        internal Action<AcceptOrderPromotionIntent>? DuringVerify;
         private readonly Guid evt = Guid.NewGuid();
 
         public Task<OrderVerifiedPromotionPlan?> VerifyAcceptedAsync(AcceptOrderPromotionIntent input, CancellationToken token)
         {
             Verifications++;
+            DuringVerify?.Invoke(input);
             return Task.FromResult<OrderVerifiedPromotionPlan?>(Deny ? null : new(input.Key, input.CartVersion,
                 input.IntentSchemaVersion, actor, customer, input.AcceptedPlanFingerprint, input.PolicyVersion, input.Material));
         }
@@ -161,6 +165,56 @@ public sealed class OrderPromotionReserveCoordinatorTests
         Assert.Equal(3, f.Store.Writes);
         Assert.Equal(OrderPromotionReserveOutcome.Unavailable, (await f.Coordinator.AcceptAsync(
             f.Input with { CartVersion = f.Input.CartVersion + 1 }, default)).Outcome);
+    }
+
+    [Fact]
+    public async Task Caller_mutation_during_verify_does_not_change_the_frozen_persisted_intent()
+    {
+        var f = new Fixture();
+        var gifts = new List<OrderPromotionGiftChoice>
+        {
+            new(Guid.NewGuid(), Guid.NewGuid(), new string('e', 64), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid())
+        };
+        var original = gifts[0];
+        var input = f.Input with { Material = f.Input.Material with
+            { Selections = f.Input.Material.Selections with { Gifts = gifts } } };
+        f.Gateway.DuringVerify = captured =>
+        {
+            gifts.Clear();
+            Assert.Equal(original, Assert.Single(captured.Material.Selections.Gifts));
+        };
+        Assert.Equal(OrderPromotionReserveOutcome.Accepted, (await f.Coordinator.AcceptAsync(input, default)).Outcome);
+        Assert.Equal(original, Assert.Single(AcceptedPromotionIntentMaterialCodec.Decode(f.Store.Stored)!.Selections.Gifts));
+    }
+
+    [Fact]
+    public async Task Drift_in_exact_owner_material_retains_pending_without_dispatch()
+    {
+        var f = new Fixture();
+        await f.Coordinator.AcceptAsync(f.Input, default);
+        Func<OrderPromotionReserveAuthority, OrderPromotionReserveAuthority>[] changes =
+        [
+            a => a with { CartVersion = a.CartVersion + 1 },
+            a => a with { IntentSchemaVersion = a.IntentSchemaVersion + 1 },
+            a => a with { PolicyVersion = a.PolicyVersion + 1 },
+            a => a with { AcceptedPlanFingerprint = new string('d', 64) },
+            a => a with { Material = a.Material with { Generation = a.Material.Generation + 1 } },
+            a => a with { Material = a.Material with { AcceptanceReference = "test-other" } },
+            a => a with { Material = a.Material with { Version = 2, Selections = a.Material.Selections with
+                { ProtectedCouponReference = Guid.NewGuid() } } }
+        ];
+        foreach (var change in changes)
+        {
+            f.Store.ChangeAuthority = change;
+            Assert.Equal(OrderPromotionReserveOutcome.UnknownOutcome,
+                (await f.Coordinator.ReserveAcceptedAsync(f.Input.Key, default)).Outcome);
+            Assert.Equal("ReservePending", f.Store.Stored!.Status);
+            Assert.Equal(0, f.Gateway.Attempts);
+        }
+        f.Store.ChangeAuthority = null;
+        Assert.Equal(OrderPromotionReserveOutcome.Reserved, (await f.Coordinator.ReserveAcceptedAsync(f.Input.Key, default)).Outcome);
+        Assert.Equal(1, f.Gateway.Attempts);
+        Assert.Equal(f.Input.Key.OperationId, f.Gateway.SeenOperation);
     }
 
     [Fact]
