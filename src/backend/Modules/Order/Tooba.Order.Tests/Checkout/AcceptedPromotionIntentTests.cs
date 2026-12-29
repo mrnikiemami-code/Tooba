@@ -20,7 +20,8 @@ public sealed class AcceptedPromotionIntentTests
         Assert.Equal(3, intent.CartVersion);
         Assert.Equal(7, intent.PolicyVersion);
         Assert.Contains("server-accepted", intent.AcceptedSelectionsJson);
-        Assert.Null(intent.PromotionReceiptJson);
+        Assert.Null(intent.PromotionReserveReceiptJson);
+        Assert.Null(intent.PromotionReleaseReceiptJson);
     }
 
     [Fact]
@@ -31,7 +32,7 @@ public sealed class AcceptedPromotionIntentTests
         intent.RecordReservedReceipt("""{"operation":"same-operation","status":"Reserved"}""", Now.AddSeconds(2));
 
         Assert.Equal("Reserved", intent.Status);
-        Assert.Contains("same-operation", intent.PromotionReceiptJson);
+        Assert.Contains("same-operation", intent.PromotionReserveReceiptJson);
     }
 
     [Fact]
@@ -47,10 +48,13 @@ public sealed class AcceptedPromotionIntentTests
     {
         var intent = Create();
         intent.MarkReservePending(Now.AddSeconds(1));
+        intent.RecordReservedReceipt("""{"operation":"same-operation","status":"Reserved"}""", Now.AddSeconds(1).AddMilliseconds(1));
         intent.MarkCompensationPending("order.persist.failed", Now.AddSeconds(2));
         intent.MarkReleased("""{"status":"Released"}""", Now.AddSeconds(3));
 
         Assert.Equal("Released", intent.Status);
+        Assert.Contains("same-operation", intent.PromotionReserveReceiptJson);
+        Assert.Contains("Released", intent.PromotionReleaseReceiptJson);
         Assert.Throws<Tooba.BuildingBlocks.ContractOperationException>(
             () => intent.MarkCompensationPending("retry", Now.AddSeconds(4)));
     }
