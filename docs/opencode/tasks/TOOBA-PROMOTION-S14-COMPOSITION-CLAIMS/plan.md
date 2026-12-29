@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 PARTIAL_SOURCE (A+B+C1+D1) · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 PARTIAL_SOURCE (A+B+C1+D1+D2) · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -366,3 +366,6 @@
 
 ### تحویل S14-10/C1 — protected admission & acceptance (2026-12-29)
 **PARTIAL_SOURCE · V11 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED**. والد `b7b0527d3aec35e364c00a3ce8cf98e439ccb950`. مسیر محافظت‌شده با نرخ مشترک مصوب قبل از lookup، HMAC حداکثر دو alias، reference مقید به مالک/سبد/نسخه/سیاست؛ پذیرش تک‌کمپین code با دو gate و قرارداد durable Order نسخه ۲ بدون تغییر JSON v1. صدور/چرخش، candidate preparation و reconciliation M2 هنوز باز؛ جزئیات [S14-10-CHECKPOINT.md](S14-10-CHECKPOINT.md). هیچ اتصال host، fake provider یا اجرای DEV/benchmark انجام نشد.
+
+### تحویل S14-10/D2 — M2 reconciliation و ورودی تک‌کاندید (2026-12-29)
+**PARTIAL_SOURCE · V11 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED**. والد `76492ae264fcafbeb37424fdd806e6cba16e05ee`. جستجو فقط revision اثبات‌شده و بدون fallback؛ تطبیق چهارمسیره read-only، ایندکس افزایشی scope/token، صفحه حداکثر 100، timeout موجود، بررسی token/reservation/movement/claim و stop-latch؛ هیچ aggregate روی Checkout. صدور/چرخش و سناریوی V11 باقی است. [Checkpoint](S14-10-CHECKPOINT.md).

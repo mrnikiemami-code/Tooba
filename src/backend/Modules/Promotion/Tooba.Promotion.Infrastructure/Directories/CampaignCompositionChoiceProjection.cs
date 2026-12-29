@@ -9,7 +9,8 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal static class CampaignCompositionChoiceProjection
 {
     internal static IReadOnlyList<CheckoutGiftChoiceRequirement>? Project(CampaignCartEligibilityPreview preview,
-        IReadOnlyList<CampaignRewardCandidatePreparation> candidates, CampaignRewardWorkBudget budget, CancellationToken token)
+        IReadOnlyList<CampaignRewardCandidatePreparation> candidates, CampaignRewardWorkBudget budget, CancellationToken token,
+        CampaignCouponBinding? coupon = null)
     {
         var requirements = new List<CheckoutGiftChoiceRequirement>();
         foreach (var c in candidates)
@@ -17,8 +18,7 @@ internal static class CampaignCompositionChoiceProjection
             token.ThrowIfCancellationRequested();
             if (c.Eligibility.Eligible == false) continue;
             if (c.Eligibility.Eligible != true || c.Terms is not { } terms || c.Facts is not { } facts
-                || facts.UnresolvedGates.Count != 0 || terms.HasCoupon || terms.Document.Limits?.ClaimPolicy == "code"
-                || (facts.ExecutionGates ?? []).Contains("GATE-COUPON-CODE-POLICY")
+                || facts.UnresolvedGates.Count != 0 || !CouponMatches(preview, c, terms, facts, coupon)
                 || !Usable(c.GoodsProposals, p => p.Status) || !Usable(c.TierProposals, p => p.Status)
                 || !Usable(c.SetPriceProposals, p => p.Status) || !Usable(c.EconomicBundleProposals, p => p.Status)
                 || !Usable(c.GiftProposals, p => p.Status)
@@ -58,6 +58,19 @@ internal static class CampaignCompositionChoiceProjection
             }
         }
         return Array.AsReadOnly(requirements.ToArray());
+    }
+
+    private static bool CouponMatches(CampaignCartEligibilityPreview preview, CampaignRewardCandidatePreparation candidate,
+        CampaignRewardSnapshotTerms terms, CampaignRewardCandidateFacts facts, CampaignCouponBinding? binding)
+    {
+        bool code = terms.HasCoupon || terms.Document.Limits?.ClaimPolicy == "code"
+            || (facts.ExecutionGates ?? []).Contains("GATE-COUPON-CODE-POLICY");
+        if (!code) return binding is null;
+        return binding is not null && terms.HasCoupon && terms.Document.Limits?.ClaimPolicy == "code"
+            && binding.CartId == preview.CartId && binding.CartVersion == preview.CartVersion
+            && binding.Scope.Market == preview.Market && binding.CampaignId == candidate.Eligibility.CampaignId
+            && binding.RevisionId == candidate.Eligibility.RevisionId
+            && binding.ValidFrom <= preview.EvaluatedAt && preview.EvaluatedAt < binding.ValidUntil;
     }
 
     private static bool Usable<T>(IReadOnlyList<T>? proposals, Func<T, CampaignRewardGoodsStatus> status) =>

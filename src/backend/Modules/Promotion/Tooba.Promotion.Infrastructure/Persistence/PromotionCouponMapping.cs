@@ -45,6 +45,7 @@ internal static class PromotionCouponMapping
             b.Property(x => x.Spent).HasColumnType("bigint").HasColumnName("spent_uses");
             b.Property(x => x.Version).HasColumnType("bigint").HasColumnName("version").IsConcurrencyToken();
             b.HasKey(x => x.TokenId).HasName("pk_coupon_tokens");
+            b.HasIndex(x => new { x.ScopeFingerprint, x.TokenId }).HasDatabaseName("ix_coupon_token_scope_id");
             b.HasIndex(x => new { x.ScopeFingerprint, x.CampaignId, x.RevisionId }).HasDatabaseName("ix_coupon_token_scope_publication");
             b.HasIndex(x => new { x.CampaignId, x.RevisionId }).HasDatabaseName("ix_coupon_token_publication");
             b.ToTable("promotion_coupon_tokens", "promotion", t =>

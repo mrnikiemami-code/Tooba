@@ -11,7 +11,7 @@ using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
-internal enum PromotionReconciliationLane { Claims = 1, Buckets, Outbox }
+internal enum PromotionReconciliationLane { Claims = 1, Buckets, Outbox, Coupons }
 
 // Claim/outbox lanes page by ID. Bucket lane advances one historically scoped campaign at
 // a time and then its complete bucket keys; a null bucket key means move to the next campaign.
@@ -79,6 +79,7 @@ internal sealed partial class PromotionReconciliationReader(DbContextOptions<Pro
             {
                 PromotionReconciliationLane.Claims => await ReadClaimPageAsync(db, scope, ns, start, limit, faults, budget, ct),
                 PromotionReconciliationLane.Buckets => await ReadBucketPageAsync(db, scope, ns, start, limit, faults, ct),
+                PromotionReconciliationLane.Coupons => await ReadCouponPageAsync(db, scope, ns, start, limit, faults, ct),
                 PromotionReconciliationLane.Outbox => await ReadOutboxPageAsync(db, scope, ns, start, limit, faults, budget, ct),
                 _ => throw new InvalidOperationException("Unrecognized reconciliation lane.")
             };
@@ -124,7 +125,7 @@ internal sealed partial class PromotionReconciliationReader(DbContextOptions<Pro
                 WHERE scope_fingerprint={ns} AND campaign_id>{cursor.AfterId}
                 ORDER BY campaign_id LIMIT 1
                 """).ToArrayAsync(ct);
-            if (next.Length == 0) return new(0, new(scope, PromotionReconciliationLane.Outbox));
+            if (next.Length == 0) return new(0, new(scope, PromotionReconciliationLane.Coupons));
             campaign = next[0];
         }
         // Counters are campaign-local, not claim-scope-local. A campaign may have historical

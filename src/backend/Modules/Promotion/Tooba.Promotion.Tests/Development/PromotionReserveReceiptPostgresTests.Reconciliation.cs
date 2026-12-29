@@ -45,12 +45,18 @@ public sealed partial class PromotionReserveReceiptPostgresTests
         {
             PromotionReconciliationCursor? cursor = null;
             PromotionReconciliationEvidence? fault = null;
+            bool couponLaneSeen = false;
             for (var i = 0; i < 12; ++i)
             {
                 var page = Assert.IsType<PromotionReconciliationPage>(await reader.ReadAsync(f.Scope, cursor, 100, AuditBudget(), token));
                 fault ??= page.Evidence;
+                couponLaneSeen |= page.Lane == PromotionReconciliationLane.Coupons;
                 cursor = page.Next;
-                if (cursor is null) return fault;
+                if (cursor is null)
+                {
+                    Assert.True(couponLaneSeen);
+                    return fault;
+                }
             }
             throw new InvalidOperationException("TEST-ONLY: bounded audit did not finish its small fixture.");
         }

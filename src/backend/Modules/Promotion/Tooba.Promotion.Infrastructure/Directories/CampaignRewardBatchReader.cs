@@ -42,10 +42,25 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             expectedCartVersion, selections, shippingSelectionRevision, protectedCouponReference);
     }
 
+    // Only an authenticated internal caller which has read the exact durable binding
+    // via PromotionCouponAdmissionStore may use this targeted path. The interface
+    // above still rejects a bare reference. Never discover unrelated auto campaigns.
+    internal Task<CampaignRewardBatchPreparation> ReadProtectedCompleteAsync(Guid cartId, int expectedCartVersion,
+        Guid authenticatedUserId, CampaignSelectedPaymentMethod? selectedPayment,
+        IReadOnlyList<CheckoutGiftSelection>? selections, CampaignCouponBinding verifiedBinding,
+        CancellationToken token, long? shippingSelectionRevision = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(expectedCartVersion);
+        ArgumentNullException.ThrowIfNull(verifiedBinding);
+        return ReadCoreAsync(cartId, authenticatedUserId, null, selectedPayment, null, token,
+            expectedCartVersion, selections, shippingSelectionRevision, verifiedBinding.Reference, verifiedBinding);
+    }
+
     private async Task<CampaignRewardBatchPreparation> ReadCoreAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment, CampaignRewardGiftChoiceRequest? request,
         CancellationToken token, int? expectedCartVersion = null, IReadOnlyList<CheckoutGiftSelection>? selections = null,
-        long? shippingSelectionRevision = null, Guid? protectedCouponReference = null)
+        long? shippingSelectionRevision = null, Guid? protectedCouponReference = null,
+        CampaignCouponBinding? coupon = null)
     {
         var budget = new CampaignRewardWorkBudget(settings);
         CampaignFullGiftChoices? fullChoices = null;
@@ -58,15 +73,24 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                     selectionError = "COMPOSITION_CHOICE_UNAVAILABLE";
             }
             catch (CampaignRewardResourceLimitException) { selectionError = CampaignRewardResourceLimitException.Code; }
-            // S14-10 owns protected token verification. Until then an explicit coupon
-            // request cannot fall back to an automatic discount or disclose coupon existence.
-            if (selectionError is null && protectedCouponReference.HasValue) selectionError = "COMPOSITION_COUPON_UNPROVED";
+            if (selectionError is null && (protectedCouponReference.HasValue || coupon is not null)
+                && (coupon is null || coupon.Reference == Guid.Empty || coupon.Reference != protectedCouponReference
+                    || coupon.TokenId == Guid.Empty || coupon.RevisionId == Guid.Empty || coupon.CampaignId == Guid.Empty
+                    || coupon.CartId != cartId || coupon.CartVersion != expectedCartVersion || guestSecret is not null
+                    || authenticatedUserId is null || coupon.Subject is not { ActorUserId: Guid actor, CustomerId: Guid customer, GuestBinding: null }
+                    || actor != authenticatedUserId || customer == Guid.Empty))
+                selectionError = "COMPOSITION_COUPON_UNPROVED";
             if (selectionError is null && shippingSelectionRevision is <= 0) selectionError = "COMPOSITION_SELECTION_UNPROVED";
         }
         bool invalidChoice = request is not null && !ValidChoiceRequest(request);
         var prepared = await eligibility.PrepareCartAsync(cartId, authenticatedUserId, guestSecret, token, selectedPayment, budget,
-            invalidChoice ? null : request?.RevisionId, invalidChoice || selectionError is not null, expectedCartVersion,
+            invalidChoice ? null : coupon?.RevisionId ?? request?.RevisionId, invalidChoice || selectionError is not null, expectedCartVersion,
             shippingSelectionRevision);
+        if (selectionError is null && coupon is not null
+            && (!CampaignEconomicScopeAuthority.Matches(coupon.Scope, prepared.Context, prepared.Store)
+                || prepared.Cart.Market != coupon.Scope.Market || prepared.Cart.CustomerUserId != authenticatedUserId
+                || coupon.ValidFrom > prepared.At || coupon.ValidUntil <= prepared.At))
+            selectionError = "COMPOSITION_COUPON_UNPROVED";
         if (selectionError is not null || expectedCartVersion is int version && prepared.Cart.Version != version)
         {
             var verifiedScope = await eligibility.FinalizeCartAsync(prepared, token);
@@ -336,6 +360,10 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 limitProposal, costProposals);
         }).ToArray();
         eligibility.RequirePreparedScope(prepared, token);
+        if (coupon is not null && (candidates.Length != 1 || candidates[0].Eligibility.Eligible != true
+            || candidates[0].Eligibility.CampaignId != coupon.CampaignId || candidates[0].Eligibility.RevisionId != coupon.RevisionId
+            || candidates[0].Terms is not { HasCoupon: true, Document.Limits.ClaimPolicy: "code" }))
+            return new(verified with { Decisions = [] }, [], RequestStatus: "COMPOSITION_COUPON_UNPROVED");
         IReadOnlyList<CheckoutGiftChoiceRequirement>? choiceRequirements = null;
         CampaignCompositionBatchProjection? compositionProjection = null;
         if (fullChoices is not null)
@@ -354,7 +382,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                         candidates, fullChoices, (int)prepared.Cart.Channel, budget, token);
                 if (compositionProjection is null)
                     return new(verified with { Decisions = [] }, [], RequestStatus: "COMPOSITION_INPUT_UNPROVED");
-                choiceRequirements = CampaignCompositionChoiceProjection.Project(verified, candidates, budget, token);
+                choiceRequirements = CampaignCompositionChoiceProjection.Project(verified, candidates, budget, token, coupon);
                 if (choiceRequirements is null)
                     return new(verified with { Decisions = [] }, [], RequestStatus: "COMPOSITION_REWARD_UNPROVED");
             }

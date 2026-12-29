@@ -4845,6 +4845,8 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.Property<long>("Spent").HasColumnType("bigint").HasColumnName("spent_uses");
                     b.Property<long>("Version").HasColumnType("bigint").HasColumnName("version").IsConcurrencyToken();
                     b.HasKey("TokenId").HasName("pk_coupon_tokens");
+                    b.HasIndex("ScopeFingerprint", "TokenId").HasDatabaseName("ix_coupon_token_scope_id");
+
                     b.HasIndex("ScopeFingerprint", "CampaignId", "RevisionId").HasDatabaseName("ix_coupon_token_scope_publication");
                     b.HasIndex("CampaignId", "RevisionId").HasDatabaseName("ix_coupon_token_publication");
                     b.ToTable("promotion_coupon_tokens", "promotion", t =>
