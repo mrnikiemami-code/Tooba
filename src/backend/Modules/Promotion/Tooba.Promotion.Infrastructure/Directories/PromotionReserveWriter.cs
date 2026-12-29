@@ -79,7 +79,8 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
                 || plan.Header.Generation != key.Generation || plan.Header.Currency != key.Currency || plan.Header.CurrencyScale != key.CurrencyScale
                 || plan.Header.AcceptedFrom != key.AcceptedFrom || plan.Header.AcceptedUntil != key.AcceptedUntil
                 || plan.Hashes.PlanFingerprint != key.AcceptedFingerprint
-                || plan.Winner.CandidateIds is not { Count: 1 })
+                || plan.Winner.CandidateIds is not { Count: 1 }
+                || plan.Coupon?.Reference != key.ProtectedCouponReference)
                 return new(ErrorCode: PromotionErrorCodes.CheckoutV2Stale);
             var allocations = PromotionClaimAllocationProjection.Project(key.ClaimId, plan, budget, token);
             if (allocations is not { Count: > 0 }) return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
@@ -148,9 +149,20 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
                     }
                     else
                     {
+                        int couponRows = 0;
+                        if (fence.Coupon is { } coupon)
+                        {
+                            if (fence.CouponDelta is not { } delta
+                                || !await new PromotionCouponClaimLedger(db).StageReserveAsync(coupon, delta,
+                                    key.ClaimId, key.OperationId, fence.DatabaseNow, token))
+                                return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
+                            couponRows = 2;
+                        }
+                        else if (plan.Coupon is not null || fence.CouponDelta is not null)
+                            return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
                         // EF orders member, allocation parent/share, demand and movement FKs.
                         // One SaveChanges (provider-batched); no per-line/benefit write roundtrip.
-                        if (await db.SaveChangesAsync(token) != staged.Value)
+                        if (await db.SaveChangesAsync(token) != staged.Value + couponRows)
                             throw new DbUpdateConcurrencyException(PromotionErrorCodes.CheckoutV2Unavailable);
                         final = new(key.OperationId, key.ClaimId,
                             new(key.ClaimId, key.CheckoutId, PromotionClaimStatus.Reserved, 1, state.ExpiresAt), eventId);

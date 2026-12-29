@@ -64,18 +64,24 @@ public static class CampaignCouponTokenPolicy
     /// Recheck against the exact selected revision and current trusted plan, never just the submitted reference.</summary>
     public static CampaignCouponCounterDelta? Reserve(CampaignCouponTokenFacts? token,
         CampaignCouponBinding? binding, CampaignPlanHeader? plan, CampaignPlanRevision? selected,
-        Guid reference, DateTimeOffset databaseNow)
+        Guid reference, DateTimeOffset databaseNow) =>
+        selected is { Selected: true } ? Reserve(token, binding, plan, selected.CampaignId,
+            selected.RevisionId, selected.CommercialRevision, reference, databaseNow) : null;
+
+    internal static CampaignCouponCounterDelta? Reserve(CampaignCouponTokenFacts? token,
+        CampaignCouponBinding? binding, CampaignPlanHeader? plan, Guid campaignId, Guid revisionId,
+        long commercialRevision, Guid reference, DateTimeOffset databaseNow)
     {
-        if (!HasValidShape(token) || token is null || binding is null || plan is null || selected is null
-            || !selected.Selected || plan.Scope != token.Scope || binding.Scope != token.Scope
+        if (!HasValidShape(token) || token is null || binding is null || plan is null
+            || plan.Scope != token.Scope || binding.Scope != token.Scope
             || reference == Guid.Empty || binding.Reference != reference || binding.TokenId != token.TokenId
             || !ValidSubject(plan.Subject) || plan.Subject != binding.Subject
             || token.Access == CampaignCouponAccess.Individual && token.AssignedSubject != plan.Subject
             || plan.CartId == Guid.Empty || plan.CartId != binding.CartId
             || plan.CartVersion <= 0 || plan.CartVersion != binding.CartVersion
-            || selected.CampaignId != token.CampaignId || binding.CampaignId != token.CampaignId
-            || selected.RevisionId != token.RevisionId || binding.RevisionId != token.RevisionId
-            || selected.CommercialRevision != token.CommercialRevision || binding.CommercialRevision != token.CommercialRevision
+            || campaignId != token.CampaignId || binding.CampaignId != token.CampaignId
+            || revisionId != token.RevisionId || binding.RevisionId != token.RevisionId
+            || commercialRevision != token.CommercialRevision || binding.CommercialRevision != token.CommercialRevision
             || plan.Policy != token.Policy || binding.Policy != token.Policy
             || !ValidWindow(binding.ValidFrom, binding.ValidUntil)
             || binding.ValidFrom < token.ValidFrom || binding.ValidUntil > token.ValidUntil

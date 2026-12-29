@@ -15,7 +15,8 @@ internal sealed class PromotionTerminalClaimStore(PromotionDbContext db, ICurren
     ICurrentStoreCommerceContext storeCommerce)
 {
     internal sealed record TerminalFence(CampaignClaimDomainResult Domain, PromotionClaimRow? Claim,
-        PromotionClaimCampaignRow? Member, DateTimeOffset DatabaseNow, IReadOnlyList<PromotionCapacityRow> LockedRows);
+        PromotionClaimCampaignRow? Member, DateTimeOffset DatabaseNow, IReadOnlyList<PromotionCapacityRow> LockedRows,
+        PromotionCouponClaimLedger.Held? Coupon = null);
 
     internal sealed class TerminalMemberIdentity
     {
@@ -110,6 +111,8 @@ internal sealed class PromotionTerminalClaimStore(PromotionDbContext db, ICurren
         if (member.PolicyVersion != claim.PolicyVersion || member.PolicyFingerprint != claim.PolicyFingerprint
             || member.WindowFrom != claim.AcceptedFrom || member.WindowUntil != claim.ExpiresAt) return null;
 
+        var coupon = await new PromotionCouponClaimLedger(db).LockTerminalAsync(key.Namespace, key.Scope, claim, member, token);
+        if (!coupon.Complete || !Current()) return null;
         // Only the original positive demand set, never every campaign/bucket/allocation.
         // One sentinel row beyond budget prevents truncation from becoming a partial release.
         var take = budget.BoundedTake(8);
@@ -163,6 +166,6 @@ internal sealed class PromotionTerminalClaimStore(PromotionDbContext db, ICurren
         var domainState = new CampaignClaimDomainState(claim.ClaimId, header, new(claim.PlanId, claim.AcceptedFingerprint),
             PromotionClaimStatus.Reserved, claim.Version, claim.CreatedAt, claim.ExpiresAt, claim.ConsumedOrderId, claim.TerminalAt, frozen);
         var result = CampaignClaimLifecycle.Transition(domainState, key.DomainAuthority, balances, now, budget, token);
-        return Current() ? new(result, claim, member, now, rows) : null;
+        return Current() ? new(result, claim, member, now, rows, coupon.Coupon) : null;
     }
 }

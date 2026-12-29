@@ -205,6 +205,13 @@ internal sealed class PromotionTerminalWriter(PromotionDbContext db, ICurrentCom
                 """, token);
             if (count != 1) return null;
         }
+        int couponRows = 0;
+        if (fence.Coupon is { } held)
+        {
+            if (!await new PromotionCouponClaimLedger(db).StageTerminalAsync(held, key.Scope, state.Status,
+                    cmd.OperationId, fence.DatabaseNow, token)) return null;
+            couponRows = 1;
+        }
         // Only journal and event are inserted; original award/share/definition/demand stay immutable.
         var eventId = state.Status == PromotionClaimStatus.Expired ? key.ExpiredEventId : key.EventId;
         var h = state.Header;
@@ -222,7 +229,7 @@ internal sealed class PromotionTerminalWriter(PromotionDbContext db, ICurrentCom
             EventType = metadata.EventType, Payload = events.SerializePayload(evt), Version = 1,
             TenantId = h.Scope.TenantId, DeploymentId = h.Scope.DeploymentId, Edition = h.Scope.Edition.ToString()
         });
-        if (await db.SaveChangesAsync(token) != journal.Count + 1)
+        if (await db.SaveChangesAsync(token) != journal.Count + 1 + couponRows)
             throw new DbUpdateConcurrencyException(PromotionErrorCodes.CheckoutV2Unavailable);
         return new(cmd.OperationId, state.ClaimId, new(state.ClaimId, cmd.CheckoutId, state.Status, 2, state.ExpiresAt),
             eventId, lateCommit ? PromotionErrorCodes.CheckoutV2Stale : null);

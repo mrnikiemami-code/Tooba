@@ -17,7 +17,8 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
     ICurrentStoreCommerceContext storeCommerce)
 {
     internal sealed record ReserveFence(CampaignClaimDomainResult Domain, DateTimeOffset DatabaseNow,
-        IReadOnlyList<PromotionCapacityRow> LockedRows, IReadOnlyList<ReservePublication> Publications);
+        IReadOnlyList<PromotionCapacityRow> LockedRows, IReadOnlyList<ReservePublication> Publications,
+        PromotionCouponClaimLedger.Hold? Coupon = null, CampaignCouponCounterDelta? CouponDelta = null);
 
     // EF scalar projection from the exact publication/state/proof/definition join under locks.
     internal sealed class ReservePublication
@@ -27,6 +28,7 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
         public long CommercialRevision { get; set; }
         public long PublicationVersion { get; set; }
         public long Epoch { get; set; }
+        public string? ClaimPolicy { get; set; }
         public string TermsFingerprint { get; set; } = "";
         public string PayloadHash { get; set; } = "";
         public string EvidenceHash { get; set; } = "";
@@ -66,7 +68,8 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
             || key.OrderIntentId != h.OrderIntentId || key.AcceptedFingerprint != receipt.Hashes.PlanFingerprint
             || key.ReplayOnly || key.PolicyVersion != h.Policy.Version || key.PolicyFingerprint != h.Policy.Fingerprint
             || key.PlanId != receipt.Hashes.PlanId || key.Generation != h.Generation || key.Currency != h.Currency || key.CurrencyScale != h.CurrencyScale
-            || key.AcceptedFrom != h.AcceptedFrom || key.AcceptedUntil != h.AcceptedUntil) return null;
+            || key.AcceptedFrom != h.AcceptedFrom || key.AcceptedUntil != h.AcceptedUntil
+            || key.ProtectedCouponReference != receipt.Coupon?.Reference) return null;
         var expected = receipt.LocalFence;
         // The current M1 lane cannot prove Marketplace platform/consent-based participation.
         if (expected.Consents is not { Count: 0 } || expected.Publications is not { Count: > 0 }
@@ -118,6 +121,7 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
             SELECT s.campaign_id AS "CampaignId", p.revision_id AS "RevisionId",
                    s.commercial_revision AS "CommercialRevision", p.publication_version AS "PublicationVersion",
                    s.epoch AS "Epoch", p.terms_fingerprint AS "TermsFingerprint", p.payload_hash AS "PayloadHash",
+                   l.claim_policy AS "ClaimPolicy",
                    proof.evidence_hash AS "EvidenceHash", proof.valid_until AS "ValidUntil",
                    s.updated_at AS "UpdatedAt", d.definition_version AS "DefinitionVersion", d.definition_hash AS "DefinitionHash"
             FROM promotion.campaign_execution_state s
@@ -125,6 +129,7 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
             JOIN promotion.campaign_publications p ON p.campaign_id = s.campaign_id AND p.revision_id = s.current_revision_id
             JOIN promotion.campaign_economic_admission_proofs proof ON proof.campaign_id = s.campaign_id AND proof.epoch = s.epoch
             JOIN promotion.campaign_capacity_definitions d ON d.campaign_id = s.campaign_id
+            LEFT JOIN promotion.campaign_limits l ON l.revision_id=p.revision_id
             WHERE s.campaign_id = ANY({campaignIds}) AND s.admission_open
               AND s.commercial_revision = c.revision AND proof.revision_id = p.revision_id
               AND proof.commercial_revision = s.commercial_revision AND proof.evidence_hash = s.admission_evidence_hash
@@ -164,6 +169,16 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
             """).ToArrayAsync(token);
         if (!SameScope()) return null;
         if (collisions.Length != 0) return Rejected(CampaignClaimDomainOutcome.Conflict);
+        // Coupon proof must correspond to the actual selected code campaign. No
+        // reference means no code award; an explicit reference never falls back.
+        var codeRequired = definitions[winner.CampaignId].ClaimPolicy == "code";
+        if (codeRequired != (receipt.Coupon is not null)) return null;
+        PromotionCouponClaimLedger.Hold? coupon = null;
+        if (receipt.Coupon is { } binding)
+        {
+            coupon = await new PromotionCouponClaimLedger(db).LockReserveAsync(hash, binding, token);
+            if (coupon is null || !SameScope()) return null;
+        }
         // Insert only exact owner-proven never-used canonical buckets. Existing counters
         // are untouched by ON CONFLICT, including historical/successor revision balances.
         var seeds = new List<CampaignAcceptedLocalBucket>();
@@ -233,6 +248,12 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
         if (!policy.IsCurrent(expected.Policy, expected.Scope, now)
             || current.Any(x => x.ValidUntil <= now || x.ValidUntil < h.AcceptedUntil || x.UpdatedAt > now))
             return Rejected(CampaignClaimDomainOutcome.RepriceRequired);
+        CampaignCouponCounterDelta? couponDelta = null;
+        if (coupon is not null && receipt.Coupon is { } expectedCoupon)
+        {
+            couponDelta = PromotionCouponClaimLedger.ReserveDelta(coupon, expectedCoupon, h, selected, now);
+            if (couponDelta is null) return null; // same external denial for all coupon failures
+        }
         var actualBuckets = new List<CampaignAcceptedLocalBucket>(rows.Length);
         var balances = new List<CampaignClaimBucketBalance>(rows.Length);
         foreach (var row in rows)
@@ -256,6 +277,6 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
         var actual = new CampaignAcceptedLocalVersions(h.Scope, generation[0], h.Policy,
             current.Select(x => x.ToLocalVersion()).ToArray(), actualBuckets, []);
         var domain = CampaignClaimLifecycle.Reserve(claimId, receipt, actual, balances, now, budget, token);
-        return SameScope() ? new(domain, now, rows, current) : null;
+        return SameScope() ? new(domain, now, rows, current, coupon, couponDelta) : null;
     }
 }

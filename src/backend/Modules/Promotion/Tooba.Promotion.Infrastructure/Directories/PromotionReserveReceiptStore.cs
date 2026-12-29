@@ -27,7 +27,10 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
         Guid CartId, int CartVersion, Guid OrderIntentId, string AcceptedFingerprint, long PolicyVersion,
         CampaignPlanSubject Subject, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil,
         string PolicyFingerprint, string PlanId, long Generation, string Currency, int CurrencyScale,
-        DateTimeOffset AcceptedFrom, DateTimeOffset AcceptedUntil, bool ReplayOnly);
+        DateTimeOffset AcceptedFrom, DateTimeOffset AcceptedUntil, bool ReplayOnly, Guid? ProtectedCouponReference = null)
+    {
+        public override string ToString() => nameof(Key);
+    }
 
     // Only AcquireAsync returns a valid lease for a freshly inserted pending receipt in
     // the same transaction. It cannot survive commit: the deferred DB trigger rejects pending.
@@ -65,7 +68,7 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
             || ownerBinding.AcceptedFrom.UtcTicks % 10 != 0 || ownerBinding.AcceptedUntil.UtcTicks % 10 != 0
             || ownerBinding.AcceptedUntil <= ownerBinding.AcceptedFrom || ownerBinding.AcceptedFrom > now
             || !ownerBinding.ReplayOnly && (ownerBinding.AcceptedUntil <= now || proof.ValidUntil > ownerBinding.AcceptedUntil)
-            || request.GuestSecret is not null || request.Selections?.ProtectedCouponReference is not null
+            || request.GuestSecret is not null || request.Selections?.ProtectedCouponReference == Guid.Empty
             || string.IsNullOrWhiteSpace(proof.ServicePrincipalReference)
             || string.IsNullOrWhiteSpace(proof.AuthorityReference)) return null;
         // The owner must attest the whole normalized intent, including market, cart version,
@@ -85,7 +88,7 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
             principal, intent, request.OperationId, request.ClaimId, request.CheckoutId, eventId, request.CartId,
             request.CartVersion, request.OrderIntentId, request.AcceptedPlanFingerprint, request.PolicyVersion,
             subject, proof.ValidFrom, proof.ValidUntil, ownerBinding.PolicyFingerprint, ownerBinding.PlanId, ownerBinding.Generation, ownerBinding.Currency,
-            ownerBinding.CurrencyScale, ownerBinding.AcceptedFrom, ownerBinding.AcceptedUntil, ownerBinding.ReplayOnly);
+            ownerBinding.CurrencyScale, ownerBinding.AcceptedFrom, ownerBinding.AcceptedUntil, ownerBinding.ReplayOnly, request.Selections?.ProtectedCouponReference);
     }
 
     private bool Current(Key k)

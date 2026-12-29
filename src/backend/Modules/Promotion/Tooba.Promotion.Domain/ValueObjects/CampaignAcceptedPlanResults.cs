@@ -54,7 +54,7 @@ internal sealed record CampaignAcceptedLocalVersions(CampaignPolicyScope Scope, 
 
 internal sealed record CampaignAcceptedPlanReceipt(CampaignPlanHeader Header, CampaignPlanHashes Hashes,
     CampaignSelectedPlanMaterialReceipt Winner, CampaignAcceptedLocalVersions LocalFence, bool Revalidated = false,
-    CampaignAcceptedClaimEvidence? ClaimEvidence = null);
+    CampaignAcceptedClaimEvidence? ClaimEvidence = null, CampaignCouponBinding? Coupon = null);
 
 // Selected, already-verified owner material only. No available-stock snapshot, secret,
 // client-supplied route or unselected campaign proof is retained in the durable projection.

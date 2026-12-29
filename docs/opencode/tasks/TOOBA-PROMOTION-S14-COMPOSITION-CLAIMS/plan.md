@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 PARTIAL_SOURCE (A+B) · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 PARTIAL_SOURCE (A+B+D1) · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -33,6 +33,10 @@
 ### انتقال اجرایی معمار از 08 به 09 — Source Closeout (2026-12-29)
 
 طبق دستور صریح مالک، معیار شروع محور بعدی اتمام کدنویسی محور جاری در شاخه معمار است؛ پذیرش واقعی DEV/V09 و فعال‌سازی اقتصادی همچنان گیت مستقل و اجباری است. مبنای سورس `d4658cac43411662e8592049ea5f76565da1ec6e`، وضعیت **S14-08 SOURCE_COMPLETE_FOR_RESERVE_PROTOCOL; V09 NOT_RUN; NOT_MEASURED; ECONOMIC_EXECUTION_BLOCKED**. نویسنده اتمیک، قیود، رسید، recovery/retry، Order intent/CAS و آزمون‌های منبع مثبت/منفی و PostgreSQL مستقل هر دو Edition ثبت شده‌اند. هیچ تصمیم یا کدنویسی باقی‌مانده‌ای در هسته مستقل Reserve شناسایی نشد. producer حقیقی دادهٔ پذیرفته‌شده و اتصال checkout محصول در S14-11/S15 و مصوبات واقعی مالک انجام می‌شود؛ بهانه بازنویسی Reserve نیست. اجرای خطای transport-level و benchmark و build/guards/V08/V09 هنوز لازم است؛ Source Complete به معنی Architect ACCEPT یا مجوز deploy نیست. S14-09 به‌صورت سورس و بدون فعال‌سازی آغاز می‌شود؛ [S14-09-CHECKPOINT.md](S14-09-CHECKPOINT.md).
+
+### تحویل S14-10/D1 — تراکنش محلی Reserve/Terminal (2026-12-29)
+
+والد `bd26780b2e6d8474771310d0efe199fe1e5c69a7`. token lock بعد از claim و قبل از bucket؛ binding و code policy دقیق، زمان DB پس از قفل‌ها، counter/redemption/movement همان savepoint و receipt. terminal با frozen reuse و پوشش expire/late commit، noncoupon فقط بررسی indexed. گیت‌های بالادست هنوز بسته‌اند؛ C/acceptance/reconciliation و تست V11 باقی است. [مرجع ادامه](S14-10-CHECKPOINT.md).
 
 ### تحویل S14-10/B — M2 persistence (2026-12-29)
 
