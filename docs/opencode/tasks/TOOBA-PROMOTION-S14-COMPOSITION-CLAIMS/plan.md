@@ -30,9 +30,9 @@
 
 زیرساخت سورس انتشار محلی M1، Store binding، batch reader، outbox ابطال، proof immutable هر epoch و policy revocation در شاخه معمار تا `ec23e1de9f2c3b00c65b3563b16fa96f0f7d53ee` ثبت شده است. مرجع انتقال کار و SHA هر بخش: [S14-07-CHECKPOINT.md](S14-07-CHECKPOINT.md). تأیید واقعی سیاست/مجوز مالک، handler و اتصال producerهای معتبر، و V08 از runner مجاز هنوز لازم‌اند؛ هیچ گیت اقتصادی یا S14-08 باز نشده است. اجرای build/Graphify/DB در نشست GitHub انجام نشده. وضعیت تاریخی و معیارهای پذیرش پایین بدون حذف محفوظ‌اند.
 
-### S14-08 — شروع سورس مستقل، بدون فعال‌سازی اقتصادی
+### S14-08 — نویسنده اتمیک داخلی رزرو، بدون فعال‌سازی اقتصادی
 
-[checkpoint S14-08](S14-08-CHECKPOINT.md): قفل عضویت تک‌کمپینی در PostgreSQL، پیاده‌سازی پیش‌شرط lock/read اتمیک محلی (generation shared، state/claim/bucket مرتب، مقایسه دقیق nonwinner/unlimited و زمان واقعی DB). هیچ counter، claim، receipt یا outbox نوشته نمی‌شود؛ تکمیل writer یکپارچه، owner proof، canonical bucket seed، allocation projection و V08/V09 همچنان مانع پذیرش‌اند. اجرای تست/Graphify/DB در GitHub ممکن نبود؛ گیت اقتصادی بسته است.
+[checkpoint S14-08](S14-08-CHECKPOINT.md): در سورس، قفل عضویت تک‌کمپینی، pending/final receipt و replay، allocation واقعی award/share/reversal، writer داخلی READ COMMITTED، generation shared و state/claim/bucket مرتب، مقایسه کامل nonwinner/unlimited، زمان واقعی DB، seed فقط با proof صریح و تعریف معتبر، UPDATE دسته‌ای ظرفیت، ثبت claim/member/award/share/demand/movement/receipt/outbox در یک commit و rollback کامل اثرات تجاری پیاده شده‌اند. آخرین کامیت سورس `7e8139ae9eb43139bb0138eec2b7154b5c120f06`. **مانع واقعی پذیرش:** اتصال authorizer و producer واقعی Checkout/Order/Policy/Capacity، retry با context تازه و همان کلید، V08/V09 PostgreSQL و گارد/Build/Graphify در runner مجاز؛ query عمومی recovery و مراحل terminal در S14-09. Registration یا گیت مالی باز نشده؛ هیچ تست، migration یا رزرو عملی در GitHub اجرا نشده است. وضعیت PARTIAL_SOURCE پابرجاست. قواعد تعویق ترکیب و الزام دستور صریح مالک بدون تغییر بر همه ادامه‌کارها مقدم‌اند.
 
 ## ۱. شواهد ممیزی و اثر تصمیم‌ها
 
