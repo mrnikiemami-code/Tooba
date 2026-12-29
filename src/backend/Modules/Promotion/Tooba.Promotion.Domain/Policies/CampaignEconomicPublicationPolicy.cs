@@ -29,9 +29,7 @@ internal static class CampaignEconomicPublicationPolicy
             || approval.Definition.CustomerPeriod != (limits.MaxUsesPerCustomer.HasValue ? limits.PerCustomerPeriod : null)
             || requiredGates is null) return null;
 
-        using var scope = new CampaignCanonicalWriter("tooba.promotion.economic-scope", budget, token);
-        scope.Scope(approval.Scope);
-        string scopeHash = scope.Complete();
+        string scopeHash = ScopeHash(approval.Scope, budget, token);
         var definitionHash = DefinitionHash(approval.Definition, budget, token);
         using var w = new CampaignCanonicalWriter("tooba.promotion.economic-publication", budget, token);
         w.Text(scopeHash); w.Id(approval.CampaignId); w.Id(approval.RevisionId); w.Number(approval.ResultingCommercialRevision);
@@ -67,6 +65,13 @@ internal static class CampaignEconomicPublicationPolicy
         if (!gates.IsSubsetOf(seen) || until <= now) return null;
         w.Time(until);
         return new(scopeHash, definitionHash, w.Complete(), until);
+    }
+
+    internal static string ScopeHash(CampaignPolicyScope scope, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        using var writer = new CampaignCanonicalWriter("tooba.promotion.economic-scope", budget, token);
+        writer.Scope(scope);
+        return writer.Complete();
     }
 
     internal static string DefinitionHash(CampaignCapacityDefinition definition, ICampaignCompositionWorkBudget budget, CancellationToken token)

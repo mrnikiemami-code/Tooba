@@ -63,6 +63,7 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<IPromotionCandidateSource, ScopedPromotionCandidateSource>();
         services.AddSingleton<CampaignEligibilityLoadCoordinator>(_ => new CampaignEligibilityLoadCoordinator());
         services.AddScoped<CampaignEligibilitySnapshotReader>();
+        services.AddScoped<CampaignEconomicPublicationReader>();
         services.AddScoped<IEligibilityContextFactSource, CampaignHistoryFactSource>();
         services.AddScoped<IEligibilityContextFactSource, CampaignSelectionFactSource>();
         services.AddScoped<IEligibilityContextFactSource, CampaignTimeFactSource>();

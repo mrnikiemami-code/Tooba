@@ -137,7 +137,13 @@ internal sealed partial class CampaignEligibilitySnapshotReader(
     }
 
     private IQueryable<CampaignContractRevision> ActiveScope(DateTimeOffset instant, string market,
-        string[] currencies, Guid[] sellers, bool marketplace)
+        string[] currencies, Guid[] sellers, bool marketplace) =>
+        ActiveScope(db, instant, market, currencies, sellers, marketplace);
+
+    // One local definition of the authoritative active contract for eligibility and
+    // economic publication reads; no parallel lifecycle interpretation.
+    internal static IQueryable<CampaignContractRevision> ActiveScope(PromotionDbContext db,
+        DateTimeOffset instant, string market, string[] currencies, Guid[] sellers, bool marketplace)
     {
         var revisions = db.Set<CampaignContractRevision>().AsNoTracking();
         var campaigns = db.Set<CommercialCampaign>().AsNoTracking();

@@ -3,6 +3,7 @@ using Tooba.StoreContext.Contracts.Current;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Directories;
+using Tooba.Promotion.Infrastructure.Persistence;
 using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
@@ -64,5 +65,37 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         Assert.False(CampaignEconomicScopeAuthority.Matches(singleScope, single with { DatabaseConnectionReference = new("other-db") }, store));
         Assert.False(CampaignEconomicScopeAuthority.Matches(singleScope,
             single with { Tenant = tenant with { Status = TenantStatus.Suspended } }, store));
+    }
+    [Fact]
+    public void V08_local_publication_read_rejects_stale_foreign_and_closed_candidates()
+    {
+        var hash = new string('a', 64);
+        var candidate = new CampaignEconomicCandidateIdentity(Id(101), Id(102), 3, Id(103), Id(104), 1,
+            Id(105), "IRR", 0, hash, hash, true);
+        var publication = new CampaignEconomicPublicationRow
+        {
+            CampaignId = candidate.CampaignId, RevisionId = candidate.RevisionId, PublicationVersion = 1,
+            PublishedCommercialRevision = 2, PromotionId = candidate.PromotionId,
+            PromotionVersionId = candidate.PromotionVersionId, RuleVersion = 1, Currency = "IRR", CurrencyScale = 0,
+            TermsFingerprint = hash, PayloadHash = hash, ScopeFingerprint = hash, PolicyVersion = 1,
+            PolicyFingerprint = hash, CapacityDefinitionHash = hash, AdmissionEvidenceHash = hash,
+            Combinable = true, ActorId = Id(106), PublishedAt = At.AddMinutes(-1)
+        };
+        var state = new CampaignEconomicStateRow
+        {
+            CampaignId = candidate.CampaignId, CurrentRevisionId = candidate.RevisionId, CommercialRevision = 3,
+            Epoch = 2, AdmissionOpen = true, AdmissionEvidenceHash = hash, AdmissionValidUntil = At.AddMinutes(1),
+            UpdatedAt = At
+        };
+        Assert.True(CampaignEconomicPublicationReader.ValidIdentity(candidate, true));
+        Assert.False(CampaignEconomicPublicationReader.ValidIdentity(candidate with { SellerId = null }, true));
+        Assert.True(CampaignEconomicPublicationReader.ValidIdentity(candidate with { SellerId = null }, false));
+        Assert.True(CampaignEconomicPublicationReader.Matches(candidate, publication, state, candidate.SellerId, At));
+        Assert.False(CampaignEconomicPublicationReader.Matches(candidate, publication, state, Id(999), At));
+        Assert.False(CampaignEconomicPublicationReader.Matches(candidate with { CommercialRevision = 2 }, publication, state, candidate.SellerId, At));
+        Assert.False(CampaignEconomicPublicationReader.Matches(candidate with { PayloadHash = new string('b', 64) }, publication, state, candidate.SellerId, At));
+        Assert.False(CampaignEconomicPublicationReader.Matches(candidate, publication, state, candidate.SellerId, At.AddMinutes(1)));
+        state.AdmissionOpen = false;
+        Assert.False(CampaignEconomicPublicationReader.Matches(candidate, publication, state, candidate.SellerId, At));
     }
 }
