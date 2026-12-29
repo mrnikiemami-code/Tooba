@@ -210,6 +210,7 @@ public sealed class OrderInfrastructureOrganizationGuardTests
         Assert.Contains("accepted_selections_json jsonb NOT NULL", create, StringComparison.Ordinal);
         Assert.Contains("intent_schema_version integer NOT NULL", create, StringComparison.Ordinal);
         Assert.Contains("actor_user_id uuid NOT NULL", create, StringComparison.Ordinal);
+        Assert.Contains("actor_user_id <> '00000000-0000-0000-0000-000000000000'", create, StringComparison.Ordinal);
         Assert.Contains("promotion_reserve_receipt_json jsonb NULL", create, StringComparison.Ordinal);
         Assert.Contains("promotion_release_receipt_json jsonb NULL", create, StringComparison.Ordinal);
         Assert.Contains("ux_accepted_promotion_intents_operation", create, StringComparison.Ordinal);
