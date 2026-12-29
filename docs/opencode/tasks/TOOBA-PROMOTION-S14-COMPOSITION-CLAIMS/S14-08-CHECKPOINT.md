@@ -368,22 +368,24 @@ A source review found a financial-evidence defect in the first persistence slice
 - `00e7a124eaa7adc1c0711e25e7c2dbc1b4eb9e0d`, `74863e02c57fb6bfec37ef2157052258035b34af`, `b2b64b30f54fff8f5421bab553ed913efda21f4b`, `325eb293afe02773543574951965c6866b4a7f38`, `654972185292c2b66d14050c63fc7fee1484111f` — path/namespace, DI, ownership, migration and model-snapshot architecture guards.
 - `ea7ea541554f7028a20c4f2ef180724e7ff120d2` — synchronize OrderDbContextModelSnapshot.
 
-### AQ-01..AQ-08 for this bounded persistence increment
+### Mandatory AQ-01..AQ-08 from `docs/opencode/ARCHITECT-QUALITY-GATE.md`
 
 | Gate | State | Evidence / reason |
 |---|---|---|
-| AQ-01 Module ownership | PASS (source review) | Aggregate in Order.Domain; port in Order.Application; EF store/migrations in Order.Infrastructure. |
-| AQ-02 Contract boundaries | PASS (source review) | No new foreign public contract or foreign-layer reference; no Promotion Application/Infrastructure dependency. |
-| AQ-03 CQRS separation | NOT_APPLICABLE | This increment adds persistence primitives only; it does not introduce an application command/query use case. |
-| AQ-04 Component reuse | NOT_APPLICABLE | Backend-only; no UI component added. |
-| AQ-05 Localization / RTL | NOT_APPLICABLE | No user-facing text or UI changed; persisted failures are stable machine codes. |
-| AQ-06 Persistence / migration | PASS (source review) | Additive Order-owned migrations with Down paths; model snapshot updated. Not applied to any database. |
-| AQ-07 Testability | NOT_RUN | Focused tests and durable architecture guards are authored but no runtime/build/test environment was used. |
-| AQ-08 Dependency direction | PASS (source review) | No project-reference changes; Order Infrastructure uses only its own Application/Domain and existing foreign Contracts references. |
+| AQ-01 Central multilingual architecture | NOT_APPLICABLE | No HTTP route, language registry/provider, culture, direction, calendar, resource catalog, or user-facing localized string changed. Domain failures are stable machine codes only. |
+| AQ-02 Clean backend layering | PASS (source review) | Aggregate/invariants in Order.Domain; persistence port in Order.Application; EF implementation/migrations in Order.Infrastructure. No business behavior was added to Host or Endpoints. |
+| AQ-03 Clean frontend layering | NOT_APPLICABLE | Backend-only change; no frontend path touched and frontend freeze preserved. |
+| AQ-04 CQRS | NOT_APPLICABLE | This increment adds a persistence primitive/port only; no application command/query use case or endpoint was introduced. The future reserve orchestration must follow the real MediatR path if it becomes an application use case. |
+| AQ-05 Component reuse | NOT_APPLICABLE | No UI component, grid, form, toast, or shared presentation code changed. |
+| AQ-06 Physical folder/namespace ownership | PASS (remote source-tree review) | Existing Order capability folders reused; path/namespace checked; `Tooba.slnx` grouping and manifest/root allowlists unchanged. Detailed evidence is under `structure/`. Formal Structure state remains BLOCKED pending focused guard execution. |
+| AQ-07 Responsibility and source-size discipline | NOT_RUN | LOC deltas were reviewed (Domain +20, DbContext +5, snapshot +47, infrastructure guard +54, application guard +1); no new oversized production file or baseline widening. However, the applicable backend architecture/test guards were not executed. |
+| AQ-08 Module separation and clean Host | NOT_RUN | Source review found no new foreign layer reference or Host change; Order Infrastructure continues to reference Promotion.Contracts only. The relevant foreign-layer and DI architecture guards were extended but not executed. |
+
+This table uses the current owner-mandated AQ definitions, not the older AQ numbering in the auxiliary skill note. No AQ is represented as runtime-tested.
 
 ### Structure and execution state
 
-- `Structure-Handoff-State = REQUIRED`; `Structure-State = NOT_RUN`. Files were placed in existing shallow capability folders and namespaces were source-reviewed, but the formal Structure pass has not run.
+- `Structure-Handoff-State = REQUIRED`; `Structure-State = BLOCKED`. The nine required Structure evidence files are recorded under `structure/`; focused structure guards remain unexecuted.
 - AQ-07 is `NOT_RUN`; therefore this is **not architect-certified** and must not be accepted as a complete gate packet.
 - No local access, build, test, PostgreSQL migration, database proof, CI success or Graphify run is claimed.
 - No Order↔Promotion runtime authorization, V2 reserve, compensation worker, or route activation has been added. Guest economic reservation remains fail-closed. S14-08 remains open; S14-09 remains untouched.
