@@ -15,7 +15,7 @@ public sealed class AcceptedPromotionIntentStoreTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
             .Options;
         var intent = AcceptedPromotionIntent.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-            Guid.NewGuid(), Guid.NewGuid(), 4, Guid.NewGuid(), Guid.NewGuid(), "commerce-scope",
+            Guid.NewGuid(), Guid.NewGuid(), 4, 1, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "commerce-scope",
             "accepted-plan-v1", 9, """{"selectedGift":"accepted"}""", DateTimeOffset.UtcNow);
 
         await using (var db = new OrderDbContext(options))
