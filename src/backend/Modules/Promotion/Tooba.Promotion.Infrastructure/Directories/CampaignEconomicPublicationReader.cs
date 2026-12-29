@@ -18,10 +18,11 @@ internal sealed record CampaignEconomicCandidateIdentity(Guid CampaignId, Guid R
 
 internal sealed record CampaignLocalEconomicPublication(CampaignAcceptedLocalPublication Identity,
     CampaignCapacityDefinition Definition, long DefinitionVersion, string DefinitionProofReference,
-    string DefinitionHash, string AdmissionEvidenceHash, DateTimeOffset ValidUntil);
+    string DefinitionHash, string AdmissionEvidenceHash, DateTimeOffset ValidUntil, DateTimeOffset? ValidFrom = null);
 
 internal sealed record CampaignLocalEconomicRead(long Generation, CampaignPolicyScope Scope,
-    CampaignPolicyIdentity Policy, IReadOnlyList<CampaignLocalEconomicPublication> Publications);
+    CampaignPolicyIdentity Policy, IReadOnlyList<CampaignLocalEconomicPublication> Publications,
+    IReadOnlyList<CampaignLocalCapacityFact>? Capacity = null);
 
 // Owner-local read only. It is NOT the verifier of external approvals, consent, order,
 // inventory or settlement. The current policy must originate from the real policy owner.
@@ -31,10 +32,26 @@ internal sealed class CampaignEconomicPublicationReader(PromotionDbContext db, I
 {
     private const int QueryBatchSize = 500;
 
-    internal async Task<CampaignLocalEconomicRead?> ReadAsync(CampaignPolicyScope scope,
+    internal Task<CampaignLocalEconomicRead?> ReadAsync(CampaignPolicyScope scope,
         CampaignCompositionPolicySnapshot policy, CampaignPolicyIdentity currentApprovedPolicy,
         IReadOnlyList<CampaignEconomicCandidateIdentity> candidates, CampaignRewardWorkBudget budget,
-        CancellationToken token)
+        CancellationToken token) =>
+        ReadCoreAsync(scope, policy, currentApprovedPolicy, candidates, null, budget, token);
+
+    // The capacity requests are semantic keys from the server-owned candidate/owner
+    // pipeline; this only proves local DB facts, never buyer, funder or calendar authority.
+    internal Task<CampaignLocalEconomicRead?> ReadWithCapacityAsync(CampaignPolicyScope scope,
+        CampaignCompositionPolicySnapshot policy, CampaignPolicyIdentity currentApprovedPolicy,
+        IReadOnlyList<CampaignEconomicCandidateIdentity> candidates,
+        IReadOnlyList<CampaignLocalCapacityRequest> capacityRequests, CampaignRewardWorkBudget budget,
+        CancellationToken token) =>
+        capacityRequests is null ? Task.FromResult<CampaignLocalEconomicRead?>(null)
+            : ReadCoreAsync(scope, policy, currentApprovedPolicy, candidates, capacityRequests, budget, token);
+
+    private async Task<CampaignLocalEconomicRead?> ReadCoreAsync(CampaignPolicyScope scope,
+        CampaignCompositionPolicySnapshot policy, CampaignPolicyIdentity currentApprovedPolicy,
+        IReadOnlyList<CampaignEconomicCandidateIdentity> candidates, IReadOnlyList<CampaignLocalCapacityRequest>? capacityRequests,
+        CampaignRewardWorkBudget budget, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var context = commerce.Current;
@@ -63,11 +80,21 @@ internal sealed class CampaignEconomicPublicationReader(PromotionDbContext db, I
             && ReferenceEquals(store, storeCommerce.Current)
             && CampaignEconomicScopeAuthority.Matches(scope, context, store);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
-        var generation = await db.Set<CampaignEconomicGenerationRow>().AsNoTracking()
-            .Where(x => x.Id == 1 && !db.Set<CampaignEconomicPolicyRevocationRow>().Any(r =>
-                r.ScopeFingerprint == hash && r.PolicyVersion == currentApprovedPolicy.Version
-                && r.PolicyFingerprint == currentApprovedPolicy.Fingerprint))
-            .Select(x => x.Version).SingleOrDefaultAsync(token);
+        // A missing bucket is evidence only on the primary, in the same snapshot
+        // as publication, generation and revocations. No extra query for this check.
+        var generation = capacityRequests is null
+            ? await db.Set<CampaignEconomicGenerationRow>().AsNoTracking()
+                .Where(x => x.Id == 1 && !db.Set<CampaignEconomicPolicyRevocationRow>().Any(r =>
+                    r.ScopeFingerprint == hash && r.PolicyVersion == currentApprovedPolicy.Version
+                    && r.PolicyFingerprint == currentApprovedPolicy.Fingerprint))
+                .Select(x => x.Version).SingleOrDefaultAsync(token)
+            : await db.Database.SqlQuery<long>($"""
+                SELECT version AS "Value" FROM promotion.promotion_generation
+                WHERE id = 1 AND NOT pg_is_in_recovery()
+                  AND NOT EXISTS (SELECT 1 FROM promotion.campaign_economic_policy_revocations r
+                    WHERE r.scope_fingerprint = {hash} AND r.policy_version = {currentApprovedPolicy.Version}
+                      AND r.policy_fingerprint = {currentApprovedPolicy.Fingerprint})
+                """).SingleOrDefaultAsync(token);
         if (generation <= 0 || !SameScope()) return null;
 
         var result = new List<CampaignLocalEconomicPublication>(requested.Count);
@@ -138,17 +165,26 @@ internal sealed class CampaignEconomicPublicationReader(PromotionDbContext db, I
                     return null;
                 result.Add(new(new(p.CampaignId, p.RevisionId, state.CommercialRevision, p.TermsFingerprint,
                     p.PayloadHash, p.PublicationVersion, state.Epoch), definition, d.DefinitionVersion,
-                    d.ProofReference, d.DefinitionHash, state.AdmissionEvidenceHash!, state.AdmissionValidUntil!.Value));
+                    d.ProofReference, d.DefinitionHash, state.AdmissionEvidenceHash!, state.AdmissionValidUntil!.Value,
+                    state.UpdatedAt > p.PublishedAt ? state.UpdatedAt : p.PublishedAt));
             }
             if (found.Count != chunk.Length) return null;
+        }
+        IReadOnlyList<CampaignLocalCapacityFact>? capacity = null;
+        if (capacityRequests is not null)
+        {
+            capacity = await CampaignLocalCapacityReader.ReadAsync(db, scope, policy, result, capacityRequests,
+                now, budget, SameScope, token);
+            if (capacity is null || !SameScope()) return null;
         }
         // No result may survive an expired admission or policy while reading a batch.
         var finished = Canonical(clock.UtcNow);
         if (!SameScope() || !policy.IsCurrent(currentApprovedPolicy, scope, finished)
-            || result.Any(r => r.ValidUntil <= finished)) return null;
+            || result.Any(r => r.ValidUntil <= finished)
+            || capacity is not null && capacity.Any(r => r.ValidUntil <= finished)) return null;
         await tx.CommitAsync(token);
         if (!SameScope()) return null;
-        return new(generation, scope, currentApprovedPolicy, result.OrderBy(r => r.Identity.RevisionId).ToArray());
+        return new(generation, scope, currentApprovedPolicy, result.OrderBy(r => r.Identity.RevisionId).ToArray(), capacity);
     }
 
     internal static bool ValidIdentity(CampaignEconomicCandidateIdentity? c, bool marketplace) =>
