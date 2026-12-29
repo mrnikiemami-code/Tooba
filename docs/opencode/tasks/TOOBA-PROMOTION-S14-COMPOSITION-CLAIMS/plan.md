@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B/C/D/E/F) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B/C/D/E/F/G/H) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -394,3 +394,9 @@
 - E — `cc5b0eb78efd6d8541f4ac41af07ceaaa674ac7b`: کنترل مستقل snapshot اصلی publication/generation/revocation/capacity برای همه نامزدهای مؤثر، شامل nonwinner/unlimited؛ proof ظرفیت و cap/counter واقعی؛ بدون write/بازنشانی/گسترش ترکیب.
 - F — `7beaf453aa0bd223bfdcc4c543e85601fddcb2ac`: گیت یکتایی provider در coordinator و exact immutable accepted row/CAS/recovery؛ تست منبع منفی و replay. 
 - مرجع ادامه: [S14-11-CHECKPOINT.md](S14-11-CHECKPOINT.md). باقی: producer معتبر owner facts و capture، مجوز terminal Order و barrier انقضا/پرداخت و worker scope، access/admin/rate/key واقعی کوپن. هیچ تأیید مالی جعلی، permission پیش‌فرض یا فعال‌سازی اقتصادی ایجاد نشده؛ build/guard/Graphify/DEV/V12 NOT_RUN، performance NOT_MEASURED. قفل composition محفوظ؛ S14-11 OPEN و S14-12 آغاز نشده.
+
+
+### S14-11 — تحویل G/H: Cart owner point proof
+- G — `93a92bacdab4c59893344f150b641f3ff194bb35`: قرارداد خواندنی واقعی Cart، دقیق actor/cart/version/market/channel/active/expiry روی primary و بدون بارگذاری خطوط/راز؛ کنترل قبل از alias بعد از rate مصوب، بازخوانی قبل از lock و محدودکردن اعتبار binding. مسیر opaque reference نیز محافظت شد.
+- H — `7d85a11d9102afb6c8be5bf0a3a50bc637d0e91d`: همان fence مشترک روی fresh accepted Verify/Reserve/Shadow و بازه کامل accepted validity؛ عدم خواندن اضافه در receipt replay و preview خودکار legacy. تست‌های منبع منفی.
+- **S14-11 OPEN / OWNER_FACTS_AND_V12_BLOCKED**: گیت‌های واقعی باقی‌مانده: (1) producer جامع و مصوب `ICampaignAcceptedPlanFactsReader` شامل Checkout acceptance, current policy, customer mapping, S13 positive/negative partitions, stock/funding/reversal/calendar/TTL, payment/shipping/consent, true legacy capture. (2) `IOrderPromotionTerminalAuthorityReader` با durable exact claim/intent + order/payment event، منع finalization رقیب در expiry و worker scope؛ legacy payment inbox و CheckoutCommitBarrier (failpoint) این مدرک نیستند. (3) `IPromotionCouponAccessAuthority`, `IPromotionCouponAttemptRateBoundary`, `IPromotionCouponKeyAuthority`, `IPromotionCouponAdministrationAuthority` با current approved scope/policy/person+network, shared limits, managed key lifecycle, exact admin approval. Cart proof فقط authenticated actor/cart/window است؛ customer financial identity یا سیاست/مدرک خارجی نیست. (4) V12 runner، build، گاردهای ۸ تایی، PostgreSQL دو Edition، Graphify، benchmark. نبود هر مدرک یعنی fail-closed؛ هیچ fallback یا فرضی برای approval/TTL/key یا وضعیت terminal. اتمام و فعال‌سازی ادعا نمی‌شود؛ composition و S14-12 بسته. مرجع [S14-11-CHECKPOINT.md](S14-11-CHECKPOINT.md).
