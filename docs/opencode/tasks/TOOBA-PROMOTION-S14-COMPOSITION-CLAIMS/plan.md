@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 RESERVE_PROTOCOL_SOURCE_IMPLEMENTED · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 RESERVE_PROTOCOL_AND_V09_SCENARIO_TEST_SOURCE_IMPLEMENTED · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -29,6 +29,16 @@
 ### وضعیت اجرایی به‌روز S14-07 — 2026-12-29
 
 زیرساخت سورس انتشار محلی M1، Store binding، batch reader، outbox ابطال، proof immutable هر epoch و policy revocation در شاخه معمار تا `ec23e1de9f2c3b00c65b3563b16fa96f0f7d53ee` ثبت شده است. مرجع انتقال کار و SHA هر بخش: [S14-07-CHECKPOINT.md](S14-07-CHECKPOINT.md). تأیید واقعی سیاست/مجوز مالک، handler و اتصال producerهای معتبر، و V08 از runner مجاز هنوز لازم‌اند؛ هیچ گیت اقتصادی یا S14-08 باز نشده است. اجرای build/Graphify/DB در نشست GitHub انجام نشده. وضعیت تاریخی و معیارهای پذیرش پایین بدون حذف محفوظ‌اند.
+
+### آخرین تحویل S14-08 — آزمون منبع V09 برای هر دو Edition (2026-12-29)
+
+مبنای سورس: `82d5cbf03bf3c194dc04373a10c62b2e3dd59133`؛ [مرجع ادامه و SHA بسته‌ها](S14-08-CHECKPOINT.md). این بند جایگزین وضعیت اجرایی قدیمیِ checkpointها می‌شود، نه معیار پذیرش آنها. این کار در GitHub انجام شد؛ بدون دسترسی لوکال، اجرای DB یا build.
+
+- Migration: سه فایل Promotion با خطای نحوی جداکننده dollar-quote رفع شدند؛ تست تولید اسکریپت Up/Down اضافه شد.
+- Promotion: آزمون‌های واقعیِ طراحی‌شده برای PostgreSQL 16 ایزوله، هر دو Edition، receipt concurrent/rollback/immutability/replay-only، رد generation قدیمی با Writer واقعی، رقابت آخرین ظرفیت با قفل واقعی و شاهد `pg_blocking_pids`، تکرار همزمان همان عملیات، claim/member/allocation/demand/journal/outbox اتمیک، خطای پس از SaveChanges، از دست رفتن تایید پس از COMMIT و بازیابی primary، تعارض شناسه جدید برای همان Checkout. Producer داده‌های تست عمداً test-only است؛ شاهد مصوبه مالک نیست.
+- Order: آزمون actual primary store/reader/CAS برای هر دو Edition، ایزولاسیون actor/store/market/tenant/database، تکرار و خطای ثبت نتیجه شناخته‌شده، بازیابی همان عملیات و ثبت تعهد جبران پس از hold قطعی (بدون release). Gateway در این آزمون test-double است، نه proof اجرای یکپارچه واقعی دو ماژول.
+- وضعیت: **SOURCE_IMPLEMENTED / V09 NOT_RUN / NOT_MEASURED / ECONOMIC_EXECUTION_BLOCKED**. هنوز اجرای معتبر واقعی، خطای ارتباطی transport-level در حین COMMIT (شبیه‌سازی after-COMMIT انجام شده، نه قطع شبکه)، اجرای رقابت different-op/checkout در absence race و عملکرد تحت بار، V08 و producer/مصوبات واقعی مالک لازم است. هیچ S14-09 آغاز نشده است.
+- کارایی: سیاست Best/First تک کمپین، بدون ترکیب؛ lookup رسید پیش از revalidation، قفل generation اشتراکی، ترتیب ثابت bucket، یک UPDATE دسته‌ای و SaveChanges تجمعی. بدون RPC/محاسبه قیمت تحت قفل؛ سقف سه تلاش تنها در abort قطعی. p50/p95/p99، زمان انتظار lock و شمار query/transaction و سناریوی 40 کمپین هنوز **NOT_MEASURED**.
 
 ### وضعیت جاری S14-08 — ادامه پس از ثبت پروتکل Order/Promotion (2026-12-29)
 
