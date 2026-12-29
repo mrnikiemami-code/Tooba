@@ -393,7 +393,9 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CheckoutId").HasColumnType("uuid").HasColumnName("checkout_id");
                     b.Property<Guid>("CartId").HasColumnType("uuid").HasColumnName("cart_id");
                     b.Property<int>("CartVersion").HasColumnType("integer").HasColumnName("cart_version");
+                    b.Property<int>("IntentSchemaVersion").HasColumnType("integer").HasColumnName("intent_schema_version");
                     b.Property<Guid>("CustomerId").HasColumnType("uuid").HasColumnName("customer_id");
+                    b.Property<Guid>("ActorUserId").HasColumnType("uuid").HasColumnName("actor_user_id");
                     b.Property<Guid>("StoreId").HasColumnType("uuid").HasColumnName("store_id");
                     b.Property<string>("CommerceScope").IsRequired().HasMaxLength(256)
                         .HasColumnType("character varying(256)").HasColumnName("commerce_scope");
