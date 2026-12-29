@@ -67,6 +67,28 @@ public sealed class PromotionEconomicLedgerMetadataTests
             migrator.GenerateScript(next, previous));
     }
 
+    [Fact]
+    public void M1_followup_routes_closure_through_existing_outbox_without_backfill()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var migrator = db.GetService<IMigrator>();
+        const string previous = "20261229120000_PromotionEconomicLedger";
+        const string next = "20261229121000_PromotionEconomicPublicationRouting";
+        var up = migrator.GenerateScript(previous, next);
+        Assert.Contains("ck_cpub_owner_route", up);
+        Assert.Contains("Existing economic admission requires approved owner reconciliation", up);
+        Assert.Contains("REFERENCING OLD TABLE AS old_state NEW TABLE AS new_state", up);
+        Assert.Contains("INSERT INTO promotion.outbox_messages", up);
+        Assert.Contains("promotion.economic-state.changed.v1", up);
+        Assert.Contains("p.tenant_id, p.deployment_id, p.edition", up);
+        Assert.Contains("o.admission_open AND NOT n.admission_open", up);
+        Assert.Contains("trg_economic_state_fence", up);
+        Assert.DoesNotContain("UPDATE promotion.campaign_publications", up);
+        Assert.DoesNotContain("DELETE FROM promotion.", up);
+        Assert.Contains("Cannot downgrade while scoped economic publication evidence exists",
+            migrator.GenerateScript(next, previous));
+    }
+
     private static string[] Describe(IEntityType entity)
     {
         var lines = new List<string> { $"table:{entity.GetSchema()}.{entity.GetTableName()}" };

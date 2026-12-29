@@ -4516,6 +4516,11 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.Property<string>("TermsFingerprint").HasColumnType("text").HasColumnName("terms_fingerprint").IsRequired();
                     b.Property<string>("PayloadHash").HasColumnType("text").HasColumnName("payload_hash").IsRequired();
                     b.Property<string>("ScopeFingerprint").HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired();
+                    b.Property<string>("DeploymentId").HasColumnType("text").HasColumnName("deployment_id");
+                    b.Property<string>("Edition").HasColumnType("text").HasColumnName("edition");
+                    b.Property<string>("TenantId").HasColumnType("text").HasColumnName("tenant_id");
+                    b.Property<Guid?>("StoreId").HasColumnType("uuid").HasColumnName("store_id");
+                    b.Property<string>("Market").HasColumnType("text").HasColumnName("market");
                     b.Property<long>("PolicyVersion").HasColumnType("bigint").HasColumnName("policy_version");
                     b.Property<string>("PolicyFingerprint").HasColumnType("text").HasColumnName("policy_fingerprint").IsRequired();
                     b.Property<string>("CapacityDefinitionHash").HasColumnType("text").HasColumnName("capacity_definition_hash").IsRequired();
@@ -4530,6 +4535,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
 
                     b.ToTable("campaign_publications", "promotion", t =>
                     {
+                        t.HasCheckConstraint("ck_cpub_owner_route", "(deployment_id IS NULL AND edition IS NULL AND tenant_id IS NULL AND store_id IS NULL AND market IS NULL) OR (deployment_id IS NOT NULL AND char_length(btrim(deployment_id)) BETWEEN 1 AND 128 AND char_length(deployment_id) <= 128 AND edition IS NOT NULL AND store_id IS NOT NULL AND store_id <> '00000000-0000-0000-0000-000000000000'::uuid AND market IS NOT NULL AND char_length(btrim(market)) > 0 AND ((edition = 'Marketplace' AND tenant_id IS NULL) OR (edition = 'SingleStore' AND tenant_id IS NOT NULL AND char_length(btrim(tenant_id)) BETWEEN 1 AND 128 AND char_length(tenant_id) <= 128)))");
                         t.HasCheckConstraint("ck_cpub_versions", "publication_version > 0 AND published_commercial_revision > 0 AND rule_version > 0 AND policy_version > 0");
                         t.HasCheckConstraint("ck_cpub_hashes", "terms_fingerprint ~ '^[0-9a-f]{64}$' AND payload_hash ~ '^[0-9a-f]{64}$' AND scope_fingerprint ~ '^[0-9a-f]{64}$' AND policy_fingerprint ~ '^[0-9a-f]{64}$' AND capacity_definition_hash ~ '^[0-9a-f]{64}$' AND admission_evidence_hash ~ '^[0-9a-f]{64}$'");
                         t.HasCheckConstraint("ck_cpub_currency", "currency ~ '^[A-Z]{3}$' AND currency_scale BETWEEN 0 AND 4");

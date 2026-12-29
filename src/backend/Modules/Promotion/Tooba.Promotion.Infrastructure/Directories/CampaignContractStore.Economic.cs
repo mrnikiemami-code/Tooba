@@ -120,6 +120,7 @@ internal sealed partial class CampaignContractStore
             || publication.PromotionId != terms.PromotionId || publication.PromotionVersionId != terms.PromotionVersionId
             || publication.RuleVersion != terms.RuleVersion || publication.TermsFingerprint != revision.TermsFingerprint
             || publication.PayloadHash != approval.PayloadHash || publication.ScopeFingerprint != seal.ScopeFingerprint
+            || !CampaignEconomicScopeAuthority.MatchesStoredScope(publication, approval.Scope)
             || publication.PolicyVersion != approval.Policy.Version || publication.PolicyFingerprint != approval.Policy.Fingerprint
             || publication.CapacityDefinitionHash != seal.DefinitionHash || publication.Combinable != revision.CombinableWithCampaigns
             || publication.Currency != revision.Currency || publication.CurrencyScale != terms.CurrencyScale)) throw failure;
@@ -169,6 +170,8 @@ internal sealed partial class CampaignContractStore
                 PublishedCommercialRevision = campaign.Revision, PromotionId = terms.PromotionId,
                 PromotionVersionId = terms.PromotionVersionId, RuleVersion = terms.RuleVersion,
                 TermsFingerprint = revision.TermsFingerprint, PayloadHash = a.PayloadHash, ScopeFingerprint = seal.ScopeFingerprint,
+                DeploymentId = a.Scope.DeploymentId, Edition = a.Scope.Edition.ToString(), TenantId = a.Scope.TenantId,
+                StoreId = a.Scope.StoreId, Market = a.Scope.Market,
                 PolicyVersion = a.Policy.Version, PolicyFingerprint = a.Policy.Fingerprint,
                 CapacityDefinitionHash = seal.DefinitionHash, AdmissionEvidenceHash = seal.EvidenceHash,
                 Combinable = revision.CombinableWithCampaigns, Currency = revision.Currency, CurrencyScale = terms.CurrencyScale,

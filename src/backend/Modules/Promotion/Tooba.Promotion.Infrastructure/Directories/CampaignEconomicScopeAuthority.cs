@@ -1,5 +1,6 @@
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Infrastructure.Persistence;
 using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
@@ -27,4 +28,8 @@ internal static class CampaignEconomicScopeAuthority
                 && tenant.ConnectionReference == commerce.DatabaseConnectionReference,
             _ => false
         });
+    internal static bool MatchesStoredScope(CampaignEconomicPublicationRow publication, CampaignPolicyScope scope) =>
+        publication.DeploymentId == scope.DeploymentId && publication.Edition == scope.Edition.ToString()
+        && publication.TenantId == scope.TenantId && publication.StoreId == scope.StoreId
+        && publication.Market == scope.Market;
 }

@@ -57,6 +57,7 @@ internal sealed class CampaignEconomicPublicationReader(PromotionDbContext db, I
         }
 
         var hash = CampaignEconomicPublicationPolicy.ScopeHash(scope, budget, token);
+        var editionName = scope.Edition.ToString();
         bool SameScope() => ReferenceEquals(context, commerce.Current)
             && ReferenceEquals(store, storeCommerce.Current)
             && CampaignEconomicScopeAuthority.Matches(scope, context, store);
@@ -87,6 +88,8 @@ internal sealed class CampaignEconomicPublicationReader(PromotionDbContext db, I
                         join rule in db.Set<EligibilityRule>().AsNoTracking() on p.RevisionId equals rule.RevisionId
                         join reward in db.Set<CampaignRewardSnapshot>().AsNoTracking() on p.RevisionId equals reward.RevisionId
                         where ids.Contains(p.RevisionId) && p.ScopeFingerprint == hash
+                            && p.DeploymentId == scope.DeploymentId && p.Edition == editionName
+                            && p.TenantId == scope.TenantId && p.StoreId == scope.StoreId && p.Market == scope.Market
                             && p.PolicyVersion == policy.Version && p.PolicyFingerprint == policy.Fingerprint
                             && state.CurrentRevisionId == p.RevisionId && state.AdmissionOpen
                             && state.AdmissionValidUntil > now && state.CommercialRevision == campaign.Revision
@@ -114,6 +117,7 @@ internal sealed class CampaignEconomicPublicationReader(PromotionDbContext db, I
                 var state = row.State;
                 var d = row.Definition;
                 if (!found.Add(p.RevisionId) || !requested.TryGetValue(p.RevisionId, out var identity)
+                    || !CampaignEconomicScopeAuthority.MatchesStoredScope(p, scope)
                     || !Matches(identity, p, state, row.SellerPartyId, now)
                     || d.DefinitionVersion <= 0 || string.IsNullOrWhiteSpace(d.ProofReference)
                     || !CampaignCanonicalWriter.IsFingerprint(d.DefinitionHash)) return null;

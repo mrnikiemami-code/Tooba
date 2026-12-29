@@ -37,6 +37,12 @@ internal sealed class CampaignEconomicPublicationRow
     public required string TermsFingerprint { get; set; }
     public required string PayloadHash { get; set; }
     public required string ScopeFingerprint { get; set; }
+    // Null only for a pre-routing, closed historical publication. Never backfill an owner from a hash.
+    public string? DeploymentId { get; set; }
+    public string? Edition { get; set; }
+    public string? TenantId { get; set; }
+    public Guid? StoreId { get; set; }
+    public string? Market { get; set; }
     public long PolicyVersion { get; set; }
     public required string PolicyFingerprint { get; set; }
     public required string CapacityDefinitionHash { get; set; }

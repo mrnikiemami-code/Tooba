@@ -87,6 +87,14 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
             Epoch = 2, AdmissionOpen = true, AdmissionEvidenceHash = hash, AdmissionValidUntil = At.AddMinutes(1),
             UpdatedAt = At
         };
+        var scope = new CampaignPolicyScope("market-test", ToobaEdition.Marketplace, null, Id(107), "IR");
+        Assert.False(CampaignEconomicScopeAuthority.MatchesStoredScope(publication, scope));
+        publication.DeploymentId = scope.DeploymentId;
+        publication.Edition = scope.Edition.ToString();
+        publication.StoreId = scope.StoreId;
+        publication.Market = scope.Market;
+        Assert.True(CampaignEconomicScopeAuthority.MatchesStoredScope(publication, scope));
+        Assert.False(CampaignEconomicScopeAuthority.MatchesStoredScope(publication, scope with { StoreId = Id(108) }));
         Assert.True(CampaignEconomicPublicationReader.ValidIdentity(candidate, true));
         Assert.False(CampaignEconomicPublicationReader.ValidIdentity(candidate with { SellerId = null }, true));
         Assert.True(CampaignEconomicPublicationReader.ValidIdentity(candidate with { SellerId = null }, false));
