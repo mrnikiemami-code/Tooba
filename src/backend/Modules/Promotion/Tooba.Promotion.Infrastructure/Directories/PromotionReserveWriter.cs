@@ -1,9 +1,9 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using NodaTime;
 using Npgsql;
 using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Security;
 using Tooba.Persistence;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Checkout.V2;
@@ -22,7 +22,7 @@ internal sealed record PromotionReserveWriteResult(PromotionClaimReceipt? Receip
 // as an owner authorization/accepted-plan producer. The future authenticated owner use case
 // supplies the real proof and fresh revalidation delegate, never a client-supplied receipt.
 internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentCommerceContext commerce,
-    ICurrentStoreCommerceContext storeCommerce, IClock clock, IIntegrationEventSerializer events)
+    ICurrentStoreCommerceContext storeCommerce, ICurrentAuthenticatedUser user, IClock clock, IIntegrationEventSerializer events)
 {
     internal async Task<PromotionReserveWriteResult> ReserveAsync(CampaignPolicyScope scope,
         PromotionClaimAuthorization proof, CampaignPlanSubject subject, ReservePromotionClaimRequest request,
@@ -33,7 +33,7 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
         if (!db.Database.IsNpgsql() || db.Database.CurrentTransaction is not null
             || db.ChangeTracker.Entries().Any() || budget is null)
             return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
-        var receipts = new PromotionReserveReceiptStore(db, commerce, storeCommerce, clock);
+        var receipts = new PromotionReserveReceiptStore(db, commerce, storeCommerce, user, clock);
         var lockStore = new PromotionClaimStore(db, commerce, storeCommerce);
         bool commitStarted = false, ownsTransaction = false;
         PromotionReserveWriteResult? committed = null;
@@ -154,15 +154,15 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
         catch (Exception) when (commitStarted)
         {
             // If commit returned successfully but disposal failed, the exact result is known.
-            // Otherwise use the owner-authorized receipt lookup on a fresh context/connection.
-            // Never mint another operation ID or automatically retry unknown commit outcome.
+            // Otherwise the authenticated executor may perform a primary-only receipt read
+            // on a fresh context. Never mint another operation ID or re-execute unknown commit.
             return committed ?? new(ErrorCode: PromotionErrorCodes.CheckoutV2UnknownOutcome);
         }
-        catch (Exception ex) when (Postgres(ex) is { SqlState: PostgresErrorCodes.SerializationFailure
+        catch (Exception ex) when (ownsTransaction && Postgres(ex) is { SqlState: PostgresErrorCodes.SerializationFailure
             or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.LockNotAvailable })
         {
-            // The owner use case may retry a known aborted transaction with fresh context/proof,
-            // same operation/key, bounded backoff and receipt read; never reuse this transaction.
+            // The internal authenticated executor retries only a known aborted transaction,
+            // with fresh context/proof, the same operation/key and bounded backoff.
             return new(ErrorCode: PromotionErrorCodes.CheckoutV2Retryable);
         }
         catch (CampaignCompositionBudgetExceededException)
@@ -256,7 +256,7 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
         };
         db.OutboxMessages.Add(new OutboxMessage
         {
-            Id = eventId, OccurredAt = Instant.FromDateTimeOffset(state.CreatedAt), EventType = metadata.EventType,
+            Id = eventId, OccurredAt = NodaTime.Instant.FromDateTimeOffset(state.CreatedAt), EventType = metadata.EventType,
             Payload = events.SerializePayload(evt), Version = 1, TenantId = h.Scope.TenantId,
             DeploymentId = h.Scope.DeploymentId, Edition = h.Scope.Edition.ToString()
         });

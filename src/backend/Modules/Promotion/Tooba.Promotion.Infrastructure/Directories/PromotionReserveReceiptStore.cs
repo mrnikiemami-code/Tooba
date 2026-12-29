@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Security;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Contracts.Errors;
@@ -19,7 +20,7 @@ internal enum ReserveReceiptDisposition { Missing, Acquired, Replay, Conflict, U
 // Internal only, after real owner authorization. No service registration or endpoint;
 // in particular, the current authorizer has no verified guest binding producer.
 internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurrentCommerceContext commerce,
-    ICurrentStoreCommerceContext storeCommerce, IClock clock)
+    ICurrentStoreCommerceContext storeCommerce, ICurrentAuthenticatedUser user, IClock clock)
 {
     internal sealed record Key(CampaignPolicyScope Scope, CommerceContext Context, StoreCommerceContext Store,
         string Namespace, string Principal, string Intent, Guid OperationId, Guid ClaimId, Guid CheckoutId,
@@ -47,7 +48,8 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
             || proof.CartId != request.CartId || proof.OrderIntentId != request.OrderIntentId
             || proof.OrderId.HasValue || proof.OrderEventId.HasValue || proof.ValidFrom > now || proof.ValidUntil <= now
             || request.OperationId == Guid.Empty || subject.ActorUserId is not Guid actor || actor == Guid.Empty
-            || proof.ActorUserId != actor || subject.GuestBinding.HasValue || subject.CustomerId == Guid.Empty
+            || !user.IsAuthenticated || user.UserId != actor || proof.ActorUserId != actor
+            || subject.GuestBinding.HasValue || subject.CustomerId == Guid.Empty
             || request.GuestSecret is not null || request.Selections?.ProtectedCouponReference is not null
             || string.IsNullOrWhiteSpace(proof.ServicePrincipalReference)
             || string.IsNullOrWhiteSpace(proof.AuthorityReference)) return null;
@@ -69,6 +71,7 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
         return k is not null && db.Database.IsNpgsql()
             && ReferenceEquals(k.Context, commerce.Current) && ReferenceEquals(k.Store, storeCommerce.Current)
             && CampaignEconomicScopeAuthority.Matches(k.Scope, k.Context, k.Store)
+            && user.IsAuthenticated && user.UserId == k.Subject.ActorUserId
             && k.ValidFrom <= now && now < k.ValidUntil;
     }
 
@@ -80,6 +83,21 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
         token.ThrowIfCancellationRequested();
         if (!Current(key) || db.Database.CurrentTransaction is not null) return new(ReserveReceiptDisposition.Unavailable);
         var row = await FindAsync(key, token);
+        return Current(key) ? Classify(key, row) : new(ReserveReceiptDisposition.Unavailable);
+    }
+
+    // A failed/unknown commit is never re-executed by the server in the same invocation.
+    // Read only a finalized exact receipt on the authoritative primary. The primary
+    // predicate is in the lookup itself; a replica or missing row proves nothing.
+    internal async Task<ReceiptResult> LookupPrimaryAsync(Key key, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!Current(key) || db.Database.CurrentTransaction is not null) return new(ReserveReceiptDisposition.Unavailable);
+        var row = await db.Set<PromotionOperationReceiptRow>().FromSqlInterpolated($"""
+            SELECT * FROM promotion.promotion_operation_receipts
+            WHERE trusted_namespace = {key.Namespace} AND principal_scope = {key.Principal}
+                AND operation_id = {key.OperationId} AND NOT pg_is_in_recovery()
+            """).AsNoTracking().SingleOrDefaultAsync(token);
         return Current(key) ? Classify(key, row) : new(ReserveReceiptDisposition.Unavailable);
     }
 
