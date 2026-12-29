@@ -18,7 +18,7 @@
 
 **تغییر UI مجاز و محدود:** در مالک موجود کمپین `src/frontend/features/admin-promotions/approved/preview-basic.tsx`، کامپوننت مشترک `PreviewBasic` (از `PromotionDesignPreviewScreen` در workspace واقعی) فقط بلوک `preview-combination` شامل checkbox و متن راهنما/هشدار حذف شود؛ checkbox مجاز بودن جایگزینی هدیه و دیگر فیلدها بدون تغییر. payload، mapper، مدل، منابع زبان و مقدار تاریخی `combinableWithCampaigns` دست‌نخورده بمانند؛ ایجاد جدید همچنان پیش‌فرض false، و ویرایش رکورد قدیمی true/false آن را بی‌صدا بازنویسی نکند. تست موجود round-trip R04 در `operational/preview-contract-benefits.test.ts` حفظ شود. تغییر مشترک برای admin/seller از همان فرم، بدون UI موازی، بدون layout/theme جدید. بررسی محدود به نبود کنترل و حفظ فیلد مجاور و mapping؛ guardهای الزامی و typecheck در runner مجاز، بدون full-suite/تست مرورگر اضافی. Graphify در GitHub در دسترس نیست. این دستور مالک جایگزین الزام توسعه ترکیبی در محدوده جاری است، نه حذف داده یا لغو معیارهای امنیتی/مالی دیگر.
 
-**وضعیت UI:** SOURCE_UPDATED — بلوک checkbox ترکیب در همان کامپوننت مشترک حذف شد (۷ خط JSX، بدون تغییر دیگر در UI یا Backend). کنترل جایگزینی هدیه و mapper تاریخی محفوظ‌اند. Typecheck/guard/Graphify روی runner مجاز NOT_RUN؛ پذیرش اجرایی ادعا نمی‌شود.
+**وضعیت UI:** SOURCE_UPDATED — بلوک checkbox ترکیب در همان کامپوننت مشترک حذف شد (۸ خط JSX، بدون تغییر دیگر در UI یا Backend). کنترل جایگزینی هدیه و mapper تاریخی محفوظ‌اند. Commit سورس: `2fb4b08fc67f82f8abd9d65af860d307c158a514`. Typecheck/guard/Graphify روی runner مجاز NOT_RUN؛ پذیرش اجرایی ادعا نمی‌شود.
 
 ### وضعیت اجرایی به‌روز S14-07 — 2026-12-29
 
