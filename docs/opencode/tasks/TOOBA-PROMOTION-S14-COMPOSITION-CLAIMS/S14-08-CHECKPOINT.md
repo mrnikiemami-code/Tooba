@@ -306,3 +306,20 @@ After the policy approval, traced the current real storefront submit contract an
 - The V2 assessment contract already accepts payment, gift and shipping revision choices, but its response is diagnostic only and contains no accepted economic plan/receipt. A separate owner-owned acceptance step is therefore required; treating an assessment result as a reserve authorization would violate the contract.
 
 Implementation consequence: do not call Promotion reserve from the current submit command by synthesizing IDs or by deriving a plan fingerprint from the diagnostic assessment. The next source change must introduce a versioned Order-owned accepted-intent input/record and its lifecycle before any writer invocation. Its write must occur outside the ambient Order submit transaction in a deliberate durable protocol, while retaining the exact same stable operation IDs for recovery. The pre-submit acceptance must also include the selected benefit/payment/shipping data that is currently absent from the submit DTO. No V2 route/DI registration is enabled by this audit.
+
+
+## Implementation increment 1 — Order-owned accepted intent record (2026-12-29)
+
+Source changes pushed on the architect branch:
+- Added `AcceptedPromotionIntent` to the Order domain. It binds immutable Intent/Operation/Claim/Checkout/Cart identity, exact cart version, authenticated CustomerId, StoreId, commerce scope, accepted plan fingerprint, policy version, exact accepted selection JSON, and durable receipt/reconciliation status.
+- Added domain transitions: Accepted → ReservePending → Reserved; failure path ReservePending/Reserved → CompensationPending → Released. Invalid transitions and empty/malformed identity/receipt are rejected.
+- Added OrderDbContext mapping and unique indexes for operation, claim and checkout; added a forward-only additive PostgreSQL migration and a DB trigger that prevents changing accepted identity, policy or selection payload after insertion. Released is terminal.
+- Added focused aggregate lifecycle tests.
+
+Commits in order:
+- `157bf83745bc959bae24545ffa58a5c58af4061c` — domain aggregate.
+- `633079687494a618d8b5814048153429737da15b` — EF mapping.
+- `ee84b8a2bfab41f2dcc9c4e2e6ddc5a41289b2a4` — migration.
+- `25bed00955eb17cf8604f20a00860267dd9b7af8` — focused tests.
+
+Important boundary: this is the first persistence primitive, not yet an end-to-end Order↔Promotion integration. No application store/transaction orchestration, Order-owned authorization adapter, reserve call, reconciliation worker, runtime DI activation, migration application, compilation, test execution, or PostgreSQL concurrency proof has been completed in this increment. The V2 reserve path remains unregistered and unavailable; guest checkout remains excluded from any economic reservation. S14-08 remains open.
