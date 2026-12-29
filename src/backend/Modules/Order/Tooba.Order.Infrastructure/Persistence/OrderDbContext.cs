@@ -522,6 +522,8 @@ public sealed class OrderDbContext : DbContext
             entity.HasKey(x => x.IntentId);
             entity.Property(x => x.IntentId).ValueGeneratedNever();
             entity.Property(x => x.OperationId).IsRequired();
+            entity.Property(x => x.IntentSchemaVersion).IsRequired();
+            entity.Property(x => x.ActorUserId).IsRequired();
             entity.Property(x => x.ClaimId).IsRequired();
             entity.Property(x => x.CommerceScope).HasMaxLength(256);
             entity.Property(x => x.AcceptedPlanFingerprint).HasMaxLength(256);
