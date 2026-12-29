@@ -60,6 +60,7 @@ public sealed class AcceptedPromotionIntent
     public void MarkReservePending(DateTimeOffset now)
     {
         RequireStatus("Accepted");
+        RequireMonotonicTime(now);
         Status = "ReservePending";
         UpdatedAt = now;
     }
@@ -67,6 +68,7 @@ public sealed class AcceptedPromotionIntent
     public void RecordReservedReceipt(string receiptJson, DateTimeOffset now)
     {
         RequireStatus("ReservePending");
+        RequireMonotonicTime(now);
         if (!IsJsonObject(receiptJson))
             throw new ContractOperationException("order.promotion_intent.receipt.invalid");
         PromotionReserveReceiptJson = receiptJson;
@@ -79,6 +81,7 @@ public sealed class AcceptedPromotionIntent
     {
         if (Status is not ("ReservePending" or "Reserved" or "CompensationPending"))
             throw new ContractOperationException("order.promotion_intent.transition.invalid");
+        RequireMonotonicTime(now);
         LastFailureCode = string.IsNullOrWhiteSpace(failureCode) ? "order.checkout.failed" : failureCode.Trim();
         Status = "CompensationPending";
         UpdatedAt = now;
@@ -87,11 +90,18 @@ public sealed class AcceptedPromotionIntent
     public void MarkReleased(string receiptJson, DateTimeOffset now)
     {
         RequireStatus("CompensationPending");
+        RequireMonotonicTime(now);
         if (!IsJsonObject(receiptJson))
             throw new ContractOperationException("order.promotion_intent.receipt.invalid");
         PromotionReleaseReceiptJson = receiptJson;
         Status = "Released";
         UpdatedAt = now;
+    }
+
+    private void RequireMonotonicTime(DateTimeOffset now)
+    {
+        if (now < UpdatedAt)
+            throw new ContractOperationException("order.promotion_intent.updated_at_regressed");
     }
 
     private static bool IsJsonObject(string? json)
