@@ -379,7 +379,7 @@ A source review found a financial-evidence defect in the first persistence slice
 | AQ-05 Component reuse | NOT_APPLICABLE | No UI component, grid, form, toast, or shared presentation code changed. |
 | AQ-06 Physical folder/namespace ownership | PASS (remote source-tree review) | Existing Order capability folders reused; path/namespace checked; `Tooba.slnx` grouping and manifest/root allowlists unchanged. Detailed evidence is under `structure/`. Formal Structure state remains BLOCKED pending focused guard execution. |
 | AQ-07 Responsibility and source-size discipline | NOT_RUN | LOC deltas were reviewed (Domain +20, DbContext +5, snapshot +47, infrastructure guard +54, application guard +1); no new oversized production file or baseline widening. However, the applicable backend architecture/test guards were not executed. |
-| AQ-08 Module separation and clean Host | NOT_RUN | Source review found no new foreign layer reference or Host change; Order Infrastructure continues to reference Promotion.Contracts only. The relevant foreign-layer and DI architecture guards were extended but not executed. |
+| AQ-08 Module separation and clean Host | PASS (independent source/diff audit); automated guard NOT_RUN | Exact candidate/base diff has no Host, project-file, Endpoint, or OrderModule changes. Order Infrastructure project references are unchanged and include Promotion.Contracts, not Promotion Application/Infrastructure/Domain. Existing `OrderInfrastructureForeignLayerBoundaryGuardTests` independently scans every Order Infrastructure production source and project reference for foreign Application/Infrastructure/Domain leakage; the touched organization guard also asserts the Promotion.Contracts-only edge. The modified domain aggregate, Order-owned port/store and SQL migrations introduce no foreign-layer imports or cross-module SQL/FKs. This is a source-audit PASS, not a claim that the .NET guard/test runner executed. |
 
 This table uses the current owner-mandated AQ definitions, not the older AQ numbering in the auxiliary skill note. No AQ is represented as runtime-tested.
 
@@ -419,3 +419,24 @@ The formal Structure result is BLOCKED pending execution of the focused Order st
 - Extended focused negative coverage for regressing timestamps, empty authenticated actor, malformed JSON, and preserved independent reserve/release receipts.
 - Extended the Order architecture guard to assert persisted actor and intent schema version columns.
 - Commits: `973896f3a5b8f0ffc0e010602dbcb8bdafbf384d` (domain monotonic transition guard), `a48861cef418c5848459d1b85ad5d5baa4fcb4ed` (negative test), `046d4d659fef110d673c29409821a04316601e61` (architecture guard).
+
+## AQ-08 independent source/diff audit — 2026-12-29
+
+**Result: PASS for the candidate diff and current source boundaries. Automated guard execution remains NOT_RUN.**
+
+Candidate reviewed: `0f33d4f84b0279d4b7b9ab77fda75b3da572d33e` (subsequently updated only by the evidence and guard commits listed below).
+
+Evidence:
+1. Candidate-vs-base GitHub compare was reviewed. Changed paths are confined to the Order Domain aggregate, Order Infrastructure persistence/migrations/model snapshot, Order architecture tests, and this task's evidence. There is no changed Host source, Host project, Order project file, Endpoint source/project, or OrderModule registration.
+2. `Tooba.Order.Infrastructure.csproj` is byte-for-byte unchanged from base. Its foreign Promotion edge is `Tooba.Promotion.Contracts.csproj`; no Promotion Application, Infrastructure or Domain reference is present. Other foreign module references in this project are likewise Contracts-only.
+3. Existing `OrderInfrastructureForeignLayerBoundaryGuardTests` is present and checks the complete Order Infrastructure project graph and all production C# source files for foreign Application/Infrastructure/Domain references. It is not a new feature-local replacement for the repository-wide module boundary guard.
+4. Existing `OrderInfrastructureOrganizationGuardTests` checks the new intent store's Order-owned namespace/path and explicitly rejects Promotion Application/Infrastructure references in that store. The scoped guard also asserts the Promotion Contracts project reference and rejects the three foreign implementation-layer project references.
+5. The changed Domain aggregate imports only System.Text.Json and Tooba.BuildingBlocks; the Order-owned Application port and Infrastructure store remain within Order layers. The SQL migration owns only the `order` schema/table and contains no foreign-schema join/FK or direct cross-module SQL.
+6. `Tooba.Order.Application.csproj` and `Tooba.Order.Endpoints.csproj` retain their existing references; no foreign implementation-layer dependency was introduced. No Host business route, handler, policy or persistence was added.
+
+During this independent review, a persistence constraint omission was found: the SQL migration did not yet reject an empty `actor_user_id`, although the EF model and snapshot did. Corrected the migration and added an architecture assertion:
+- `d1b9c7966ac310739b9bf1da147960bf0435a2fb` — SQL check constraint now rejects an empty actor id.
+- `0f33d4f84b0279d4b7b9ab77fda75b3da572d33e` — guard requires the actor-id check to remain in the migration.
+- `271bb5fafcdd5a02d0b8a4c80dcabe1c8fa18ab9`, `bf236a3cccaebec547c4c95aa5dd51323bbd379b` — corrected physical-tree evidence after checking every claimed path against the actual base tree. The Domain, port, store and migrations already existed at base; they were modified, not newly created.
+
+**Limits:** The source/diff audit was completed through GitHub. No local checkout, `dotnet test`, build, PostgreSQL migration execution, or GitHub Actions run was available/performed. Therefore the automated foreign-layer/architecture guard is not claimed as executed. AQ-08 source review is PASS; execution evidence remains pending. This does not certify S14-08 or waive AQ-07.
