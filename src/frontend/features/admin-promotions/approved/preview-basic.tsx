@@ -164,14 +164,6 @@ export function PreviewBasic({campaign, description, locale, messages, onPatch, 
         <PreviewDateTime id="preview-start" label={messages.startLabel+" *"} value={campaign.validFrom} jalali={registry.locale.calendar==="jalali"} onChange={validFrom=>onPatch({validFrom})}/>
         <PreviewDateTime id="preview-end" label={messages.endLabel+" *"} value={campaign.validTo} jalali={registry.locale.calendar==="jalali"} onChange={validTo=>onPatch({validTo})}/>
         <div className="sm:col-span-2"><Field id="preview-description" label={messages.descriptionLabel}><Textarea value={description} onChange={e=>onDescriptionChange(e.target.value)}/></Field></div>
-        <div className="min-w-0 space-y-1 sm:col-span-2" data-testid="preview-combination">
-          <label className="inline-flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" className="h-4 w-4" checked={campaign.combinableWithCampaigns === true} onChange={e=>onPatch({combinableWithCampaigns: e.target.checked})} />
-            {previewMessagesForRegistry.combinable}
-          </label>
-          <p className="text-xs text-muted">{previewMessagesForRegistry.combinableHint}</p>
-          {campaign.combinableWithCampaigns ? <p className="text-xs text-warning">{previewMessagesForRegistry.combinablePending}</p> : null}
-        </div>
         <div className="min-w-0 space-y-1 sm:col-span-2" data-testid="preview-gift-replacement">
           <label className="inline-flex items-center gap-2 text-sm font-medium">
             <input type="checkbox" className="h-4 w-4" checked={campaign.allowSellerGiftReplacement === true} onChange={e=>onPatch({allowSellerGiftReplacement: e.target.checked})} />
