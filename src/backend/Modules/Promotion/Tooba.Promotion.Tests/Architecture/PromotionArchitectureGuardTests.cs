@@ -65,7 +65,7 @@ public sealed class PromotionArchitectureGuardTests
         var projectPath = Path.Combine(PromotionRoot(), "Tooba.Promotion.Infrastructure", "Tooba.Promotion.Infrastructure.csproj");
         var project = File.ReadAllText(projectPath);
         var projectViolations = Regex.Matches(project,
-                @"Tooba\\.(?<module>[A-Za-z0-9]+)\\.(?<layer>Application|Infrastructure|Domain)\\.csproj",
+                @"Tooba\.(?<module>[A-Za-z0-9]+).\(?<layer>Application|Infrastructure|Domain).\csproj",
                 RegexOptions.CultureInvariant)
             .Select(x => $"{x.Groups["module"].Value}.{x.Groups["layer"].Value}")
             .Where(x => !x.StartsWith("Promotion.", StringComparison.Ordinal))
@@ -74,7 +74,7 @@ public sealed class PromotionArchitectureGuardTests
             "foreign implementation-layer project references: " + string.Join("; ", projectViolations));
 
         var sourcePattern = new Regex(
-            @"Tooba\\.(?<module>[A-Za-z0-9]+)\\.(?<layer>Application|Infrastructure|Domain)\\b",
+            @"Tooba\.(?<module>[A-Za-z0-9]+).\(?<layer>Application|Infrastructure|Domain)\b",
             RegexOptions.CultureInvariant);
         var sourceViolations = Sources("Tooba.Promotion.Infrastructure")
             .SelectMany(x => sourcePattern.Matches(x.Text)
