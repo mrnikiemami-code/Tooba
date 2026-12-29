@@ -2,6 +2,7 @@ using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Directories;
+using Tooba.Promotion.Infrastructure.Persistence;
 using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
@@ -54,6 +55,32 @@ public sealed class CampaignCouponPolicyTests
         Assert.Null(PromotionCouponLookupKeys.Lookup(hash, "TEST-CODE", 2, Key(2), 1, Key(1), null, Now));
         Assert.Single(PromotionCouponLookupKeys.Lookup(hash, "TEST-CODE", 2, Key(2), 1, [], Now, Now)!);
         Assert.Single(PromotionCouponLookupKeys.Lookup(hash, "TEST-CODE", 2, Key(2), null, [], null, Now)!);
+    }
+
+    [Fact]
+    public void Metadata_rotation_is_monotone_bounded_and_cannot_skip_active_grace()
+    {
+        var scope = Scope(ToobaEdition.SingleStore);
+        var change = new PromotionCouponRotationChange(scope, 0, 1, 1, null, null);
+        PromotionCouponRotationApproval Approve(PromotionCouponRotationChange c, bool continuity = true) =>
+            new(c, continuity, 60, "TEST-ONLY", Now.AddMinutes(-1), Now.AddMinutes(2));
+        Assert.True(PromotionCouponAdministration.CanRotate(change, Approve(change), null, Now));
+        Assert.False(PromotionCouponAdministration.CanRotate(change, Approve(change, false), null, Now));
+        var old = new PromotionCouponRotationRow { ScopeFingerprint = ScopeHash(scope), Generation = 1,
+            CurrentKeyVersion = 1, UpdatedAt = Now.AddMinutes(-1) };
+        var next = new PromotionCouponRotationChange(scope, 1, 2, 2, 1, Now.AddSeconds(60));
+        Assert.True(PromotionCouponAdministration.CanRotate(next, Approve(next), old, Now));
+        var tooLong = next with { PreviousUntil = Now.AddSeconds(61) };
+        Assert.False(PromotionCouponAdministration.CanRotate(tooLong, Approve(tooLong), old, Now));
+        var wrongVersion = next with { PreviousVersion = 3 };
+        Assert.False(PromotionCouponAdministration.CanRotate(wrongVersion, Approve(wrongVersion), old, Now));
+        old.Generation = 2; old.CurrentKeyVersion = 2; old.PreviousKeyVersion = 1; old.PreviousUntil = Now.AddSeconds(60);
+        var retire = new PromotionCouponRotationChange(scope, 2, 3, 2, null, null);
+        Assert.False(PromotionCouponAdministration.CanRotate(retire, Approve(retire), old, Now));
+        Assert.True(PromotionCouponAdministration.CanRotate(retire, Approve(retire), old, Now.AddSeconds(60)));
+        using var incomplete = new PromotionCouponKeyLease(2, 2, Key(2), 1, [], Now.AddSeconds(60));
+        Assert.False(incomplete.HasUsableKeys(Now));
+        Assert.True(incomplete.HasUsableKeys(Now.AddSeconds(60)));
     }
 
     [Fact]
