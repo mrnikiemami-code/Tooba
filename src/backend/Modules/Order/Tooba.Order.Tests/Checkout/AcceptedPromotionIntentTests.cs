@@ -104,7 +104,7 @@ public sealed class AcceptedPromotionIntentTests
     {
         Assert.Throws<Tooba.BuildingBlocks.ContractOperationException>(() =>
             AcceptedPromotionIntent.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-                Guid.NewGuid(), Guid.NewGuid(), 0, Guid.NewGuid(), Guid.NewGuid(),
+                Guid.NewGuid(), Guid.NewGuid(), 0, 1, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
                 "scope", "fingerprint", 1, "{}", Now));
     }
 }
