@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 RESERVE_PROTOCOL_AND_V09_SCENARIO_TEST_SOURCE_IMPLEMENTED · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 IN_PROGRESS · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -29,6 +29,10 @@
 ### وضعیت اجرایی به‌روز S14-07 — 2026-12-29
 
 زیرساخت سورس انتشار محلی M1، Store binding، batch reader، outbox ابطال، proof immutable هر epoch و policy revocation در شاخه معمار تا `ec23e1de9f2c3b00c65b3563b16fa96f0f7d53ee` ثبت شده است. مرجع انتقال کار و SHA هر بخش: [S14-07-CHECKPOINT.md](S14-07-CHECKPOINT.md). تأیید واقعی سیاست/مجوز مالک، handler و اتصال producerهای معتبر، و V08 از runner مجاز هنوز لازم‌اند؛ هیچ گیت اقتصادی یا S14-08 باز نشده است. اجرای build/Graphify/DB در نشست GitHub انجام نشده. وضعیت تاریخی و معیارهای پذیرش پایین بدون حذف محفوظ‌اند.
+
+### انتقال اجرایی معمار از 08 به 09 — Source Closeout (2026-12-29)
+
+طبق دستور صریح مالک، معیار شروع محور بعدی اتمام کدنویسی محور جاری در شاخه معمار است؛ پذیرش واقعی DEV/V09 و فعال‌سازی اقتصادی همچنان گیت مستقل و اجباری است. مبنای سورس `d4658cac43411662e8592049ea5f76565da1ec6e`، وضعیت **S14-08 SOURCE_COMPLETE_FOR_RESERVE_PROTOCOL; V09 NOT_RUN; NOT_MEASURED; ECONOMIC_EXECUTION_BLOCKED**. نویسنده اتمیک، قیود، رسید، recovery/retry، Order intent/CAS و آزمون‌های منبع مثبت/منفی و PostgreSQL مستقل هر دو Edition ثبت شده‌اند. هیچ تصمیم یا کدنویسی باقی‌مانده‌ای در هسته مستقل Reserve شناسایی نشد. producer حقیقی دادهٔ پذیرفته‌شده و اتصال checkout محصول در S14-11/S15 و مصوبات واقعی مالک انجام می‌شود؛ بهانه بازنویسی Reserve نیست. اجرای خطای transport-level و benchmark و build/guards/V08/V09 هنوز لازم است؛ Source Complete به معنی Architect ACCEPT یا مجوز deploy نیست. S14-09 به‌صورت سورس و بدون فعال‌سازی آغاز می‌شود؛ [S14-09-CHECKPOINT.md](S14-09-CHECKPOINT.md).
 
 ### آخرین تحویل S14-08 — آزمون منبع V09 برای هر دو Edition (2026-12-29)
 
