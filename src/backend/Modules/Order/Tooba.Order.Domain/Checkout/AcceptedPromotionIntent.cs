@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Tooba.BuildingBlocks;
 
 namespace Tooba.Order.Domain.Checkout;
@@ -39,7 +40,7 @@ public sealed class AcceptedPromotionIntent
             || customerId == Guid.Empty || storeId == Guid.Empty || policyVersion <= 0
             || string.IsNullOrWhiteSpace(commerceScope) || commerceScope.Length > 256
             || string.IsNullOrWhiteSpace(acceptedPlanFingerprint) || acceptedPlanFingerprint.Length > 256
-            || string.IsNullOrWhiteSpace(acceptedSelectionsJson) || acceptedSelectionsJson.Length > 32768)
+            || !IsJsonObject(acceptedSelectionsJson))
             throw new ContractOperationException("order.promotion_intent.invalid");
 
         return new AcceptedPromotionIntent
@@ -63,7 +64,7 @@ public sealed class AcceptedPromotionIntent
     public void RecordReservedReceipt(string receiptJson, DateTimeOffset now)
     {
         RequireStatus("ReservePending");
-        if (string.IsNullOrWhiteSpace(receiptJson) || receiptJson.Length > 32768)
+        if (!IsJsonObject(receiptJson))
             throw new ContractOperationException("order.promotion_intent.receipt.invalid");
         PromotionReserveReceiptJson = receiptJson;
         Status = "Reserved";
@@ -88,6 +89,21 @@ public sealed class AcceptedPromotionIntent
         PromotionReleaseReceiptJson = receiptJson;
         Status = "Released";
         UpdatedAt = now;
+    }
+
+    private static bool IsJsonObject(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json) || json.Length > 32768)
+            return false;
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == JsonValueKind.Object;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private void RequireStatus(string expected)
