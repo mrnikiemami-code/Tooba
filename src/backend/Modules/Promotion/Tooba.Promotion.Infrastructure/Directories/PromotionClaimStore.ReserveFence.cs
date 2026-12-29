@@ -136,6 +136,8 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
               AND p.currency = {h.Currency} AND p.currency_scale = {h.CurrencyScale}
               AND d.currency = p.currency AND d.currency_scale = p.currency_scale
               AND (NOT {marketplace} OR c.seller_party_id IS NOT NULL)
+              AND NOT EXISTS (SELECT 1 FROM promotion.promotion_reconciliation_stops stop
+                  WHERE stop.scope_fingerprint = p.scope_fingerprint)
               AND NOT EXISTS (SELECT 1 FROM promotion.campaign_economic_policy_revocations r
                   WHERE r.scope_fingerprint = p.scope_fingerprint AND r.policy_version = p.policy_version
                     AND r.policy_fingerprint = p.policy_fingerprint)

@@ -96,7 +96,8 @@ internal sealed partial class CampaignContractStore
         if (locked.Length != 1 || locked[0].Revision != campaign.Revision || locked[0].SellerPartyId != campaign.SellerPartyId)
             throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
 
-        if (await CampaignEconomicPolicyRevocationStore.IsRevokedAsync(db, seal.ScopeFingerprint, approval.Policy.Identity, token))
+        if (await PromotionReconciliationStopStore.IsStoppedAsync(db, seal.ScopeFingerprint, token)
+            || await CampaignEconomicPolicyRevocationStore.IsRevokedAsync(db, seal.ScopeFingerprint, approval.Policy.Identity, token))
             throw failure;
         var definition = await db.Set<CampaignCapacityDefinitionRow>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CampaignId == campaign.CampaignId, token);

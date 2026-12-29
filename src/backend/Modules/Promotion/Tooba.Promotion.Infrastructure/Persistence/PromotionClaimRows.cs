@@ -135,3 +135,13 @@ internal sealed class PromotionOperationReceiptRow
     public required string ResultPayload { get; set; }
     public DateTimeOffset CommittedAt { get; set; }
 }
+
+// Durable scope-specific deny latch; no automatic or direct reset.
+internal sealed class PromotionReconciliationStopRow
+{
+    public required string ScopeFingerprint { get; set; }
+    public DateTimeOffset ObservedAt { get; set; }
+    public DateTimeOffset StoppedAt { get; set; }
+    public int FaultMask { get; set; }
+    public int FindingCount { get; set; }
+}

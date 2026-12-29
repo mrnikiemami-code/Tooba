@@ -71,6 +71,7 @@ internal static class CampaignEconomicPublicationMapping
             b.HasKey(x => x.RevisionId).HasName("pk_campaign_publications");
             b.HasAlternateKey(x => new { x.CampaignId, x.RevisionId }).HasName("ak_cpub_campaign_revision");
             b.HasIndex(x => new { x.ScopeFingerprint, x.PolicyVersion, x.PolicyFingerprint }).HasDatabaseName("ix_cpub_policy_scope");
+            b.HasIndex(x => new { x.ScopeFingerprint, x.CampaignId }).HasDatabaseName("ix_cpub_scope_campaign");
             b.ToTable("campaign_publications", "promotion", t =>
             {
                 t.HasCheckConstraint("ck_cpub_owner_route", "(deployment_id IS NULL AND edition IS NULL AND tenant_id IS NULL AND store_id IS NULL AND market IS NULL) OR (deployment_id IS NOT NULL AND char_length(btrim(deployment_id)) BETWEEN 1 AND 128 AND char_length(deployment_id) <= 128 AND edition IS NOT NULL AND store_id IS NOT NULL AND store_id <> '00000000-0000-0000-0000-000000000000'::uuid AND market IS NOT NULL AND char_length(btrim(market)) > 0 AND ((edition = 'Marketplace' AND tenant_id IS NULL) OR (edition = 'SingleStore' AND tenant_id IS NOT NULL AND char_length(btrim(tenant_id)) BETWEEN 1 AND 128 AND char_length(tenant_id) <= 128)))");

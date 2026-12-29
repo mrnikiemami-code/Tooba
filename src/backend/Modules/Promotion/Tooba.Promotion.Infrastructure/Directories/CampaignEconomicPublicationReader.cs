@@ -84,19 +84,14 @@ internal sealed class CampaignEconomicPublicationReader(PromotionDbContext db, I
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
         // A missing bucket is evidence only on the primary, in the same snapshot
         // as publication, generation and revocations. No extra query for this check.
-        var generation = capacityRequests is null
-            ? await db.Set<CampaignEconomicGenerationRow>().AsNoTracking()
-                .Where(x => x.Id == 1 && !db.Set<CampaignEconomicPolicyRevocationRow>().Any(r =>
-                    r.ScopeFingerprint == hash && r.PolicyVersion == currentApprovedPolicy.Version
-                    && r.PolicyFingerprint == currentApprovedPolicy.Fingerprint))
-                .Select(x => x.Version).SingleOrDefaultAsync(token)
-            : await db.Database.SqlQuery<long>($"""
-                SELECT version AS "Value" FROM promotion.promotion_generation
-                WHERE id = 1 AND NOT pg_is_in_recovery()
-                  AND NOT EXISTS (SELECT 1 FROM promotion.campaign_economic_policy_revocations r
-                    WHERE r.scope_fingerprint = {hash} AND r.policy_version = {currentApprovedPolicy.Version}
-                      AND r.policy_fingerprint = {currentApprovedPolicy.Fingerprint})
-                """).SingleOrDefaultAsync(token);
+        var generation = await db.Database.SqlQuery<long>($"""
+            SELECT version AS "Value" FROM promotion.promotion_generation
+            WHERE id = 1 AND NOT pg_is_in_recovery()
+              AND NOT EXISTS (SELECT 1 FROM promotion.promotion_reconciliation_stops s WHERE s.scope_fingerprint = {hash})
+              AND NOT EXISTS (SELECT 1 FROM promotion.campaign_economic_policy_revocations r
+                WHERE r.scope_fingerprint = {hash} AND r.policy_version = {currentApprovedPolicy.Version}
+                  AND r.policy_fingerprint = {currentApprovedPolicy.Fingerprint})
+            """).SingleOrDefaultAsync(token);
         if (generation <= 0 || !SameScope()) return null;
 
         var result = new List<CampaignLocalEconomicPublication>(requested.Count);

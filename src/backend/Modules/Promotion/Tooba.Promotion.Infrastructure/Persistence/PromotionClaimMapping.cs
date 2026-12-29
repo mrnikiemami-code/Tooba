@@ -38,6 +38,7 @@ internal static class PromotionClaimMapping
             b.HasIndex(x => x.OrderIntentId).IsUnique().HasFilter("status IN ('reserved','consumed')").HasDatabaseName("ux_pclaim_intent");
             b.HasIndex(x => x.ConsumedOrderId).IsUnique().HasFilter("consumed_order_id IS NOT NULL").HasDatabaseName("ux_pclaim_order");
             b.HasIndex(x => new { x.ExpiresAt, x.ClaimId }).HasFilter("status = 'reserved'").HasDatabaseName("ix_pclaim_expiry");
+            b.HasIndex(x => new { x.ScopeFingerprint, x.ClaimId }).HasDatabaseName("ix_pclaim_scope_claim");
             b.HasIndex(x => new { x.ScopeFingerprint, x.ExpiresAt, x.ClaimId }).HasFilter("status = 'reserved' AND version = 1 AND guest_binding IS NULL AND actor_user_id IS NOT NULL AND customer_id IS NOT NULL").HasDatabaseName("ix_pclaim_scope_expiry");
             b.ToTable("promotion_claims", "promotion", t =>
             {
@@ -180,6 +181,45 @@ internal static class PromotionClaimMapping
                 t.HasCheckConstraint("ck_pcm_kind", "((kind='reserve' AND transition_version=1 AND reserved_delta>0 AND consumed_delta=0) OR (kind='consume' AND transition_version=2 AND reserved_delta<0 AND consumed_delta>0 AND reserved_delta::numeric + consumed_delta::numeric=0) OR (kind IN ('release','expire') AND transition_version=2 AND reserved_delta<0 AND consumed_delta=0)) AND operation_id <> '00000000-0000-0000-0000-000000000000'::uuid");
             });
             b.HasOne<PromotionClaimDemandRow>().WithMany().HasForeignKey(x => new { x.ClaimId, x.CampaignId, x.BucketKey }).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_pcm_demand");
+        });
+        modelBuilder.Entity<PromotionReconciliationStopRow>(b =>
+        {
+            b.Property(x => x.ScopeFingerprint).HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired().ValueGeneratedNever();
+            b.Property(x => x.ObservedAt).HasColumnType("timestamp with time zone").HasColumnName("observed_at");
+            b.Property(x => x.StoppedAt).HasColumnType("timestamp with time zone").HasColumnName("stopped_at");
+            b.Property(x => x.FaultMask).HasColumnType("integer").HasColumnName("fault_mask");
+            b.Property(x => x.FindingCount).HasColumnType("integer").HasColumnName("finding_count");
+            b.HasKey(x => x.ScopeFingerprint).HasName("pk_promotion_reconciliation_stops");
+            b.ToTable("promotion_reconciliation_stops", "promotion", t =>
+            {
+                t.HasCheckConstraint("ck_prestop_scope", "scope_fingerprint ~ '^[0-9a-f]{64}
+        {
+            b.Property(x => x.TrustedNamespace).HasColumnType("text").HasColumnName("trusted_namespace").IsRequired().ValueGeneratedNever();
+            b.Property(x => x.PrincipalScope).HasColumnType("text").HasColumnName("principal_scope").IsRequired().ValueGeneratedNever();
+            b.Property(x => x.OperationId).HasColumnType("uuid").HasColumnName("operation_id").ValueGeneratedNever();
+            b.Property(x => x.Kind).HasColumnType("text").HasColumnName("kind").IsRequired();
+            b.Property(x => x.IntentHash).HasColumnType("text").HasColumnName("intent_hash").IsRequired();
+            b.Property(x => x.ClaimId).HasColumnType("uuid").HasColumnName("claim_id");
+            b.Property(x => x.ResultCode).HasColumnType("text").HasColumnName("result_code").IsRequired();
+            b.Property(x => x.ResultVersion).HasColumnType("bigint").HasColumnName("result_version");
+            b.Property(x => x.ReceiptSchema).HasColumnType("integer").HasColumnName("receipt_schema");
+            b.Property(x => x.ResultPayload).HasColumnType("text").HasColumnName("result_payload").IsRequired();
+            b.Property(x => x.CommittedAt).HasColumnType("timestamp with time zone").HasColumnName("committed_at");
+            b.HasKey(x => new { x.TrustedNamespace, x.PrincipalScope, x.OperationId }).HasName("pk_promotion_operation_receipts");
+            b.HasIndex(x => x.ClaimId).HasDatabaseName("ix_por_claim");
+            b.ToTable("promotion_operation_receipts", "promotion", t =>
+            {
+                t.HasCheckConstraint("ck_por_identity", "char_length(trusted_namespace) BETWEEN 1 AND 128 AND principal_scope ~ '^[0-9a-f]{64}$' AND intent_hash ~ '^[0-9a-f]{64}$' AND operation_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                t.HasCheckConstraint("ck_por_result", "kind IN ('reserve','commit','release','expire') AND char_length(result_code)>0 AND receipt_schema>0 AND char_length(result_payload)>0 AND (result_version IS NULL OR result_version>0)");
+                t.HasCheckConstraint("ck_por_pending_shape", "result_code <> 'pending' OR (claim_id IS NULL AND result_version IS NULL AND receipt_schema = 1 AND result_payload = '{}')");
+            });
+            b.HasOne<PromotionClaimRow>().WithMany().HasForeignKey(x => x.ClaimId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_por_claim");
+        });
+    }
+}
+");
+                t.HasCheckConstraint("ck_prestop_fault", "fault_mask BETWEEN 1 AND 63 AND finding_count > 0 AND observed_at <= stopped_at");
+            });
         });
         modelBuilder.Entity<PromotionOperationReceiptRow>(b =>
         {
