@@ -210,3 +210,17 @@ Extended `PromotionReserveAuthorizationTests` again to reject:
 - non-canonical sub-10-tick validity boundaries and a validity window already elapsed.
 
 These are source-level negative cases at the receipt binding gate only. They do not provide the missing Order issuer or a production verifier. No local build/test runner is available in this session; the test additions are NOT RUN. The only repository workflow discovered is a manually dispatched Tailscale connectivity check, not a .NET test workflow; no CI run or check result is being claimed.
+
+
+## Guest checkout and actor-boundary decision — 2026-12-29
+
+The Order storefront currently has a guest actor sentinel, while the V2 reserve writer/receipt binding requires an authenticated non-empty `ActorUserId`, rejects `GuestBinding`, and requires a non-null customer binding in the independently attested reserve proof. No verified guest-to-customer authorization producer was found in the inspected Order checkout path.
+
+Decision for this S14-08 slice: **guest checkout cannot receive an economic Promotion reserve grant**. Do not map the guest sentinel to a customer, treat a guest secret as buyer authority, or weaken the V2 binding. Guest eligibility requires a separately designed and reviewed owner capability policy; until then reject it before receipt lookup.
+
+Added negative source cases for:
+- a reserve subject with a different actor;
+- a subject carrying a guest binding;
+- a reserve owner binding with a null customer ID.
+
+These tests are added, not executed. This closes no production integration gate; no Order issuer/verifier or cross-module durable recovery has been implemented. S14-08 remains `PARTIAL_SOURCE / OWNER_INTEGRATION_BLOCKED`.
