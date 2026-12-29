@@ -4785,6 +4785,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     {
                         t.HasCheckConstraint("ck_por_identity", "char_length(trusted_namespace) BETWEEN 1 AND 128 AND principal_scope ~ '^[0-9a-f]{64}$' AND intent_hash ~ '^[0-9a-f]{64}$' AND operation_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                         t.HasCheckConstraint("ck_por_result", "kind IN ('reserve','commit','release','expire') AND char_length(result_code)>0 AND receipt_schema>0 AND char_length(result_payload)>0 AND (result_version IS NULL OR result_version>0)");
+                        t.HasCheckConstraint("ck_por_pending_shape", "result_code <> 'pending' OR (claim_id IS NULL AND result_version IS NULL AND receipt_schema = 1 AND result_payload = '{}')");
                     });
                 });
             modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignCapacityDefinitionRow", b =>

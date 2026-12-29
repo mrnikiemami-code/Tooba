@@ -19,3 +19,7 @@ Owner directive 2026-12-29: multi-campaign composition is deferred until a new e
 4. Preserve this owner release lock at UI, policy and DB until a new explicit owner instruction; even an owner policy catalog or old combinable flag cannot bypass it. Future reactivation requires deliberate scoped source and forward migration, not silent rollback.
 
 No financial execution, public endpoint, reservation or new stage authorization. S14-08 **not accepted**.
+
+## Receipt protocol source repair
+
+Found a direct M1 conflict with REQ-11: `trg_economic_immutable` prohibited even finalizing the operation receipt acquired before the generation lock. Forward migration `20261229125000_PromotionAtomicReceiptFinalization` permits exactly one pending→final transition with identical namespace/principal/operation/kind/intent/schema. The deferred constraint trigger rereads the current row at commit and rejects any pending receipt; final receipts still reject update/delete and the prior no-truncate trigger stays. Migration takes the receipt-table DDL lock, refuses existing pending evidence and does not backfill/delete. Guarded downgrade refuses receipt evidence. New pending-shape CHECK is synchronized in mapping and snapshot, exact migration guard inventory updated, metadata test authored. Actual PostgreSQL concurrency/commit proof and EF parity remain NOT_RUN. No owner or actual reserve is authorized by this repair.

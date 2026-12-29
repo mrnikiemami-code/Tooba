@@ -139,6 +139,22 @@ public sealed class PromotionEconomicLedgerMetadataTests
         Assert.Contains("Explicit owner approval required", migrator.GenerateScript(next, previous));
     }
 
+    [Fact]
+    public void Receipt_protocol_allows_single_finalization_and_forbids_committed_pending()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var migrator = db.GetService<IMigrator>();
+        const string previous = "20261229124000_PromotionSingleCampaignClaim";
+        const string next = "20261229125000_PromotionAtomicReceiptFinalization";
+        var up = migrator.GenerateScript(previous, next);
+        Assert.Contains("ck_por_pending_shape", up);
+        Assert.Contains("OLD.result_code <> 'pending' OR NEW.result_code = 'pending'", up);
+        Assert.Contains("NEW.intent_hash IS DISTINCT FROM OLD.intent_hash", up);
+        Assert.Contains("DEFERRABLE INITIALLY DEFERRED", up);
+        Assert.Contains("Pending economic operation receipt cannot commit", up);
+        Assert.Contains("Cannot downgrade receipt protocol with economic evidence", migrator.GenerateScript(next, previous));
+    }
+
     private static string[] Describe(IEntityType entity)
     {
         var lines = new List<string> { $"table:{entity.GetSchema()}.{entity.GetTableName()}" };
