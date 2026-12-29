@@ -16,6 +16,14 @@ internal static class CampaignCompositionSelectionPolicy
         _ => false
     };
 
+    // Owner release lock: preserve the existing diagnostic/composition implementation, but
+    // never authorize economic execution of anything except a single Best or First.
+    // No runtime configuration switch: reopening requires an explicit owner-approved code change.
+    internal static bool AllowsEconomicExecution(CampaignCompositionRules rules) =>
+        rules.MaximumStack == 1 && (rules.Objective, rules.Priority) is
+            (CampaignCompositionObjective.MaximizeDirectPayableReduction, CampaignCompositionPriority.NoPriority)
+            or (CampaignCompositionObjective.FirstEligibleByApprovedOrder, CampaignCompositionPriority.ExplicitOwnerOrder);
+
     internal static bool TryOrder(CampaignCompositionCandidate[] candidates, CampaignCompositionAuthorityFacts basis,
         CampaignCompositionPolicySnapshot policy, ICampaignCompositionWorkBudget budget, CancellationToken token,
         out CampaignCompositionCandidate[] ordered)

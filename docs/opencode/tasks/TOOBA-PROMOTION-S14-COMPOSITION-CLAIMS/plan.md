@@ -20,6 +20,10 @@
 
 **وضعیت UI:** SOURCE_UPDATED — بلوک checkbox ترکیب در همان کامپوننت مشترک حذف شد (۸ خط JSX، بدون تغییر دیگر در UI یا Backend). کنترل جایگزینی هدیه و mapper تاریخی محفوظ‌اند. Commit سورس: `2fb4b08fc67f82f8abd9d65af860d307c158a514`. Typecheck/guard/Graphify روی runner مجاز NOT_RUN؛ پذیرش اجرایی ادعا نمی‌شود.
 
+### قفل انتشار با دستور مالک — 2026-12-29
+
+**COMPOSITION_DEFERRED_UNTIL_OWNER_APPROVAL** — هیچ مجری (اعم از architect/Claude) حق بازگرداندن ترکیب به فرم، فعال‌سازی یا صرف زمان برای توسعه آن را بدون دستور صریح جدید مالک ندارد. این قفل با تنظیم runtime قابل تغییر نیست. در سورس جاری فقط سیاست MaximumStack=1 + Best/NoPriority یا First/ExplicitOwnerOrder از مرزهای seal انتشار، reader، accepted plan و رزرو عبور می‌کند؛ سیاست ترکیبی یا Best-with-priority رد می‌شود، نه re-interpret. تعداد نامزدهای بررسی‌شده محدود به یک نیست؛ فقط برنده یک کمپین است. چند مزیت یک کمپین و fences تمام nonwinnerها محفوظ. الگوریتم قبلی و تست محاسبه تشخیصی ترکیب بدون حذف باقی‌اند. UI characterization guard عدم بازگشت checkbox و وجود checkbox مجاور را بررسی می‌کند. تست‌های پذیرش singleton با policy صریح تک‌کمپینی تنظیم و تست منفی قفل اضافه شد؛ هیچ assertion تاریخی ترکیب تشخیصی حذف نشد. Build/guard/Graphify اجرا نشده‌اند. این قفل به‌تنهایی مجوز اقتصادی نیست.
+
 ### وضعیت اجرایی به‌روز S14-07 — 2026-12-29
 
 زیرساخت سورس انتشار محلی M1، Store binding، batch reader، outbox ابطال، proof immutable هر epoch و policy revocation در شاخه معمار تا `ec23e1de9f2c3b00c65b3563b16fa96f0f7d53ee` ثبت شده است. مرجع انتقال کار و SHA هر بخش: [S14-07-CHECKPOINT.md](S14-07-CHECKPOINT.md). تأیید واقعی سیاست/مجوز مالک، handler و اتصال producerهای معتبر، و V08 از runner مجاز هنوز لازم‌اند؛ هیچ گیت اقتصادی یا S14-08 باز نشده است. اجرای build/Graphify/DB در نشست GitHub انجام نشده. وضعیت تاریخی و معیارهای پذیرش پایین بدون حذف محفوظ‌اند.

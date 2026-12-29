@@ -42,6 +42,7 @@ internal sealed class CampaignEconomicPublicationReader(PromotionDbContext db, I
         var now = Canonical(clock.UtcNow);
         if (scope is null || policy is null || candidates is null || budget is null
             || !CampaignEconomicScopeAuthority.Matches(scope, context, store)
+            || !CampaignCompositionSelectionPolicy.AllowsEconomicExecution(policy.Rules)
             || !policy.IsCurrent(currentApprovedPolicy, scope, now)
             || !db.Database.IsNpgsql() || db.Database.CurrentTransaction is not null)
             return null;

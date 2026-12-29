@@ -31,7 +31,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     [Fact]
     public void Claim_lifecycle_moves_frozen_winner_only_and_never_reprices_terminal_transition()
     {
-        var f = SearchStage(secondBudget: 400000, secondRemaining: 249999);
+        var f = SearchStage(secondBudget: 400000, secondRemaining: 249999, maximumStack: 1);
         var (set, e, owner) = Acceptance(f);
         var initial = CampaignAcceptedPlanPolicy.Evaluate(set, f.First.Authority, f.Capacity, f.First.Policy, e, owner,
             StageBudget(), default).Receipt!;

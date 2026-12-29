@@ -21,6 +21,8 @@ internal static partial class CampaignAcceptedPlanPolicy
             || owner.InvocationBaselineFingerprint != authority.BaselineFingerprint || owner.EvaluatedAt != authority.EvaluatedAt
             || owner.Header.AcceptedFrom > authority.EvaluatedAt || owner.Header.AcceptedUntil <= authority.EvaluatedAt)
             return new(CampaignAcceptedPlanStatus.IncompleteFacts);
+        if (!CampaignCompositionSelectionPolicy.AllowsEconomicExecution(policy.Rules))
+            return new(CampaignAcceptedPlanStatus.PolicyBlocked);
         try
         {
             // Precheck identity, TTL and complete proof stamp windows before DFS. The complete
@@ -46,7 +48,7 @@ internal static partial class CampaignAcceptedPlanPolicy
                 || winner.Currency != authority.Currency || owner.Payment.NoPaymentRequired && winner.RemainingDirectPayableMinor != 0
                 || winner.CommitmentFingerprint != chosen.CommitmentFingerprint
                 || winner.RemainingDirectPayableMinor != chosen.RemainingDirectPayableMinor
-                || !winner.CandidateIds.SequenceEqual(chosen.CandidateIds))
+                || winner.CandidateIds.Count != 1 || !winner.CandidateIds.SequenceEqual(chosen.CandidateIds))
                 return new(CampaignAcceptedPlanStatus.IncompleteFacts);
             var publications = WriteCandidates(w, set, evidence, owner, proofs, token, out var consents);
             WriteSources(w, owner.Header, authority, evidence, proofs, token);
@@ -103,7 +105,7 @@ internal static partial class CampaignAcceptedPlanPolicy
     {
         token.ThrowIfCancellationRequested();
         var expected = receipt.LocalFence;
-        if (actual is null || actual.Scope != expected.Scope || actual.Generation != expected.Generation
+        if (receipt.Winner.CandidateIds is not { Count: 1 } || actual is null || actual.Scope != expected.Scope || actual.Generation != expected.Generation
             || actual.Policy != expected.Policy || databaseNow < receipt.Header.AcceptedFrom
             || databaseNow >= receipt.Header.AcceptedUntil
             || actual.Publications is null || actual.Buckets is null || actual.Consents is null

@@ -13,7 +13,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     [Fact]
     public void V08_publication_seal_is_exact_scoped_and_time_bounded()
     {
-        var f = Stage([Shipping("percentage")]);
+        var f = Stage([Shipping("percentage")], maximumStack: 1);
         var terms = f.Source.Terms;
         var required = CampaignRewardExecutionGatePolicy.FromTerms(terms, true);
         var definition = new CampaignCapacityDefinition(terms.CampaignId, "IRR", 0, null,

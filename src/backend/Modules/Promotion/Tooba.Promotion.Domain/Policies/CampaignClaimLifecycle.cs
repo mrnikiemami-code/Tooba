@@ -48,13 +48,14 @@ internal static class CampaignClaimLifecycle
                     || available != expected.AvailableUnits)
                     return new(CampaignClaimDomainOutcome.RepriceRequired);
             }
+            var selectedCampaign = receipt.Winner.CandidateIds[0].CampaignId;
             var movements = receipt.Winner.Calculation.Movements;
             budget.ChargeWork(movements.Count);
             var demands = new List<CampaignClaimFrozenDemand>(movements.Count);
             foreach (var m in movements)
             {
                 token.ThrowIfCancellationRequested();
-                if (m.Units <= 0 || m.Binding.Identity.WindowStart > now || m.Binding.WindowEnd < receipt.Header.AcceptedUntil)
+                if (m.Binding.Identity.CampaignId != selectedCampaign || m.Units <= 0 || m.Binding.Identity.WindowStart > now || m.Binding.WindowEnd < receipt.Header.AcceptedUntil)
                     return new(CampaignClaimDomainOutcome.Invalid);
                 demands.Add(new(m.Binding.BucketKey, m.Binding.Identity, m.Binding.Scale, m.Units));
             }

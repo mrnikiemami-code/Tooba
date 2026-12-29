@@ -69,7 +69,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     [Fact]
     public void Accepted_plan_has_separate_identity_and_rejects_changed_nonwinner_versions_and_settlement_routes()
     {
-        var f = SearchStage(secondBudget: 400000, secondRemaining: 249999);
+        var f = SearchStage(secondBudget: 400000, secondRemaining: 249999, maximumStack: 1);
         var (set, e, o) = Acceptance(f);
         CampaignAcceptedPlanResult Evaluate(CampaignAcceptedOwnerEvidence owner, CampaignSelectedCompositionEvidence? evidence = null,
             CampaignCompositionCapacitySnapshot? capacity = null) =>
@@ -111,9 +111,30 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     }
 
     [Fact]
+    public void Owner_release_lock_denies_combination_and_priority_without_deleting_diagnostics()
+    {
+        var f = SearchStage(); // existing diagnostic policy deliberately permits multiple campaigns
+        var (set, evidence, owner) = Acceptance(f);
+        Assert.Equal(CampaignAcceptedPlanStatus.PolicyBlocked,
+            CampaignAcceptedPlanPolicy.Evaluate(set, f.First.Authority, f.Capacity, f.First.Policy, evidence,
+                owner, StageBudget(), default).Status);
+        var rules = f.First.Policy.Rules;
+        Assert.False(CampaignCompositionSelectionPolicy.AllowsEconomicExecution(rules));
+        Assert.True(CampaignCompositionSelectionPolicy.AllowsEconomicExecution(rules with { MaximumStack = 1 }));
+        Assert.False(CampaignCompositionSelectionPolicy.AllowsEconomicExecution(rules with
+            { MaximumStack = 1, Priority = CampaignCompositionPriority.ExplicitOwnerOrder }));
+        Assert.True(CampaignCompositionSelectionPolicy.AllowsEconomicExecution(rules with
+            { MaximumStack = 1, Objective = CampaignCompositionObjective.FirstEligibleByApprovedOrder,
+              Priority = CampaignCompositionPriority.ExplicitOwnerOrder }));
+        Assert.False(CampaignCompositionSelectionPolicy.AllowsEconomicExecution(rules with
+            { MaximumStack = 2, Objective = CampaignCompositionObjective.FirstEligibleByApprovedOrder,
+              Priority = CampaignCompositionPriority.ExplicitOwnerOrder }));
+    }
+
+    [Fact]
     public void Accepted_plan_revalidates_same_fixed_window_despite_new_invocation_time_and_baseline()
     {
-        var f = SearchStage();
+        var f = SearchStage(maximumStack: 1);
         var (set, e, owner) = Acceptance(f);
         var first = CampaignAcceptedPlanPolicy.Evaluate(set, f.First.Authority, f.Capacity, f.First.Policy, e, owner, StageBudget(), default).Receipt!;
         var at = At.AddMinutes(1); var baseline = new string('e', 64);

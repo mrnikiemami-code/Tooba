@@ -15,9 +15,9 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     private static SearchFixture SearchStage(BenefitInput? secondBenefit = null, long? secondBudget = null,
         long? secondRemaining = null, bool combinable = true,
         CampaignCompositionObjective objective = CampaignCompositionObjective.MaximizeDirectPayableReduction,
-        CampaignCompositionPriority priority = CampaignCompositionPriority.NoPriority)
+        CampaignCompositionPriority priority = CampaignCompositionPriority.NoPriority, int? maximumStack = null)
     {
-        var stage = Stage([Shipping("percentage")], objective: objective, priority: priority);
+        var stage = Stage([Shipping("percentage")], objective: objective, priority: priority, maximumStack: maximumStack);
         stage = stage with { Source = stage.Source with { Candidate = stage.Source.Candidate with
             { CombinableWithCampaigns = combinable } } };
         if (priority == CampaignCompositionPriority.ExplicitOwnerOrder)

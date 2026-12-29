@@ -18,6 +18,7 @@ internal static class CampaignEconomicPublicationPolicy
             || !CampaignCanonicalWriter.IsFingerprint(payloadHash) || approval.ActorId == Guid.Empty
             || approval.ExpectedCommercialRevision <= 0 || approval.ResultingCommercialRevision < approval.ExpectedCommercialRevision
             || approval.ResultingCommercialRevision - approval.ExpectedCommercialRevision > 1 || approval.ExpectedGeneration <= 0
+            || !CampaignCompositionSelectionPolicy.AllowsEconomicExecution(approval.Policy.Rules)
             || !approval.Policy.IsCurrent(approval.CurrentApprovedPolicy, approval.Scope, now)
             || string.IsNullOrWhiteSpace(approval.AdmissionReference) || approval.ValidFrom > now || approval.ValidUntil <= now
             || approval.ValidFrom.UtcTicks % 10 != 0 || approval.ValidUntil.UtcTicks % 10 != 0 || now.UtcTicks % 10 != 0
