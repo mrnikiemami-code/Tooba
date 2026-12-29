@@ -272,3 +272,26 @@ This confirms the blocker is earlier than the missing claim authorizer: there is
 5. Preserve the existing legacy checkout path until the V2 path is explicitly enabled by the reviewed cutover policy; no implicit fallback from an attempted economic V2 reserve to legacy pricing.
 
 This is a source-call-graph audit and integration design checkpoint only. No source service, route, migration, DI registration, economic execution, build, test, database or Graphify run is claimed. S14-08 remains blocked and S14-09 remains untouched.
+
+
+## Owner-approved Order ↔ Promotion policy — 2026-12-29
+
+The user explicitly approved the following production policy. This is now the governing decision for S14-08 integration:
+
+1. **Authenticated buyer only.** An economic Promotion reserve is permitted only for a real authenticated buyer whose identity is independently resolved by Order. Guest checkout is rejected before any Promotion receipt lookup, claim read that could disclose private state, or economic operation. Never translate the guest sentinel/guest secret into a buyer identity.
+2. **Durable owner intent before reserve.** Order must persist an immutable accepted checkout intent containing the exact buyer, Commerce/Store scope, cart and cart version, stable Order intent/checkout/claim/operation identities, accepted selected-plan fingerprint and policy version, gift/payment/shipping choices, and approved funding/capacity facts. Promotion authorization is issued only by reading and verifying that persisted owner record; caller-supplied IDs or unsigned DTOs are not capabilities.
+3. **Two independent transactions, explicit reconciliation.** Promotion's atomic claim/receipt transaction remains independent of Order's inventory/order/cart transaction. Order persists the exact Promotion operation identity and its reconciliation state. If Promotion commits but Order later fails, Order must query/recover that exact receipt and issue an authorized release/compensation operation using the same operation lineage; it must never mint a replacement claim/operation or assume a timeout means failure.
+4. **Receipt is the only success proof.** A reserve is successful only when the exact durable finalized Promotion receipt is available and validated. Unknown commit remains unknown until primary receipt recovery resolves it. No fallback to legacy pricing after a V2 economic attempt has started.
+5. **No early activation.** Preserve the existing legacy path until the reviewed V2 cutover is complete. No public route, DI activation, or economic execution may be enabled while owner intent, compensation/reconciliation, authorization, and real PostgreSQL proofs are incomplete.
+
+### Implementation sequence
+
+A. Add Order-owned durable promotion intent/outcome model and append-only/transition constraints; migration is forward-only and must preserve all existing Order data.  
+B. Add an Order Contracts read/command seam that exposes only verified intent and records Promotion operation outcomes under Order ownership.  
+C. Integrate the pre-submit assessment/selection path to persist the accepted immutable intent before any independent Promotion reserve.  
+D. Implement the Promotion authorizer by verifying the Order-owned durable intent; do not trust request identifiers alone.  
+E. Implement the Order orchestration/reconciliation worker/use case for reserve receipt recovery and exact-operation release when the Order transaction fails.  
+F. Wire the internal V2 reserve writer only behind the completed owner path; keep public commands and legacy path gated until cutover approval.  
+G. Execute focused and two-connection PostgreSQL tests: authenticated/guest, wrong actor/store/cart/version/fingerprint, concurrent same-operation replay, capacity race, Promotion commit followed by Order rollback, unknown commit/primary recovery, compensation idempotency, and no legacy fallback after V2 attempt.
+
+No implementation, build, tests, migration, DB execution, CI or Graphify run is implied by this decision record. S14-08 remains PARTIAL_SOURCE / OWNER_INTEGRATION_BLOCKED until every gate is implemented and proven; S14-09 remains untouched.
