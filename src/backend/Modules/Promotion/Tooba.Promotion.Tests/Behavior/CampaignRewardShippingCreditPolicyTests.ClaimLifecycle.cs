@@ -2,6 +2,7 @@ using System.Numerics;
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Infrastructure.Directories;
 using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
@@ -41,6 +42,19 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
             b.LimitMode, b.EffectiveLimitUnits, BigInteger.Zero,
             b.EffectiveLimitUnits.HasValue ? b.EffectiveLimitUnits.Value - b.AvailableUnits!.Value : 0L, b.OwnerVersion)).ToArray();
         var claimId = Id(25000);
+        Assert.Null(PromotionClaimAllocationProjection.Project(claimId, initial, StageBudget(), default));
+        var allocations = PromotionClaimAllocationProjection.Project(claimId, accepted, StageBudget(), default)!;
+        var award = Assert.Single(allocations.Where(x => x.RowKind == "award"));
+        var share = Assert.Single(allocations.Where(x => x.RowKind == "share"));
+        Assert.Equal(f.First.Source.Candidate.Id.CampaignId, award.CampaignId);
+        Assert.Equal(150000L, award.AmountMinor);
+        Assert.Equal(award.AmountMinor, share.AmountMinor);
+        Assert.Equal(award.Ordinal, share.ParentOrdinal);
+        Assert.Equal(0L, share.ResidualMinor);
+        Assert.All(allocations, row => Assert.Equal(
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(row.Snapshot))).ToLowerInvariant(),
+            row.SnapshotHash));
+        Assert.Null(PromotionClaimAllocationProjection.Project(claimId, accepted with { ClaimEvidence = null }, StageBudget(), default));
         Assert.Equal(CampaignClaimDomainOutcome.RepriceRequired, CampaignClaimLifecycle.Reserve(claimId, initial,
             initial.LocalFence, rows, At, StageBudget(), default).Outcome);
         var result = CampaignClaimLifecycle.Reserve(claimId, accepted, accepted.LocalFence, rows, At, StageBudget(), default);
