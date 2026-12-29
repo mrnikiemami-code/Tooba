@@ -8,13 +8,19 @@ namespace Tooba.Order.Application.Checkout.Process;
 
 /// <summary>Order owns acceptance and reserve outcome before the separate inventory/order/cart transaction.
 /// Never calls Promotion with an ambient transaction or falls back to legacy after an unknown attempt.</summary>
-public sealed class OrderPromotionReserveCoordinator(IAcceptedPromotionIntentStore intents,
-    IOrderPromotionReserveIntentReader owner, IOrderPromotionReserveGateway gateway,
+public sealed class OrderPromotionReserveCoordinator(IEnumerable<IAcceptedPromotionIntentStore> intentStores,
+    IEnumerable<IOrderPromotionReserveIntentReader> owners, IEnumerable<IOrderPromotionReserveGateway> gateways,
     ICurrentAuthenticatedUser user, ICurrentCommerceContext commerce, IClock clock,
     ILogger<OrderPromotionReserveCoordinator> logger)
 {
     private static OrderPromotionReserveResult Unavailable() => new(OrderPromotionReserveOutcome.Unavailable);
     private static OrderPromotionReserveResult Unknown() => new(OrderPromotionReserveOutcome.UnknownOutcome);
+
+    private static T? Single<T>(IEnumerable<T> providers) where T : class
+    {
+        var found = providers.Take(2).ToArray();
+        return found.Length == 1 ? found[0] : null;
+    }
 
     // The owner-facing gateway re-evaluates the real accepted plan before the first insert.
     // Same exact operation is recovered before time-sensitive evaluation, even if the offer expired.
@@ -33,11 +39,16 @@ public sealed class OrderPromotionReserveCoordinator(IAcceptedPromotionIntentSto
             || !input.AcceptedPlanFingerprint.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f')
             || !ScopeMatches(frozen.Scope, context!)) return Unavailable();
         input = input with { Material = frozen };
+        var intents = Single(intentStores);
+        if (intents is null) return Unavailable();
         var existing = await intents.ReadOwnedAsync(input.Key, actor!.Value, token);
         if (!Current(actor, context)) return Unavailable();
         if (existing is not null)
-            return MatchAccepted(existing, input, serialized) ? ReadOutcome(existing) : Unavailable();
+            return KeyMatches(existing, input.Key, actor!.Value) && MatchAccepted(existing, input, serialized)
+                ? ReadOutcome(existing) : Unavailable();
 
+        var gateway = Single(gateways);
+        if (gateway is null || Single(owners) is null) return Unavailable();
         var verified = await gateway.VerifyAcceptedAsync(input, token);
         if (!Current(actor, context) || verified is null || verified.Key != input.Key
             || verified.ActorUserId != actor || verified.CustomerId == Guid.Empty
@@ -58,7 +69,8 @@ public sealed class OrderPromotionReserveCoordinator(IAcceptedPromotionIntentSto
             await intents.TryInsertAcceptedAsync(record, token);
             var durable = await intents.ReadOwnedAsync(key, actor.Value, token);
             return Current(actor, context) && durable is not null && durable.CustomerId == verified.CustomerId
-                && MatchAccepted(durable, input, serialized) ? ReadOutcome(durable) : Unavailable();
+                && KeyMatches(durable, key, actor.Value) && MatchAccepted(durable, input, serialized)
+                ? ReadOutcome(durable) : Unavailable();
         }
         catch (Exception ex)
         {
@@ -72,11 +84,17 @@ public sealed class OrderPromotionReserveCoordinator(IAcceptedPromotionIntentSto
         token.ThrowIfCancellationRequested();
         var actor = user.UserId;
         var context = commerce.Current;
-        if (!Current(actor, context) || key is null) return Unavailable();
+        if (!Current(actor, context) || key is null || Single(intentStores) is not { } intents) return Unavailable();
         var record = await intents.ReadOwnedAsync(key, actor!.Value, token);
-        if (!Current(actor, context) || record is null || AcceptedPromotionIntentMaterialCodec.Decode(record) is not { } material
+        if (!Current(actor, context) || record is null || !KeyMatches(record, key, actor!.Value)
+            || AcceptedPromotionIntentMaterialCodec.Decode(record) is not { } material
             || !ScopeMatches(material.Scope, context!)) return Unavailable();
         if (record.Status != "Accepted" && record.Status != "ReservePending") return ReadOutcome(record);
+        var owner = Single(owners);
+        var gateway = Single(gateways);
+        if (owner is null || gateway is null)
+            return record.Status == "ReservePending" ? Unknown() : Unavailable();
+        var original = record;
         // Persist the exact operation BEFORE the independent Promotion call. No transaction
         // across modules, including the read/recovery path.
         if (record.Status == "Accepted")
@@ -95,7 +113,7 @@ public sealed class OrderPromotionReserveCoordinator(IAcceptedPromotionIntentSto
                 logger.LogWarning("Order promotion pending transition unresolved: {FailureType}", ex.GetType().Name);
                 return Unknown();
             }
-            if (!Current(actor, context) || record is null) return Unknown();
+            if (!Current(actor, context) || record is null || !SameImmutable(original, record)) return Unknown();
             if (record.Status != "ReservePending") return ReadOutcome(record);
         }
 
@@ -144,7 +162,7 @@ public sealed class OrderPromotionReserveCoordinator(IAcceptedPromotionIntentSto
             // until the same operation's receipt is durably recovered; not a new reserve.
             await intents.TryTransitionAsync(record, "ReservePending", expectedTime, CancellationToken.None);
             var durable = await intents.ReadOwnedAsync(key, actor.Value, CancellationToken.None);
-            if (!Current(actor, context) || durable is null) return Unknown();
+            if (!Current(actor, context) || durable is null || !SameImmutable(original, durable)) return Unknown();
             var resolved = ReadOutcome(durable);
             return resolved.Receipt == actual.Receipt && resolved.Outcome == actual.Outcome ? resolved : Unknown();
         }
@@ -161,10 +179,13 @@ public sealed class OrderPromotionReserveCoordinator(IAcceptedPromotionIntentSto
         string failureCode, CancellationToken token)
     {
         var actor = user.UserId; var context = commerce.Current;
-        if (!Current(actor, context) || key is null || string.IsNullOrWhiteSpace(failureCode) || failureCode.Length > 128)
+        token.ThrowIfCancellationRequested();
+        if (!Current(actor, context) || key is null || string.IsNullOrWhiteSpace(failureCode) || failureCode.Length > 128
+            || Single(intentStores) is not { } intents)
             return Unavailable();
         var record = await intents.ReadOwnedAsync(key, actor!.Value, token);
-        if (!Current(actor, context) || record is null || AcceptedPromotionIntentMaterialCodec.Decode(record) is not { } material
+        if (!Current(actor, context) || record is null || !KeyMatches(record, key, actor!.Value)
+            || AcceptedPromotionIntentMaterialCodec.Decode(record) is not { } material
             || !ScopeMatches(material.Scope, context!)) return Unknown();
         if (record.Status == "CompensationPending") return new(OrderPromotionReserveOutcome.CompensationPending);
         if (ReadOutcome(record).Outcome != OrderPromotionReserveOutcome.Reserved) return Unknown();
@@ -176,7 +197,8 @@ public sealed class OrderPromotionReserveCoordinator(IAcceptedPromotionIntentSto
         {
             await intents.TryTransitionAsync(record, "Reserved", before, CancellationToken.None);
             var durable = await intents.ReadOwnedAsync(key, actor.Value, CancellationToken.None);
-            return Current(actor, context) && durable?.Status == "CompensationPending"
+            return Current(actor, context) && durable is { Status: "CompensationPending" }
+                && SameImmutable(record, durable) && durable.PromotionReserveReceiptJson == record.PromotionReserveReceiptJson
                 ? new(OrderPromotionReserveOutcome.CompensationPending) : Unknown();
         }
         catch (Exception ex)
@@ -205,6 +227,21 @@ public sealed class OrderPromotionReserveCoordinator(IAcceptedPromotionIntentSto
         var now = clock.UtcNow.ToUniversalTime();
         return new(now.UtcTicks - now.UtcTicks % 10, TimeSpan.Zero);
     }
+
+    private static bool KeyMatches(AcceptedPromotionIntent record, OrderPromotionReserveLookup key, Guid actor) =>
+        record.OperationId == key.OperationId && record.IntentId == key.IntentId && record.ClaimId == key.ClaimId
+        && record.CheckoutId == key.CheckoutId && record.CartId == key.CartId && record.ActorUserId == actor;
+
+    private static bool SameImmutable(AcceptedPromotionIntent before, AcceptedPromotionIntent after) =>
+        KeyMatches(after, new(before.OperationId, before.IntentId, before.ClaimId, before.CheckoutId, before.CartId), before.ActorUserId)
+        && after.CartVersion == before.CartVersion && after.IntentSchemaVersion == before.IntentSchemaVersion
+        && after.CustomerId == before.CustomerId && after.StoreId == before.StoreId && after.CommerceScope == before.CommerceScope
+        && after.AcceptedPlanFingerprint == before.AcceptedPlanFingerprint && after.PolicyVersion == before.PolicyVersion
+        && after.AcceptedAt == before.AcceptedAt
+        && AcceptedPromotionIntentMaterialCodec.Decode(before) is { } oldMaterial
+        && AcceptedPromotionIntentMaterialCodec.Decode(after) is { } newMaterial
+        && AcceptedPromotionIntentMaterialCodec.Encode(oldMaterial) is string previous
+        && previous == AcceptedPromotionIntentMaterialCodec.Encode(newMaterial);
 
     private static bool MatchAccepted(AcceptedPromotionIntent record, AcceptOrderPromotionIntent input, string serialized) =>
         record.CartVersion == input.CartVersion && record.IntentSchemaVersion == input.IntentSchemaVersion

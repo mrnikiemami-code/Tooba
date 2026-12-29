@@ -25,6 +25,7 @@ public sealed class OrderPromotionReserveCoordinatorTests
         internal int Writes;
         internal int Reads;
         internal bool LoseNextTransition;
+        internal Func<AcceptedPromotionIntent, AcceptedPromotionIntent>? ChangeRead;
         internal Func<OrderPromotionReserveAuthority, OrderPromotionReserveAuthority>? ChangeAuthority;
 
         public Task<AcceptedPromotionIntent?> ReadOwnedAsync(OrderPromotionReserveLookup key, Guid actorId, CancellationToken token)
@@ -33,7 +34,7 @@ public sealed class OrderPromotionReserveCoordinatorTests
             var x = Stored;
             return Task.FromResult(x is not null && x.ActorUserId == actorId && x.OperationId == key.OperationId
                 && x.IntentId == key.IntentId && x.ClaimId == key.ClaimId && x.CartId == key.CartId && x.CheckoutId == key.CheckoutId
-                ? Copy(x) : null);
+                ? (ChangeRead?.Invoke(Copy(x)) ?? Copy(x)) : null);
         }
 
         public Task<bool> TryInsertAcceptedAsync(AcceptedPromotionIntent intent, CancellationToken token)
@@ -134,13 +135,20 @@ public sealed class OrderPromotionReserveCoordinatorTests
         internal readonly OrderPromotionReserveCoordinator Coordinator;
         internal readonly AcceptOrderPromotionIntent Input;
 
+        internal OrderPromotionReserveCoordinator Build(int storeCount = 1, int ownerCount = 1, int gatewayCount = 1)
+        {
+            var context = new CommerceContext(new(ToobaEdition.Marketplace, "test-deployment"), null,
+                new ConnectionReference("fixture-db"), "test");
+            return new(Enumerable.Repeat<IAcceptedPromotionIntentStore>(Store, storeCount),
+                Enumerable.Repeat<IOrderPromotionReserveIntentReader>(Store, ownerCount),
+                Enumerable.Repeat<IOrderPromotionReserveGateway>(Gateway, gatewayCount), new User(Actor), new Commerce(context),
+                new FixedClock(Now), NullLogger<OrderPromotionReserveCoordinator>.Instance);
+        }
+
         internal Fixture()
         {
             Gateway = new(Store, Actor, Customer);
-            var context = new CommerceContext(new(ToobaEdition.Marketplace, "test-deployment"), null,
-                new ConnectionReference("fixture-db"), "test");
-            Coordinator = new(Store, Store, Gateway, new User(Actor), new Commerce(context),
-                new FixedClock(Now), NullLogger<OrderPromotionReserveCoordinator>.Instance);
+            Coordinator = Build();
             Input = new(new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()),
                 4, 1, new string('a', 64), 3, new(1, new("test-deployment", "Marketplace", null, Guid.NewGuid(), "IR"),
                     new string('b', 64), new string('c', 64), 1, "IRR", 0, Now.AddMinutes(-1), Now.AddMinutes(2),
@@ -282,5 +290,57 @@ public sealed class OrderPromotionReserveCoordinatorTests
         Assert.Equal(reads, f.Store.Reads);
         Assert.Equal(1, f.Gateway.Verifications);
         Assert.Equal(0, f.Gateway.Attempts);
+    }
+
+    [Fact]
+    public async Task Missing_or_duplicate_providers_cannot_dispatch_but_exact_durable_receipt_can_replay()
+    {
+        var f = new Fixture();
+        Assert.Equal(OrderPromotionReserveOutcome.Unavailable,
+            (await f.Build(ownerCount: 2).AcceptAsync(f.Input, default)).Outcome);
+        Assert.Equal(OrderPromotionReserveOutcome.Unavailable,
+            (await f.Build(storeCount: 2).AcceptAsync(f.Input, default)).Outcome);
+        Assert.Equal(0, f.Gateway.Verifications);
+        Assert.Equal(0, f.Store.Writes);
+        Assert.Equal(OrderPromotionReserveOutcome.Accepted, (await f.Coordinator.AcceptAsync(f.Input, default)).Outcome);
+        Assert.Equal(OrderPromotionReserveOutcome.Unavailable,
+            (await f.Build(gatewayCount: 2).ReserveAcceptedAsync(f.Input.Key, default)).Outcome);
+        Assert.Equal("Accepted", f.Store.Stored!.Status);
+        Assert.Equal(1, f.Store.Writes);
+        f.Gateway.Unknown = true;
+        Assert.Equal(OrderPromotionReserveOutcome.UnknownOutcome,
+            (await f.Coordinator.ReserveAcceptedAsync(f.Input.Key, default)).Outcome);
+        Assert.Equal("ReservePending", f.Store.Stored.Status);
+        Assert.Equal(OrderPromotionReserveOutcome.UnknownOutcome,
+            (await f.Build(gatewayCount: 0).ReserveAcceptedAsync(f.Input.Key, default)).Outcome);
+        Assert.Equal(1, f.Gateway.Attempts);
+        f.Gateway.Unknown = false;
+        var result = await f.Coordinator.ReserveAcceptedAsync(f.Input.Key, default);
+        Assert.Equal(OrderPromotionReserveOutcome.Reserved, result.Outcome);
+        Assert.Equal(result, await f.Build(ownerCount: 0, gatewayCount: 0).ReserveAcceptedAsync(f.Input.Key, default));
+        Assert.Equal(2, f.Gateway.Attempts);
+    }
+
+    [Fact]
+    public async Task Changed_immutable_primary_reread_after_pending_never_dispatches()
+    {
+        var f = new Fixture();
+        Assert.Equal(OrderPromotionReserveOutcome.Accepted, (await f.Coordinator.AcceptAsync(f.Input, default)).Outcome);
+        f.Store.ChangeRead = x =>
+        {
+            if (x.Status != "ReservePending") return x;
+            var altered = AcceptedPromotionIntent.Create(x.IntentId, x.OperationId, x.ClaimId, x.CheckoutId, x.CartId,
+                x.CartVersion + 1, x.IntentSchemaVersion, x.CustomerId, x.ActorUserId, x.StoreId, x.CommerceScope,
+                x.AcceptedPlanFingerprint, x.PolicyVersion, x.AcceptedSelectionsJson, x.AcceptedAt);
+            altered.MarkReservePending(x.UpdatedAt);
+            return altered;
+        };
+        Assert.Equal(OrderPromotionReserveOutcome.UnknownOutcome,
+            (await f.Coordinator.ReserveAcceptedAsync(f.Input.Key, default)).Outcome);
+        Assert.Equal("ReservePending", f.Store.Stored!.Status);
+        Assert.Equal(0, f.Gateway.Attempts);
+        f.Store.ChangeRead = null;
+        Assert.Equal(OrderPromotionReserveOutcome.Reserved,
+            (await f.Coordinator.ReserveAcceptedAsync(f.Input.Key, default)).Outcome);
     }
 }
