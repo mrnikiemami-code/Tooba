@@ -25,7 +25,8 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
     internal sealed record Key(CampaignPolicyScope Scope, CommerceContext Context, StoreCommerceContext Store,
         string Namespace, string Principal, string Intent, Guid OperationId, Guid ClaimId, Guid CheckoutId, Guid ReservedEventId,
         Guid CartId, int CartVersion, Guid OrderIntentId, string AcceptedFingerprint, long PolicyVersion,
-        CampaignPlanSubject Subject, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil);
+        CampaignPlanSubject Subject, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil,
+        string PolicyFingerprint, DateTimeOffset AcceptedFrom, DateTimeOffset AcceptedUntil, bool ReplayOnly);
 
     // Only AcquireAsync returns a valid lease for a freshly inserted pending receipt in
     // the same transaction. It cannot survive commit: the deferred DB trigger rejects pending.
@@ -54,6 +55,12 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
             || !user.IsAuthenticated || user.UserId != actor || proof.ActorUserId != actor
             || subject.GuestBinding.HasValue || subject.CustomerId == Guid.Empty
             || proof.ReserveBinding is not { } ownerBinding || ownerBinding.CustomerId != subject.CustomerId
+            || ownerBinding.CustomerId is not Guid buyer || buyer == Guid.Empty
+            || !CampaignCanonicalWriter.IsFingerprint(ownerBinding.PolicyFingerprint)
+            || ownerBinding.AcceptedFrom.Offset != TimeSpan.Zero || ownerBinding.AcceptedUntil.Offset != TimeSpan.Zero
+            || ownerBinding.AcceptedFrom.UtcTicks % 10 != 0 || ownerBinding.AcceptedUntil.UtcTicks % 10 != 0
+            || ownerBinding.AcceptedUntil <= ownerBinding.AcceptedFrom || ownerBinding.AcceptedFrom > now
+            || !ownerBinding.ReplayOnly && (ownerBinding.AcceptedUntil <= now || proof.ValidUntil > ownerBinding.AcceptedUntil)
             || request.GuestSecret is not null || request.Selections?.ProtectedCouponReference is not null
             || string.IsNullOrWhiteSpace(proof.ServicePrincipalReference)
             || string.IsNullOrWhiteSpace(proof.AuthorityReference)) return null;
@@ -75,7 +82,8 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
         return new(scope, context, store, namespaceHash,
             principal, intent, request.OperationId, request.ClaimId, request.CheckoutId, eventId, request.CartId,
             request.CartVersion, request.OrderIntentId, request.AcceptedPlanFingerprint, request.PolicyVersion,
-            subject, proof.ValidFrom, proof.ValidUntil);
+            subject, proof.ValidFrom, proof.ValidUntil, ownerBinding.PolicyFingerprint,
+            ownerBinding.AcceptedFrom, ownerBinding.AcceptedUntil, ownerBinding.ReplayOnly);
     }
 
     private bool Current(Key k)
@@ -121,7 +129,7 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
     {
         token.ThrowIfCancellationRequested();
         var tx = db.Database.CurrentTransaction;
-        if (!Current(key) || tx is null || tx.GetDbTransaction().IsolationLevel != IsolationLevel.ReadCommitted
+        if (key.ReplayOnly || !Current(key) || tx is null || tx.GetDbTransaction().IsolationLevel != IsolationLevel.ReadCommitted
             || db.ChangeTracker.HasChanges()) return new(ReserveReceiptDisposition.Unavailable);
         const string pendingPayload = "{}";
         var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""

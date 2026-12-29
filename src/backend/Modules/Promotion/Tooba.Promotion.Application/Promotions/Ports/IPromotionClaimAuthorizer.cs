@@ -9,7 +9,8 @@ public enum PromotionClaimOperation { Reserve = 1, Commit, Release, Expire, Reco
 /// <summary>Exact buyer and canonical intent independently established by the reserve owner.
 /// The digest must originate from the accepted owner intent, not be computed over an unverified
 /// caller request merely to satisfy the receipt comparison.</summary>
-public sealed record PromotionReserveAuthorizationBinding(Guid? CustomerId, string IntentHash)
+public sealed record PromotionReserveAuthorizationBinding(Guid? CustomerId, string IntentHash,
+    string PolicyFingerprint, DateTimeOffset AcceptedFrom, DateTimeOffset AcceptedUntil, bool ReplayOnly = false)
 {
     public override string ToString() => nameof(PromotionReserveAuthorizationBinding);
 }
@@ -27,7 +28,7 @@ public sealed record PromotionClaimAuthorization(PromotionClaimOperation Operati
 
 /// <summary>Economic authorization seam. Must reject unknown proof, caller, identifiers and scope.
 /// Reserve requires a non-null independently established buyer/intent binding; legacy ownership alone is not evidence.
-/// No production implementation can be registered before the owner exposes a service capability.</summary>
+/// The reserve implementation reads the Order-owned durable intent; terminal authority remains separate.</summary>
 public interface IPromotionClaimAuthorizer
 {
     Task<PromotionClaimAuthorization> RequireReserveAsync(ReservePromotionClaimRequest request, CancellationToken token);

@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Tooba.Order.Contracts.Storefront;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
@@ -71,7 +73,7 @@ public sealed class PromotionReserveAuthorizationTests
             Proof = new(PromotionClaimOperation.Reserve, Context, Scope.StoreId, Request.OperationId,
                 Request.CheckoutId, Request.ClaimId, Request.CartId, Request.OrderIntentId, null, null,
                 Subject.ActorUserId, principal, "test-only-authority", Now.AddMinutes(-1), Now.AddMinutes(1),
-                new(Subject.CustomerId, digest));
+                new(Subject.CustomerId, digest, new string('e', 64), Now.AddMinutes(-1), Now.AddMinutes(1)));
         }
 
         internal static CampaignRewardWorkBudget Budget() => new(new(100_000, 1_000_000));
@@ -86,6 +88,8 @@ public sealed class PromotionReserveAuthorizationTests
         foreach (var proof in new[]
         {
             f.Proof with { ReserveBinding = null },
+            f.Proof with { ReserveBinding = f.Proof.ReserveBinding! with { PolicyFingerprint = "invalid" } },
+            f.Proof with { ReserveBinding = f.Proof.ReserveBinding! with { AcceptedUntil = Fixture.Now } },
             f.Proof with { ReserveBinding = f.Proof.ReserveBinding! with { CustomerId = Guid.NewGuid() } },
             f.Proof with { ReserveBinding = f.Proof.ReserveBinding! with { IntentHash = new string('b', 64) } },
             f.Proof with { ServicePrincipalReference = "different-owner" },
@@ -165,4 +169,56 @@ public sealed class PromotionReserveAuthorizationTests
         Assert.Null(result.Receipt);
         Assert.Equal(PromotionErrorCodes.CheckoutV2Unavailable, result.ErrorCode);
     }
+
+    private sealed class OwnerReader(OrderPromotionReserveAuthority? result) : IOrderPromotionReserveIntentReader
+    {
+        public int Reads { get; private set; }
+        public Task<OrderPromotionReserveAuthority?> ReadAsync(OrderPromotionReserveLookup key, CancellationToken token)
+        {
+            Reads++;
+            return Task.FromResult(result);
+        }
+    }
+
+    private static OrderPromotionReserveAuthority OwnerFact(Fixture f, bool replayOnly = false) => new(f.Request.OperationId,
+        f.Request.OrderIntentId, f.Request.ClaimId, f.Request.CheckoutId, f.Request.CartId, f.Request.CartVersion,
+        f.Request.IntentSchemaVersion, f.Subject.CustomerId!.Value, f.Subject.ActorUserId!.Value,
+        f.Request.AcceptedPlanFingerprint, f.Request.PolicyVersion,
+        new(1, new(f.Scope.DeploymentId, f.Scope.Edition.ToString(), f.Scope.TenantId, f.Scope.StoreId, f.Scope.Market),
+            new string('e', 64), Fixture.Now.AddMinutes(-1), Fixture.Now.AddMinutes(2), "fixture-accepted",
+            new(new("IRR", f.Request.Selections.Payment!.MethodId), f.Request.Selections.ShippingSelectionRevision, [])), replayOnly);
+
+    [Fact]
+    public async Task Order_primary_material_not_caller_request_establishes_exact_authority()
+    {
+        using var f = new Fixture();
+        var source = new OwnerReader(OwnerFact(f));
+        OrderPromotionClaimAuthorizer Authorizer(OwnerReader reader) => new(reader, f.CommerceContextAccessor,
+            f.StoreAccessor, f.Actor, f.Clock, new ConfigurationBuilder().Build());
+        var authorizer = Authorizer(source);
+        var proof = await authorizer.RequireReserveAsync(f.Request, default);
+        Assert.Equal(OrderPromotionClaimAuthorizer.Principal, proof.ServicePrincipalReference);
+        Assert.NotNull(f.Receipts.Bind(f.Scope, proof, f.Subject, f.Request, Fixture.Budget(), default));
+        Assert.False(proof.ReserveBinding!.ReplayOnly);
+        Assert.Equal(new string('e', 64), proof.ReserveBinding.PolicyFingerprint);
+        Assert.Equal(1, source.Reads);
+        foreach (var bad in new[] { f.Request with { CartVersion = 8 }, f.Request with { OperationId = Guid.NewGuid() },
+            f.Request with { Selections = f.Request.Selections with { ShippingSelectionRevision = 99 } },
+            f.Request with { Selections = f.Request.Selections with { Payment = new("IRR", Guid.NewGuid()) } },
+            f.Request with { PolicyVersion = 4 } })
+            await Assert.ThrowsAsync<ContractOperationException>(() => authorizer.RequireReserveAsync(bad, default));
+        var guest = new OwnerReader(OwnerFact(f));
+        await Assert.ThrowsAsync<ContractOperationException>(() => Authorizer(guest).RequireReserveAsync(
+            f.Request with { GuestSecret = "test-only" }, default));
+        Assert.Equal(0, guest.Reads);
+        await Assert.ThrowsAsync<ContractOperationException>(() => Authorizer(new OwnerReader(null)).RequireReserveAsync(f.Request, default));
+        var foreign = OwnerFact(f) with { ActorUserId = Guid.NewGuid() };
+        await Assert.ThrowsAsync<ContractOperationException>(() => Authorizer(new OwnerReader(foreign)).RequireReserveAsync(f.Request, default));
+        var replay = await Authorizer(new OwnerReader(OwnerFact(f, replayOnly: true))).RequireReserveAsync(f.Request, default);
+        var replayKey = f.Receipts.Bind(f.Scope, replay, f.Subject, f.Request, Fixture.Budget(), default);
+        Assert.True(replayKey!.ReplayOnly);
+        // No transaction or connection: the acquisition guard rejects read-only authority first.
+        Assert.Equal(ReserveReceiptDisposition.Unavailable, (await f.Receipts.AcquireAsync(replayKey, default)).Disposition);
+    }
+
 }

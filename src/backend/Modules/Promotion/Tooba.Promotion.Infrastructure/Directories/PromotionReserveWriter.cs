@@ -44,8 +44,10 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
             if (key is null) return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
             // An authentic replay returns the original result without the time-sensitive
             // revalidation delegate, price/budget calculation or lock/write transaction.
-            var before = await receipts.LookupAsync(key, token);
+            var before = key.ReplayOnly ? await receipts.LookupPrimaryAsync(key, token) : await receipts.LookupAsync(key, token);
             if (before.Disposition != ReserveReceiptDisposition.Missing) return Replay(key, before);
+            // A missing receipt on an expired/advanced Order intent proves neither success nor permission to create a hold.
+            if (key.ReplayOnly) return new(ErrorCode: PromotionErrorCodes.CheckoutV2UnknownOutcome);
             if (revalidate is null || policy is null || !CampaignCompositionSelectionPolicy.AllowsEconomicExecution(policy.Rules))
                 return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
 
@@ -57,6 +59,8 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
                 || plan.Header.CartId != key.CartId || plan.Header.CartVersion != key.CartVersion
                 || plan.Header.CheckoutId != key.CheckoutId || plan.Header.OrderIntentId != key.OrderIntentId
                 || plan.Header.Policy != policy.Identity || plan.Header.Policy.Version != key.PolicyVersion
+                || plan.Header.Policy.Fingerprint != key.PolicyFingerprint
+                || plan.Header.AcceptedFrom != key.AcceptedFrom || plan.Header.AcceptedUntil != key.AcceptedUntil
                 || plan.Hashes.PlanFingerprint != key.AcceptedFingerprint
                 || plan.Winner.CandidateIds is not { Count: 1 })
                 return new(ErrorCode: PromotionErrorCodes.CheckoutV2Stale);
