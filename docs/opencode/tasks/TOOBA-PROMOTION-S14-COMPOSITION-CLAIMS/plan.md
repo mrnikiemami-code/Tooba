@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 PARTIAL_SOURCE · OWNER_INTEGRATION_BLOCKED · V08/V09 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 RESERVE_PROTOCOL_SOURCE_IMPLEMENTED · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -29,6 +29,16 @@
 ### وضعیت اجرایی به‌روز S14-07 — 2026-12-29
 
 زیرساخت سورس انتشار محلی M1، Store binding، batch reader، outbox ابطال، proof immutable هر epoch و policy revocation در شاخه معمار تا `ec23e1de9f2c3b00c65b3563b16fa96f0f7d53ee` ثبت شده است. مرجع انتقال کار و SHA هر بخش: [S14-07-CHECKPOINT.md](S14-07-CHECKPOINT.md). تأیید واقعی سیاست/مجوز مالک، handler و اتصال producerهای معتبر، و V08 از runner مجاز هنوز لازم‌اند؛ هیچ گیت اقتصادی یا S14-08 باز نشده است. اجرای build/Graphify/DB در نشست GitHub انجام نشده. وضعیت تاریخی و معیارهای پذیرش پایین بدون حذف محفوظ‌اند.
+
+### وضعیت جاری S14-08 — ادامه پس از ثبت پروتکل Order/Promotion (2026-12-29)
+
+**مبنای سورسِ این جمع‌بندی:** `014fbf8ecaedbd839cd34b6e2e4c91bfcb1d029a`؛ [جزئیات، ترتیب اجرا و تحویل](S14-08-CHECKPOINT.md). بندهای تاریخی بعدی (از جمله «هیچ registration» یا «مجوز Order فاقد implementation») وضعیت زمان کامیت خودشان‌اند، نه HEAD جدید.
+
+- انجام‌شده در سورس: Order accepted-intent پایدار، primary reader واقعی با actor/tenant/store/market و exact operation/claim/cart/checkout، proof معتبر مستقل Promotion از همان رکورد، ثبت Accepted→ReservePending پیش از رزرو، receipt/rejection پایدار و CAS نتیجه در تراکنش مستقل Order، replay-only پس از انقضا/advance، unknown بدون fallback/compensation حدسی، gateway Contracts-only و adapter داخلیِ actual accepted-plan engine، revalidation و policy read تنبل فقط روی primary receipt miss، قفل و writer اتمیک و ثبت تمام آثار Promotion. گیت اقتصادی همچنان بسته است.
+- کامیت‌های این ادامه به ترتیب: `74d7f77325a74b8fcee610d1bb702b158306fece`، `a5e14c794af7d86293151e8d6622daeca0e85597`، `8952f578543d2085bf411d8aff4e9e2a27e02099`، `705f8fef69115cc4e877b1fb3c7df94876f0abd2`، `7d4e91b763ca8c0f67be71c8fdfd90615417b8dd`، `cf9208fac1e17d9b7c6ddd020227b99559c94960`، `014fbf8ecaedbd839cd34b6e2e4c91bfcb1d029a`.
+- ثبت DI محدود به نویسنده/هماهنگ‌کننده داخلی reserve-only و مجوز واقعی read از Order است. `IPromotionClaimsV2`، route عمومی، استفاده از Checkout قدیمی، اجرای مالی، guest، coupon و ترکیب چندکمپینی فعال نشده‌اند.
+- باقی‌مانده واقعی: producer کامل `ICampaignAcceptedPlanFactsReader` با مصوبات و منابع واقعی (REQ-06، checkout acceptance proof، current policy/revision/rank، TTL/calendar/capacity، tax-free shipping/stock/funding/reversal/consent) و اتصال فراخوان use case در محدوده S14-11/S15، نه بازنویسی writer و نه fake provider. S14-08 فقط پس از اثبات V09 و وابستگی‌های V08 قابل پذیرش نهایی است. آزمون‌های unit نوشته شده اما اجرا نشده‌اند؛ suite کامل V09 provider-backed و evidence آن هنوز لازم‌اند. GitHub push run/status برای `014fbf8ecaed` هر دو خالی بود. Build/Graphify/AQ/EF/DEV NOT_RUN، S14-09 شروع نشده.
+- نحوه ادامه بدون اتلاف زمان: ابتدا بخش «Remaining release/evidence gates» در checkpoint و سپس focused testها روی runner موجود. الگوریتم singleton و رفتار schema0 دوباره طراحی نشوند. تا وجود facts معتبر، نتیجه fresh بدون receipt به معنی رد قطعی نیست و همان intent باید pending/recovery بماند.
 
 ### S14-08 — نویسنده اتمیک داخلی رزرو، بدون فعال‌سازی اقتصادی
 
