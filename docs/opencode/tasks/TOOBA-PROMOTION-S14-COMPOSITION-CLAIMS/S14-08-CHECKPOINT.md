@@ -27,3 +27,15 @@ Found a direct M1 conflict with REQ-11: `trg_economic_immutable` prohibited even
 ## Receipt identity / acquisition source
 
 New internal `PromotionReserveReceiptStore` binds the existing real-owner authorization port result to the current exact Commerce/Store namespace, request operation/checkout/claim/cart/order intent, authenticated actor, proof window, stable principal hash and canonical intent hash. Guest receipt binding is deliberately unavailable until the genuine guest authority exists. Lookup is read-only before time-sensitive re-evaluation; same operation+different intent conflicts, same exact finalized receipt is returned for typed owner recovery, no re-evaluation. Transactional acquisition uses one parameterized INSERT ... ON CONFLICT DO NOTHING; concurrent conflict rereads only the exact scoped receipt, and pending cannot commit after the new migration. LockReserveAsync now requires the acquired same-transaction lease, exact accepted plan/cart/subject/policy and authorization validity at DB time. Pending creation is not a successful reserve; no public handler/DI registration, no final receipt writer, no claim/capacity movement yet. Actual authorization producer, final typed receipt payload verification, write unit and retry/recovery remain blocked/incomplete; no credential or guest secret is persisted. Compile/DB/guards NOT_RUN.
+
+## Handoff SHA inventory
+
+| Commit | Source checkpoint |
+|---|---|
+| `f03eb863e44b1ce6166a49badf5bd8fe1b098c73` | Owner singleton release gate / UI regression guard |
+| `4403e07c40b7ab3efd014a360e900190ce9b055c` | DB singleton membership unique index |
+| `48c92d8e98403a8104c3e79aaf6490fa7647aa0d` | Deterministic reserve lock and exact capacity/window fence |
+| `456c016d70935edb1654295b1157db66918c7f66` | Transaction-local receipt finalization, no durable pending |
+| `21725ce8ce77a6d6da685e0e2a2d9741a031e8dc` | Owner-scoped reserve receipt acquisition / replay and lease-bound reserve fence |
+
+Remote source verification: shared campaign checkbox absent, adjacent gift replacement control retained; all 21 claim mapping CHECK strings matched snapshot and single membership unique index matched. This is static only, not design-time EF parity or execution. No build, guard, Graphify, PostgreSQL migration, owner fixture or performance test run. Real authorized owner integration and V08 remain prerequisite; full atomic persistence (including initialization, allocations, counters, movement, typed final receipt and outbox) and V09 are still open. No claim command/service activation and no start of S14-09.
