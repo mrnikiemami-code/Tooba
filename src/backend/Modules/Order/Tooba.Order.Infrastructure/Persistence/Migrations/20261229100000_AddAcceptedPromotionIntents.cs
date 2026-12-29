@@ -23,7 +23,9 @@ public partial class AddAcceptedPromotionIntents : Migration
                 checkout_id uuid NOT NULL,
                 cart_id uuid NOT NULL,
                 cart_version integer NOT NULL,
+                intent_schema_version integer NOT NULL,
                 customer_id uuid NOT NULL,
+                actor_user_id uuid NOT NULL,
                 store_id uuid NOT NULL,
                 commerce_scope character varying(256) NOT NULL,
                 accepted_plan_fingerprint character varying(256) NOT NULL,
@@ -37,7 +39,7 @@ public partial class AddAcceptedPromotionIntents : Migration
                 updated_at timestamp with time zone NOT NULL,
                 CONSTRAINT pk_accepted_promotion_intents PRIMARY KEY (intent_id),
                 CONSTRAINT ck_order_promotion_intents_versions
-                    CHECK (cart_version > 0 AND policy_version > 0),
+                    CHECK (cart_version > 0 AND intent_schema_version > 0 AND policy_version > 0),
                 CONSTRAINT ck_order_promotion_intents_status
                     CHECK (status IN ('Accepted','ReservePending','Reserved','CompensationPending','Released')),
                 CONSTRAINT ck_order_promotion_intents_ids
@@ -73,7 +75,9 @@ public partial class AddAcceptedPromotionIntents : Migration
                    OR NEW.checkout_id IS DISTINCT FROM OLD.checkout_id
                    OR NEW.cart_id IS DISTINCT FROM OLD.cart_id
                    OR NEW.cart_version IS DISTINCT FROM OLD.cart_version
+                   OR NEW.intent_schema_version IS DISTINCT FROM OLD.intent_schema_version
                    OR NEW.customer_id IS DISTINCT FROM OLD.customer_id
+                   OR NEW.actor_user_id IS DISTINCT FROM OLD.actor_user_id
                    OR NEW.store_id IS DISTINCT FROM OLD.store_id
                    OR NEW.commerce_scope IS DISTINCT FROM OLD.commerce_scope
                    OR NEW.accepted_plan_fingerprint IS DISTINCT FROM OLD.accepted_plan_fingerprint
