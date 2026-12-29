@@ -170,7 +170,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         {
             RewardFacts = new(Id(1), new(Id(703), 0, null, QuantityRoundingMode.Nearest),
                 new(Id(100), Id(101), Seller, true, false, null), null,
-                new(Id(200), "Base", "v1", At, null, "IRR", null, null, false))
+                new(Id(200), "Base", "v1", at ?? At, null, "IRR", null, null, false))
         };
         Assert.True(CampaignRewardCurrency.TryCreate("IRR", 0, out var currency));
         Assert.True(CampaignRewardPaidBasisCompiler.TryCompile(currency, QuantityRoundingMode.Nearest,
@@ -299,7 +299,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
                 policy.Identity, "TEST-ONLY-GATE", policy.EffectiveFrom, policy.EffectiveTo);
     }
 
-    private static EligibilityPurchase StagePurchase(int number, Guid seller, long priceMinor = 5000000) =>
+    private static EligibilityPurchase StagePurchase(int number, Guid seller, long priceMinor = 5000000, DateTimeOffset? at = null) =>
         new(Id(number), Id(100 + number), seller, Id(200 + number), Id(300 + number),
             1, priceMinor, priceMinor, null, PriceId: Id(400 + number))
         {
@@ -321,14 +321,17 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     private static ShippingFixture Stage(BenefitInput[] benefits, CampaignRewardShippingSelection? selection = null,
         Guid[]? matched = null, bool secondSeller = true, long? orderCap = null, bool creditCapApproved = false, bool directCapApproved = false, bool tierApproved = false, long purchaseMinor = 5000000,
         CampaignCompositionObjective objective = CampaignCompositionObjective.MaximizeDirectPayableReduction,
-        CampaignCompositionPriority priority = CampaignCompositionPriority.NoPriority, int? maximumStack = null)
+        CampaignCompositionPriority priority = CampaignCompositionPriority.NoPriority, int? maximumStack = null,
+        CampaignPolicyScope? scopeOverride = null, DateTimeOffset? atOverride = null, Guid? cartOverride = null)
     {
+        var at = atOverride ?? At;
+        var cartId = cartOverride ?? Id(999);
         var seller2 = secondSeller ? OtherSeller : Seller;
-        var paid = new[] { StagePurchase(1, Seller, purchaseMinor), StagePurchase(2, seller2, purchaseMinor) };
-        var scope = new CampaignPolicyScope("test", ToobaEdition.Marketplace, null, Id(880), "IR");
-        var basis = CampaignSelectedMerchandiseBasisCompiler.Prepare(scope, Id(999), 2, At, "IRR", 0,
+        var paid = new[] { StagePurchase(1, Seller, purchaseMinor, at), StagePurchase(2, seller2, purchaseMinor, at) };
+        var scope = scopeOverride ?? new CampaignPolicyScope("test", ToobaEdition.Marketplace, null, Id(880), "IR");
+        var basis = CampaignSelectedMerchandiseBasisCompiler.Prepare(scope, cartId, 2, at, "IRR", 0,
             QuantityRoundingMode.Nearest, paid, StageBudget(), default).Basis!;
-        var policy = CampaignCompositionPolicySnapshotFactory.Create(1, scope, "TEST-ONLY-APPROVAL", At.AddDays(-1), At.AddDays(1),
+        var policy = CampaignCompositionPolicySnapshotFactory.Create(1, scope, "TEST-ONLY-APPROVAL", at.AddDays(-1), at.AddDays(1),
             new(CampaignCompetitionScope.CurrencyPartition, maximumStack ?? (priority == CampaignCompositionPriority.ExplicitOwnerOrder ? 1 : 4), objective,
                 priority, CampaignCompositionTie.BlockDifferentCommitments,
                 CampaignPricePrecedence.SetPriceFirst, CampaignOverlapRule.DisallowSharedQuantity, 0,
@@ -345,7 +348,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         var gates = CampaignExecutionGateCatalog.AlwaysRequired.Concat(CampaignExecutionGateCatalog.OwnerGates)
             .Concat(CampaignExecutionGateCatalog.LocalProofGates).Distinct(StringComparer.Ordinal).ToArray();
         var report = CampaignExecutionGatePolicy.Evaluate(new(id.CampaignId, id.RevisionId, 1, scope,
-            policy.Identity, At), policy, gates, gates.Select(g => new ShippingStageVerifier(g)).ToArray(),
+            policy.Identity, at), policy, gates, gates.Select(g => new ShippingStageVerifier(g)).ToArray(),
             StageBudget(), default);
         var candidate = new CampaignCompositionCandidate(id, 1, terms.TermsFingerprint, basis.Money.Currency,
             Seller, true, benefits.Select(b => b.BenefitId).ToArray(), matched ?? [Id(1)], [Seller], true, [], gates, report);
@@ -353,15 +356,24 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
             PayloadHash: new string('d', 64));
         selection ??= Selection(Group(10, 300000, Seller, "post", 1), Group(11, 500000, seller2, "express", 2))
             with { NonShippablePaidLineIds = [] };
+        if (atOverride.HasValue || cartOverride.HasValue)
+            selection = selection with
+            {
+                CartId = cartId,
+                Groups = selection.Groups.Select(g => g with
+                {
+                    Charge = g.Charge! with { CartId = cartId, ValidFrom = at.AddHours(-1), ValidUntil = at.AddHours(1) }
+                }).ToArray()
+            };
         var refs = selection.Groups.ToDictionary(g => g.GroupId, g => "TEST-ONLY-GROUP-" + g.GroupId.ToString("N"));
         var resources = basis.Money.Groups.SelectMany(g => g.Lines.Select(l => new CampaignCompositionResourceAuthority(
             new(CampaignCompositionResourceKind.PaidLine, g.Key.SellerId, l.LineId), g.Key.QuantityPrecision,
             l.ScaledQuantity, "TEST-ONLY-LINE", []))).Concat(selection.Groups.Select(g => new CampaignCompositionResourceAuthority(
                 new(CampaignCompositionResourceKind.ShipmentGroup, g.SellerId, g.GroupId), 0, 1, refs[g.GroupId], g.PaidLineIds))).ToArray();
         var authority = new CampaignCompositionAuthorityFacts(true, scope, basis.CartId, basis.CartVersion, basis.Money.Currency,
-            At, new string('c', 64), basis.Money.TotalMinor + selection.Groups.Sum(g => g.Charge!.ChargeMinor),
+            at, new string('c', 64), basis.Money.TotalMinor + selection.Groups.Sum(g => g.Charge!.ChargeMinor),
             policy.Identity, resources, 1, 5, "TEST-ONLY-SELECTION");
-        var proof = new CampaignSelectedShippingOwnerEvidence(scope, basis.Money.Currency, At, authority.BaselineFingerprint,
+        var proof = new CampaignSelectedShippingOwnerEvidence(scope, basis.Money.Currency, at, authority.BaselineFingerprint,
             policy.Identity, 1, authority.ShippingSelectionProofReference!, selection, refs);
         return new(basis, policy, source, authority, proof);
     }
@@ -650,7 +662,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
             { Document = terms.Document with { FundingPlans = [plan], Limits = limits } } } };
         var c = f.Source.Candidate;
         var proof = new CampaignSelectedFundingOwnerEvidence(c.Id, c.CommercialRevision, c.TermsFingerprint,
-            f.Source.PayloadHash!, f.Basis.Scope, f.Basis.CartId, f.Basis.CartVersion, At, f.Basis.Money.Currency,
+            f.Source.PayloadHash!, f.Basis.Scope, f.Basis.CartId, f.Basis.CartVersion, f.Basis.EvaluatedAt, f.Basis.Money.Currency,
             f.Authority.BaselineFingerprint, f.Policy.Identity, 1,
             c.Gates!.Decisions.Single(g => g.GateId == "GATE-BUDGET-FUNDING-RESIDUAL-REFUND").ProofReference!, []);
         return (f, proof);

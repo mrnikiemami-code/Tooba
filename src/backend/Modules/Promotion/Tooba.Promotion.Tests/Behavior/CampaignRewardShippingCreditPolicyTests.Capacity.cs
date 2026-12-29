@@ -21,7 +21,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
 
     private static CampaignSelectedCapacityOwnerEvidence CapacityOwner(ShippingFixture f,
         CampaignSelectedCapacityBinding[] bindings, Guid? customer = null) =>
-        new(true, f.Basis.Scope, f.Basis.CartId, f.Basis.CartVersion, At, f.Basis.Money.Currency,
+        new(true, f.Basis.Scope, f.Basis.CartId, f.Basis.CartVersion, f.Basis.EvaluatedAt, f.Basis.Money.Currency,
             f.Authority.BaselineFingerprint, f.Policy.Identity, 1, customer, customer.HasValue ? "TEST-ONLY-CUSTOMER" : null, bindings);
 
     private static CampaignCompositionCapacityEntry CapacityEntry(CampaignSelectedCapacityBinding b, long available) =>

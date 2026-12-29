@@ -10,6 +10,7 @@ using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Infrastructure.Persistence;
+using Tooba.Promotion.Tests.Behavior;
 using Tooba.StoreContext.Contracts.Current;
 using Xunit;
 
@@ -37,9 +38,10 @@ public sealed class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFix
         internal readonly CampaignPlanSubject Subject = new(Guid.NewGuid(), Guid.NewGuid(), null);
         internal readonly ReservePromotionClaimRequest Request = new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
             Guid.NewGuid(), Guid.NewGuid(), 7, 1, new string('a', 64), 3, new(new("IRR", Guid.NewGuid()), 12, []));
-        internal DateTimeOffset AcceptedFrom => Now.AddMinutes(-1);
-        internal DateTimeOffset AcceptedUntil => Now.AddMinutes(5);
-        internal Scenario(bool marketplace)
+        internal readonly PromotionReservePreparedPlan? Prepared;
+        internal DateTimeOffset AcceptedFrom => Prepared?.Receipt.Header.AcceptedFrom ?? Now.AddMinutes(-1);
+        internal DateTimeOffset AcceptedUntil => Prepared?.Receipt.Header.AcceptedUntil ?? Now.AddMinutes(5);
+        internal Scenario(bool marketplace, long? acceptedGeneration = null)
         {
             var route = new ConnectionReference(marketplace ? "v09-marketplace" : "v09-single-store");
             var edition = marketplace ? ToobaEdition.Marketplace : ToobaEdition.SingleStore;
@@ -53,6 +55,20 @@ public sealed class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFix
                 MerchandisingStoreId = Scope.StoreId, AllowedMarkets = ["IR"]
             });
             Actor = new(Subject.ActorUserId);
+            if (acceptedGeneration.HasValue)
+            {
+                var payment = Guid.NewGuid();
+                Prepared = CampaignRewardShippingCreditPolicyTests.PrepareV09Fence(Scope, Subject,
+                    Request.CartId, Request.CheckoutId, Request.OrderIntentId, payment, acceptedGeneration.Value, Now);
+                var plan = Prepared.Receipt;
+                Request = Request with
+                {
+                    CartVersion = plan.Header.CartVersion,
+                    AcceptedPlanFingerprint = plan.Hashes.PlanFingerprint,
+                    PolicyVersion = plan.Header.Policy.Version,
+                    Selections = new(new("IRR", payment), 5, [])
+                };
+            }
         }
 
         internal PromotionReserveReceiptStore StoreFor(PromotionDbContext db, DateTimeOffset? now = null) =>
@@ -67,7 +83,8 @@ public sealed class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFix
             return new(PromotionClaimOperation.Reserve, CommerceAccessor.Current!, Scope.StoreId, input.OperationId,
                 input.CheckoutId, input.ClaimId, input.CartId, input.OrderIntentId, null, null,
                 Subject.ActorUserId, principal, "v09-test-only-authority", observed.AddMinutes(-1), observed.AddMinutes(1),
-                new(Subject.CustomerId, digest, new string('e', 64), new string('f', 64), 1, "IRR", 0,
+                new(Subject.CustomerId, digest, Prepared?.Receipt.Header.Policy.Fingerprint ?? new string('e', 64),
+                    Prepared?.Receipt.Hashes.PlanId ?? new string('f', 64), Prepared?.Receipt.Header.Generation ?? 1, "IRR", 0,
                     AcceptedFrom, AcceptedUntil, replayOnly, "v09-test-only-acceptance"));
         }
 
@@ -236,6 +253,66 @@ public sealed class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFix
             Assert.Equal(PromotionErrorCodes.CheckoutV2UnknownOutcome, unknown.ErrorCode);
         }
         await AssertReceiptCountAsync(marketplace, f, 1, token);
+    }
+
+    [SkippableTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Actual_writer_persists_stale_generation_once_without_economic_effects(bool marketplace)
+    {
+        RequireContainer();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var token = deadline.Token;
+        long generation;
+        await using (var db = fixture.CreateContext(marketplace))
+        {
+            generation = await db.Database.SqlQuery<long>($"""
+                SELECT version AS "Value" FROM promotion.promotion_generation WHERE id=1
+                """).SingleAsync(token);
+        }
+        var f = new Scenario(marketplace, generation);
+        Assert.NotNull(f.Prepared);
+        await using (var change = fixture.CreateContext(marketplace))
+        {
+            // Deliberately advance just the local version in this disposable database.
+            // This probes writer fencing, not the authoring/publication path.
+            Assert.Equal(1, await change.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE promotion.promotion_generation SET version=version+1
+                WHERE id=1 AND version={generation}
+                """, token));
+        }
+
+        var prepared = 0;
+        var expected = new PromotionClaimReceipt(f.Request.OperationId, f.Request.ClaimId, null, null,
+            PromotionErrorCodes.CheckoutV2Stale);
+        await using (var db = fixture.CreateContext(marketplace))
+        {
+            var writer = new PromotionReserveWriter(db, f.CommerceAccessor, f.StoreAccessor,
+                f.Actor, new FixedClock(f.Now), null!);
+            var result = await writer.ReserveAsync(f.Scope, f.Proof(f.Request), f.Subject, f.Request,
+                _ => { prepared++; return Task.FromResult<PromotionReservePreparedPlan?>(f.Prepared); }, Budget(), token);
+            Assert.Equal(expected, result.Receipt);
+            Assert.Equal(expected.RejectionCode, result.ErrorCode);
+            Assert.Equal(1, prepared);
+        }
+        // A fresh independent writer must return the *durable* stale result, not recompute it.
+        await using (var db = fixture.CreateContext(marketplace))
+        {
+            var writer = new PromotionReserveWriter(db, f.CommerceAccessor, f.StoreAccessor,
+                f.Actor, new FixedClock(f.Now), null!);
+            var result = await writer.ReserveAsync(f.Scope, f.Proof(f.Request), f.Subject, f.Request,
+                _ => throw new InvalidOperationException("Exact replay must not revalidate."), Budget(), token);
+            Assert.Equal(expected, result.Receipt);
+            Assert.Equal(expected.RejectionCode, result.ErrorCode);
+        }
+        await AssertReceiptCountAsync(marketplace, f, 1, token);
+        // The only allowed persisted effect is the rejection receipt.
+        await using var read = fixture.CreateContext(marketplace);
+        var winner = Assert.Single(f.Prepared!.Receipt.Winner.CandidateIds);
+        Assert.False(await read.Set<PromotionCapacityRow>().AnyAsync(x => x.CampaignId == winner.CampaignId, token));
+        Assert.False(await read.Set<PromotionClaimAllocationRow>().AnyAsync(x => x.ClaimId == f.Request.ClaimId, token));
+        Assert.False(await read.Set<PromotionClaimDemandRow>().AnyAsync(x => x.ClaimId == f.Request.ClaimId, token));
+        Assert.False(await read.Set<PromotionClaimCampaignRow>().AnyAsync(x => x.ClaimId == f.Request.ClaimId, token));
     }
 
     private async Task RecordRejectionAsync(bool marketplace, Scenario f, CancellationToken token)
