@@ -111,6 +111,11 @@ public partial class AddAcceptedPromotionIntents : Migration
                         USING ERRCODE = '23514';
                 END IF;
 
+                IF NEW.status = 'Reserved' AND NEW.promotion_reserve_receipt_json IS NULL THEN
+                    RAISE EXCEPTION 'order.accepted_promotion_intent.reserve_receipt_required'
+                        USING ERRCODE = '23514';
+                END IF;
+
                 IF OLD.promotion_release_receipt_json IS NOT NULL
                    AND NEW.promotion_release_receipt_json IS DISTINCT FROM OLD.promotion_release_receipt_json THEN
                     RAISE EXCEPTION 'order.accepted_promotion_intent.release_receipt_immutable'
@@ -118,6 +123,10 @@ public partial class AddAcceptedPromotionIntents : Migration
                 END IF;
                 IF NEW.status = 'Released' AND NEW.promotion_release_receipt_json IS NULL THEN
                     RAISE EXCEPTION 'order.accepted_promotion_intent.release_receipt_required'
+                        USING ERRCODE = '23514';
+                END IF;
+                IF NEW.promotion_release_receipt_json IS NOT NULL AND NEW.status <> 'Released' THEN
+                    RAISE EXCEPTION 'order.accepted_promotion_intent.release_receipt_state_invalid'
                         USING ERRCODE = '23514';
                 END IF;
                 IF NEW.updated_at < OLD.updated_at THEN
