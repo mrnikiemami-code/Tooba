@@ -61,9 +61,7 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
                 return new(ErrorCode: PromotionErrorCodes.CheckoutV2Stale);
             var allocations = PromotionClaimAllocationProjection.Project(key.ClaimId, plan, budget, token);
             if (allocations is not { Count: > 0 }) return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
-            using var eventHash = new CampaignCanonicalWriter("tooba.promotion.claim.reserved-event.v1", budget, token);
-            eventHash.Text(key.Namespace); eventHash.Id(key.ClaimId); eventHash.Id(key.OperationId); eventHash.Number(1);
-            var eventId = Guid.ParseExact(eventHash.Complete()[..32], "N");
+            var eventId = key.ReservedEventId;
             if (db.Database.CurrentTransaction is not null || db.ChangeTracker.Entries().Any())
                 return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
 
@@ -126,7 +124,7 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
                     {
                         // EF orders member, allocation parent/share, demand and movement FKs.
                         // One SaveChanges (provider-batched); no per-line/benefit write roundtrip.
-                        if (await db.SaveChangesAsync(token) < staged.Value)
+                        if (await db.SaveChangesAsync(token) != staged.Value)
                             throw new DbUpdateConcurrencyException("Incomplete economic reservation write.");
                         final = new(key.OperationId, key.ClaimId,
                             new(key.ClaimId, key.CheckoutId, PromotionClaimStatus.Reserved, 1, state.ExpiresAt), eventId);

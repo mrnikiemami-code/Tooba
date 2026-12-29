@@ -23,7 +23,7 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
     ICurrentStoreCommerceContext storeCommerce, ICurrentAuthenticatedUser user, IClock clock)
 {
     internal sealed record Key(CampaignPolicyScope Scope, CommerceContext Context, StoreCommerceContext Store,
-        string Namespace, string Principal, string Intent, Guid OperationId, Guid ClaimId, Guid CheckoutId,
+        string Namespace, string Principal, string Intent, Guid OperationId, Guid ClaimId, Guid CheckoutId, Guid ReservedEventId,
         Guid CartId, int CartVersion, Guid OrderIntentId, string AcceptedFingerprint, long PolicyVersion,
         CampaignPlanSubject Subject, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil);
 
@@ -47,6 +47,8 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
             || proof.CheckoutId != request.CheckoutId || proof.ClaimId != request.ClaimId
             || proof.CartId != request.CartId || proof.OrderIntentId != request.OrderIntentId
             || proof.OrderId.HasValue || proof.OrderEventId.HasValue || proof.ValidFrom > now || proof.ValidUntil <= now
+            || proof.ValidFrom.Offset != TimeSpan.Zero || proof.ValidUntil.Offset != TimeSpan.Zero
+            || proof.ValidFrom.UtcTicks % 10 != 0 || proof.ValidUntil.UtcTicks % 10 != 0
             || request.OperationId == Guid.Empty || subject.ActorUserId is not Guid actor || actor == Guid.Empty
             || !user.IsAuthenticated || user.UserId != actor || proof.ActorUserId != actor
             || subject.GuestBinding.HasValue || subject.CustomerId == Guid.Empty
@@ -59,8 +61,14 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
         CampaignPlanFingerprint.WriteSubject(writer, subject);
         var principal = writer.Complete();
         var intent = CampaignClaimIntentHash.Reserve(scope, proof.ServicePrincipalReference, subject, request, budget, token);
-        return new(scope, context, store, CampaignEconomicPublicationPolicy.ScopeHash(scope, budget, token),
-            principal, intent, request.OperationId, request.ClaimId, request.CheckoutId, request.CartId,
+        var namespaceHash = CampaignEconomicPublicationPolicy.ScopeHash(scope, budget, token);
+        // Same canonical event identity on first write and every authorized replay.
+        using var eventHash = new CampaignCanonicalWriter("tooba.promotion.claim.reserved-event.v1", budget, token);
+        eventHash.Text(namespaceHash); eventHash.Id(request.ClaimId); eventHash.Id(request.OperationId); eventHash.Number(1);
+        var eventId = Guid.ParseExact(eventHash.Complete()[..32], "N");
+        if (eventId == Guid.Empty) return null;
+        return new(scope, context, store, namespaceHash,
+            principal, intent, request.OperationId, request.ClaimId, request.CheckoutId, eventId, request.CartId,
             request.CartVersion, request.OrderIntentId, request.AcceptedPlanFingerprint, request.PolicyVersion,
             subject, proof.ValidFrom, proof.ValidUntil);
     }
@@ -112,12 +120,13 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
             || db.ChangeTracker.HasChanges()) return new(ReserveReceiptDisposition.Unavailable);
         const string pendingPayload = "{}";
         var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            WITH stamp AS MATERIALIZED (SELECT clock_timestamp() AS checked_at)
             INSERT INTO promotion.promotion_operation_receipts
                 (trusted_namespace, principal_scope, operation_id, kind, intent_hash,
                  result_code, receipt_schema, result_payload, committed_at)
             SELECT {key.Namespace}, {key.Principal}, {key.OperationId}, 'reserve', {key.Intent},
-                   'pending', 1, {pendingPayload}, clock_timestamp()
-            WHERE clock_timestamp() >= {key.ValidFrom} AND clock_timestamp() < {key.ValidUntil}
+                   'pending', 1, {pendingPayload}, stamp.checked_at FROM stamp
+            WHERE stamp.checked_at >= {key.ValidFrom} AND stamp.checked_at < {key.ValidUntil}
             ON CONFLICT (trusted_namespace, principal_scope, operation_id) DO NOTHING
             """, token);
         if (!Current(key) || !ReferenceEquals(tx, db.Database.CurrentTransaction))
@@ -146,6 +155,8 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
             if (!ValidResult(key, result)) return null;
             return row.ResultCode == (result!.RejectionCode ?? "reserved")
                 && row.ClaimId == result.Claim?.ClaimId && row.ResultVersion == result.Claim?.Version
+                && row.CommittedAt.Offset == TimeSpan.Zero && row.CommittedAt.UtcTicks % 10 == 0
+                && (result.Claim is null || row.CommittedAt < result.Claim.ExpiresAt)
                 ? result : null;
         }
         catch (JsonException) { return null; }
@@ -159,7 +170,8 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
                 PromotionErrorCodes.CheckoutV2Stale or PromotionErrorCodes.CheckoutV2Capacity or PromotionErrorCodes.CheckoutV2Conflict;
         return result.Claim is { Status: PromotionClaimStatus.Reserved, Version: 1 } claim
             && claim.ClaimId == key.ClaimId && claim.CheckoutId == key.CheckoutId
-            && claim.ExpiresAt.Offset == TimeSpan.Zero && result.EventId is Guid eventId && eventId != Guid.Empty;
+            && claim.ExpiresAt.Offset == TimeSpan.Zero && claim.ExpiresAt.UtcTicks % 10 == 0
+            && result.EventId == key.ReservedEventId;
     }
 
     // This is called only after every successful economic row/outbox has been saved in
@@ -180,14 +192,16 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
         // there is no hold; only still-valid authorization is required.
         var expiresAt = receipt.Claim?.ExpiresAt ?? key.ValidUntil;
         var updated = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            WITH stamp AS MATERIALIZED (SELECT clock_timestamp() AS checked_at)
             UPDATE promotion.promotion_operation_receipts
             SET result_code = {resultCode}, claim_id = {claimId}, result_version = {version},
-                result_payload = {payload}, committed_at = clock_timestamp()
+                result_payload = {payload}, committed_at = stamp.checked_at
+            FROM stamp
             WHERE trusted_namespace = {key.Namespace} AND principal_scope = {key.Principal}
                 AND operation_id = {key.OperationId} AND kind = 'reserve' AND intent_hash = {key.Intent}
                 AND result_code = 'pending' AND receipt_schema = 1
-                AND clock_timestamp() >= {key.ValidFrom} AND clock_timestamp() < {key.ValidUntil}
-                AND clock_timestamp() < {expiresAt}
+                AND stamp.checked_at >= {key.ValidFrom} AND stamp.checked_at < {key.ValidUntil}
+                AND stamp.checked_at < {expiresAt}
             """, token);
         return updated == 1 && Current(key) && ReferenceEquals(lease.Transaction, db.Database.CurrentTransaction);
     }
@@ -199,6 +213,8 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
     private static ReceiptResult Classify(Key key, PromotionOperationReceiptRow? row)
     {
         if (row is null) return new(ReserveReceiptDisposition.Missing);
+        if (row.TrustedNamespace != key.Namespace || row.PrincipalScope != key.Principal
+            || row.OperationId != key.OperationId) return new(ReserveReceiptDisposition.Unavailable);
         if (row.Kind != "reserve" || row.IntentHash != key.Intent
             || row.ClaimId.HasValue && row.ClaimId != key.ClaimId)
             return new(ReserveReceiptDisposition.Conflict);
