@@ -1,5 +1,7 @@
 using System.Data;
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
@@ -353,9 +355,11 @@ public sealed class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFix
         await using var blocker = fixture.CreateContext(marketplace);
         await using var dbA = fixture.CreateContext(marketplace);
         await using var dbB = fixture.CreateContext(marketplace);
+        await using var duplicateDb = fixture.CreateContext(marketplace);
         await blocker.Database.OpenConnectionAsync(token);
         await dbA.Database.OpenConnectionAsync(token);
         await dbB.Database.OpenConnectionAsync(token);
+        await duplicateDb.Database.OpenConnectionAsync(token);
         int Pid(PromotionDbContext db) => ((NpgsqlConnection)db.Database.GetDbConnection()).ProcessID;
         await using var locks = await blocker.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         var locked = await blocker.Set<PromotionCapacityRow>().FromSqlInterpolated($"""
@@ -370,25 +374,35 @@ public sealed class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFix
                     _ => Task.FromResult<PromotionReservePreparedPlan?>(f.Prepared), Budget(), token);
         var first = Run(dbA, a);
         Task<PromotionReserveWriteResult>? second = null;
+        Task<PromotionReserveWriteResult>? duplicate = null;
         PromotionReserveWriteResult[] results;
         try
         {
             await WaitForBlockAsync(marketplace, Pid(dbA), Pid(blocker), token);
+            // The third writer repeats A's exact operation while A owns its pending receipt.
+            duplicate = Run(duplicateDb, a);
+            await WaitForBlockAsync(marketplace, Pid(duplicateDb), Pid(dbA), token);
             second = Run(dbB, b);
             await WaitForBlockAsync(marketplace, Pid(dbB), Pid(blocker), token, Pid(dbA));
             Assert.False(first.IsCompleted);
             Assert.False(second.IsCompleted);
+            Assert.False(duplicate.IsCompleted);
             await locks.CommitAsync(token);
             results = await Task.WhenAll(first, second);
+            var repeated = await duplicate;
+            Assert.Equal(results[0].Receipt, repeated.Receipt);
+            Assert.Equal(results[0].ErrorCode, repeated.ErrorCode);
         }
         finally
         {
-            if (!first.IsCompleted || second is { IsCompleted: false })
+            if (!first.IsCompleted || second is { IsCompleted: false } || duplicate is { IsCompleted: false })
             {
                 deadline.Cancel();
                 try { await first; } catch (OperationCanceledException) { }
                 if (second is not null)
                     try { await second; } catch (OperationCanceledException) { }
+                if (duplicate is not null)
+                    try { await duplicate; } catch (OperationCanceledException) { }
             }
         }
         var success = Assert.Single(results.Where(r => r.Receipt?.Claim is not null));
@@ -434,6 +448,122 @@ public sealed class PromotionReserveReceiptPostgresTests(PromotionV09PostgresFix
             Budget(), token);
         Assert.Equal(success.Receipt, replay.Receipt);
         Assert.Equal(1, await read.Set<PromotionOperationReceiptRow>().CountAsync(x => x.OperationId == winner.Request.OperationId, token));
+    }
+
+    // Bound to a single isolated test context, not a production fail point.
+    private sealed class FailAfterEconomicSave : SaveChangesInterceptor
+    {
+        internal int Hits { get; private set; }
+        public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result,
+            CancellationToken cancellationToken = default)
+        {
+            Hits++;
+            Assert.True(result > 0); // provider returned after completing the actual SQL batch
+            throw new DbUpdateException("TEST-ONLY-V09: fault after economic SaveChanges, before receipt finalization.");
+        }
+    }
+
+    private sealed class LoseCommitAcknowledgement : DbTransactionInterceptor
+    {
+        internal int Hits { get; private set; }
+        public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData,
+            CancellationToken cancellationToken = default)
+        {
+            Hits++;
+            throw new NpgsqlException("TEST-ONLY-V09: acknowledgement lost after provider COMMIT.");
+        }
+    }
+
+    [SkippableTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Actual_writer_rolls_back_every_effect_then_same_operation_recovers_unknown_commit_and_rejects_second_checkout_hold(bool marketplace)
+    {
+        RequireContainer();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var token = deadline.Token;
+        var identity = CampaignRewardShippingCreditPolicyTests.V09Identity.Create();
+        var seed = new Scenario(marketplace, 1, identity: identity, lastUnit: true);
+        long generation;
+        await using (var db = fixture.CreateContext(marketplace))
+            generation = await PromotionV09PublishedFixture.SeedLastUnitAsync(db, seed.Prepared!, seed.Snapshot!, token);
+        var f = new Scenario(marketplace, generation, seed, identity, true);
+        var serializer = new JsonIntegrationEventSerializer([new PromotionOutboxRegistration()]);
+        PromotionReserveWriter Writer(PromotionDbContext db, DateTimeOffset? now = null) =>
+            new(db, f.CommerceAccessor, f.StoreAccessor, f.Actor, new FixedClock(now ?? f.Now), serializer);
+        Task<PromotionReservePreparedPlan?> Prepare(CancellationToken _) =>
+            Task.FromResult<PromotionReservePreparedPlan?>(f.Prepared);
+
+        var fault = new FailAfterEconomicSave();
+        await using (var db = fixture.CreateContext(marketplace, fault))
+        {
+            var result = await Writer(db).ReserveAsync(f.Scope, f.Proof(f.Request), f.Subject, f.Request, Prepare, Budget(), token);
+            Assert.Null(result.Receipt);
+            Assert.Equal(PromotionErrorCodes.CheckoutV2Unavailable, result.ErrorCode);
+            Assert.Equal(1, fault.Hits);
+        }
+        await AssertReceiptCountAsync(marketplace, f, 0, token);
+        await using (var read = fixture.CreateContext(marketplace))
+        {
+            var balances = await read.Set<PromotionCapacityRow>().AsNoTracking().Where(x => x.CampaignId == identity.CampaignId).ToArrayAsync(token);
+            Assert.Equal(3, balances.Length);
+            Assert.All(balances, x => { Assert.Equal(0L, (long)x.Reserved); Assert.Equal(0L, (long)x.Consumed); Assert.Equal(7L, x.Version); });
+            Assert.False(await read.Set<PromotionClaimCampaignRow>().AnyAsync(x => x.ClaimId == f.Request.ClaimId, token));
+            Assert.False(await read.Set<PromotionClaimAllocationRow>().AnyAsync(x => x.ClaimId == f.Request.ClaimId, token));
+            Assert.False(await read.Set<PromotionClaimDemandRow>().AnyAsync(x => x.ClaimId == f.Request.ClaimId, token));
+        }
+
+        // Same operation and fixed acceptance, not new economic intent. A provider-commit
+        // interceptor discards the acknowledgement after actual PostgreSQL COMMIT. This
+        // exercises the real writer catch/primary recovery, not a TCP-disconnect simulation.
+        var lost = new LoseCommitAcknowledgement();
+        await using (var db = fixture.CreateContext(marketplace, lost))
+        {
+            var result = await Writer(db).ReserveAsync(f.Scope, f.Proof(f.Request), f.Subject, f.Request, Prepare, Budget(), token);
+            Assert.Null(result.Receipt);
+            Assert.Equal(PromotionErrorCodes.CheckoutV2UnknownOutcome, result.ErrorCode);
+            Assert.Equal(1, lost.Hits);
+        }
+
+        // Primary receipt lookup after expiry must use authenticated replay-only intent
+        // and must not call preparation or acquire any capacity locks again.
+        var expired = f.AcceptedUntil.AddSeconds(1);
+        PromotionClaimReceipt receipt;
+        await using (var db = fixture.CreateContext(marketplace))
+        {
+            var result = await Writer(db, expired).ReserveAsync(f.Scope, f.Proof(f.Request, true, expired),
+                f.Subject, f.Request, _ => throw new InvalidOperationException("Unknown commit recovery cannot prepare."),
+                Budget(), token);
+            Assert.Null(result.ErrorCode);
+            receipt = Assert.IsType<PromotionClaimReceipt>(result.Receipt);
+            Assert.NotNull(receipt.Claim);
+            Assert.Equal(f.Request.ClaimId, receipt.ClaimId);
+        }
+        // Even a legally bound second operation cannot take another hold on the same
+        // checkout/order intent. A different operation AND claim identity exercises the indexes.
+        var second = f.Request with { OperationId = Guid.NewGuid(), ClaimId = Guid.NewGuid() };
+        await using (var db = fixture.CreateContext(marketplace))
+        {
+            var result = await Writer(db).ReserveAsync(f.Scope, f.Proof(second), f.Subject, second, Prepare, Budget(), token);
+            Assert.Equal(PromotionErrorCodes.CheckoutV2Conflict, result.ErrorCode);
+            Assert.NotNull(result.Receipt);
+            Assert.Null(result.Receipt!.Claim);
+        }
+        await using var check = fixture.CreateContext(marketplace);
+        Assert.Equal(1, await check.Set<PromotionClaimRow>().CountAsync(x => x.CheckoutId == f.Request.CheckoutId, token));
+        Assert.False(await check.Set<PromotionClaimRow>().AnyAsync(x => x.ClaimId == second.ClaimId, token));
+        Assert.Equal(1, await check.Set<PromotionOperationReceiptRow>().CountAsync(x => x.OperationId == f.Request.OperationId, token));
+        Assert.Equal(1, await check.Set<PromotionOperationReceiptRow>().CountAsync(x => x.OperationId == second.OperationId, token));
+        Assert.Equal(1, await check.OutboxMessages.CountAsync(x => x.Id == receipt.EventId, token));
+        Assert.Equal(3, await check.Set<PromotionCapacityMovementRow>().CountAsync(x => x.OperationId == f.Request.OperationId, token));
+        Assert.False(await check.Set<PromotionCapacityMovementRow>().AnyAsync(x => x.OperationId == second.OperationId, token));
+        var rows = await check.Set<PromotionCapacityRow>().AsNoTracking().Where(x => x.CampaignId == identity.CampaignId).ToArrayAsync(token);
+        Assert.Equal(3, rows.Length);
+        Assert.All(rows, x =>
+        {
+            Assert.Equal(8L, x.Version);
+            Assert.Equal(x.Kind == (int)CampaignSelectedMovementKind.OrderCount ? 1L : 150_000L, (long)x.Reserved);
+        });
     }
 
     private async Task RecordRejectionAsync(bool marketplace, Scenario f, CancellationToken token)

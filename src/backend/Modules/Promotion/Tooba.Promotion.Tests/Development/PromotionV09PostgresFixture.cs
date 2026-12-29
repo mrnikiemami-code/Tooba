@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Testcontainers.PostgreSql;
 using Tooba.Persistence;
 using Tooba.Promotion.Infrastructure.Persistence;
@@ -53,11 +54,12 @@ public sealed class PromotionV09PostgresFixture : IAsyncLifetime
         (isMarketplace ? marketplace : singleStore)?.GetConnectionString()
         ?? throw new InvalidOperationException("V09 requires its own started disposable PostgreSQL container.");
 
-    internal PromotionDbContext CreateContext(bool isMarketplace)
+    internal PromotionDbContext CreateContext(bool isMarketplace, params IInterceptor[] interceptors)
     {
         var options = new DbContextOptionsBuilder<PromotionDbContext>();
         ToobaNpgsql.ConfigureModuleContext(options, Connection(isMarketplace), PromotionDbContext.Schema,
             typeof(PromotionDbContext));
+        if (interceptors.Length > 0) options.AddInterceptors(interceptors);
         return new(options.Options);
     }
 
