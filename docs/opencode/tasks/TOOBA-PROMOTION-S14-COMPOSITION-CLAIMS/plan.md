@@ -6,11 +6,15 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-01 PARTIAL_SOURCE · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-07 LOCAL_SOURCE_IMPLEMENTED · OWNER_INTEGRATION_BLOCKED · V08 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
 این فایل مرجع واحد طراحی، ترتیب اجرا و پذیرش S14 است. مجری از HEAD شاخه مجاز شروع کند، تغییرات نسبت به Expected-Base را بررسی و در همین فایل ثبت کند. کد اجرایی در این تحویل تغییر نکرده است. پذیرش S12 و S13، مجوز migration و انتشار اقتصادی از این سند حاصل نمی‌شوند. معمار فقط GitHub را بررسی کرده است. شواهد اجرای واقعی باید از runner مجاز بیایند.
+
+### وضعیت اجرایی به‌روز S14-07 — 2026-12-29
+
+زیرساخت سورس انتشار محلی M1، Store binding، batch reader، outbox ابطال، proof immutable هر epoch و policy revocation در شاخه معمار تا `ec23e1de9f2c3b00c65b3563b16fa96f0f7d53ee` ثبت شده است. مرجع انتقال کار و SHA هر بخش: [S14-07-CHECKPOINT.md](S14-07-CHECKPOINT.md). تأیید واقعی سیاست/مجوز مالک، handler و اتصال producerهای معتبر، و V08 از runner مجاز هنوز لازم‌اند؛ هیچ گیت اقتصادی یا S14-08 باز نشده است. اجرای build/Graphify/DB در نشست GitHub انجام نشده. وضعیت تاریخی و معیارهای پذیرش پایین بدون حذف محفوظ‌اند.
 
 ## ۱. شواهد ممیزی و اثر تصمیم‌ها
 

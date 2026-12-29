@@ -1,8 +1,29 @@
 # S14-07 — Economic publication / M1 source checkpoint
 
-Status: **SOURCE_IMPLEMENTED_PARTIAL · V08 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED**.
+Status: **LOCAL_SOURCE_IMPLEMENTED · OWNER_INTEGRATION_BLOCKED · V08 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED**.
 Base: `ebba220aba460ad983d0832fd36fa5dcbb98048e` (architect/s11-f04-f09-parallel).
 This is a remote-source change only. No local checkout, build, PostgreSQL migration, owner approval, load test or deployment was executed. Do not treat this checkpoint as V08 acceptance or enable execution.
+
+## Latest handoff — 2026-12-29 (remote source only)
+
+**LOCAL_SOURCE_IMPLEMENTED · OWNER_INTEGRATION_BLOCKED · V08 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED.** The remaining internal S14-07 publication infrastructure was implemented on the architect branch without rewriting M1 or widening permissions. The original sections below describe the earlier historical checkpoint; subsequent follow-ups supersede their corresponding missing local-reader and outbox statements.
+
+| Commit | Completed source change |
+|---|---|
+| `34c0efc8cce1903eb7ab4aeb8d72ff1c034d29a1` | Repair 24 corrupted CHECK regex anchors in model snapshot |
+| `d58418c252f1e80e7778d483a1ed3adc9602307e` | Bind trusted explicit store/edition/deployment/tenant/market/connection scope |
+| `9b29fdb7dfeff8ab3bb70c576fa27c4744a17c7a` | Batch exact M1 current-publication read and generation fence |
+| `088c0ef1f95c3996286dc3b205847ed0932c7688` | Immutable route and transactional outbox for actual closure |
+| `f355a3865ea25f993012119e4980fde223184fdb` | Immutable proof per admission epoch; DB guard and exact replay |
+| `ec23e1de9f2c3b00c65b3563b16fa96f0f7d53ee` | Permanent exact policy revocation, indexed set-based closure, generation and outbox |
+
+**Not done / blocking formal acceptance:**
+1. No real authenticated owner publisher/adoption/activation handler or approved policy/rank/consent/TTL/proof producer/transport was provided. Local scoped records/readers/deny store are not authorization. Marketplace platform participation remains blocked; no fake approval, default policy, synthetic StoreId or caller-supplied grants.
+2. Integrate the genuine owner-authorized contracts (including checkout claim authorizer and current policy/revocation notifications) under the preceding S14-01–03/06 gates. Resolve actual capacity history/calendar and necessary checkout/order/inventory/shipping/funding proof authorities; do not implement fictitious business decisions. No economic admission or reservation is enabled.
+3. On the authorized runner, reconcile the architect branch with the Claude branch non-destructively before execution; check S12/S13 acceptance records at that integrated SHA (user reports S12 accepted and S13 execution results at `e26c894ba846ed24088714d298afce998fcf5eb8`; no repeat of previously valid checks solely for paperwork). One targeted build, EF model parity, mandatory guards and V08 PostgreSQL verification on the two authorized DEV editions, including deny/revoke closure, outbox and rollback. No production migration, full-suite, browser or unrelated evidence generation. Graphify offline update still required on authorized executor; NOT_RUN here.
+4. Only after actual owner wiring and V08 acceptance proceed to S14-08 per plan. The global generation fence is a correctness mechanism; its contention and actual SQL behavior have not been measured. No throughput or test-pass claim.
+
+**Static check:** new economic mapping's 14 CHECK strings match the model snapshot exactly, including the new revocation constraint; policy-scope index exists in migration, mapping and snapshot. This is not EF design-time parity or compilation. No local owner access, no new runtime/test/Graphify result, and no automatic merge into Claude branch. All workflow changes saved on the architect remote in individually traceable commits.
 
 ## Implemented (REQ07, REQ09/14)
 

@@ -2,6 +2,10 @@
 Audited source HEAD: `d4ee03552278046b38315a3c41a60c572dab6ad0`, `architect/s11-f04-f09-parallel`.
 Date: 2026-12-29 (Asia/Tehran). Audit only, no product code, no local/DEV access, no migration or build run. GitHub compare with prior remote checkpoint = identical; combined status pending / 0 checks; Actions runs for audited SHA = 0. This is not PASS/ACCEPTED.
 
+## به‌روزرسانی پس از ممیزی — 2026-12-29
+
+S14-07 local publication source infrastructure updated through `ec23e1de9f2c3b00c65b3563b16fa96f0f7d53ee`; see [S14-07-CHECKPOINT.md](S14-07-CHECKPOINT.md) for exact commits and remaining owner-blocked/V08 work. The historical table below describes the audited HEAD, not a new execution result. No new runtime or acceptance is claimed. S14-08–12 remain outside this package.
+
 ## تصمیم معمار
 S14 **OPEN / ECONOMIC_EXECUTION_BLOCKED**. Foundation through S14-06 substantially exists; S14-07 is only partial; S14-08–12 are not closed. S14-00/01/02/03 also have real integration/evidence gaps; do not interpret pure-domain success as a reservable checkout. No source percentage or runtime completion estimate derived from commit count.
 
