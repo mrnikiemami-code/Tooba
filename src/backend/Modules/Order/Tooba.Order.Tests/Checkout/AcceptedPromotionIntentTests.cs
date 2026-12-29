@@ -9,7 +9,7 @@ public sealed class AcceptedPromotionIntentTests
 
     private static AcceptedPromotionIntent Create() => AcceptedPromotionIntent.Create(
         Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-        3, Guid.NewGuid(), Guid.NewGuid(), "tenant/store/market", "sha256:accepted-plan", 7,
+        3, 2, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "tenant/store/market", "sha256:accepted-plan", 7,
         """{"gift":"server-accepted","payment":"server-accepted"}""", Now);
 
     [Fact]
@@ -18,6 +18,8 @@ public sealed class AcceptedPromotionIntentTests
         var intent = Create();
         Assert.Equal("Accepted", intent.Status);
         Assert.Equal(3, intent.CartVersion);
+        Assert.Equal(2, intent.IntentSchemaVersion);
+        Assert.NotEqual(Guid.Empty, intent.ActorUserId);
         Assert.Equal(7, intent.PolicyVersion);
         Assert.Contains("server-accepted", intent.AcceptedSelectionsJson);
         Assert.Null(intent.PromotionReserveReceiptJson);
@@ -64,7 +66,7 @@ public sealed class AcceptedPromotionIntentTests
     {
         Assert.Throws<Tooba.BuildingBlocks.ContractOperationException>(() =>
             AcceptedPromotionIntent.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-                Guid.NewGuid(), Guid.NewGuid(), 1, Guid.NewGuid(), Guid.NewGuid(),
+                Guid.NewGuid(), Guid.NewGuid(), 1, 1, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
                 "scope", "fingerprint", 1, "not-json", Now));
 
         var intent = Create();
