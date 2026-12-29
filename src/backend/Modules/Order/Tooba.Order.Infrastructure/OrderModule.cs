@@ -105,6 +105,8 @@ public sealed class OrderModule : IToobaModule
         services.AddScoped<ICheckoutAbuseGate, CheckoutAbuseGate>();
         services.AddScoped<ICheckoutProcessTracker, CheckoutProcessTracker>();
         services.AddScoped<IAcceptedPromotionIntentStore, AcceptedPromotionIntentStore>();
+        services.AddScoped<IOrderPromotionReserveGateway, OrderPromotionReserveGateway>();
+        services.AddScoped<OrderPromotionReserveCoordinator>();
         services.AddScoped<Tooba.Order.Contracts.Storefront.IOrderPromotionReserveIntentReader, OrderPromotionReserveIntentReader>();
         services.AddScoped<IReservationCycleDirectory, ReservationCycleDirectory>();
         services.AddScoped<IReservationCycleCheckoutLineSource, ReservationCycleCheckoutLineSource>();

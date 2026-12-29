@@ -27,7 +27,19 @@ internal sealed class PromotionReserveExecutor(DbContextOptions<PromotionDbConte
     internal async Task<PromotionReserveWriteResult> ReserveAsync(CampaignPolicyScope scope,
         CampaignPlanSubject subject, ReservePromotionClaimRequest input, CampaignCompositionPolicySnapshot policy,
         Func<PromotionDbContext, ReservePromotionClaimRequest, CampaignRewardWorkBudget, CancellationToken,
-            Task<CampaignAcceptedPlanReceipt?>> revalidate, CampaignRewardWorkBudget budget, CancellationToken token)
+            Task<CampaignAcceptedPlanReceipt?>> revalidate, CampaignRewardWorkBudget budget, CancellationToken token) =>
+        ReserveAsync(scope, subject, input, async (db, request, work, ct) =>
+        {
+            if (policy is null || revalidate is null || !CampaignCompositionSelectionPolicy.AllowsEconomicExecution(policy.Rules)) return null;
+            var receipt = await revalidate(db, request, work, ct);
+            return receipt is null ? null : new PromotionReservePreparedPlan(policy, receipt);
+        }, budget, token);
+
+    internal async Task<PromotionReserveWriteResult> ReserveAsync(CampaignPolicyScope scope,
+        CampaignPlanSubject subject, ReservePromotionClaimRequest input,
+        Func<PromotionDbContext, ReservePromotionClaimRequest, CampaignRewardWorkBudget, CancellationToken,
+            Task<PromotionReservePreparedPlan?>> prepare, CampaignRewardWorkBudget budget, CancellationToken token,
+        PromotionAcceptedReserveIdentity? expected = null)
     {
         token.ThrowIfCancellationRequested();
         var context = commerce.Current;
@@ -70,7 +82,8 @@ internal sealed class PromotionReserveExecutor(DbContextOptions<PromotionDbConte
             // This is the real owner port, not inferred from a checkout ID, actor header,
             // developer fixture, or mere Order ownership. Renew on EVERY attempt/read.
             var proof = await authorizer.RequireReserveAsync(request, token);
-            if (!Current() || proof is null || string.IsNullOrWhiteSpace(proof.ServicePrincipalReference)
+            if (!Current() || proof is null || expected is not null && !MatchesExpected(proof.ReserveBinding, expected)
+                || string.IsNullOrWhiteSpace(proof.ServicePrincipalReference)
                 || principal is not null && !string.Equals(principal, proof.ServicePrincipalReference, StringComparison.Ordinal))
                 return null;
             return proof;
@@ -91,10 +104,10 @@ internal sealed class PromotionReserveExecutor(DbContextOptions<PromotionDbConte
                 await using var db = new PromotionDbContext(options);
                 if (!CorrectDatabase(db)) return Unavailable();
                 var writer = new PromotionReserveWriter(db, commerce, storeCommerce, user, clock, events);
-                result = await writer.ReserveAsync(scope, proof, subject, request, policy,
-                    ct => revalidate is null || !Current()
-                        ? Task.FromResult<CampaignAcceptedPlanReceipt?>(null)
-                        : revalidate(db, request, budget, ct),
+                result = await writer.ReserveAsync(scope, proof, subject, request,
+                    ct => prepare is null || !Current()
+                        ? Task.FromResult<PromotionReservePreparedPlan?>(null)
+                        : prepare(db, request, budget, ct),
                     budget, token);
                 return result;
             }
@@ -173,6 +186,12 @@ internal sealed class PromotionReserveExecutor(DbContextOptions<PromotionDbConte
         }
         return Unavailable();
     }
+
+    private static bool MatchesExpected(PromotionReserveAuthorizationBinding? binding, PromotionAcceptedReserveIdentity expected) =>
+        binding is not null && binding.PolicyFingerprint == expected.PolicyFingerprint && binding.PlanId == expected.PlanId
+        && binding.Generation == expected.Generation && binding.Currency == expected.Currency && binding.CurrencyScale == expected.CurrencyScale
+        && binding.AcceptedFrom == expected.AcceptedFrom && binding.AcceptedUntil == expected.AcceptedUntil
+        && binding.AcceptanceReference == expected.AcceptanceReference;
 
     private static PromotionReserveWriteResult Unavailable() =>
         new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);

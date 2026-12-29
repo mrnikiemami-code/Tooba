@@ -85,7 +85,7 @@ internal sealed class OrderPromotionClaimAuthorizer(IOrderPromotionReserveIntent
             fact.ClaimId, fact.CartId, fact.IntentId, null, null, fact.ActorUserId, Principal,
             "order.accepted-promotion-intent:" + fact.IntentId.ToString("N"), now, until,
             new(fact.CustomerId, expected, material.PolicyFingerprint, material.PlanId, material.Generation,
-                material.Currency, material.CurrencyScale, material.ValidFrom, material.ValidUntil, replayOnly));
+                material.Currency, material.CurrencyScale, material.ValidFrom, material.ValidUntil, replayOnly, material.AcceptanceReference));
     }
 
     // Terminal transitions require Order's separate final-event/cancellation authority (S14-09).

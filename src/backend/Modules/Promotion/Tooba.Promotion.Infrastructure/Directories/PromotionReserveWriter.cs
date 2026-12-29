@@ -16,6 +16,8 @@ using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
+internal sealed record PromotionReservePreparedPlan(CampaignCompositionPolicySnapshot Policy, CampaignAcceptedPlanReceipt Receipt);
+
 internal sealed record PromotionReserveWriteResult(PromotionClaimReceipt? Receipt = null, string? ErrorCode = null);
 
 // Internal atomic writer only. It is intentionally NOT registered as IPromotionClaimsV2 or
@@ -27,6 +29,17 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
     internal async Task<PromotionReserveWriteResult> ReserveAsync(CampaignPolicyScope scope,
         PromotionClaimAuthorization proof, CampaignPlanSubject subject, ReservePromotionClaimRequest request,
         CampaignCompositionPolicySnapshot policy, Func<CancellationToken, Task<CampaignAcceptedPlanReceipt?>> revalidate,
+        CampaignRewardWorkBudget budget, CancellationToken token) =>
+        ReserveAsync(scope, proof, subject, request, async ct =>
+        {
+            if (policy is null || revalidate is null || !CampaignCompositionSelectionPolicy.AllowsEconomicExecution(policy.Rules)) return null;
+            var receipt = await revalidate(ct);
+            return receipt is null ? null : new PromotionReservePreparedPlan(policy, receipt);
+        }, budget, token);
+
+    internal async Task<PromotionReserveWriteResult> ReserveAsync(CampaignPolicyScope scope,
+        PromotionClaimAuthorization proof, CampaignPlanSubject subject, ReservePromotionClaimRequest request,
+        Func<CancellationToken, Task<PromotionReservePreparedPlan?>> prepare,
         CampaignRewardWorkBudget budget, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -48,12 +61,15 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
             if (before.Disposition != ReserveReceiptDisposition.Missing) return Replay(key, before);
             // A missing receipt on an expired/advanced Order intent proves neither success nor permission to create a hold.
             if (key.ReplayOnly) return new(ErrorCode: PromotionErrorCodes.CheckoutV2UnknownOutcome);
-            if (revalidate is null || policy is null || !CampaignCompositionSelectionPolicy.AllowsEconomicExecution(policy.Rules))
+            if (prepare is null)
                 return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
 
             // All external owner work is before the transaction. No callbacks, owner RPC,
             // reprice, cache refresh or large award serialization after locking.
-            var plan = await revalidate(token);
+            var fresh = await prepare(token);
+            if (fresh is null || !CampaignCompositionSelectionPolicy.AllowsEconomicExecution(fresh.Policy.Rules))
+                return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
+            var (policy, plan) = fresh;
             if (plan is not { Revalidated: true, ClaimEvidence: not null }
                 || plan.Header.Scope != scope || plan.Header.Subject != subject
                 || plan.Header.CartId != key.CartId || plan.Header.CartVersion != key.CartVersion

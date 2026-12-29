@@ -95,6 +95,9 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<Tooba.Promotion.Contracts.Checkout.V2.IPromotionEvaluationV2, PromotionEvaluationV2Adapter>();
         services.AddScoped<IPromotionCheckoutOwnershipReader, PromotionCheckoutOwnershipReader>();
         services.AddScoped<IPromotionClaimAuthorizer, OrderPromotionClaimAuthorizer>();
+        // Internal handoff; no new hold without exactly one genuine full owner facts producer.
+        services.AddScoped<PromotionReserveExecutor>();
+        services.AddScoped<Tooba.Promotion.Contracts.Checkout.V2.IPromotionAcceptedReserveV2, PromotionAcceptedReserveV2Adapter>();
         services.AddScoped<IMerchandisingCampaignDirectory, MerchandisingCampaignDirectory>();
         services.AddScoped<IMerchandisingCampaignQuery, MerchandisingCampaignQuery>();
         services.AddScoped<IMerchandisingStoreScope, MerchandisingStoreScope>();
