@@ -65,7 +65,7 @@ internal static class StorefrontStartPaymentEndpoints
                 wire.ProviderCode,
                 actor.AuthenticatedUserId,
                 wire.CouponCode,
-                wire.ExpectedSelectionRevision),
+                wire.ExpectedSelectionRevision, wire.PromotionQuoteVersion, wire.PromotionAcceptance),
             ct);
 
         if (result.Started)
@@ -102,6 +102,8 @@ internal static class StorefrontStartPaymentEndpoints
             {
                 StorefrontStartPaymentFault.CartRequired => StorefrontOrderErrors.CheckoutCartMissing,
                 StorefrontStartPaymentFault.ProviderUnavailable => PaymentErrorCodes.MethodUnavailable,
+                StorefrontStartPaymentFault.PromotionQuoteChanged => StorefrontOrderErrors.CheckoutPriceChanged,
+                StorefrontStartPaymentFault.PromotionAcceptanceUnavailable => StorefrontOrderErrors.CheckoutRejected,
                 _ => StorefrontOrderErrors.CheckoutRejected,
             },
             StorefrontStartPaymentOutcome.HoldPreparationFailed => result.PreparationOutcome switch

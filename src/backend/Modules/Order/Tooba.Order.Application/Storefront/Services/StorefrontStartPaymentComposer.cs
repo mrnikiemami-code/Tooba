@@ -1,4 +1,6 @@
 using Tooba.BuildingBlocks;
+using Tooba.Cart.Contracts;
+using Tooba.Order.Application.Checkout.Contracts;
 using Tooba.Order.Application.Checkout.Process;
 using Tooba.Order.Application.Storefront.Models;
 using Tooba.Order.Contracts.Payments;
@@ -34,7 +36,12 @@ public sealed record StorefrontStartPaymentRequest(
     /// <summary>
     /// نسخهٔ انتخاب capture‌شده به‌صورت متن؛ همان چیزی که کلاینت از خواندن authoritative دیده است.
     /// </summary>
-    string? ExpectedSelectionRevision = null);
+    string? ExpectedSelectionRevision = null,
+    int? PromotionQuoteVersion = null,
+    StorefrontPromotionAcceptanceInput? PromotionAcceptance = null)
+{
+    public override string ToString() => nameof(StorefrontStartPaymentRequest);
+}
 
 /// <summary>دلیل رد درخواست پیش از هر عملیات پولی (بدون کد خطای ساختگی).</summary>
 public enum StorefrontStartPaymentFault
@@ -56,6 +63,8 @@ public enum StorefrontStartPaymentFault
     /// خاموش یا روش مشخصی انتخاب نشده). پیش از هر commit/مهلت/پرداخت امن‌بسته رد می‌شود.
     /// </summary>
     ProviderUnavailable = 4,
+    PromotionQuoteChanged = 5,
+    PromotionAcceptanceUnavailable = 6,
 }
 
 /// <summary>سرنوشت کلیک نهایی؛ همهٔ حالت‌ها امن‌بسته‌اند جز <see cref="Initiated"/>.</summary>
@@ -180,6 +189,7 @@ public sealed class StorefrontStartPaymentComposer
     private readonly IPaymentInitiationPort _payments;
     private readonly IPaymentProviderSelectionPort _providerSelection;
     private readonly ICheckoutProcessTracker? _processes;
+    private readonly IStorefrontPromotionQuoteDirectory? _promotionQuote;
 
     /// <summary>ترکیب‌کننده را به روزنه‌های متعارف commit، مالکیت، رزولوشن Provider، آماده‌سازی ۰۱۸ و شروع Payment وصل می‌کند.</summary>
     /// <param name="shipping">مسیر commit متعارف Order (انتخاب ارسال + <c>ICheckoutDirectory.SubmitAsync</c>).</param>
@@ -194,7 +204,8 @@ public sealed class StorefrontStartPaymentComposer
         IOrderPaymentHoldPreparationPort preparation,
         IPaymentInitiationPort payments,
         IPaymentProviderSelectionPort providerSelection,
-        ICheckoutProcessTracker? processes = null)
+        ICheckoutProcessTracker? processes = null,
+        IStorefrontPromotionQuoteDirectory? promotionQuote = null)
     {
         _shipping = shipping;
         _checkouts = checkouts;
@@ -202,6 +213,7 @@ public sealed class StorefrontStartPaymentComposer
         _payments = payments;
         _providerSelection = providerSelection;
         _processes = processes;
+        _promotionQuote = promotionQuote;
     }
 
     /// <summary>
@@ -245,6 +257,11 @@ public sealed class StorefrontStartPaymentComposer
         {
             return Reject(StorefrontStartPaymentFault.ProviderUnavailable);
         }
+
+        // An explicit V2 intent is never interpreted as a legacy submit or replay. Recheck
+        // the exact customer price against the owner before touching the durable process.
+        if ((request.PromotionQuoteVersion ?? 0) != 0 || request.PromotionAcceptance is not null)
+            return await CheckPromotionAcceptanceAsync(request, selection, cancellationToken);
 
         var canonicalProviderCode = selection.CanonicalProviderCode;
 
@@ -374,6 +391,43 @@ public sealed class StorefrontStartPaymentComposer
             initiated.Amount,
             initiated.Currency,
             initiated.RequiresPspRedirect);
+    }
+
+    private async Task<StorefrontStartPaymentResult> CheckPromotionAcceptanceAsync(
+        StorefrontStartPaymentRequest request, StorefrontProviderSelection selection, CancellationToken token)
+    {
+        var accepted = request.PromotionAcceptance;
+        if (request.PromotionQuoteVersion != 2 || accepted is null || _promotionQuote is null
+            || selection.PaymentMethodId != accepted.PaymentMethodId || accepted.PaymentMethodId == Guid.Empty
+            || string.IsNullOrWhiteSpace(accepted.ProposalId) || accepted.ProposalId.Length > 128
+            || accepted.PayableFingerprint is not { Length: 64 } || !accepted.PayableFingerprint.All(Uri.IsHexDigit)
+            || accepted.ProtectedCouponReference == Guid.Empty
+            || accepted.GiftSelections is { Count: > 40 }
+            || !string.IsNullOrWhiteSpace(request.CouponCode))
+            return Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
+        try
+        {
+            var rechecked = await _promotionQuote.QuotePromotionV2Async(request.CartId,
+                new CartAccess(request.AuthenticatedUserId, request.GuestSecret),
+                new StorefrontPromotionQuoteInput(request.ExpectedCartVersion, accepted.PaymentMethodId,
+                    request.ExpectedSelectionRevision, accepted.GiftSelections, accepted.ProtectedCouponReference), token);
+            if (rechecked.IsFailure) return Reject(StorefrontStartPaymentFault.PromotionQuoteChanged);
+            var quote = rechecked.Value;
+            var price = quote.Payable;
+            if (quote.Status != "Quoted" || quote.PayableStatus != "Quoted" || price is null
+                || quote.CartId != request.CartId || quote.CartVersion != request.ExpectedCartVersion
+                || !string.Equals(quote.ProposalId, accepted.ProposalId, StringComparison.Ordinal)
+                || !string.Equals(price.Fingerprint, accepted.PayableFingerprint, StringComparison.Ordinal))
+                return Reject(StorefrontStartPaymentFault.PromotionQuoteChanged);
+
+            // A matching quote is NOT the S14 accepted plan/receipt. Until the independent
+            // accepted-intent authority returns a durable verified reserve outcome, stay closed.
+            return Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
+        }
+        catch (ContractOperationException)
+        {
+            return Reject(StorefrontStartPaymentFault.PromotionQuoteChanged);
+        }
     }
 
     private static StorefrontStartPaymentResult Reject(StorefrontStartPaymentFault fault) =>

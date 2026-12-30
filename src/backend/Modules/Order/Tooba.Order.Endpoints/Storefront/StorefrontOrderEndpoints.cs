@@ -129,7 +129,7 @@ internal static class StorefrontOrderEndpoints
                 body.ExpectedCartVersion,
                 body.IdempotencyKey,
                 body.Shipping,
-                body.CouponCode),
+                body.CouponCode, body.PromotionQuoteVersion, body.PromotionAcceptance),
             ct));
     }
 
@@ -223,7 +223,7 @@ internal static class StorefrontOrderEndpoints
                 body.ExpectedCartVersion,
                 body.IdempotencyKey,
                 body.CouponCode,
-                body.ExpectedSelectionRevision),
+                body.ExpectedSelectionRevision, body.PromotionQuoteVersion, body.PromotionAcceptance),
             ct));
     }
 

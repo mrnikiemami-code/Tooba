@@ -31,3 +31,10 @@ public interface IStorefrontPromotionQuoteDirectory
     Task<Result<StorefrontPromotionQuoteView>> QuotePromotionV2Async(Guid cartId, CartAccess access,
         StorefrontPromotionQuoteInput input, CancellationToken token);
 }
+
+/** Explicit customer acceptance of the displayed proposal; still subject to server revalidation and durable acceptance. */
+public sealed record StorefrontPromotionAcceptanceInput(string ProposalId, string PayableFingerprint,
+    Guid PaymentMethodId, IReadOnlyList<CheckoutGiftSelection>? GiftSelections = null, Guid? ProtectedCouponReference = null)
+{
+    public override string ToString() => nameof(StorefrontPromotionAcceptanceInput);
+}

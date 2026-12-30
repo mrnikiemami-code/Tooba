@@ -311,6 +311,22 @@ public sealed class StorefrontStartPaymentComposerTests
     }
 
     [Fact]
+    public async Task Explicit_v2_intent_never_replays_legacy_or_touches_order_reservations_or_payment()
+    {
+        var harness = Harness.Create(replaying: true);
+        var result = await harness.Composer.StartPaymentAsync(harness.Request() with
+        {
+            PromotionQuoteVersion = 2
+        }, CancellationToken.None);
+        Assert.Equal(StorefrontStartPaymentOutcome.InvalidRequest, result.Outcome);
+        Assert.Equal(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable, result.Fault);
+        Assert.Null(result.CheckoutId);
+        Assert.Equal(0, harness.Directory.SubmitCalls);
+        Assert.Equal(0, harness.Preparation.Calls);
+        Assert.Equal(0, harness.Payments.Calls);
+    }
+
+    [Fact]
     public async Task Key_length_compatibility_is_checked_explicitly_against_the_shared_column_limit()
     {
         var harness = Harness.Create();

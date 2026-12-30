@@ -1,4 +1,6 @@
-﻿namespace Tooba.Order.Application.Storefront.Models;
+﻿using Tooba.Order.Application.Checkout.Contracts;
+
+namespace Tooba.Order.Application.Storefront.Models;
 
 /// <summary>
 /// تصویر ارسال فروشگاهی. SavedAddressId اختیاری است و روی سفارش ذخیره نمی‌شود؛
@@ -23,7 +25,8 @@ public sealed record StorefrontSubmitCheckoutRequest(
     int ExpectedCartVersion,
     string IdempotencyKey,
     StorefrontCheckoutShippingInput Shipping,
-    string? CouponCode = null);
+    string? CouponCode = null, int? PromotionQuoteVersion = null,
+    StorefrontPromotionAcceptanceInput? PromotionAcceptance = null);
 
 /// <summary>
 /// خط بازبینی checkout. مبلغ از Order/Tax است نه جمع React.
@@ -455,7 +458,8 @@ public sealed record StorefrontShippingCommitRequest(
     /// نسخهٔ انتخاب capture‌شده به‌صورت <b>متن</b> (TB-241-R1). مسیر capture بدون توکن معتبر
     /// با <c>storefront.captured_selection.intent_invalid</c> رد می‌شود؛ نه ۵۰۰ ناشناخته.
     /// </summary>
-    string? ExpectedSelectionRevision = null);
+    string? ExpectedSelectionRevision = null,
+    int? PromotionQuoteVersion = null, StorefrontPromotionAcceptanceInput? PromotionAcceptance = null);
 
 /// <summary>
 /// ورودی «کلیک نهایی پرداخت» فروشگاهی. مبلغ/شناسهٔ سفارش/رزرو/مهلت در بدنه نیست؛ CartId تنها از مسیر
@@ -473,7 +477,8 @@ public sealed record StorefrontStartPaymentBody(
     /// نسخهٔ انتخاب capture‌شده به‌صورت <b>متن</b> (TB-233). فقط برای مسیر capture لازم است؛ نبود/تهی/بدشکل
     /// در آن مسیر امن‌بسته رد می‌شود و رفتار درخواست قدیمی تغییری نمی‌کند.
     /// </summary>
-    string? ExpectedSelectionRevision = null);
+    string? ExpectedSelectionRevision = null,
+    int? PromotionQuoteVersion = null, StorefrontPromotionAcceptanceInput? PromotionAcceptance = null);
 
 /// <summary>
 /// پاسخ موفق «کلیک نهایی پرداخت»: مرجع پایدار سفارش و پرداخت. هیچ فیلد مشتق/حدسی اضافه نمی‌شود.

@@ -1,5 +1,6 @@
 using MediatR;
 using Tooba.BuildingBlocks.Results;
+using Tooba.Order.Application.Storefront;
 using Tooba.Order.Application.Storefront.Models;
 using Tooba.Order.Application.Storefront.Services;
 
@@ -20,13 +21,16 @@ public sealed record SubmitStorefrontCheckoutCommand(
     int ExpectedCartVersion,
     string IdempotencyKey,
     StorefrontCheckoutShippingInput Shipping,
-    string? CouponCode) : IRequest<Result<StorefrontCheckoutPage>>;
+    string? CouponCode, int? PromotionQuoteVersion = null,
+    StorefrontPromotionAcceptanceInput? PromotionAcceptance = null) : IRequest<Result<StorefrontCheckoutPage>>;
 
 public sealed class SubmitStorefrontCheckoutHandler(StorefrontCheckoutService checkout, ICheckoutAbuseGate abuse)
     : IRequestHandler<SubmitStorefrontCheckoutCommand, Result<StorefrontCheckoutPage>>
 {
     public Task<Result<StorefrontCheckoutPage>> Handle(SubmitStorefrontCheckoutCommand request, CancellationToken cancellationToken)
-        => StorefrontOrderResult.ExecuteAsync(
+        => (request.PromotionQuoteVersion ?? 0) != 0 || request.PromotionAcceptance is not null
+            ? Task.FromResult(Result.Failure<StorefrontCheckoutPage>(new SemanticError(StorefrontOrderErrors.CheckoutRejected)))
+            : StorefrontOrderResult.ExecuteAsync(
             () => checkout.SubmitAsync(
                 request.CartId,
                 request.GuestSecret,
