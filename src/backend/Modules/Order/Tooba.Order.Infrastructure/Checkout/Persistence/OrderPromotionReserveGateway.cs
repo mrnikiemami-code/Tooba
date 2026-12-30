@@ -43,7 +43,7 @@ internal sealed class OrderPromotionReserveGateway(IEnumerable<IPromotionAccepte
             return new(OrderPromotionReserveOutcome.Reserved, new(receipt.OperationId, receipt.ClaimId,
                 claim.CheckoutId, claim.Version, claim.ExpiresAt, evt, null));
         if (receipt.Claim is null && receipt.EventId is null && receipt.RejectionCode is { } code
-            && code is (PromotionErrorCodes.CheckoutV2Stale or PromotionErrorCodes.CheckoutV2Capacity or PromotionErrorCodes.CheckoutV2Conflict)
+            && PromotionErrorCodes.IsFinalReserveRejection(code)
             && result.ErrorCode == code)
             return new(OrderPromotionReserveOutcome.Rejected, new(receipt.OperationId, receipt.ClaimId, null, null, null, null, code));
         return new(OrderPromotionReserveOutcome.UnknownOutcome);

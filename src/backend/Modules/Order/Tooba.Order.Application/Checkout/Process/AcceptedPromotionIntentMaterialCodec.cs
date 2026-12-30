@@ -47,6 +47,11 @@ public static class AcceptedPromotionIntentMaterialCodec
     public static OrderPromotionReserveReceipt? ReadOriginalReservedReceipt(AcceptedPromotionIntent intent,
         OrderPromotionAcceptedMaterial material) => OrderPromotionReserveReceiptCodec.DecodeOriginalReservation(intent, material);
 
+    /// <summary>Validates a final reserve result against the exact accepted intent.
+    /// The owning persistence port must refuse malformed or nonfinal receipts.</summary>
+    public static OrderPromotionReserveReceipt? ReadFinalReserveReceipt(AcceptedPromotionIntent intent,
+        OrderPromotionAcceptedMaterial material) => OrderPromotionReserveReceiptCodec.Decode(intent, material);
+
     public static OrderPromotionAcceptedMaterial? Decode(AcceptedPromotionIntent? intent)
     {
         if (intent is null || intent.AcceptedSelectionsJson is not { Length: > 0 and <= 32768 }

@@ -184,8 +184,7 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
     {
         if (result is null || result.OperationId != key.OperationId || result.ClaimId != key.ClaimId) return false;
         if (result.RejectionCode is not null)
-            return result.Claim is null && result.EventId is null && result.RejectionCode is
-                PromotionErrorCodes.CheckoutV2Stale or PromotionErrorCodes.CheckoutV2Capacity or PromotionErrorCodes.CheckoutV2Conflict;
+            return result.Claim is null && result.EventId is null && PromotionErrorCodes.IsFinalReserveRejection(result.RejectionCode);
         return result.Claim is { Status: PromotionClaimStatus.Reserved, Version: 1 } claim
             && claim.ClaimId == key.ClaimId && claim.CheckoutId == key.CheckoutId
             && claim.ExpiresAt == key.AcceptedUntil && claim.ExpiresAt.Offset == TimeSpan.Zero && claim.ExpiresAt.UtcTicks % 10 == 0

@@ -6,12 +6,8 @@ namespace Tooba.Order.Application.Checkout.Process;
 /// <summary>Order-owned persistence seam for accepted Promotion intent and receipt recovery.</summary>
 public interface IAcceptedPromotionIntentStore
 {
-    Task<AcceptedPromotionIntent?> FindByOperationIdAsync(Guid operationId, CancellationToken token);
-    Task<AcceptedPromotionIntent?> FindByCheckoutIdAsync(Guid checkoutId, CancellationToken token);
-    Task AddAndSaveAsync(AcceptedPromotionIntent intent, CancellationToken token);
-    Task SaveChangesAsync(CancellationToken token);
-
-    // S14-08 independent primary protocol: no tracked entity or ambient transaction.
+    // Only the independent scoped primary protocol. No raw identity lookup, tracked
+    // mutation or ambient transaction is exposed to an Order use case.
     Task<AcceptedPromotionIntent?> ReadOwnedAsync(OrderPromotionReserveLookup key, Guid actorId, CancellationToken token);
     Task<bool> TryInsertAcceptedAsync(AcceptedPromotionIntent intent, CancellationToken token);
     Task<bool> TryTransitionAsync(AcceptedPromotionIntent next, string expectedStatus, DateTimeOffset expectedUpdatedAt,

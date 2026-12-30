@@ -15,27 +15,6 @@ public sealed class AcceptedPromotionIntentStore(OrderDbContext db, ICurrentComm
     ICurrentAuthenticatedUser? user = null, IDatabaseConnectionResolver? database = null,
     ICurrentStoreCommerceContext? stores = null) : IAcceptedPromotionIntentStore
 {
-    public Task<AcceptedPromotionIntent?> FindByOperationIdAsync(Guid operationId, CancellationToken token)
-    {
-        if (operationId == Guid.Empty) throw new ArgumentException("Operation id is required.", nameof(operationId));
-        return db.AcceptedPromotionIntents.SingleOrDefaultAsync(x => x.OperationId == operationId, token);
-    }
-
-    public Task<AcceptedPromotionIntent?> FindByCheckoutIdAsync(Guid checkoutId, CancellationToken token)
-    {
-        if (checkoutId == Guid.Empty) throw new ArgumentException("Checkout id is required.", nameof(checkoutId));
-        return db.AcceptedPromotionIntents.SingleOrDefaultAsync(x => x.CheckoutId == checkoutId, token);
-    }
-
-    public async Task AddAndSaveAsync(AcceptedPromotionIntent intent, CancellationToken token)
-    {
-        ArgumentNullException.ThrowIfNull(intent);
-        db.AcceptedPromotionIntents.Add(intent);
-        await db.SaveChangesAsync(token);
-    }
-
-    public Task SaveChangesAsync(CancellationToken token) => db.SaveChangesAsync(token);
-
     private bool Independent(Guid? actor) => System.Transactions.Transaction.Current is null
         && actor is Guid id && id != Guid.Empty && commerce?.Current is not null && database is not null
         && stores?.Current?.MerchandisingStoreId is Guid storeId && storeId != Guid.Empty
@@ -92,6 +71,10 @@ public sealed class AcceptedPromotionIntentStore(OrderDbContext db, ICurrentComm
     {
         if (!Independent(next?.ActorUserId) || next is null || next.UpdatedAt < expectedUpdatedAt
             || AcceptedPromotionIntentMaterialCodec.Decode(next) is not { } material || !OwnsScope(material)
+            || ((next.Status is "Reserved" or "Rejected")
+                && AcceptedPromotionIntentMaterialCodec.ReadFinalReserveReceipt(next, material) is null)
+            || (next.Status == "CompensationPending"
+                && AcceptedPromotionIntentMaterialCodec.ReadOriginalReservedReceipt(next, material) is null)
             || (expectedStatus, next.Status) is not (("Accepted", "ReservePending") or ("ReservePending", "Reserved")
                 or ("ReservePending", "Rejected") or ("Reserved", "CompensationPending"))) return false;
         // Atomic compare-and-set protects a concurrent exact-operation recovery. No owner call

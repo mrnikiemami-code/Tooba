@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Tooba.Order.Contracts.Storefront;
 using Tooba.Order.Domain.Checkout;
+using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Order.Application.Checkout.Process;
 
@@ -19,7 +20,7 @@ internal static class OrderPromotionReserveReceiptCodec
         if (receipt is null || receipt.OperationId != intent.OperationId || receipt.ClaimId != intent.ClaimId) return false;
         return rejected
             ? receipt.CheckoutId is null && receipt.ClaimVersion is null && receipt.ExpiresAt is null && receipt.EventId is null
-                && receipt.RejectionCode is { Length: > 0 and <= 128 } code && !string.IsNullOrWhiteSpace(code)
+                && PromotionErrorCodes.IsFinalReserveRejection(receipt.RejectionCode)
             : receipt.CheckoutId == intent.CheckoutId && receipt.ClaimVersion == 1
                 && receipt.ExpiresAt == material.ValidUntil && receipt.EventId is Guid evt && evt != Guid.Empty
                 && receipt.RejectionCode is null;

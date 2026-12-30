@@ -4,6 +4,7 @@ using Tooba.BuildingBlocks.Security;
 using Tooba.Order.Application.Checkout.Process;
 using Tooba.Order.Contracts.Storefront;
 using Tooba.Order.Domain.Checkout;
+using Tooba.Promotion.Contracts.Errors;
 using Xunit;
 
 namespace Tooba.Order.Tests.Checkout;
@@ -83,11 +84,6 @@ public sealed class OrderPromotionReserveCoordinatorTests
             if (x.Status == "CompensationPending") result.MarkCompensationPending(x.LastFailureCode!, x.UpdatedAt);
             return result;
         }
-
-        public Task<AcceptedPromotionIntent?> FindByOperationIdAsync(Guid id, CancellationToken token) => throw new NotSupportedException();
-        public Task<AcceptedPromotionIntent?> FindByCheckoutIdAsync(Guid id, CancellationToken token) => throw new NotSupportedException();
-        public Task AddAndSaveAsync(AcceptedPromotionIntent intent, CancellationToken token) => throw new NotSupportedException();
-        public Task SaveChangesAsync(CancellationToken token) => throw new NotSupportedException();
     }
 
     private sealed class Gateway(Store store, Guid actor, Guid customer) : IOrderPromotionReserveGateway
@@ -97,6 +93,7 @@ public sealed class OrderPromotionReserveCoordinatorTests
         internal Guid? SeenOperation;
         internal bool Unknown;
         internal bool Reject;
+        internal string RejectionCode = PromotionErrorCodes.CheckoutV2Capacity;
         internal bool WrongReceipt;
         internal bool Deny;
         internal Action<AcceptOrderPromotionIntent>? DuringVerify;
@@ -119,7 +116,7 @@ public sealed class OrderPromotionReserveCoordinatorTests
             Attempts++;
             if (Unknown) return Task.FromResult(new OrderPromotionReserveResult(OrderPromotionReserveOutcome.UnknownOutcome));
             if (Reject) return Task.FromResult(new OrderPromotionReserveResult(OrderPromotionReserveOutcome.Rejected,
-                new(authority.OperationId, authority.ClaimId, null, null, null, null, "promotion.test.rejected")));
+                new(authority.OperationId, authority.ClaimId, null, null, null, null, RejectionCode)));
             return Task.FromResult(new OrderPromotionReserveResult(OrderPromotionReserveOutcome.Reserved,
                 new(WrongReceipt ? Guid.NewGuid() : authority.OperationId, authority.ClaimId, authority.CheckoutId, 1,
                     authority.Material.ValidUntil, evt, null)));
@@ -258,6 +255,25 @@ public sealed class OrderPromotionReserveCoordinatorTests
         Assert.Equal(OrderPromotionReserveOutcome.Reserved, (await f.Coordinator.ReserveAcceptedAsync(f.Input.Key, default)).Outcome);
         Assert.Equal(2, f.Gateway.Attempts);
         Assert.Equal(1, f.Gateway.Verifications);
+    }
+
+    [Theory]
+    [InlineData(PromotionErrorCodes.CheckoutV2UnknownOutcome)]
+    [InlineData(PromotionErrorCodes.CheckoutV2Retryable)]
+    [InlineData(PromotionErrorCodes.CheckoutV2Unavailable)]
+    [InlineData("promotion.test.unclassified")]
+    public async Task Nonfinal_rejection_receipt_cannot_end_a_pending_intent(string code)
+    {
+        var f = new Fixture();
+        Assert.Equal(OrderPromotionReserveOutcome.Accepted, (await f.Coordinator.AcceptAsync(f.Input, default)).Outcome);
+        f.Gateway.Reject = true;
+        f.Gateway.RejectionCode = code;
+        Assert.Equal(OrderPromotionReserveOutcome.UnknownOutcome,
+            (await f.Coordinator.ReserveAcceptedAsync(f.Input.Key, default)).Outcome);
+        Assert.Equal("ReservePending", f.Store.Stored!.Status);
+        f.Gateway.Reject = false;
+        Assert.Equal(OrderPromotionReserveOutcome.Reserved,
+            (await f.Coordinator.ReserveAcceptedAsync(f.Input.Key, default)).Outcome);
     }
 
     [Fact]

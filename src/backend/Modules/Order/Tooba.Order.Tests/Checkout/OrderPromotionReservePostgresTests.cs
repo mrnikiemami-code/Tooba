@@ -14,6 +14,7 @@ using Tooba.Offer.Contracts.Dtos;
 using Tooba.Order.Infrastructure.Events;
 using Tooba.Order.Infrastructure.Messaging;
 using Tooba.Persistence;
+using Tooba.Promotion.Contracts.Errors;
 using Tooba.Order.Infrastructure.Checkout.Persistence;
 using Tooba.Order.Infrastructure.Persistence;
 using Tooba.StoreContext.Contracts.Current;
@@ -91,7 +92,7 @@ public sealed class OrderPromotionReservePostgresTests(OrderV09PostgresFixture f
                 database ?? Database, store ?? StoreAccessor);
 
         internal OrderPromotionReserveCoordinator Coordinator(OrderDbContext db, IOrderPromotionReserveGateway gateway) =>
-            new(StoreFor(db), Reader(db), gateway, Actor, CommerceAccessor, new FixedClock(Now),
+            new([StoreFor(db)], [Reader(db)], [gateway], Actor, CommerceAccessor, new FixedClock(Now),
                 NullLogger<OrderPromotionReserveCoordinator>.Instance);
     }
 
@@ -167,6 +168,15 @@ public sealed class OrderPromotionReservePostgresTests(OrderV09PostgresFixture f
         var badCommerce = new Commerce(marketplace ? context with { Edition = context.Edition with { DeploymentId = "foreign" } }
             : context with { Tenant = context.Tenant! with { TenantId = new("foreign-tenant") } });
         Assert.Null(await f.Reader(a, commerce: badCommerce).ReadAsync(key, token));
+
+        var malformed = (await storeA.ReadOwnedAsync(key, f.Actor.UserId.Value, token))!;
+        var malformedAt = malformed.UpdatedAt;
+        var nonfinal = new OrderPromotionReserveReceipt(key.OperationId, key.ClaimId, null, null, null, null,
+            PromotionErrorCodes.CheckoutV2UnknownOutcome);
+        malformed.RecordRejectedReceipt(OrderPromotionReserveReceiptCodec.Encode(nonfinal), nonfinal.RejectionCode!,
+            f.Now.AddSeconds(2));
+        Assert.False(await storeA.TryTransitionAsync(malformed, "ReservePending", malformedAt, token));
+        Assert.Equal("ReservePending", (await storeA.ReadOwnedAsync(key, f.Actor.UserId.Value, token))!.Status);
 
         var nextA = (await storeA.ReadOwnedAsync(key, f.Actor.UserId.Value, token))!;
         var nextB = (await storeB.ReadOwnedAsync(key, f.Actor.UserId.Value, token))!;

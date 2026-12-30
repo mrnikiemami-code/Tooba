@@ -128,6 +128,11 @@ public static class PromotionErrorCodes
     /// <summary>The exact set of Promotion Domain/Infrastructure invariant codes.</summary>
     public static IReadOnlyCollection<string> DomainInvariants => DomainInvariantCodes;
 
+    /// <summary>Codes permitted on an immutable finalized reserve rejection receipt.
+    /// Transport errors, unavailable authority and unknown outcomes are never final rejections.</summary>
+    public static bool IsFinalReserveRejection(string? code) =>
+        code is CheckoutV2Stale or CheckoutV2Capacity or CheckoutV2Conflict;
+
     /// <summary>
     /// True when <paramref name="code"/> is a stable code this module's contract boundary is allowed to
     /// surface as a use-case fault. Used by <c>PromotionOperation</c> so Promotion faults map to
