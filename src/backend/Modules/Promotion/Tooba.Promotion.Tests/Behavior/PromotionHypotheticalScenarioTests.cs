@@ -39,6 +39,18 @@ public sealed class PromotionHypotheticalScenarioTests
     }
 
     [Fact]
+    public void Scenario_result_is_current_only_inside_the_intersected_owner_window()
+    {
+        var result = new CampaignHypotheticalScenarioRead(CampaignCompositionStatus.Evaluated,
+            ValidFrom: At, ValidUntil: At.AddMinutes(1));
+        Assert.False(result.IsCurrent(At.AddTicks(-1)));
+        Assert.True(result.IsCurrent(At));
+        Assert.True(result.IsCurrent(At.AddMinutes(1).AddTicks(-1)));
+        Assert.False(result.IsCurrent(At.AddMinutes(1)));
+        Assert.False((result with { ValidUntil = null }).IsCurrent(At));
+    }
+
+    [Fact]
     public void Simulator_input_cannot_mix_owner_scenario_and_live_cart()
     {
         var scenario = new CampaignHypotheticalScenarioInput(Guid.NewGuid(), At);

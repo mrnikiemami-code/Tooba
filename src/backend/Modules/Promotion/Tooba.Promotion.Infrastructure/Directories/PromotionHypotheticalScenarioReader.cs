@@ -74,7 +74,12 @@ internal sealed class PromotionHypotheticalScenarioReader(ICurrentCommerceContex
                 return new(CampaignCompositionStatus.PolicyBlocked);
             var calculated = Calculate(snapshot, input, scope, (int)channel, policy, doc, budget, token);
             // The owner validity window is real wall-clock time, distinct from the hypothetical evaluation time.
-            return Fresh() && policy.IsCurrent(policy.Identity, scope, clock.UtcNow) ? calculated : null;
+            return Fresh() && policy.IsCurrent(policy.Identity, scope, clock.UtcNow)
+                ? calculated with
+                {
+                    ValidFrom = doc.ValidFrom > policy.EffectiveFrom ? doc.ValidFrom : policy.EffectiveFrom,
+                    ValidUntil = doc.ValidUntil < policy.EffectiveTo ? doc.ValidUntil : policy.EffectiveTo
+                } : null;
         }
         catch (CampaignCompositionBudgetExceededException)
         {

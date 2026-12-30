@@ -52,7 +52,7 @@ public sealed record SimulatePromotionCampaignQuery(CampaignCustomerEditScope Sc
 /// cart-wide evaluator. A draft or hypothetical scenario is never represented as an active quote.</summary>
 public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore contracts,
     IEnumerable<IPromotionQuoteReader> readers, ICurrentAuthenticatedUser user,
-    IEnumerable<ICampaignHypotheticalScenarioReader> scenarios)
+    IEnumerable<ICampaignHypotheticalScenarioReader> scenarios, ICurrentCommerceContext commerce, IClock clock)
     : IRequestHandler<SimulatePromotionCampaignQuery, Result<CampaignSimulatorResult>>
 {
     public Task<Result<CampaignSimulatorResult>> Handle(SimulatePromotionCampaignQuery request, CancellationToken token) =>
@@ -65,6 +65,7 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
                 || scope.ActorUserId == Guid.Empty || !SimulatePromotionCampaignQueryValidator.ValidInput(input))
                 throw new ContractOperationException(PromotionErrorCodes.CheckoutV2Invalid);
 
+            var context = commerce.Current;
             var snapshot = await contracts.GetAsync(scope.Campaign, token, input.RevisionId);
             CampaignSimulatorResult Empty(string status) => new(input.Mode, status, snapshot.CampaignId,
                 input.RevisionId, input.CampaignRevision, input.TermsFingerprint,
@@ -73,6 +74,7 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
                 && s.CampaignRevision == input.CampaignRevision && s.RevisionNumber == snapshot.RevisionNumber
                 && s.RevisionNumber > 0 && s.TermsFingerprint == input.TermsFingerprint && s.Document is not null;
             bool ActorCurrent() => user.IsAuthenticated && user.UserId == scope.ActorUserId
+                && context is not null && ReferenceEquals(context, commerce.Current)
                 && System.Transactions.Transaction.Current is null;
             if (!ActorCurrent() || !Exact(snapshot)) return Empty("reprice-required");
 
@@ -87,6 +89,8 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
                 if (!ActorCurrent() || !Exact(refreshed) || refreshed.Lifecycle != snapshot.Lifecycle)
                     return Empty("reprice-required");
                 if (scenario is null) return Empty("scenario-unavailable");
+                if ((scenario.Status is CampaignCompositionStatus.Evaluated or CampaignCompositionStatus.NoEligible)
+                    && !scenario.IsCurrent(clock.UtcNow)) return Empty("reprice-required");
                 return scenario.Status switch
                 {
                     CampaignCompositionStatus.Evaluated when scenario.Economics is not null =>
@@ -109,6 +113,19 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
             var current = await contracts.GetAsync(scope.Campaign, token, input.RevisionId);
             if (!ActorCurrent() || !Exact(current) || current.Lifecycle != snapshot.Lifecycle)
                 return Empty("reprice-required");
+            // The contract re-read is asynchronous. Never display a completed quote
+            // outside its owner window or against another cart/selection/currency.
+            if (quote.Status is PromotionQuoteStatus.Quoted or PromotionQuoteStatus.NoEligible)
+            {
+                var identity = quote.Identity;
+                var cart = input.Cart!;
+                var now = clock.UtcNow;
+                if (identity is null || identity.CartId != cart.CartId || identity.CartVersion != cart.ExpectedCartVersion
+                    || identity.Currency != current.Currency || identity.ShippingSelectionRevision != cart.ShippingSelectionRevision
+                    || identity.PaymentMethodId != cart.Payment?.MethodId
+                    || (cart.Payment is not null && identity.Currency != cart.Payment.Currency)
+                    || now < identity.ValidFrom || now >= identity.ValidUntil) return Empty("reprice-required");
+            }
             if (quote.Status == PromotionQuoteStatus.Quoted && quote.Proposal is { } p)
             {
                 if (p.CampaignId != snapshot.CampaignId || p.RevisionId != input.RevisionId) return Empty("not-selected");
@@ -122,11 +139,17 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
             }
             if (quote.Status == PromotionQuoteStatus.ChoiceRequired)
             {
-                var choices = (quote.GiftChoices ?? []).Where(c => c.Options.Count > 0 && c.Options.All(o =>
-                    o.Selection.CampaignId == snapshot.CampaignId && o.Selection.RevisionId == input.RevisionId
-                    && o.Selection.TermsFingerprint == input.TermsFingerprint)).ToArray();
-                return choices.Length == 0 ? Empty("incomplete-facts")
-                    : Empty("choice-required") with { GiftChoices = Array.AsReadOnly(choices) };
+                var choices = quote.GiftChoices ?? [];
+                var cart = input.Cart!;
+                // Never turn a cart-wide choice requirement into a partial instruction.
+                // All requirements must belong to this exact campaign and cart partition.
+                if (choices.Count == 0 || choices.Any(c => c.CartId != cart.CartId
+                    || c.CartVersion != cart.ExpectedCartVersion || c.Currency != current.Currency
+                    || (cart.Payment is not null && c.Currency != cart.Payment.Currency)
+                    || c.Options.Count == 0 || c.Options.Any(o => o.Selection.CampaignId != snapshot.CampaignId
+                        || o.Selection.RevisionId != input.RevisionId || o.Selection.TermsFingerprint != input.TermsFingerprint)))
+                    return Empty("incomplete-facts");
+                return Empty("choice-required") with { GiftChoices = choices };
             }
             return Empty(quote.Status switch
             {
