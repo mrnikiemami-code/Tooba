@@ -95,6 +95,10 @@ public sealed class OrderModule : IToobaModule
         services.AddScoped<Tooba.Order.Contracts.Shipping.IOrderShipmentDispatchPlanReader, Integrations.DispatchPlan.OrderShipmentDispatchPlanReader>();
         services.AddScoped<Application.Admin.Operations.Services.AdminOrderOperationsOrchestrator>();
         services.AddScoped<ICheckoutDirectory, CheckoutDirectory>();
+        services.Configure<StorefrontPromotionCheckoutOptions>(
+            configuration.GetSection(StorefrontPromotionCheckoutOptions.SectionName));
+        services.AddScoped<IStorefrontPromotionCheckoutContextDirectory>(sp =>
+            (IStorefrontPromotionCheckoutContextDirectory)sp.GetRequiredService<ICheckoutDirectory>());
         services.AddScoped<IStorefrontPromotionQuoteDirectory>(sp =>
             (IStorefrontPromotionQuoteDirectory)sp.GetRequiredService<ICheckoutDirectory>());
 

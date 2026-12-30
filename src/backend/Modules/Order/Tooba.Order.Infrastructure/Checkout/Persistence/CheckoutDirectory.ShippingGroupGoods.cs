@@ -46,7 +46,12 @@ public sealed partial class CheckoutDirectory : ICheckoutShippingGroupGoodsFacts
             ShippingAmount = 0m,
             ShippingGroups = null,
         };
-        var snapshot = await QuotePreviewSnapshotAsync(cart, goodsCommand, cancellationToken);
+        // In V2 the initial shipping selection is a base-price estimate, not a campaign
+        // result. The final V2 quote revalidates the exact selected rates on allocated goods.
+        if (!_promotionCheckoutMode.AllowsLegacy && !_promotionCheckoutMode.UsesV2)
+            throw new ContractOperationException("checkout.rejected");
+        var snapshot = await QuotePreviewSnapshotAsync(cart, goodsCommand, cancellationToken,
+            baseShippingEstimate: _promotionCheckoutMode.UsesV2);
         var cartCurrency = StorefrontCartCurrencyCompatibility.ResolveSoleCurrency(cart);
         if (!string.Equals(snapshot.Currency, cartCurrency, StringComparison.Ordinal))
         {

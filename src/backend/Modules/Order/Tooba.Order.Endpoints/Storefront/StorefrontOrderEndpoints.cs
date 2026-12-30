@@ -8,6 +8,7 @@ using Tooba.Order.Application.Storefront.Checkout.Commands.SubmitStorefrontCheck
 using Tooba.Order.Application.Storefront.Checkout.Queries.GetStorefrontCheckout;
 using Tooba.Order.Application.Storefront.Checkout.Queries.GetStorefrontPaymentDraft;
 using Tooba.Order.Application.Storefront.Checkout.Queries.GetStorefrontPromotionQuote;
+using Tooba.Order.Application.Storefront.Checkout.Queries.GetStorefrontPromotionCheckoutContext;
 using Tooba.Order.Application.Checkout.Contracts;
 using Tooba.Order.Application.Storefront.Checkout.Queries.PreviewStorefrontCheckout;
 using Tooba.Order.Application.Storefront.Geography;
@@ -41,6 +42,7 @@ internal static class StorefrontOrderEndpoints
         group.MapPost("/shipping/commit", CommitShippingAsync);
         group.MapGet("/cart/{cartId:guid}/payment-draft", GetPaymentDraftAsync);
         group.MapPost("/cart/{cartId:guid}/promotion-quote-v2", GetPromotionQuoteAsync);
+        group.MapGet("/cart/{cartId:guid}/promotion-checkout-context", GetPromotionCheckoutContextAsync);
         group.MapGet("/geography/provinces", (ApiResponseFactory api) =>
             api.From(Result.Success(StorefrontIranGeography.Provinces)));
     }
@@ -180,6 +182,13 @@ internal static class StorefrontOrderEndpoints
         return api.From(await sender.Send(
             new SaveStorefrontShippingSelectionCommand(body, ReadGuestSecret(request)),
             ct));
+    }
+
+    private static async Task<IResult> GetPromotionCheckoutContextAsync(Guid cartId, ISender sender,
+        ApiResponseFactory api, HttpRequest request, CancellationToken ct)
+    {
+        // Cart ownership is checked by the owner query. This routing context grants no checkout access.
+        return api.From(await sender.Send(new GetStorefrontPromotionCheckoutContextQuery(cartId, ReadGuestSecret(request)), ct));
     }
 
     private static async Task<IResult> GetPromotionQuoteAsync(Guid cartId, StorefrontPromotionQuoteInput body,

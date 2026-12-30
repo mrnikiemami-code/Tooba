@@ -165,8 +165,16 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
         DateTimeOffset now,
         IReadOnlyDictionary<Guid, Guid> reservationsByCartLineId,
         bool requireReservation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool baseShippingEstimate = false)
     {
+        // A provisional shipping-rate basis is an explicit base-price read, never an
+        // eligible/no-eligible decision. Only this read may bypass V1, never a submit.
+        if (baseShippingEstimate)
+        {
+            if (!_promotionCheckoutMode.UsesV2 || requireReservation || !string.IsNullOrWhiteSpace(command.CouponCode))
+                throw new ContractOperationException("checkout.rejected");
+        }
+        else EnsureLegacyOnlineCheckout(command);
         var sellerOrders = new List<SellerOrder>();
         var sequence = 0;
         _orderLineIdByCartLineId.Clear();
@@ -222,7 +230,7 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
                 }
 
                 var lineExclusive = quote.Amount * cartLine.Quantity;
-                var promotion = await _promotions.EvaluateForCheckoutAsync(
+                var promotion = baseShippingEstimate ? null : await _promotions.EvaluateForCheckoutAsync(
                     new CheckoutPromotionEvaluationRequest(
                         cartLine.OfferId,
                         cartLine.CatalogVariantId,
@@ -241,7 +249,7 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
                     cancellationToken);
 
                 // TB-237: هر خطی که یک پروموشنِ کوپن‌دار اعمال کرد، شاهد پذیرش کد در کل سبد است.
-                couponAppliedAnywhere |= promotion.Applied.Any(applied => !string.IsNullOrWhiteSpace(applied.CouponCode));
+                couponAppliedAnywhere |= promotion?.Applied.Any(applied => !string.IsNullOrWhiteSpace(applied.CouponCode)) == true;
 
                 var tax = await _taxes.CalculateAsync(
                     new TaxCalculationRequest(
@@ -249,7 +257,7 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
                         command.TaxJurisdiction,
                         cart.Market,
                         quote.Currency,
-                        promotion.PostDiscountTaxExclusiveAmount,
+                        promotion?.PostDiscountTaxExclusiveAmount ?? lineExclusive,
                         1,
                         now,
                         command.BuyerPartyId,
@@ -283,14 +291,14 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
                     tax.TaxAmount,
                     tax.TaxInclusiveAmount,
                     tax.RuleId,
-                    promotion.DiscountAmount,
-                    promotion.Applied.FirstOrDefault()?.PromotionId,
-                    promotion.Applied.FirstOrDefault()?.Name,
-                    promotion.Applied.FirstOrDefault()?.CouponCode,
-                    promotion.Applied.FirstOrDefault()?.DiscountKind.ToString(),
+                    promotion?.DiscountAmount ?? 0m,
+                    promotion?.Applied.FirstOrDefault()?.PromotionId,
+                    promotion?.Applied.FirstOrDefault()?.Name,
+                    promotion?.Applied.FirstOrDefault()?.CouponCode,
+                    promotion?.Applied.FirstOrDefault()?.DiscountKind.ToString(),
                     lineExclusive,
-                    promotion.PostDiscountTaxExclusiveAmount,
-                    promotion.Applied.Count == 0 ? null : now,
+                    promotion?.PostDiscountTaxExclusiveAmount ?? lineExclusive,
+                    promotion is { Applied.Count: > 0 } ? now : null,
                     categoryByVariant.GetValueOrDefault(cartLine.CatalogVariantId),
                     returnPolicy.IsReturnable,
                     returnPolicy.WindowDays,

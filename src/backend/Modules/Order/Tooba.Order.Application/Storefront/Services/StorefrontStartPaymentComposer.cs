@@ -190,6 +190,7 @@ public sealed class StorefrontStartPaymentComposer
     private readonly IPaymentProviderSelectionPort _providerSelection;
     private readonly ICheckoutProcessTracker? _processes;
     private readonly IStorefrontPromotionQuoteDirectory? _promotionQuote;
+    private readonly StorefrontPromotionCheckoutOptions _promotionCheckoutMode;
 
     /// <summary>ترکیب‌کننده را به روزنه‌های متعارف commit، مالکیت، رزولوشن Provider، آماده‌سازی ۰۱۸ و شروع Payment وصل می‌کند.</summary>
     /// <param name="shipping">مسیر commit متعارف Order (انتخاب ارسال + <c>ICheckoutDirectory.SubmitAsync</c>).</param>
@@ -205,7 +206,8 @@ public sealed class StorefrontStartPaymentComposer
         IPaymentInitiationPort payments,
         IPaymentProviderSelectionPort providerSelection,
         ICheckoutProcessTracker? processes = null,
-        IStorefrontPromotionQuoteDirectory? promotionQuote = null)
+        IStorefrontPromotionQuoteDirectory? promotionQuote = null,
+        Microsoft.Extensions.Options.IOptions<StorefrontPromotionCheckoutOptions>? promotionCheckoutMode = null)
     {
         _shipping = shipping;
         _checkouts = checkouts;
@@ -214,6 +216,7 @@ public sealed class StorefrontStartPaymentComposer
         _providerSelection = providerSelection;
         _processes = processes;
         _promotionQuote = promotionQuote;
+        _promotionCheckoutMode = promotionCheckoutMode?.Value ?? new();
     }
 
     /// <summary>
@@ -262,6 +265,8 @@ public sealed class StorefrontStartPaymentComposer
         // the exact customer price against the owner before touching the durable process.
         if ((request.PromotionQuoteVersion ?? 0) != 0 || request.PromotionAcceptance is not null)
             return await CheckPromotionAcceptanceAsync(request, selection, cancellationToken);
+        if (!_promotionCheckoutMode.AllowsLegacy)
+            return Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
 
         var canonicalProviderCode = selection.CanonicalProviderCode;
 
@@ -397,7 +402,7 @@ public sealed class StorefrontStartPaymentComposer
         StorefrontStartPaymentRequest request, StorefrontProviderSelection selection, CancellationToken token)
     {
         var accepted = request.PromotionAcceptance;
-        if (request.PromotionQuoteVersion != 2 || accepted is null || _promotionQuote is null
+        if (!_promotionCheckoutMode.UsesV2 || request.PromotionQuoteVersion != 2 || accepted is null || _promotionQuote is null
             || selection.PaymentMethodId != accepted.PaymentMethodId || accepted.PaymentMethodId == Guid.Empty
             || string.IsNullOrWhiteSpace(accepted.ProposalId) || accepted.ProposalId.Length > 128
             || accepted.PayableFingerprint is not { Length: 64 } || !accepted.PayableFingerprint.All(Uri.IsHexDigit)

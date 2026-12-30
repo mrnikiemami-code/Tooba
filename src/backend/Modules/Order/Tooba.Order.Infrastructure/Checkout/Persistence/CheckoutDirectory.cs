@@ -57,6 +57,7 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
     private readonly IEnumerable<IPromotionQuoteV2> _promotionQuotesV2;
     private readonly ICurrencyReferenceReader? _quoteCurrencies;
     private readonly IPromotionPaymentMethodSelectionReader? _quotePaymentMethods;
+    private readonly StorefrontPromotionCheckoutOptions _promotionCheckoutMode;
     internal readonly ICatalogCheckoutLookup _catalog;
     internal readonly ISellerOrderCancelFulfillmentGate _cancelFulfillmentGate;
     internal readonly IReturnPolicyResolver _returnPolicies;
@@ -126,7 +127,8 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
         StorefrontOfferShippingRestrictions? offerShippingRestrictions = null,
         IEnumerable<IPromotionQuoteV2>? promotionQuotesV2 = null,
         ICurrencyReferenceReader? quoteCurrencies = null,
-        IPromotionPaymentMethodSelectionReader? quotePaymentMethods = null)
+        IPromotionPaymentMethodSelectionReader? quotePaymentMethods = null,
+        Microsoft.Extensions.Options.IOptions<StorefrontPromotionCheckoutOptions>? promotionCheckoutMode = null)
     {
         _db = db;
         _guard = guard;
@@ -139,6 +141,7 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
         _promotionQuotesV2 = promotionQuotesV2 ?? [];
         _quoteCurrencies = quoteCurrencies;
         _quotePaymentMethods = quotePaymentMethods;
+        _promotionCheckoutMode = promotionCheckoutMode?.Value ?? new();
         _catalog = catalog;
         _cancelFulfillmentGate = cancelFulfillmentGate;
         _clock = clock;
@@ -171,18 +174,17 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
 
     /// <inheritdoc />
     public Task<CheckoutSnapshot> SubmitAsync(SubmitCheckoutCommand command, CancellationToken cancellationToken)
-        => new CheckoutProcessManager(
-            this,
-            _inventoryReservation,
-            _cartConversion,
-            _clock,
-            _ids,
-            _checkoutLogger,
-            _processes).SubmitAsync(command, cancellationToken);
+    {
+        EnsureLegacyOnlineCheckout(command);
+        return new CheckoutProcessManager(
+            this, _inventoryReservation, _cartConversion, _clock, _ids, _checkoutLogger, _processes)
+            .SubmitAsync(command, cancellationToken);
+    }
 
     /// <inheritdoc />
     public async Task<CheckoutSnapshot> PreviewAsync(SubmitCheckoutCommand command, CancellationToken cancellationToken)
     {
+        EnsureLegacyOnlineCheckout(command);
         var cart = await LoadPreviewCartAsync(command, cancellationToken);
         return await QuotePreviewSnapshotAsync(cart, command, cancellationToken);
     }
@@ -219,7 +221,7 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
     internal async Task<CheckoutSnapshot> QuotePreviewSnapshotAsync(
         CartSnapshot cart,
         SubmitCheckoutCommand command,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool baseShippingEstimate = false)
     {
         var now = DateTimeOffset.UtcNow;
         var checkoutId = UuidV7.New();
@@ -230,7 +232,7 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
             now,
             new Dictionary<Guid, Guid>(),
             requireReservation: false,
-            cancellationToken);
+            cancellationToken, baseShippingEstimate);
         return ComposePreviewSnapshot(cart, command, checkoutId, now, sellerOrders);
     }
 
