@@ -32,10 +32,8 @@ internal sealed class PromotionCouponReferenceReader(DbContextOptions<PromotionD
         token.ThrowIfCancellationRequested();
         var context = commerce.Current;
         var store = stores.Current;
-        if (context is null || store?.MerchandisingStoreId is not Guid storeId || store.Market is not { Length: > 0 } market)
-            return null;
-        var scope = new CampaignPolicyScope(context.Edition.DeploymentId, context.Edition.Edition,
-            context.Tenant?.TenantId.Value, storeId, market);
+        var scope = CampaignEconomicScopeAuthority.Resolve(context, store);
+        if (scope is null || store is null) return null;
         bool Current() => System.Transactions.Transaction.Current is null && actor != Guid.Empty
             && user.IsAuthenticated && user.UserId == actor && ReferenceEquals(context, commerce.Current)
             && ReferenceEquals(store, stores.Current) && CampaignEconomicScopeAuthority.Matches(scope, context, store);

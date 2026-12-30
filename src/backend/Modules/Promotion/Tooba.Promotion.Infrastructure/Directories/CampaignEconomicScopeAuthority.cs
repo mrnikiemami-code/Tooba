@@ -9,6 +9,17 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 // tenant alias or a caller-provided store id alone cannot authorize a financial grant.
 internal static class CampaignEconomicScopeAuthority
 {
+    // The protected coupon write and read use exactly the same server-resolved market,
+    // store and deployment; never accept a namespace or market supplied by the browser.
+    internal static CampaignPolicyScope? Resolve(CommerceContext? commerce, StoreCommerceContext? store)
+    {
+        if (commerce is null || store?.MerchandisingStoreId is not Guid storeId
+            || store.Market is not { Length: > 0 } market) return null;
+        var scope = new CampaignPolicyScope(commerce.Edition.DeploymentId, commerce.Edition.Edition,
+            commerce.Tenant?.TenantId.Value, storeId, market);
+        return Matches(scope, commerce, store) ? scope : null;
+    }
+
     internal static bool Matches(CampaignPolicyScope? scope, CommerceContext? commerce, StoreCommerceContext? store) =>
         scope is { IsValid: true } && commerce is not null && store is not null
         && scope.DeploymentId == commerce.Edition.DeploymentId
