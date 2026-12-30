@@ -162,6 +162,7 @@ public sealed class PromotionModuleAmsc001W2StructureGuardTests
              "DeactivateAdminPromotionCommand.cs",
              "DeactivateSellerPromotionCommand.cs",
              "ExcludeCampaignParticipantCommand.cs",
+             "PromotionClaimCommands.cs",
              "QuoteSellerGiftReplacementCommand.cs",
              "RecoverCampaignEligibilitySnapshotCommand.cs",
              "ReplacePromotionConditionTreeCommand.cs",
@@ -175,7 +176,8 @@ public sealed class PromotionModuleAmsc001W2StructureGuardTests
             Directory.EnumerateFiles(Path.Combine(root, App, "Promotions", "Commands"), "*.cs")
                 .Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray());
         Assert.Equal(
-            ["EvaluateBatchQuery.cs",
+            ["ComparePromotionShadowQuery.cs",
+             "EvaluateBatchQuery.cs",
              "EvaluateCampaignEligibilityBatchQuery.cs",
              "EvaluateCampaignRewardBatchQuery.cs",
              "EvaluateCheckoutQuery.cs",
@@ -188,6 +190,7 @@ public sealed class PromotionModuleAmsc001W2StructureGuardTests
              "GetItemScopeSellerRosterQuery.cs",
              "GetPromotionAuthoringDraftQuery.cs",
              "GetPromotionCampaignDraftQuery.cs",
+             "GetPromotionClaimQuery.cs",
              "GetPromotionConditionNodeQuery.cs",
              "GetPromotionSelectionEditSessionQuery.cs",
              "GetSellerParticipationLetterQuery.cs",

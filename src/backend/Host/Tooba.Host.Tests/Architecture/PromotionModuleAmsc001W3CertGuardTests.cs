@@ -312,7 +312,11 @@ public sealed class PromotionModuleAmsc001W3CertGuardTests
              "20261229125000_PromotionAtomicReceiptFinalization.cs",
              "20261229130000_PromotionScopedClaimExpiry.cs",
              "20261229131000_PromotionReconciliationAdmissionStop.cs",
-             "20261229132000_PromotionScopedClaimNotifications.cs"],
+             "20261229132000_PromotionScopedClaimNotifications.cs",
+             "20261229133000_PromotionProtectedCouponLedger.cs",
+             "20261229134000_PromotionCouponReconciliationIndex.cs",
+             "20261230100000_PromotionCouponSharedRateBoundary.cs",
+             "20261230210000_PromotionCouponNetworkKeyContinuity.cs"],
             migrations);
     }
 
