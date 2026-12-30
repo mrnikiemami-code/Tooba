@@ -480,7 +480,8 @@ public sealed record StorefrontStartPaymentBody(
     /// در آن مسیر امن‌بسته رد می‌شود و رفتار درخواست قدیمی تغییری نمی‌کند.
     /// </summary>
     string? ExpectedSelectionRevision = null,
-    int? PromotionQuoteVersion = null, StorefrontPromotionAcceptanceInput? PromotionAcceptance = null);
+    int? PromotionQuoteVersion = null, StorefrontPromotionAcceptanceInput? PromotionAcceptance = null,
+    bool PromotionRecoveryOnly = false);
 
 /// <summary>
 /// پاسخ موفق «کلیک نهایی پرداخت»: مرجع پایدار سفارش و پرداخت. هیچ فیلد مشتق/حدسی اضافه نمی‌شود.

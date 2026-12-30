@@ -1,5 +1,6 @@
 "use client";
 
+import { storefrontPromotionMessagesFor } from "../../lib/i18n/storefront-promotion-messages.ts";
 import { LocalizedLink as Link } from "../../lib/i18n/LocalizedLink.tsx";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -317,7 +318,7 @@ export function StorefrontShopeivaCart() {
         <span className="text-gray-800 font-bold">سبد خرید</span>
       </nav>
 
-      <CartHero itemCount={itemCount} subtotalLabel={goodsLabel} discountPercent={discountPercent} />
+      <CartHero itemCount={itemCount} subtotalLabel={goodsLabel} discountPercent={discountPercent} promotionV2={promotion.context?.mode === "V2"} />
 
       <div id="pending-payments">
         <StorefrontPendingPayments
@@ -378,7 +379,7 @@ export function StorefrontShopeivaCart() {
                     <div className="border-t border-gray-200 pt-2.5 flex justify-between" data-testid="cart-summary-pending-final">
                       <span className="font-black">مبلغ نهایی</span>
                       <span className="font-black text-gray-500 text-xs md:text-sm">
-                        پس از انتخاب ارسال
+                        {promotion.context?.mode === "V2" ? storefrontPromotionMessagesFor(locale).finalAfterShippingPayment : "پس از انتخاب ارسال"}
                       </span>
                     </div>
                   </div>
@@ -493,11 +494,14 @@ function CartHero({
   itemCount,
   subtotalLabel,
   discountPercent,
+  promotionV2,
 }: {
   itemCount: number;
   subtotalLabel: string;
   discountPercent: number | null;
+  promotionV2: boolean;
 }) {
+  const messages = storefrontPromotionMessagesFor(useLocale());
   return (
     <section className="w-full bg-section-accent rounded-2xl md:rounded-3xl" data-testid="cart-hero" data-storefront-surface-role="accent">
       <div className="relative overflow-hidden rounded-2xl md:rounded-3xl bg-gradient-to-l from-primary to-primary-strong min-h-[160px] md:min-h-[180px]">
@@ -525,7 +529,7 @@ function CartHero({
         <MetricCard
           icon={<CreditCard className="w-3 h-3 md:w-5 md:h-5 text-emerald-500" />}
           value={subtotalLabel}
-          label="جمع کل"
+          label={promotionV2 ? messages.subtotalBeforeDiscount : "جمع کل"}
           tone="emerald"
         />
         <MetricCard

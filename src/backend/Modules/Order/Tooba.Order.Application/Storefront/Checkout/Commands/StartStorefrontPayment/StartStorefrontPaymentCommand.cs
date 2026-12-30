@@ -25,7 +25,7 @@ public sealed class StartStorefrontPaymentCommandValidator : AbstractValidator<S
     {
         RuleFor(x => x.Request).NotNull().WithErrorCode("checkout.rejected");
         When(x => x.Request is not null &&
-            ((x.Request.PromotionQuoteVersion ?? 0) != 0 || x.Request.PromotionAcceptance is not null), () =>
+            ((x.Request.PromotionQuoteVersion ?? 0) != 0 || x.Request.PromotionAcceptance is not null || x.Request.PromotionRecoveryOnly), () =>
         {
             RuleFor(x => x.Request.PromotionQuoteVersion).Equal(2).WithErrorCode("checkout.rejected");
             RuleFor(x => x.Request.PromotionAcceptance).NotNull().WithErrorCode("checkout.rejected");

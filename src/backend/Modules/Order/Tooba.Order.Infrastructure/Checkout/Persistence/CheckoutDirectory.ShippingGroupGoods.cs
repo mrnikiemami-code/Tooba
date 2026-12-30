@@ -67,7 +67,16 @@ public sealed partial class CheckoutDirectory : ICheckoutShippingGroupGoodsFacts
                 (value, mode) => { basis = value; rounding = mode; });
             if (result.IsFailure || basis is null)
                 throw new ContractOperationException(GroupGoodsAmountInvalid);
-            var lineFacts = await ReadPromotionPayableLineFactsAsync(cart, basis, rounding, _clock.UtcNow, cancellationToken);
+            (Dictionary<Guid, ShippingGroupGoodsFactsBuilder.FactsLine> Facts,
+                List<PromotionPayableTaxRow> TaxRows)? lineFacts;
+            try
+            {
+                lineFacts = await ReadPromotionPayableLineFactsAsync(cart, basis, rounding, _clock.UtcNow, cancellationToken);
+            }
+            catch (OverflowException)
+            {
+                throw new ContractOperationException(GroupGoodsAmountInvalid);
+            }
             var current = await _carts.GetCartAsync(cart.CartId, command.CartAccess, cancellationToken);
             var stored = await ReadStoredCapturedDraftAsync(cart.CartId, cancellationToken);
             if (lineFacts is null || _clock.UtcNow >= basis.Identity.ValidUntil

@@ -3,6 +3,7 @@ import test from "node:test";
 import { createStorefrontPromotionAcceptance, createStorefrontPromotionQuoteController,
   mapStorefrontPromotionQuote } from "./storefront-promotion-quote-api.ts";
 import { StorefrontCartApiError, writeCartSession, notifyCartChanged } from "./storefront-cart-api.ts";
+import { startFinalClickPayment, StorefrontPromotionPaymentUnknownError, toCustomerPromotionPaymentMessage } from "./storefront-final-click-api.ts";
 import { invalidateStorefrontSession } from "./storefront-identity-api.ts";
 
 const cartId = "11111111-1111-4111-8111-111111111111";
@@ -99,4 +100,58 @@ test("quote controller binds explicit acceptance to the exact cart/selection and
     if (priorWindow) Object.defineProperty(globalThis, "window", priorWindow);
     else Reflect.deleteProperty(globalThis, "window");
   }
+});
+
+
+test("an ambiguous V2 final click recovers only the exact dispatched operation, even after quote invalidation", async () => {
+  const storage = new Map<string, string>();
+  const priorWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const priorFetch = globalThis.fetch;
+  Object.defineProperty(globalThis, "window", { configurable: true, value: {
+    sessionStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    },
+    localStorage: { getItem: () => null }, dispatchEvent: () => true,
+  } });
+  try {
+    writeCartSession(cartId, "guest-test");
+    const controller = createStorefrontPromotionQuoteController();
+    globalThis.fetch = async () => Response.json(quote);
+    const acceptance = createStorefrontPromotionAcceptance(await controller.refresh(input));
+    const requests: Record<string, unknown>[] = [];
+    globalThis.fetch = async (_url, init) => {
+      requests.push(JSON.parse(String(init?.body)));
+      if (requests.length === 1) throw new TypeError("Connection lost");
+      return Response.json({ errorCode: "checkout.rejected" }, { status: 409 });
+    };
+    let unknown: StorefrontPromotionPaymentUnknownError | undefined;
+    await assert.rejects(startFinalClickPayment({ cartId, expectedCartVersion: 12,
+      expectedSelectionRevision: input.shippingSelectionRevision, method: "manual", promotionAcceptance: acceptance }),
+      (error: unknown) => {
+        if (!(error instanceof StorefrontPromotionPaymentUnknownError)) return false;
+        unknown = error;
+        return true;
+      });
+    assert.ok(unknown);
+    controller.invalidate();
+    assert.throws(() => acceptance.assertCurrent(), StorefrontCartApiError);
+    await assert.rejects(unknown.recover(), StorefrontPromotionPaymentUnknownError);
+    assert.deepEqual(requests[1], { ...requests[0], promotionRecoveryOnly: true });
+    assert.ok(!("promotionRecoveryOnly" in requests[0]));
+    invalidateStorefrontSession();
+    await assert.rejects(unknown.recover(), StorefrontCartApiError);
+    assert.equal(requests.length, 2, "changed identity must fence the original recovery");
+  } finally {
+    globalThis.fetch = priorFetch;
+    if (priorWindow) Object.defineProperty(globalThis, "window", priorWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
+test("V2 customer feedback is localized and never exposes raw transport details", () => {
+  const error = new StorefrontCartApiError(500, "checkout.rejected", "InternalException: secret material");
+  assert.equal(toCustomerPromotionPaymentMessage(error, "en"), "Payment cannot be started right now. Try again.");
+  assert.doesNotMatch(toCustomerPromotionPaymentMessage(error, "fa"), /InternalException|secret|checkout/);
 });

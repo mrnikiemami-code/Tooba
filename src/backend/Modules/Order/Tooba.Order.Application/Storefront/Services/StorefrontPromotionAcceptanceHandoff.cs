@@ -101,14 +101,14 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
             request.IdempotencyKey.Trim(), intent.ProposalId, quote.MaterialFingerprint!, payable.Fingerprint,
             reference, currency, scale, payable.ValidUntil, quote.Status == "NoEligible", choices);
 
-        if (!await paths[0].CanContinueAsync(binding, token) || !Current()) return null;
+        if (!await paths[0].CanContinueAsync(binding, token) || !Current() || clock.UtcNow >= binding.QuoteValidUntil) return null;
         if (binding.IsNoEligible)
         {
             if (gifts.Count != 0) return null;
             // The actual independent negative evaluation already proved no grant. There is
             // no claim to accept or reserve. S16 must continue the exact base-payable checkout.
             var negative = await paths[0].ContinueWithoutPromotionAsync(request, selection, binding, token);
-            return negative.CheckoutId == key.CheckoutId ? negative : null;
+            return Current() && negative.CheckoutId == key.CheckoutId ? negative : null;
         }
         var prepared = await readers[0].ReadPreparedAsync(binding, token);
         if (!Current() || prepared is null || prepared.Key != key || prepared.CartVersion != cart.Version
@@ -134,7 +134,7 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
         // A proven reserve is not a payment. The independent lifecycle owner must continue the
         // exact operation and recover any late failure; never return a synthesized initiation.
         var result = await paths[0].ContinueAsync(request, selection, binding, receipt, token);
-        return result.CheckoutId == key.CheckoutId ? result : null;
+        return Current() && result.CheckoutId == key.CheckoutId ? result : null;
     }
 
     /// <summary>Reads the exact primary accepted intent before a time-sensitive fresh quote.
@@ -157,18 +157,26 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
         var scope = new OrderPromotionIntentScope(context.Edition.DeploymentId, context.Edition.Edition.ToString(),
             context.Tenant?.TenantId.Value, storeId, store.Market ?? string.Empty);
         var key = StableKey(scope, actor, request.CartId);
+        bool Current() => user.IsAuthenticated && user.UserId == actor
+            && ReferenceEquals(commerce.Current, context) && ReferenceEquals(stores.Current, store)
+            && System.Transactions.Transaction.Current is null;
         var record = await primary[0].ReadOwnedAsync(key, actor, token);
+        if (!Current())
+            return StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
         if (record is null)
         {
             // Negative V2 checkouts have no S14 intent. The continuation must prove the
             // existing canonical Order operation and exact acceptance before resuming.
             var negative = await paths[0].TryResumeWithoutPromotionAsync(request, selection, key, token);
+            if (!Current())
+                return StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
             return negative?.CheckoutId == key.CheckoutId ? negative : null;
         }
-        bool Current() => user.IsAuthenticated && user.UserId == actor
-            && ReferenceEquals(commerce.Current, context) && ReferenceEquals(stores.Current, store)
-            && System.Transactions.Transaction.Current is null;
-        if (!Current() || AcceptedPromotionIntentMaterialCodec.Decode(record) is not { } material)
+        if (AcceptedPromotionIntentMaterialCodec.Decode(record) is not { } material
+            || material.Scope.DeploymentId != scope.DeploymentId || material.Scope.Edition != scope.Edition
+            || material.Scope.TenantId != scope.TenantId || material.Scope.StoreId != scope.StoreId
+            || !(store.AllowedMarkets?.Contains(material.Scope.Market)
+                ?? string.Equals(store.Market, material.Scope.Market, StringComparison.Ordinal)))
             return StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
         var choices = Choices(intent, material.Currency, revision);
         if (record.CartVersion != request.ExpectedCartVersion || intent.PaymentMethodId != selection.PaymentMethodId
@@ -186,7 +194,7 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
             || receipt.ClaimId != key.ClaimId || receipt.CheckoutId != key.CheckoutId)
             return StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
         var result = await paths[0].ResumeAsync(request, selection, authority, receipt, token);
-        return result.CheckoutId == key.CheckoutId ? result
+        return Current() && result.CheckoutId == key.CheckoutId ? result
             : StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
     }
 

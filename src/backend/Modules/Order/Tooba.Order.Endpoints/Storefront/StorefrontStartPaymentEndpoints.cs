@@ -67,7 +67,7 @@ internal static class StorefrontStartPaymentEndpoints
                 wire.ProviderCode,
                 actor.AuthenticatedUserId,
                 wire.CouponCode,
-                wire.ExpectedSelectionRevision, wire.PromotionQuoteVersion, wire.PromotionAcceptance)),
+                wire.ExpectedSelectionRevision, wire.PromotionQuoteVersion, wire.PromotionAcceptance, wire.PromotionRecoveryOnly)),
             ct);
         if (composed.IsFailure) return api.From(composed);
         var result = composed.Value;

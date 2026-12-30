@@ -38,7 +38,8 @@ public sealed record StorefrontStartPaymentRequest(
     /// </summary>
     string? ExpectedSelectionRevision = null,
     int? PromotionQuoteVersion = null,
-    StorefrontPromotionAcceptanceInput? PromotionAcceptance = null)
+    StorefrontPromotionAcceptanceInput? PromotionAcceptance = null,
+    bool PromotionRecoveryOnly = false)
 {
     public override string ToString() => nameof(StorefrontStartPaymentRequest);
 }
@@ -266,7 +267,7 @@ public sealed class StorefrontStartPaymentComposer
 
         // An explicit V2 intent is never interpreted as a legacy submit or replay. Recheck
         // the exact customer price against the owner before touching the durable process.
-        if ((request.PromotionQuoteVersion ?? 0) != 0 || request.PromotionAcceptance is not null)
+        if ((request.PromotionQuoteVersion ?? 0) != 0 || request.PromotionAcceptance is not null || request.PromotionRecoveryOnly)
             return await CheckPromotionAcceptanceAsync(request, selection, cancellationToken);
         if (!_promotionCheckoutMode.AllowsLegacy)
             return Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
@@ -415,11 +416,18 @@ public sealed class StorefrontStartPaymentComposer
             || !StorefrontPromotionQuoteInput.ValidGiftSelections(accepted.GiftSelections)
             || !string.IsNullOrWhiteSpace(request.CouponCode))
             return Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
+        var handoffAttempted = false;
         try
         {
+            handoffAttempted = _promotionHandoff is not null;
             if (_promotionHandoff is not null
                 && await _promotionHandoff.TryReplayAsync(request, selection, token) is { } replay)
                 return replay;
+            // A retry after an unknown response is read/recovery-only: it never creates a new
+            // accepted intent, even if the previous request did not reach the server.
+            if (request.PromotionRecoveryOnly)
+                return Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
+            handoffAttempted = false;
             var rechecked = await _promotionQuote.QuotePromotionV2Async(request.CartId,
                 new CartAccess(request.AuthenticatedUserId, request.GuestSecret),
                 new StorefrontPromotionQuoteInput(request.ExpectedCartVersion, accepted.PaymentMethodId,
@@ -436,6 +444,7 @@ public sealed class StorefrontStartPaymentComposer
             // A matching quote is NOT the S14 accepted plan/receipt. The Order handoff
             // explicitly calls the independent coordinator only with owner material and
             // a ready exact lifecycle continuation. No permission or fallback is implied.
+            handoffAttempted = _promotionHandoff is not null;
             return _promotionHandoff is null
                 ? Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable)
                 : await _promotionHandoff.TryStartAsync(request, selection, quote, token)
@@ -443,7 +452,8 @@ public sealed class StorefrontStartPaymentComposer
         }
         catch (ContractOperationException)
         {
-            return Reject(StorefrontStartPaymentFault.PromotionQuoteChanged);
+            return Reject(handoffAttempted ? StorefrontStartPaymentFault.PromotionAcceptanceUnavailable
+                : StorefrontStartPaymentFault.PromotionQuoteChanged);
         }
     }
 

@@ -113,14 +113,32 @@ export function useStorefrontPromotionQuote(context: StorefrontPromotionCheckout
   // Invalidation also revokes the customer's checkbox bound to the previous snapshot.
   useEffect(() => {
     if (!snapshot?.quote.validUntil) return;
-    const delay = Date.parse(snapshot.quote.validUntil) - Date.now();
-    if (delay <= 0) { setPublished(null); setFailed(true); return; }
-    const timer = window.setTimeout(() => {
-      try { snapshot.assertCurrent(); } catch { return; }
-      setPublished(value => value?.snapshot === snapshot ? null : value); setFailed(true);
-    }, Math.min(delay, 2147483647));
-    return () => window.clearTimeout(timer);
-  }, [snapshot]);
+    let couponExpiry = Number.POSITIVE_INFINITY;
+    if (snapshot.input.protectedCouponReference) {
+      try {
+        const coupon = getPromotionDraftSession(context).coupon;
+        couponExpiry = coupon && coupon.reference === snapshot.input.protectedCouponReference
+          ? Date.parse(coupon.validUntil) : Date.now();
+      } catch { couponExpiry = Date.now(); }
+    }
+    const expiry = Math.min(Date.parse(snapshot.quote.validUntil),
+      snapshot.quote.payable ? Date.parse(snapshot.quote.payable.validUntil) : Number.POSITIVE_INFINITY,
+      couponExpiry);
+    let disposed = false;
+    let timer: number | undefined;
+    function expire() {
+      if (disposed) return;
+      if (Date.now() < expiry) {
+        timer = window.setTimeout(expire, Math.min(expiry - Date.now(), 2147483647));
+        return;
+      }
+      setPublished(value => value?.snapshot === snapshot ? null : value);
+      setFailed(true);
+      if (Date.now() >= couponExpiry) setCouponApplied(false);
+    }
+    expire();
+    return () => { disposed = true; if (timer !== undefined) window.clearTimeout(timer); };
+  }, [context, snapshot]);
   let current = snapshot?.input.paymentMethodId === paymentMethodId
     && snapshot?.input.expectedCartVersion === context.cartVersion
     && snapshot?.input.shippingSelectionRevision === context.shippingSelectionRevision ? snapshot : null;
