@@ -299,6 +299,16 @@ public sealed class PromotionAuthoringMigrationMetadataTests
         Assert.Contains("p_version < v_state.policy_version", up);
         Assert.Contains("clock_timestamp()", up);
         Assert.DoesNotContain("DROP TABLE", up);
+
+        var migrator = db.GetService<IMigrator>();
+        const string beforeNetwork = "20261230100000_PromotionCouponSharedRateBoundary";
+        const string afterNetwork = "20261230210000_PromotionCouponNetworkKeyContinuity";
+        var network = migrator.GenerateScript(beforeNetwork, afterNetwork);
+        Assert.Contains("ADD COLUMN network_key_fingerprint", network);
+        Assert.Contains("AS $old_rate$ SELECT false $old_rate$", network);
+        Assert.Contains("v_start <= v_state.window_start_seconds OR p_version <= v_state.policy_version", network);
+        Assert.DoesNotContain("DROP TABLE", network);
+        Assert.Throws<NotSupportedException>(() => migrator.GenerateScript(afterNetwork, beforeNetwork));
     }
 
     private static string[] Describe(IEntityType entity)

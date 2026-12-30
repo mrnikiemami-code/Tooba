@@ -105,19 +105,29 @@ public sealed class PromotionModuleAmsc001W3CertGuardTests
             .Where(f => f.IsLiteral && f.FieldType == typeof(string))
             .Select(f => (string)f.GetRawConstantValue()!)
             .ToArray();
-        Assert.Equal(49, declared.Length);
+        Assert.Equal(64, declared.Length);
         Assert.Equal(declared.Length, declared.Distinct(StringComparer.Ordinal).Count());
         Assert.All(declared, code => Assert.True(
             Tooba.Promotion.Contracts.Errors.PromotionErrorCodes.IsKnown(code), code));
         Assert.All(declared, code => Assert.DoesNotContain("authorization.denied", code, StringComparison.Ordinal));
 
-        // Reachability split: 14 HTTP-reachable descriptors registered exactly once + 27 domain invariants.
+        // Reachability split: 37 HTTP-reachable descriptors registered exactly once + 27 domain invariants.
         var contributor = File.ReadAllText(Path.Combine(
             root, ModuleRoot, "Tooba.Promotion.Endpoints", "Errors", "PromotionErrorCatalogContributor.cs"));
         Assert.Equal(
-            22,
+            37,
             Regex.Matches(contributor, @"D\(PromotionErrorCodes\.").Count);
-        Assert.Equal(49, declared.Length);
+        Assert.Equal(37, declared.Count(Tooba.Promotion.Contracts.Errors.PromotionErrorCodes.IsHttpReachable));
+        Assert.Equal(27, declared.Count(Tooba.Promotion.Contracts.Errors.PromotionErrorCodes.IsDomainInvariant));
+        var descriptorNames = Regex.Matches(contributor, @"D\(PromotionErrorCodes\.(\w+),")
+            .Select(match => match.Groups[1].Value).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        var reachableNames = typeof(Tooba.Promotion.Contracts.Errors.PromotionErrorCodes)
+            .GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string)
+                && Tooba.Promotion.Contracts.Errors.PromotionErrorCodes.IsHttpReachable((string)f.GetRawConstantValue()!))
+            .Select(f => f.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        Assert.Equal(reachableNames, descriptorNames);
+        Assert.Equal(64, declared.Length);
 
         // Every declared code resolves in both bilingual resource sets.
         foreach (var resx in new[] { "PromotionErrors.resx", "PromotionErrors.fa.resx" })
