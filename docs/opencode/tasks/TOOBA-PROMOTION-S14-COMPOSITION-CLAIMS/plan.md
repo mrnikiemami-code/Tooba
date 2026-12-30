@@ -426,3 +426,5 @@
 ### S14-11 — تحویل N: Release قبل از ساخت Checkout
 
 لغو صریح خریدار روی intent واقعی/receipt اولیه به شکل event+operation ماندگار و veto اتمیک ثبت می‌شود؛ reader مستقل Order و gateway واقعی Promotion به Release و بازیابی رسید وصل‌اند. رسید Released v2 دقیق شرط پایان است، پاسخ نامشخص همان operation را حفظ می‌کند. trigger ایجاد Checkout رزرو منقضی (حتی قبل از reaper) را هم منع می‌کند. تاریخی/فاقد fence/دارای Checkout/expiry veto رد؛ بدون تغییر مسیر عمومی یا فعال‌سازی. Commit و لغو پس از ایجاد سفارش، assembler واقعی و owner approval کوپن همچنان باز. [Checkpoint](S14-11-CHECKPOINT.md).
+
+**مرجع دقیق تحویل N:** `cfab164c7d51a66c8265e773ddb2645d87461f82` (Push و تطبیق remote انجام شد). ادامهٔ قطعی سه مسیر در بخش Verified remote handoff سند checkpoint: ۱) assembler واقعی مالک و capture، ۲) Commit و Release بعد از ساخت Checkout با event نهایی واقعی V2، ۳) authority واقعی مالی/نرخ/شبکه و مصوبهٔ صدور/چرخش کوپن. این موارد کدنویسی/اتصال واقعی‌اند، نه صرفاً تست لوکال؛ وضعیت S14-11 همچنان IN_PROGRESS. هیچ مجوز یا سیاست تجاری فرضی و هیچ فعال‌سازی انجام نشده است.
