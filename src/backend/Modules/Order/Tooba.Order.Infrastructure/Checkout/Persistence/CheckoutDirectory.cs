@@ -35,6 +35,8 @@ using Tooba.Order.Infrastructure.Persistence;
 using Tooba.Pricing.Contracts;
 using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Contracts.Checkout;
+using Tooba.Promotion.Contracts.Checkout.V2;
+using Tooba.Payment.Contracts.Ports;
 using Tooba.Promotion.Contracts.Merchandising;
 using Tooba.Tax.Contracts.Ports;
 namespace Tooba.Order.Infrastructure.Checkout.Persistence;
@@ -52,6 +54,9 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
     internal readonly IOrderInventoryLifecyclePort _inventoryLifecycle;
     internal readonly ITaxCalculator _taxes;
     internal readonly ICheckoutPromotionPort _promotions;
+    private readonly IEnumerable<IPromotionQuoteV2> _promotionQuotesV2;
+    private readonly ICurrencyReferenceReader? _quoteCurrencies;
+    private readonly IPromotionPaymentMethodSelectionReader? _quotePaymentMethods;
     internal readonly ICatalogCheckoutLookup _catalog;
     internal readonly ISellerOrderCancelFulfillmentGate _cancelFulfillmentGate;
     internal readonly IReturnPolicyResolver _returnPolicies;
@@ -118,7 +123,10 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
         ICurrentTenant? tenant = null,
         IAddressBookCheckoutLookup? addressBook = null,
         IShippingCatalogReader? shippingCatalog = null,
-        StorefrontOfferShippingRestrictions? offerShippingRestrictions = null)
+        StorefrontOfferShippingRestrictions? offerShippingRestrictions = null,
+        IEnumerable<IPromotionQuoteV2>? promotionQuotesV2 = null,
+        ICurrencyReferenceReader? quoteCurrencies = null,
+        IPromotionPaymentMethodSelectionReader? quotePaymentMethods = null)
     {
         _db = db;
         _guard = guard;
@@ -128,6 +136,9 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
         _inventoryLifecycle = inventoryLifecycle;
         _taxes = taxes;
         _promotions = promotions;
+        _promotionQuotesV2 = promotionQuotesV2 ?? [];
+        _quoteCurrencies = quoteCurrencies;
+        _quotePaymentMethods = quotePaymentMethods;
         _catalog = catalog;
         _cancelFulfillmentGate = cancelFulfillmentGate;
         _clock = clock;

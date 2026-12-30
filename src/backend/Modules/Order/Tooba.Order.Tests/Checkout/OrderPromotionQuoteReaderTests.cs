@@ -1,3 +1,4 @@
+using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Results;
 using Tooba.Order.Application.Checkout.Process;
 using Tooba.Promotion.Contracts.Checkout.V2;
@@ -93,6 +94,43 @@ public sealed class OrderPromotionQuoteReaderTests
             .ReadAsync(request, owner, Now, default);
         Assert.Equal(PromotionQuoteStatus.PolicyBlocked, blocked.Value.Status);
         Assert.Null(blocked.Value.Identity);
+    }
+
+    [Fact]
+    public async Task Reconciles_fractional_lines_at_owner_price_group_level_not_independent_line_rounding()
+    {
+        var (owner, request, proposal) = Fixture();
+        var a = owner.Lines[0] with { Quantity = 0.5m, QuantityPrecision = 1, OriginalMinor = 1, ExactOriginalMinor = 0.5m };
+        var b = a with { LineId = Guid.NewGuid() };
+        owner = owner with { Lines = [a, b], OwnerRounding = QuantityRoundingMode.Nearest,
+            ShippingGroups = [owner.ShippingGroups[0] with { PaidLineIds = [a.LineId, b.LineId] }] };
+        var line = proposal.Lines[0] with { Quantity = 0.5m, QuantityPrecision = 1,
+            OriginalMinor = 1, RemainingMinor = 1, Awards = [] };
+        proposal = proposal with { Lines = [line, line with { LineId = b.LineId, OriginalMinor = 0, RemainingMinor = 0 }],
+            ShippingGroups = [proposal.ShippingGroups[0] with { PaidLineIds = [a.LineId, b.LineId] }],
+            MerchandiseOriginalMinor = 1, MerchandiseNetMinor = 1 };
+        var correct = await new OrderPromotionQuoteReader(new QuotePort(PromotionQuoteOutcome.Quoted(proposal)))
+            .ReadAsync(request, owner, Now, default);
+        Assert.Equal(PromotionQuoteStatus.Quoted, correct.Value.Status);
+        var inflated = proposal with { Lines = [line, line with { LineId = b.LineId }],
+            MerchandiseOriginalMinor = 2, MerchandiseNetMinor = 2 };
+        var forged = await new OrderPromotionQuoteReader(new QuotePort(PromotionQuoteOutcome.Quoted(inflated)))
+            .ReadAsync(request, owner, Now, default);
+        Assert.Equal(PromotionQuoteStatus.RepriceRequired, forged.Value.Status);
+    }
+
+    [Fact]
+    public async Task Waiting_for_shipping_permits_diagnostic_but_never_a_monetary_proposal()
+    {
+        var (owner, request, proposal) = Fixture();
+        owner = owner with { ShippingGroups = [], ShippingSelectionRevision = null, AwaitingShipping = true };
+        request = request with { ShippingSelectionRevision = null };
+        proposal = proposal with { Identity = proposal.Identity with { ShippingSelectionRevision = null } };
+        var port = new QuotePort(PromotionQuoteOutcome.Quoted(proposal));
+        var result = await new OrderPromotionQuoteReader(port).ReadAsync(request, owner, Now, default);
+        Assert.Equal(PromotionQuoteStatus.IncompleteFacts, result.Value.Status);
+        Assert.Null(result.Value.Proposal);
+        Assert.Equal(1, port.Calls);
     }
 
     private sealed class QuotePort(PromotionQuoteOutcome outcome) : IPromotionQuoteV2

@@ -95,6 +95,8 @@ public sealed class OrderModule : IToobaModule
         services.AddScoped<Tooba.Order.Contracts.Shipping.IOrderShipmentDispatchPlanReader, Integrations.DispatchPlan.OrderShipmentDispatchPlanReader>();
         services.AddScoped<Application.Admin.Operations.Services.AdminOrderOperationsOrchestrator>();
         services.AddScoped<ICheckoutDirectory, CheckoutDirectory>();
+        services.AddScoped<IStorefrontPromotionQuoteDirectory>(sp =>
+            (IStorefrontPromotionQuoteDirectory)sp.GetRequiredService<ICheckoutDirectory>());
 
         // TB-SHIPPING-GROUP-GOODS-QUOTE-FACTS-217: همان نمونهٔ scoped دایرکتوری، درز فقط-خواندنی
         // فکت مالی گروه ارسال را هم می‌دهد؛ DbContext/نمونهٔ دوم ساخته نمی‌شود.

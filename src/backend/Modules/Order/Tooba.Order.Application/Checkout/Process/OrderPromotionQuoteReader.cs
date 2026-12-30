@@ -1,3 +1,4 @@
+using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Results;
 using Tooba.Promotion.Contracts.Checkout.V2;
 
@@ -5,28 +6,30 @@ namespace Tooba.Order.Application.Checkout.Process;
 
 // Server-side capture only. Money is already quantized by the authoritative price/shipping owner,
 // not by this reader. This is deliberately not a wire DTO or an accepted promotion intent.
-internal sealed record OrderQuotePaidLine(Guid LineId, Guid SellerId, Guid PriceId, decimal Quantity,
-    int QuantityPrecision, long OriginalMinor);
+public sealed record OrderQuotePaidLine(Guid LineId, Guid SellerId, Guid PriceId, decimal Quantity,
+    int QuantityPrecision, long OriginalMinor, decimal? ExactOriginalMinor = null);
 
-internal sealed record OrderQuoteShippingGroup(Guid GroupId, Guid SellerId, long SelectionRevision,
+public sealed record OrderQuoteShippingGroup(Guid GroupId, Guid SellerId, long SelectionRevision,
     IReadOnlyList<Guid> PaidLineIds, long OriginalMinor);
 
-internal sealed record OrderQuoteOwnerCapture(Guid CartId, int CartVersion, string Currency, int CurrencyScale,
+public sealed record OrderQuoteOwnerCapture(Guid CartId, int CartVersion, string Currency, int CurrencyScale,
     long? ShippingSelectionRevision, Guid? PaymentMethodId, IReadOnlyList<OrderQuotePaidLine> Lines,
-    IReadOnlyList<OrderQuoteShippingGroup> ShippingGroups, IReadOnlyList<Guid> NonShippablePaidLineIds);
+    IReadOnlyList<OrderQuoteShippingGroup> ShippingGroups, IReadOnlyList<Guid> NonShippablePaidLineIds,
+    QuantityRoundingMode? OwnerRounding = null, bool AwaitingShipping = false);
 
 /// <summary>
 /// One batch call to the Promotion V2 owner, followed by reconciliation against *Order-owned*
 /// facts. This is a read-only boundary: it never creates a payable, accepts a plan, runs V1,
 /// reserves stock or claims a benefit. A caller must still compute tax and bind real acceptance.
 /// </summary>
-internal sealed class OrderPromotionQuoteReader(IPromotionQuoteV2 promotion)
+public sealed class OrderPromotionQuoteReader(IPromotionQuoteV2 promotion)
 {
     public async Task<Result<PromotionQuoteOutcome>> ReadAsync(CheckoutAssessmentRequest request,
         OrderQuoteOwnerCapture owner, DateTimeOffset now, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (!CompleteCapture(owner))
+        var complete = CompleteCapture(owner);
+        if (!ValidPaidCapture(owner) || (!complete && !owner.AwaitingShipping))
             return Result.Success(PromotionQuoteOutcome.Incomplete());
         if (request.CartId != owner.CartId || request.ExpectedCartVersion != owner.CartVersion
             || request.ShippingSelectionRevision != owner.ShippingSelectionRevision
@@ -47,13 +50,14 @@ internal sealed class OrderPromotionQuoteReader(IPromotionQuoteV2 promotion)
             {
                 PromotionQuoteStatus.NoEligible when MatchesIdentity(outcome.Identity, owner, now)
                     => result,
-                PromotionQuoteStatus.Quoted when MatchesIdentity(outcome.Identity, owner, now)
+                PromotionQuoteStatus.Quoted when complete && MatchesIdentity(outcome.Identity, owner, now)
                     && outcome.Proposal is { } proposal
                     && Reconciles(proposal, owner, request.GiftSelections) => result,
                 PromotionQuoteStatus.ChoiceRequired when outcome.GiftChoices is { Count: > 0 } choices
                     && choices.All(x => x.CartId == owner.CartId && x.CartVersion == owner.CartVersion
                         && string.Equals(x.Currency, owner.Currency, StringComparison.Ordinal)
                         && x.Options.Count > 0) => result,
+                PromotionQuoteStatus.Quoted when !complete => Result.Success(PromotionQuoteOutcome.Incomplete()),
                 PromotionQuoteStatus.IncompleteFacts or PromotionQuoteStatus.RepriceRequired
                     or PromotionQuoteStatus.ResourceLimit or PromotionQuoteStatus.PolicyBlocked => result,
                 _ => Result.Success(PromotionQuoteOutcome.Reprice())
@@ -65,17 +69,21 @@ internal sealed class OrderPromotionQuoteReader(IPromotionQuoteV2 promotion)
         }
     }
 
-    private static bool CompleteCapture(OrderQuoteOwnerCapture owner)
-    {
-        if (owner.CartId == Guid.Empty || owner.CartVersion < 0 || string.IsNullOrWhiteSpace(owner.Currency)
+    private static bool ValidPaidCapture(OrderQuoteOwnerCapture owner) =>
+        !(owner.CartId == Guid.Empty || owner.CartVersion < 0 || string.IsNullOrWhiteSpace(owner.Currency)
             || owner.CurrencyScale < 0 || owner.Lines.Count == 0
             || owner.PaymentMethodId == Guid.Empty
             || owner.Lines.Any(x => x.LineId == Guid.Empty || x.SellerId == Guid.Empty || x.PriceId == Guid.Empty
                 || x.Quantity <= 0 || x.QuantityPrecision < 0 || x.OriginalMinor < 0)
-            || !Unique(owner.Lines.Select(x => x.LineId))
-            || !Unique(owner.ShippingGroups.Select(x => x.GroupId)))
-            return false;
+            || !Unique(owner.Lines.Select(x => x.LineId)))
+        && (owner.Lines.All(x => x.ExactOriginalMinor is null)
+            || (owner.OwnerRounding is { } mode && Enum.IsDefined(mode)
+                && owner.Lines.All(x => x.ExactOriginalMinor is >= 0 && x.OriginalMinor == decimal.Ceiling(x.ExactOriginalMinor.Value))));
 
+    private static bool CompleteCapture(OrderQuoteOwnerCapture owner)
+    {
+        if (owner.AwaitingShipping || !ValidPaidCapture(owner) || !Unique(owner.ShippingGroups.Select(x => x.GroupId)))
+            return false;
         if (owner.ShippingGroups.Any(x => x.GroupId == Guid.Empty || x.SellerId == Guid.Empty
             || x.SelectionRevision != owner.ShippingSelectionRevision || x.OriginalMinor < 0
             || x.PaidLineIds.Count == 0))
@@ -121,7 +129,9 @@ internal sealed class OrderPromotionQuoteReader(IPromotionQuoteV2 promotion)
             var expected = paidLines[line.LineId];
             if (line.SellerId != expected.SellerId || line.PriceId != expected.PriceId
                 || line.Quantity != expected.Quantity || line.QuantityPrecision != expected.QuantityPrecision
-                || line.OriginalMinor != expected.OriginalMinor || !ReconcilesLineAwards(line))
+                || (expected.ExactOriginalMinor is null ? line.OriginalMinor != expected.OriginalMinor
+                    : line.OriginalMinor < 0 || line.OriginalMinor > expected.OriginalMinor)
+                || !ReconcilesLineAwards(line))
                 return false;
         }
 
@@ -151,7 +161,20 @@ internal sealed class OrderPromotionQuoteReader(IPromotionQuoteV2 promotion)
                 || (x.CreditMinor is null) == (x.LoyaltyPoints is null)))
             return false;
 
-        return proposal.MerchandiseOriginalMinor == owner.Lines.Sum(x => x.OriginalMinor)
+        // Reconcile group-quantized base money against the central rounding policy, not a second
+        // per-line rounding/allocation algorithm. Promotion owns distribution within each PriceId.
+        if (owner.OwnerRounding is { } mode && owner.Lines.All(x => x.ExactOriginalMinor.HasValue))
+        {
+            var actualByPrice = proposal.Lines.GroupBy(x => x.PriceId).ToDictionary(x => x.Key, x => x.Sum(l => l.OriginalMinor));
+            foreach (var group in owner.Lines.GroupBy(x => x.PriceId))
+            {
+                var expectedGroup = FinancialRounder.Round(group.Sum(x => x.ExactOriginalMinor!.Value), 0, mode);
+                if (actualByPrice[group.Key] != expectedGroup) return false;
+            }
+        }
+        else if (proposal.MerchandiseOriginalMinor != owner.Lines.Sum(x => x.OriginalMinor)) return false;
+
+        return proposal.MerchandiseOriginalMinor == proposal.Lines.Sum(x => x.OriginalMinor)
             && proposal.MerchandiseNetMinor == proposal.Lines.Sum(x => x.RemainingMinor)
             && proposal.ShippingOriginalMinor == owner.ShippingGroups.Sum(x => x.OriginalMinor)
             && proposal.ShippingNetMinor == proposal.ShippingGroups.Sum(x => x.RemainingMinor);
