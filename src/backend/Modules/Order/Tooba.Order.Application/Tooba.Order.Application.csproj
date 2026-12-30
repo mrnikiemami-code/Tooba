@@ -33,5 +33,6 @@
     <ProjectReference Include="..\..\OperatorProfile\Tooba.OperatorProfile.Contracts\Tooba.OperatorProfile.Contracts.csproj" />
     <ProjectReference Include="..\..\AddressBook\Tooba.AddressBook.Contracts\Tooba.AddressBook.Contracts.csproj" />
     <ProjectReference Include="..\..\Localization\Tooba.Localization.Contracts\Tooba.Localization.Contracts.csproj" />
+    <ProjectReference Include="..\..\StoreContext\Tooba.StoreContext.Contracts\Tooba.StoreContext.Contracts.csproj" />
   </ItemGroup>
 </Project>

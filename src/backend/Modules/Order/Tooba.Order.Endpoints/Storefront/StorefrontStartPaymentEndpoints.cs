@@ -1,3 +1,4 @@
+using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -7,6 +8,7 @@ using Tooba.BuildingBlocks.Results;
 using Tooba.Order.Application.Storefront;
 using Tooba.Order.Application.Storefront.Models;
 using Tooba.Order.Application.Storefront.Services;
+using Tooba.Order.Application.Storefront.Checkout.Commands.StartStorefrontPayment;
 using Tooba.Order.Contracts.Payments;
 using Tooba.Order.Contracts.Storefront;
 using Tooba.Payment.Contracts.Errors;
@@ -42,7 +44,7 @@ internal static class StorefrontStartPaymentEndpoints
     private static async Task<IResult> StartPaymentAsync(
         Guid cartId,
         StorefrontStartPaymentBody? body,
-        StorefrontStartPaymentComposer composer,
+        ISender sender,
         IOrderStorefrontCheckoutIdentityGate gate,
         IOrderStorefrontActor actor,
         ApiResponseFactory api,
@@ -55,7 +57,7 @@ internal static class StorefrontStartPaymentEndpoints
         // بدنهٔ غایب رد می‌شود (کلید idempotency الزامی است)، نه اینکه با مقدار پیش‌فرض پذیرفته شود.
         var wire = body ?? new StorefrontStartPaymentBody(ExpectedCartVersion: 0, IdempotencyKey: string.Empty);
 
-        var result = await composer.StartPaymentAsync(
+        var composed = await sender.Send(new StartStorefrontPaymentCommand(
             new StorefrontStartPaymentRequest(
                 cartId,
                 ReadGuestSecret(request),
@@ -65,8 +67,10 @@ internal static class StorefrontStartPaymentEndpoints
                 wire.ProviderCode,
                 actor.AuthenticatedUserId,
                 wire.CouponCode,
-                wire.ExpectedSelectionRevision, wire.PromotionQuoteVersion, wire.PromotionAcceptance),
+                wire.ExpectedSelectionRevision, wire.PromotionQuoteVersion, wire.PromotionAcceptance)),
             ct);
+        if (composed.IsFailure) return api.From(composed);
+        var result = composed.Value;
 
         if (result.Started)
         {

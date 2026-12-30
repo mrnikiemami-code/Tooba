@@ -191,6 +191,7 @@ public sealed class StorefrontStartPaymentComposer
     private readonly ICheckoutProcessTracker? _processes;
     private readonly IStorefrontPromotionQuoteDirectory? _promotionQuote;
     private readonly StorefrontPromotionCheckoutOptions _promotionCheckoutMode;
+    private readonly StorefrontPromotionAcceptanceHandoff? _promotionHandoff;
 
     /// <summary>ترکیب‌کننده را به روزنه‌های متعارف commit، مالکیت، رزولوشن Provider، آماده‌سازی ۰۱۸ و شروع Payment وصل می‌کند.</summary>
     /// <param name="shipping">مسیر commit متعارف Order (انتخاب ارسال + <c>ICheckoutDirectory.SubmitAsync</c>).</param>
@@ -207,7 +208,8 @@ public sealed class StorefrontStartPaymentComposer
         IPaymentProviderSelectionPort providerSelection,
         ICheckoutProcessTracker? processes = null,
         IStorefrontPromotionQuoteDirectory? promotionQuote = null,
-        Microsoft.Extensions.Options.IOptions<StorefrontPromotionCheckoutOptions>? promotionCheckoutMode = null)
+        Microsoft.Extensions.Options.IOptions<StorefrontPromotionCheckoutOptions>? promotionCheckoutMode = null,
+        StorefrontPromotionAcceptanceHandoff? promotionHandoff = null)
     {
         _shipping = shipping;
         _checkouts = checkouts;
@@ -217,6 +219,7 @@ public sealed class StorefrontStartPaymentComposer
         _processes = processes;
         _promotionQuote = promotionQuote;
         _promotionCheckoutMode = promotionCheckoutMode?.Value ?? new();
+        _promotionHandoff = promotionHandoff;
     }
 
     /// <summary>
@@ -414,6 +417,9 @@ public sealed class StorefrontStartPaymentComposer
             return Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
         try
         {
+            if (_promotionHandoff is not null
+                && await _promotionHandoff.TryReplayAsync(request, selection, token) is { } replay)
+                return replay;
             var rechecked = await _promotionQuote.QuotePromotionV2Async(request.CartId,
                 new CartAccess(request.AuthenticatedUserId, request.GuestSecret),
                 new StorefrontPromotionQuoteInput(request.ExpectedCartVersion, accepted.PaymentMethodId,
@@ -427,9 +433,13 @@ public sealed class StorefrontStartPaymentComposer
                 || !string.Equals(price.Fingerprint, accepted.PayableFingerprint, StringComparison.Ordinal))
                 return Reject(StorefrontStartPaymentFault.PromotionQuoteChanged);
 
-            // A matching quote is NOT the S14 accepted plan/receipt. Until the independent
-            // accepted-intent authority returns a durable verified reserve outcome, stay closed.
-            return Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
+            // A matching quote is NOT the S14 accepted plan/receipt. The Order handoff
+            // explicitly calls the independent coordinator only with owner material and
+            // a ready exact lifecycle continuation. No permission or fallback is implied.
+            return _promotionHandoff is null
+                ? Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable)
+                : await _promotionHandoff.TryStartAsync(request, selection, quote, token)
+                    ?? Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
         }
         catch (ContractOperationException)
         {
@@ -437,7 +447,7 @@ public sealed class StorefrontStartPaymentComposer
         }
     }
 
-    private static StorefrontStartPaymentResult Reject(StorefrontStartPaymentFault fault) =>
+    internal static StorefrontStartPaymentResult Reject(StorefrontStartPaymentFault fault) =>
         new(
             StorefrontStartPaymentOutcome.InvalidRequest,
             fault,

@@ -242,6 +242,7 @@ public sealed class OrderModule : IToobaModule
                     Application.Storefront.Shipping.OperationalShadow.StorefrontShippingOperationalShadowObserver>>()));
 
         services.AddScoped<Application.Storefront.Services.StorefrontPendingPaymentService>();
+        services.AddScoped<Application.Storefront.Services.StorefrontPromotionAcceptanceHandoff>();
         services.AddScoped<Application.Storefront.Services.StorefrontStartPaymentComposer>();
         services.AddScoped<IIntegrationEventHandler<PaymentSucceededIntegrationEvent>, OrderPaymentSucceededHandler>();
         services.AddScoped<IIntegrationEventHandler<OrderPromotionPostCheckoutIntegrationEvent>, OrderPromotionPostCheckoutIntegrationHandler>();
