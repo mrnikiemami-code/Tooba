@@ -8,6 +8,12 @@ using Tooba.BuildingBlocks.Security;
 using Tooba.Order.Application.Checkout.Process;
 using Tooba.Order.Contracts.Storefront;
 using Tooba.Order.Domain.Checkout;
+using Tooba.Order.Domain.Aggregates;
+using Tooba.Order.Domain.Enums;
+using Tooba.Offer.Contracts.Dtos;
+using Tooba.Order.Infrastructure.Events;
+using Tooba.Order.Infrastructure.Messaging;
+using Tooba.Persistence;
 using Tooba.Order.Infrastructure.Checkout.Persistence;
 using Tooba.Order.Infrastructure.Persistence;
 using Tooba.StoreContext.Contracts.Current;
@@ -412,5 +418,88 @@ public sealed class OrderPromotionReservePostgresTests(OrderV09PostgresFixture f
             await fresh.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE "order".accepted_promotion_intents SET promotion_cancelled_at=NULL WHERE intent_id={key.IntentId}
                 """, ct));
+    }
+
+    [SkippableTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Postcheckout_release_serializes_real_seller_cancellation_decision_and_outbox(bool marketplace)
+    {
+        RequireContainer();
+        var f = new Scenario(fixture, marketplace);
+        var key = f.Input.Key;
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var ct = deadline.Token;
+        var row = f.Accepted();
+        row.MarkReservePending(f.Now);
+        row.RecordReservedReceipt(OrderPromotionReserveReceiptCodec.Encode(f.Receipt), f.Now);
+        SellerOrder Seller()
+        {
+            var id = Guid.NewGuid(); var seller = Guid.NewGuid();
+            var line = OrderLine.FromCheckout(id, Guid.NewGuid(), Guid.NewGuid(), seller, 1m, 100m,
+                "IRR", true, Guid.NewGuid(), null, "exempt", 0m, 0m, 100m, null);
+            return SellerOrder.Open(key.CheckoutId, seller, id.ToString("N"), OrderMode.OnlinePurchase,
+                "IRR", [line], moneyDecimalPlaces: 0);
+        }
+        var first = Seller(); var second = Seller();
+        var sellerIds = new[] { first.SellerOrderId, second.SellerOrderId };
+        await using (var db = fixture.CreateContext(marketplace))
+        {
+            db.AcceptedPromotionIntents.Add(row);
+            await db.SaveChangesAsync(ct);
+            db.Checkouts.Add(CheckoutGroup.Submit(key.CheckoutId, key.IntentId.ToString("N"), key.CartId,
+                OrderMode.OnlinePurchase, f.Customer, f.Actor.UserId!.Value, "IR", "IRR",
+                marketplace ? SalesChannel.Marketplace : SalesChannel.Direct, [first, second], f.Now));
+            await db.SaveChangesAsync(ct);
+        }
+        OrderPromotionPostCheckoutFact decision;
+        var serializer = new JsonIntegrationEventSerializer([new OrderOutboxRegistration()]);
+        await using (var db = fixture.CreateContext(marketplace))
+        {
+            var recorder = new OrderPromotionPostCheckoutRecorder(db, f.Database, f.CommerceAccessor, f.StoreAccessor, serializer);
+            Assert.Null(await recorder.RecordAsync(key, OrderPromotionTerminalOperation.Release,
+                OrderPromotionTerminalReason.CheckoutCancelled, null, f.Input.AcceptedPlanFingerprint, sellerIds, ct));
+            await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, ct);
+            Assert.Null(await recorder.RecordAsync(key, OrderPromotionTerminalOperation.Release,
+                OrderPromotionTerminalReason.CheckoutCancelled, null, f.Input.AcceptedPlanFingerprint, sellerIds, ct));
+            var sellers = await db.SellerOrders.Where(x => x.CheckoutId == key.CheckoutId).ToArrayAsync(ct);
+            foreach (var seller in sellers) seller.Cancel();
+            await db.SaveChangesAsync(ct);
+            Assert.Null(await recorder.RecordAsync(key, OrderPromotionTerminalOperation.Release,
+                OrderPromotionTerminalReason.CheckoutCancelled, null, f.Input.AcceptedPlanFingerprint, [sellerIds[0]], ct));
+            decision = Assert.IsType<OrderPromotionPostCheckoutFact>(await recorder.RecordAsync(key,
+                OrderPromotionTerminalOperation.Release, OrderPromotionTerminalReason.CheckoutCancelled, null,
+                f.Input.AcceptedPlanFingerprint, sellerIds, ct));
+            Assert.Equal(decision, await recorder.RecordAsync(key, OrderPromotionTerminalOperation.Release,
+                OrderPromotionTerminalReason.CheckoutCancelled, null, f.Input.AcceptedPlanFingerprint, sellerIds.Reverse().ToArray(), ct));
+            Assert.Null(await recorder.RecordAsync(key, OrderPromotionTerminalOperation.Commit,
+                OrderPromotionTerminalReason.Unspecified, sellerIds[0], f.Input.AcceptedPlanFingerprint, sellerIds, ct));
+            await tx.CommitAsync(ct); // deferred constraint proves exact outbox existence
+        }
+        var options = new DbContextOptionsBuilder<OrderDbContext>();
+        ToobaNpgsql.ConfigureModuleContext(options, fixture.Connection(marketplace), OrderDbContext.Schema, typeof(OrderDbContext));
+        var lease = new OrderPromotionPostCheckoutDispatchLease();
+        OrderPromotionTerminalAuthorityReader Reader(User actor) => new(options.Options, f.Database, f.CommerceAccessor,
+            f.StoreAccessor, actor, new FixedClock(f.Now), [], lease);
+        var lookup = new OrderPromotionTerminalLookup(decision.OperationId, key.CheckoutId, key.ClaimId, key.IntentId, key.CartId);
+        var authority = Assert.IsType<OrderPromotionTerminalAuthority>(await Reader(f.Actor).ReadAsync(lookup, ct));
+        Assert.Equal(decision.EventId, authority.OrderEventId);
+        Assert.Equal(OrderPromotionTerminalOperation.Release, authority.Operation);
+        Assert.Null(await Reader(new User(Guid.NewGuid())).ReadAsync(lookup, ct));
+        Assert.Null(await Reader(new User(null)).ReadAsync(lookup, ct));
+        using (lease.Enter(decision))
+        {
+            Assert.NotNull(await Reader(new User(null)).ReadAsync(lookup, ct));
+            Assert.Null(await Reader(new User(null)).ReadAsync(lookup with { ClaimId = Guid.NewGuid() }, ct));
+        }
+        await using var fresh = fixture.CreateContext(marketplace);
+        var evt = await fresh.OutboxMessages.AsNoTracking().SingleAsync(x => x.Id == decision.EventId, ct);
+        Assert.Equal(decision.OperationId, Assert.IsType<OrderPromotionPostCheckoutIntegrationEvent>(serializer.Deserialize(evt)).TerminalOperationId);
+        await Assert.ThrowsAsync<PostgresException>(async () =>
+            await fresh.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE "order".seller_orders SET status='PendingPayment' WHERE seller_order_id={sellerIds[0]}
+                """, ct));
+        Assert.Equal(SellerOrderStatus.Cancelled, await fresh.SellerOrders.AsNoTracking()
+            .Where(x => x.SellerOrderId == sellerIds[0]).Select(x => x.Status).SingleAsync(ct));
     }
 }

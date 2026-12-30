@@ -84,8 +84,8 @@ public sealed class OrderPromotionPostCheckoutDecision : Migration
                     AND c.cart_id=OLD.cart_id AND c.placed_by_user_id=OLD.actor_user_id AND c.buyer_party_id=OLD.customer_id)
                 OR NOT EXISTS (SELECT 1 FROM "order".seller_orders s WHERE s.checkout_id=OLD.checkout_id)
                 OR EXISTS (SELECT 1 FROM "order".seller_orders s WHERE s.checkout_id=OLD.checkout_id
-                    AND ((decision->>'operation' = '2' AND s.status <> 3)
-                        OR (decision->>'operation' = '1' AND s.status = 3)))
+                    AND ((decision->>'operation' = '2' AND s.status <> 'Cancelled')
+                        OR (decision->>'operation' = '1' AND s.status = 'Cancelled')))
                 OR (NEW.promotion_post_checkout_order_id IS NOT NULL AND NOT EXISTS
                     (SELECT 1 FROM "order".seller_orders s WHERE s.seller_order_id=NEW.promotion_post_checkout_order_id
                         AND s.checkout_id=OLD.checkout_id)) THEN
@@ -114,7 +114,7 @@ public sealed class OrderPromotionPostCheckoutDecision : Migration
                     RAISE EXCEPTION 'order.promotion_terminal.seller_change_forbidden' USING ERRCODE='23514';
                 END IF;
                 IF NEW.checkout_id IS DISTINCT FROM OLD.checkout_id OR NEW.seller_order_id IS DISTINCT FROM OLD.seller_order_id
-                    OR (accepted.promotion_post_checkout_decision_json->>'operation' = '2' AND NEW.status <> 3)
+                    OR (accepted.promotion_post_checkout_decision_json->>'operation' = '2' AND NEW.status <> 'Cancelled')
                     OR (accepted.promotion_post_checkout_decision_json->>'operation' = '1'
                         AND accepted.promotion_post_checkout_receipt_json IS NULL AND NEW.status <> OLD.status) THEN
                     RAISE EXCEPTION 'order.promotion_terminal.seller_change_forbidden' USING ERRCODE='23514';
