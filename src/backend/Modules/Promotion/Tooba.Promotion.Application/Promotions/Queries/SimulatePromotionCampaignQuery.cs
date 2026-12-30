@@ -61,8 +61,8 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
             CampaignSimulatorResult Empty(string status) => new(input.Mode, status, snapshot.CampaignId,
                 input.RevisionId, input.CampaignRevision, input.TermsFingerprint);
             bool Exact(CampaignContractSnapshot s) => s.CampaignId == snapshot.CampaignId && s.RevisionId == input.RevisionId
-                && s.CampaignRevision == input.CampaignRevision && s.TermsFingerprint == input.TermsFingerprint
-                && s.Document is not null;
+                && s.CampaignRevision == input.CampaignRevision && s.RevisionNumber == snapshot.RevisionNumber
+                && s.RevisionNumber > 0 && s.TermsFingerprint == input.TermsFingerprint && s.Document is not null;
             bool ActorCurrent() => user.IsAuthenticated && user.UserId == scope.ActorUserId
                 && System.Transactions.Transaction.Current is null;
             if (!ActorCurrent() || !Exact(snapshot)) return Empty("reprice-required");
@@ -88,7 +88,9 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
             if (quote.Status == PromotionQuoteStatus.Quoted && quote.Proposal is { } p)
             {
                 if (p.CampaignId != snapshot.CampaignId || p.RevisionId != input.RevisionId) return Empty("not-selected");
-                if (p.CommercialRevision != input.CampaignRevision || p.TermsFingerprint != input.TermsFingerprint)
+                // CampaignRevision is the aggregate concurrency stamp. The economic
+                // proposal binds the immutable contract RevisionNumber, not that stamp.
+                if (p.CommercialRevision != snapshot.RevisionNumber || p.TermsFingerprint != input.TermsFingerprint)
                     return Empty("reprice-required");
                 return Empty("evaluated") with { Economics = Project(p), Shadow = new(
                     read.Shadow.Status == PromotionShadowStatus.Compared ? "compared" : "not-comparable",
