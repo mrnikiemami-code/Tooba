@@ -434,3 +434,6 @@
 
 ### S14-11 — تحویل O: فهرست مصوبهٔ امضاشده و مرجع واقعی ادمین کوپن
 مرجع واقعی مستقل صدور/چرخش/لغو و فهرست سیاست جاری ثبت DI شدند؛ ورودی فقط مصوبهٔ امضاشده توسط مالک، scope و پنجره و action fingerprint دقیق، بدون کلید خصوصی یا مقادیر تجاری پیش‌فرض. اعتبار وقت لغو داخل primary lock، حفظ کنترل AccessControl و تمام قیود اقتصادی. provisioning واقعی و دسترسی مشتری/rate/network، assembler و terminal Order باقی‌اند؛ V11/V12 و build/benchmark NOT_RUN. [Checkpoint](S14-11-CHECKPOINT.md).
+
+### S14-11 — برنامه تحویل P
+مرجع واقعی subject مالی و rate/binding مصوب و network HMAC مستقل، source شبکه از مرز واقعی Host و حفظ شمارنده در تغییر کلید؛ بدون مقدار حدسی یا فعال‌سازی. [Checkpoint](S14-11-CHECKPOINT.md).
