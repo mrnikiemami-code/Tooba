@@ -514,6 +514,8 @@ public sealed class OrderDbContext : DbContext
         {
             entity.ToTable("accepted_promotion_intents", table =>
             {
+                table.HasCheckConstraint("ck_order_promotion_compensation_binding",
+                    "promotion_post_checkout_compensation_event_id IS NULL OR COALESCE(promotion_post_checkout_compensation_event_id <> promotion_post_checkout_operation_id AND promotion_post_checkout_compensation_event_id <> operation_id AND length(promotion_post_checkout_compensation_reference) = 86 AND promotion_post_checkout_compensation_reference ~ '^owner-compensation-v1:[0-9A-F]{64}$', false)");
                 table.HasCheckConstraint("ck_order_promotion_post_checkout_compensation",
                     "(promotion_post_checkout_compensation_event_id IS NULL AND promotion_post_checkout_compensated_at IS NULL AND promotion_post_checkout_compensation_reference IS NULL) OR (promotion_post_checkout_compensation_event_id IS NOT NULL AND promotion_post_checkout_compensated_at IS NOT NULL AND promotion_post_checkout_compensation_reference IS NOT NULL AND promotion_post_checkout_operation_id IS NOT NULL AND promotion_post_checkout_decision_json->>'operation' = '1' AND promotion_post_checkout_compensation_event_id <> promotion_post_checkout_event_id AND promotion_post_checkout_compensation_event_id <> '00000000-0000-0000-0000-000000000000' AND length(promotion_post_checkout_compensation_reference) BETWEEN 1 AND 256)");
                 table.HasCheckConstraint("ck_order_promotion_post_checkout",
