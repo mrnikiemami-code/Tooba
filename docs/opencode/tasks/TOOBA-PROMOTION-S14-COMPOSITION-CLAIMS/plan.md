@@ -460,3 +460,7 @@ assembler واقعی روی owner capture امضاشده و دقیق intent/subj
 
 ### S14-11 — تحویل S: تصمیم نهایی واقعی Order در سطح پروتکل داخلی
 `645649f10f2db7c1dc0551c292fec973d15600bd` / `1f6d343ffe9cce8583bbb4483e1aca77d0670b9b` / `a10af3d45cdb2bda53e84fb5984e0116c0e20d2a`: ثبت اتمیک تصمیم exact V2 در تراکنش مالک، قید تمام فروشندگان و جلوگیری از لغو/ساخت/restore رقیب، Outbox و consumer واقعی، ثبت رسید قطعی و retry همان عملیات. مرجع R: `8b65b79f59000b1c4207de3733c41a64337eda78`. producer واقعی V2 از S15/S16 باید recorder را در تراکنش تصمیم واقعی فراخوانی کند؛ در V1 نباید event مصنوعی تولید شود. مسیر T برای جبران بعد از Commit دیرهنگام و اثبات قطعی عدم finality باقی است؛ اجرای واقعی Payment/Inventory/refund خارج محدوده S14، بدون فعال‌سازی. Build/PG/V12/benchmark NOT_RUN. [Checkpoint](S14-11-CHECKPOINT.md).
+
+
+### S14-11 — برنامه تحویل T
+مانع غیرقابل بازگشت پس از جبران واقعی مالک S16 برای Commit دیرهنگام؛ Outbox دوم همان عملیات را بازیابی می‌کند، Expired رسید رد قطعی است نه موفقیت سفارش. بدون انقضای حدسی، بدون Release رقیب و بدون اجرای واقعی جبران یا S14-12. [Checkpoint](S14-11-CHECKPOINT.md).
