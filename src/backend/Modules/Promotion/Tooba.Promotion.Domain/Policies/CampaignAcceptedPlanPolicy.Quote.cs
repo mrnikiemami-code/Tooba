@@ -28,7 +28,7 @@ internal static partial class CampaignAcceptedPlanPolicy
             || !CampaignCanonicalWriter.IsFingerprint(owner.PartitionVersion)
             || !CampaignCanonicalWriter.IsFingerprint(authority.BaselineFingerprint)
             || !authority.Currency.IsValid || !CampaignRewardMath.IsMinor(authority.OriginalDirectPayableMinor)
-            || authority.SalesChannel is null)
+            || !CampaignEconomicSalesChannel.IsKnown(authority.SalesChannel))
             return new(CampaignCompositionStatus.IncompleteFacts);
         if (!policy.IsCurrent(authority.CurrentApprovedPolicy, authority.Scope, authority.EvaluatedAt)
             || !CampaignCompositionSelectionPolicy.AllowsEconomicExecution(policy.Rules)

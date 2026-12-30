@@ -209,7 +209,7 @@ internal static class CampaignSelectedCostPhase
             || proof.Scope != authority.Scope || proof.CartId != authority.CartId || proof.CartVersion != authority.CartVersion
             || proof.EvaluatedAt != authority.EvaluatedAt || proof.Currency != authority.Currency
             || proof.BaselineFingerprint != authority.BaselineFingerprint || proof.Policy != policy.Identity
-            || authority.SalesChannel is not > 0 || proof.SalesChannel != authority.SalesChannel
+            || !CampaignEconomicSalesChannel.IsKnown(authority.SalesChannel) || proof.SalesChannel != authority.SalesChannel
             || string.IsNullOrWhiteSpace(proof.FundingProofReference) || proof.EligiblePartnerIds is null) return false;
         budget.ChargeWork((long)c.Gates!.Decisions.Count + proof.EligiblePartnerIds.Count);
         var gate = c.Gates.Decisions.SingleOrDefault(g => g.GateId == "GATE-BUDGET-FUNDING-RESIDUAL-REFUND");

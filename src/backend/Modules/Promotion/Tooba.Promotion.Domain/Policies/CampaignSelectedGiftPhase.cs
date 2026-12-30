@@ -182,7 +182,7 @@ internal static class CampaignSelectedGiftPhase
         && proof.Scope == authority.Scope && proof.CartId == authority.CartId && proof.CartVersion == authority.CartVersion
         && proof.EvaluatedAt == authority.EvaluatedAt && proof.Currency == authority.Currency
         && proof.BaselineFingerprint == authority.BaselineFingerprint && proof.Policy == policy.Identity
-        && authority.SalesChannel is > 0 && proof.SalesChannel == authority.SalesChannel
+        && CampaignEconomicSalesChannel.IsKnown(authority.SalesChannel) && proof.SalesChannel == authority.SalesChannel
         && proof.Facts is not null && proof.Choices is not null && proof.GrantBindingsComplete && proof.GrantBindings is not null;
 
     private static bool TryAvailable(CampaignSelectedMoneyLedger money, CampaignCompositionCandidate candidate,

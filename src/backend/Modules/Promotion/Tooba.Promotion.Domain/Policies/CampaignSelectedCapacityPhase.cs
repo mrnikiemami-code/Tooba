@@ -193,7 +193,7 @@ internal static class CampaignSelectedCapacityPhase
         && owner.CartId == authority.CartId && owner.CartVersion == authority.CartVersion
         && owner.EvaluatedAt == authority.EvaluatedAt && owner.Currency == authority.Currency
         && owner.BaselineFingerprint == authority.BaselineFingerprint && owner.Policy == policy.Identity
-        && authority.SalesChannel is > 0 && owner.SalesChannel == authority.SalesChannel
+        && CampaignEconomicSalesChannel.IsKnown(authority.SalesChannel) && owner.SalesChannel == authority.SalesChannel
         && owner.CustomerId != Guid.Empty && (owner.CustomerId.HasValue == !string.IsNullOrWhiteSpace(owner.CustomerProofReference));
 
     internal static bool TryResolveBinding(CampaignSelectedCapacityBinding binding, int scale, long? authoredCap,

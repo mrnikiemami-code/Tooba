@@ -14,7 +14,7 @@ internal static class CampaignSelectedShippingBasisFence
         token.ThrowIfCancellationRequested();
         if (evidence is null || evidence.Scope != authority.Scope || evidence.Currency != authority.Currency
             || evidence.EvaluatedAt != authority.EvaluatedAt || evidence.BaselineFingerprint != authority.BaselineFingerprint
-            || evidence.Policy != policy.Identity || authority.SalesChannel is not > 0
+            || evidence.Policy != policy.Identity || !CampaignEconomicSalesChannel.IsKnown(authority.SalesChannel)
             || evidence.SalesChannel != authority.SalesChannel
             || string.IsNullOrWhiteSpace(authority.ShippingSelectionProofReference)
             || evidence.SelectionProofReference != authority.ShippingSelectionProofReference

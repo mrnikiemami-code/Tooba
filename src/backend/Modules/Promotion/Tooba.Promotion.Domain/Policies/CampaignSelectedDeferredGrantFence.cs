@@ -18,7 +18,7 @@ internal static class CampaignSelectedDeferredGrantFence
             || proof.PayloadHash != source.PayloadHash || proof.Scope != authority.Scope || proof.CartId != authority.CartId
             || proof.CartVersion != authority.CartVersion || proof.EvaluatedAt != authority.EvaluatedAt
             || proof.Currency != authority.Currency || proof.BaselineFingerprint != authority.BaselineFingerprint
-            || proof.Policy != policy.Identity || authority.SalesChannel is not > 0 || proof.SalesChannel != authority.SalesChannel
+            || proof.Policy != policy.Identity || !CampaignEconomicSalesChannel.IsKnown(authority.SalesChannel) || proof.SalesChannel != authority.SalesChannel
             || !proof.GrantBindingsComplete || proof.GrantBindings is null) return false;
         budget.ChargeWork((long)candidate.AuthorizedPaidSellers.Count + proof.GrantBindings.Count);
         budget.ChargePayload(64L * proof.GrantBindings.Count);
