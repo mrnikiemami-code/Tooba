@@ -25,6 +25,19 @@ internal static class OrderPromotionReserveReceiptCodec
                 && receipt.RejectionCode is null;
     }
 
+    internal static OrderPromotionReserveReceipt? DecodeOriginalReservation(AcceptedPromotionIntent intent,
+        OrderPromotionAcceptedMaterial material)
+    {
+        if (intent.Status is not ("Reserved" or "CompensationPending" or "Released")
+            || intent.PromotionReserveReceiptJson is not { Length: > 0 and <= 4096 }) return null;
+        try
+        {
+            var value = JsonSerializer.Deserialize<OrderPromotionReserveReceipt>(intent.PromotionReserveReceiptJson, Json);
+            return Matches(intent, material, value, false) ? value : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
     internal static string Encode(OrderPromotionReserveReceipt receipt) => JsonSerializer.Serialize(receipt, Json);
 
     internal static OrderPromotionReserveReceipt? Decode(AcceptedPromotionIntent intent, OrderPromotionAcceptedMaterial material)

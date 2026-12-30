@@ -275,4 +275,61 @@ public sealed class OrderPromotionReservePostgresTests(OrderV09PostgresFixture f
         // This records only the recovery obligation. No release or S14-09 execution.
         Assert.Equal(1, await fresh.AcceptedPromotionIntents.CountAsync(x => x.OperationId == f.Input.Key.OperationId, token));
     }
+
+    private sealed record ExpiryWorker(OrderPromotionExpiryWorkerProof Proof) : IOrderPromotionExpiryWorkerAuthority
+    {
+        public OrderPromotionExpiryWorkerProof? Read(OrderPromotionTerminalLookup key) => key == Proof.Lookup ? Proof : null;
+    }
+
+    [SkippableTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Expiry_barrier_requires_original_expired_receipt_and_is_durable_and_monotone(bool marketplace)
+    {
+        RequireContainer();
+        var f = new Scenario(fixture, marketplace);
+        var k = f.Input.Key;
+        var material = f.Input.Material with { ValidFrom = f.Now.AddMinutes(-5), ValidUntil = f.Now.AddMinutes(-1) };
+        var acceptance = AcceptedPromotionIntent.Create(k.IntentId, k.OperationId, k.ClaimId, k.CheckoutId,
+            k.CartId, f.Input.CartVersion, f.Input.IntentSchemaVersion, f.Customer, f.Actor.UserId!.Value,
+            material.Scope.StoreId, AcceptedPromotionIntentMaterialCodec.ScopeIdentity(material.Scope)!,
+            f.Input.AcceptedPlanFingerprint, f.Input.PolicyVersion, AcceptedPromotionIntentMaterialCodec.Encode(material)!,
+            material.ValidFrom);
+        acceptance.MarkReservePending(material.ValidFrom);
+        acceptance.RecordReservedReceipt(OrderPromotionReserveReceiptCodec.Encode(f.Receipt with { ExpiresAt = material.ValidUntil }),
+            material.ValidFrom);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var ct = deadline.Token;
+        await using (var db = fixture.CreateContext(marketplace))
+        {
+            db.AcceptedPromotionIntents.Add(acceptance);
+            await db.SaveChangesAsync(ct);
+        }
+        var lookup = new OrderPromotionTerminalLookup(Guid.NewGuid(), k.CheckoutId, k.ClaimId, k.IntentId, k.CartId);
+        var proof = new OrderPromotionExpiryWorkerProof(material.Scope, lookup, f.Actor.UserId!.Value, f.Customer,
+            material.ValidUntil, 1);
+        var options = new DbContextOptionsBuilder<OrderDbContext>();
+        Tooba.Persistence.ToobaNpgsql.ConfigureModuleContext(options, fixture.Connection(marketplace), OrderDbContext.Schema, typeof(OrderDbContext));
+        var worker = new ExpiryWorker(proof);
+        OrderPromotionTerminalAuthorityReader Reader(User actor, params IOrderPromotionExpiryWorkerAuthority[] readers) =>
+            new(options.Options, f.Database, f.CommerceAccessor, f.StoreAccessor, actor, new FixedClock(f.Now), readers);
+        Assert.Null(await Reader(new User(null)).ReadAsync(lookup, ct));
+        Assert.Null(await Reader(f.Actor, worker).ReadAsync(lookup, ct));
+        Assert.Null(await Reader(new User(null), worker, worker).ReadAsync(lookup, ct));
+        Assert.Null(await Reader(new User(null), new ExpiryWorker(proof with { ClaimExpiresAt = f.Now })).ReadAsync(lookup, ct));
+        var reader = Reader(new User(null), worker);
+        var fact = Assert.IsType<OrderPromotionTerminalAuthority>(await reader.ReadAsync(lookup, ct));
+        Assert.Equal(OrderPromotionTerminalOperation.Expire, fact.Operation);
+        Assert.Equal(material.ValidUntil, fact.ClaimExpiresAt);
+        Assert.Equal(fact.ExpiryBarrierReference, (await reader.ReadAsync(lookup, ct))!.ExpiryBarrierReference);
+        await using var fresh = fixture.CreateContext(marketplace);
+        var persisted = await fresh.AcceptedPromotionIntents.AsNoTracking().SingleAsync(x => x.IntentId == k.IntentId, ct);
+        Assert.NotNull(persisted.PromotionLifecycleFencedAt);
+        Assert.NotNull(persisted.PromotionExpiryBarrierAt);
+        Assert.Null(persisted.PromotionCheckoutCreatedAt);
+        await Assert.ThrowsAsync<PostgresException>(async () =>
+            await fresh.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE "order".accepted_promotion_intents SET promotion_expiry_barrier_at=NULL WHERE intent_id={k.IntentId}
+                """, ct));
+    }
 }

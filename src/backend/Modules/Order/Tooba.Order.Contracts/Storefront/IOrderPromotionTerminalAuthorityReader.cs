@@ -22,13 +22,24 @@ public sealed record OrderPromotionTerminalAuthority(OrderPromotionTerminalOpera
     public override string ToString() => nameof(OrderPromotionTerminalAuthority);
 }
 
-/// <summary>Future Order-owned durable finalization/cancellation/expiry-barrier producer (S14-11/S15).
+/// <summary>Order-owned durable finalization/cancellation/expiry-barrier producer (S14-11/S15).
 /// Must authenticate the invoking owner/worker or interactive checkout actor independently,
 /// read its primary, bind original buyer/store and exact operation, and prove terminal Order
 /// state. Never echo key IDs as evidence; never infer permission from silence, time or a failed
 /// dependency. For Expire, durably prevent a competing future finalization before granting
-/// the barrier. No default producer is registered.</summary>
+/// the barrier. No fallback authorization is allowed.</summary>
 public interface IOrderPromotionTerminalAuthorityReader
 {
     Task<OrderPromotionTerminalAuthority?> ReadAsync(OrderPromotionTerminalLookup key, CancellationToken token);
+}
+
+/// <summary>Explicit short-lived in-process service authority for exactly one primary-scanned
+/// claim and operation. Authentication absence alone is not a worker capability.
+/// Only the trusted scoped reaper may produce this; Order independently proves finality.</summary>
+public sealed record OrderPromotionExpiryWorkerProof(OrderPromotionIntentScope Scope, OrderPromotionTerminalLookup Lookup,
+    Guid ActorUserId, Guid CustomerId, DateTimeOffset ClaimExpiresAt, long ClaimVersion);
+
+public interface IOrderPromotionExpiryWorkerAuthority
+{
+    OrderPromotionExpiryWorkerProof? Read(OrderPromotionTerminalLookup lookup);
 }

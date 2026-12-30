@@ -17,7 +17,7 @@ internal sealed record PromotionExpirySweepResult(bool Available, int Scanned, i
 /// Deferred or ambiguous operations retain their deterministic ID for a later sweep.</summary>
 internal sealed class PromotionExpiryReaper(PromotionExpiryScanner scanner, PromotionTerminalExecutor executor,
     PromotionTerminalOwnerAuthority authority, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
-    ICurrentAuthenticatedUser user)
+    ICurrentAuthenticatedUser user, PromotionExpiryWorkerAuthority worker)
 {
     internal async Task<PromotionExpirySweepResult> SweepAsync(CampaignPolicyScope scope, PromotionExpiryCursor? after,
         int limit, CampaignRewardWorkBudget budget, CancellationToken token)
@@ -47,6 +47,13 @@ internal sealed class PromotionExpiryReaper(PromotionExpiryScanner scanner, Prom
             }
             var command = new PromotionTerminalCommand(PromotionClaimOperation.Expire, operation, candidate.ClaimId,
                 candidate.CheckoutId, candidate.OrderIntentId, candidate.Version, null, null, PromotionClaimReleaseReason.Unspecified);
+            using var lease = worker.Enter(candidate, operation);
+            if (lease is null)
+            {
+                ++deferred;
+                cursor = new(scope, candidate.Target.ExpiresAt, candidate.ClaimId);
+                continue;
+            }
             var result = await executor.ExecuteAsync(command, budget, token, candidate.Target, skipLocked: true);
             if (result.Receipt?.Claim is { Status: PromotionClaimStatus.Expired, Version: 2 } && result.ErrorCode is null)
                 ++expired; // includes exact replay, not a count of newly changed rows

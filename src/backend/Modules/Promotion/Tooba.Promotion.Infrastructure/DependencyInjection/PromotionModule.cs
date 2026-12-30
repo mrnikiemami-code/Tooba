@@ -114,6 +114,8 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<PromotionCouponAdministration>();
         services.AddScoped<PromotionClaimRecoveryReader>();
         services.AddScoped<PromotionExpiryScanner>();
+        services.AddScoped<PromotionExpiryWorkerAuthority>();
+        services.AddScoped<Tooba.Order.Contracts.Storefront.IOrderPromotionExpiryWorkerAuthority>(sp => sp.GetRequiredService<PromotionExpiryWorkerAuthority>());
         services.AddScoped<PromotionExpiryReaper>();
         services.AddScoped<PromotionReconciliationStopStore>();
         services.AddScoped<PromotionReconciliationReader>();

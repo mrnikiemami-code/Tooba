@@ -536,6 +536,7 @@ public sealed class OrderDbContext : DbContext
             entity.Property(x => x.PromotionReserveReceiptJson).HasColumnType("jsonb");
             entity.Property(x => x.PromotionReleaseReceiptJson).HasColumnType("jsonb");
             entity.Property(x => x.LastFailureCode).HasMaxLength(128);
+            entity.Property(x => x.PromotionLifecycleFencedAt).HasDefaultValueSql("clock_timestamp()");
             entity.HasIndex(x => x.OperationId).IsUnique();
             entity.HasIndex(x => x.ClaimId).IsUnique();
             entity.HasIndex(x => x.CheckoutId).IsUnique();

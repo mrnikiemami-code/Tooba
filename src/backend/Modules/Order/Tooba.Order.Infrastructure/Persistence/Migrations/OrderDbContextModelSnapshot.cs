@@ -414,6 +414,9 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(128)").HasColumnName("last_failure_code");
                     b.Property<DateTimeOffset>("AcceptedAt").HasColumnType("timestamp with time zone").HasColumnName("accepted_at");
                     b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+                    b.Property<DateTimeOffset?>("PromotionExpiryBarrierAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_expiry_barrier_at");
+                    b.Property<DateTimeOffset?>("PromotionLifecycleFencedAt").ValueGeneratedOnAdd().HasColumnType("timestamp with time zone").HasColumnName("promotion_lifecycle_fenced_at").HasDefaultValueSql("clock_timestamp()");
+                    b.Property<DateTimeOffset?>("PromotionCheckoutCreatedAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_checkout_created_at");
 
                     b.HasKey("IntentId").HasName("pk_accepted_promotion_intents");
                     b.HasIndex("OperationId").IsUnique().HasDatabaseName("ux_accepted_promotion_intents_operation");

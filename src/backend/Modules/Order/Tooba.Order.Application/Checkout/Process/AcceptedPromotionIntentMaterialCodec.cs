@@ -42,6 +42,11 @@ public static class AcceptedPromotionIntentMaterialCodec
             SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(scope, Json))).ToLowerInvariant();
     }
 
+    /// <summary>Verify the genuine original reserve receipt for the Order expiry barrier.
+    /// Existing historic compensation states do not turn a rejected receipt into a reservation.</summary>
+    public static OrderPromotionReserveReceipt? ReadOriginalReservedReceipt(AcceptedPromotionIntent intent,
+        OrderPromotionAcceptedMaterial material) => OrderPromotionReserveReceiptCodec.DecodeOriginalReservation(intent, material);
+
     public static OrderPromotionAcceptedMaterial? Decode(AcceptedPromotionIntent? intent)
     {
         if (intent is null || intent.AcceptedSelectionsJson is not { Length: > 0 and <= 32768 }

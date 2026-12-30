@@ -31,6 +31,10 @@ public sealed class AcceptedPromotionIntent
     public string? LastFailureCode { get; private set; }
     public DateTimeOffset AcceptedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
+    /// <summary>Durable Order-owned veto against future checkout creation, never cleared.</summary>
+    public DateTimeOffset? PromotionExpiryBarrierAt { get; private set; }
+    public DateTimeOffset? PromotionLifecycleFencedAt { get; private set; }
+    public DateTimeOffset? PromotionCheckoutCreatedAt { get; private set; }
 
     public static AcceptedPromotionIntent Create(Guid intentId, Guid operationId, Guid claimId,
         Guid checkoutId, Guid cartId, int cartVersion, int intentSchemaVersion,
