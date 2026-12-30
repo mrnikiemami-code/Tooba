@@ -1,4 +1,4 @@
-import { simulateCampaignCart, type SimulatorCartInput } from "../api/campaign-simulator-api.ts";
+import { simulateCampaignCart, simulateCampaignScenario, type SimulatorCartInput, type SimulatorScenarioInput } from "../api/campaign-simulator-api.ts";
 import { adminCommercialCampaignOwner } from "../api/commercial-campaign-api.ts";
 import type { PromotionWorkspaceController, WorkspaceListStatus, WorkspaceOpenResult, WorkspaceOpenStatus } from "../approved/workspace-controller.ts";
 import type { PreviewCampaign, PreviewCampaignListRow } from "../approved/preview-model-campaign.ts";
@@ -203,6 +203,12 @@ export function createPromotionWorkspaceController(
         if (!edit || edit.campaignId !== campaignId.toLowerCase() || edit.runtime.owner.kind === "seller")
           throw new RangeError("contract.stale");
         return simulateCampaignCart(edit.runtime.owner, edit.runtime.request, edit.opened.contract, cart);
+      },
+      async simulateHypothetical(campaignId: string, editToken: string, scenario: SimulatorScenarioInput) {
+        const edit = openedEdits.get(editToken);
+        if (!edit || edit.campaignId !== campaignId.toLowerCase() || edit.runtime.owner.kind === "seller")
+          throw new RangeError("contract.stale");
+        return simulateCampaignScenario(edit.runtime.owner, edit.runtime.request, edit.opened.contract, scenario);
       },
     }),
     clearSaveError() {

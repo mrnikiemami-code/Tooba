@@ -1,4 +1,4 @@
-import type { SimulatorCartInput, SimulatorResult } from "../api/campaign-simulator-api.ts";
+import type { SimulatorCartInput, SimulatorScenarioInput, SimulatorResult } from "../api/campaign-simulator-api.ts";
 import type { GridServerQuery } from "../../../design-system/data-grid/types.ts";
 /**
  * Injected operational transport contract for the approved campaign workspace.
@@ -47,5 +47,7 @@ export interface PromotionWorkspaceController {
   confirmCampaign(campaign: PreviewCampaign): Promise<WorkspaceOpenResult>;
   /** Actual owned cart only; revision and owner come from the registered opened snapshot. */
   simulateCampaign?(campaignId: string, editToken: string, cart: SimulatorCartInput): Promise<SimulatorResult>;
+  /** Independent hypothetical owner scenario; no live cart or checkout identity. */
+  simulateHypothetical?(campaignId: string, editToken: string, scenario: SimulatorScenarioInput): Promise<SimulatorResult>;
   clearSaveError(): void;
 }

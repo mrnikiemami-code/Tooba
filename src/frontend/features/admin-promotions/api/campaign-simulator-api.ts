@@ -3,6 +3,9 @@ import type { CampaignContractSnapshot } from "./campaign-contract-api.ts";
 
 export type SimulatorGiftSelection = { campaignId: string; revisionId: string; termsFingerprint: string; benefitId: string; rowId: string; effectiveCommitmentId: string; compositionFingerprint?: string | null };
 export type SimulatorCartInput = { cartId: string; expectedCartVersion: number; shippingSelectionRevision: number; payment: { currency: string; methodId: string } | null; protectedCouponReference: string | null; giftSelections: SimulatorGiftSelection[] };
+export type SimulatorScenarioInput = { scenarioId: string; evaluatedAt: string };
+export type SimulatorMode = "actual-cart" | "hypothetical";
+type SimulatorInput = { mode: "actual-cart"; cart: SimulatorCartInput } | { mode: "hypothetical"; scenario: SimulatorScenarioInput };
 type Award = { benefitId: string; discountMinor: string };
 type Line = { lineId: string; sellerId: string; quantity: number; quantityPrecision: number; originalMinor: string; remainingMinor: string; awards: Award[] };
 type Shipping = { groupId: string; sellerId: string; paidLineIds: string[]; originalMinor: string; remainingMinor: string; awards: Award[] };
@@ -12,7 +15,7 @@ type Choice = { cartId: string; cartVersion: number; currency: string; options: 
 export type SimulatorEconomics = { currency: string; currencyScale: number; merchandiseOriginalMinor: string; merchandiseNetMinor: string; shippingOriginalMinor: string; shippingNetMinor: string; lines: Line[]; shippingGroups: Shipping[]; gifts: Gift[]; deferredAwards: Deferred[] };
 export type SimulatorStatus = "evaluated" | "not-selected" | "no-eligible" | "choice-required" | "incomplete-facts" | "policy-blocked" | "resource-limit" | "reprice-required" | "scenario-unavailable";
 export type SimulatorShadow = { status: "compared" | "not-comparable"; reason: string; differences: number; fundingParityProved: false };
-export type SimulatorResult = { mode: "actual-cart"; status: SimulatorStatus; campaignId: string; revisionId: string; campaignRevision: number; termsFingerprint: string; economics?: SimulatorEconomics | null; giftChoices?: Choice[] | null; shadow?: SimulatorShadow | null };
+export type SimulatorResult = { mode: SimulatorMode; status: SimulatorStatus; campaignId: string; revisionId: string; campaignRevision: number; termsFingerprint: string; economics?: SimulatorEconomics | null; giftChoices?: Choice[] | null; shadow?: SimulatorShadow | null; scenarioId?: string | null; scenarioEvaluatedAt?: string | null };
 
 const statuses: readonly SimulatorStatus[] = ["evaluated", "not-selected", "no-eligible", "choice-required", "incomplete-facts", "policy-blocked", "resource-limit", "reprice-required", "scenario-unavailable"];
 const guid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) && v !== "00000000-0000-0000-0000-000000000000";
@@ -70,34 +73,68 @@ export function validSimulatorCart(input: SimulatorCartInput): boolean {
     && (input.protectedCouponReference === null || guid(input.protectedCouponReference));
 }
 
-export async function simulateCampaignCart(owner: CampaignCustomerOwner, request: (path: string, init: RequestInit) => Promise<Response>,
+// The owner scenario time is an explicit UTC instant; preserve its microseconds instead
+// of rounding it to JavaScript Date precision (which would select another owner capture).
+export function canonicalScenarioTime(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,7}))?(?:Z|\+00:00)$/.exec(value);
+  if (!match || match[2]?.length === 7 && match[2][6] !== "0") return null;
+  const base = match[1]!;
+  const date = new Date(base + "Z");
+  if (!Number.isFinite(date.getTime()) || date.getUTCFullYear() <= 0 || date.toISOString().slice(0, 19) !== base) return null;
+  const fraction = (match[2] ?? "").slice(0, 6).padEnd(6, "0");
+  return base + "." + fraction + "Z";
+}
+export function validSimulatorScenario(input: SimulatorScenarioInput): boolean {
+  return guid(input.scenarioId) && canonicalScenarioTime(input.evaluatedAt) !== null;
+}
+export function simulateCampaignCart(owner: CampaignCustomerOwner, request: (path: string, init: RequestInit) => Promise<Response>,
   snapshot: CampaignContractSnapshot, cart: SimulatorCartInput): Promise<SimulatorResult> {
+  return simulateCampaign(owner, request, snapshot, { mode: "actual-cart", cart });
+}
+export function simulateCampaignScenario(owner: CampaignCustomerOwner, request: (path: string, init: RequestInit) => Promise<Response>,
+  snapshot: CampaignContractSnapshot, scenario: SimulatorScenarioInput): Promise<SimulatorResult> {
+  return simulateCampaign(owner, request, snapshot, { mode: "hypothetical", scenario });
+}
+async function simulateCampaign(owner: CampaignCustomerOwner, request: (path: string, init: RequestInit) => Promise<Response>,
+  snapshot: CampaignContractSnapshot, input: SimulatorInput): Promise<SimulatorResult> {
   if (owner.kind === "seller" || !guid(snapshot.campaignId) || !guid(snapshot.revisionId) || !hash(snapshot.termsFingerprint)
-      || !positive(snapshot.campaignRevision) || !validSimulatorCart(cart)) throw new RangeError("invalid-simulator-input");
-  for (const choice of cart.giftSelections) selection(choice, snapshot);
+      || !positive(snapshot.campaignRevision)) throw new RangeError("invalid-simulator-input");
+  if (input.mode === "actual-cart") {
+    if (!validSimulatorCart(input.cart)) throw new RangeError("invalid-simulator-input");
+    for (const choice of input.cart.giftSelections) selection(choice, snapshot);
+  } else if (!validSimulatorScenario(input.scenario)) throw new RangeError("invalid-simulator-input");
   const path = campaignCustomerTreePath({ campaignId: snapshot.campaignId, owner }).replace(/\/customer-targeting$/, "/simulate");
   let response: Response;
   try {
     response = await request(path, { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: "actual-cart", revisionId: snapshot.revisionId, campaignRevision: snapshot.campaignRevision,
-        termsFingerprint: snapshot.termsFingerprint, cart }) });
+      body: JSON.stringify({ revisionId: snapshot.revisionId, campaignRevision: snapshot.campaignRevision,
+        termsFingerprint: snapshot.termsFingerprint, ...input }) });
   } catch { throw new CampaignCustomerApiError(0, "host-unreachable"); }
   if (!response.ok) throw new CampaignCustomerApiError(response.status, "admin.http." + response.status);
   const data = record(await response.json().catch(() => null));
-  if (data.mode !== "actual-cart" || data.campaignId !== snapshot.campaignId || data.revisionId !== snapshot.revisionId
+  if (data.mode !== input.mode || data.campaignId !== snapshot.campaignId || data.revisionId !== snapshot.revisionId
       || data.campaignRevision !== snapshot.campaignRevision || data.termsFingerprint !== snapshot.termsFingerprint
       || !statuses.includes(data.status as SimulatorStatus) || "identity" in data || "proposalId" in data) return invalid();
+  if (input.mode === "hypothetical") {
+    if (data.scenarioId !== input.scenario.scenarioId.toLowerCase()
+        || canonicalScenarioTime(data.scenarioEvaluatedAt) !== canonicalScenarioTime(input.scenario.evaluatedAt)
+        || data.shadow != null || data.giftChoices != null || data.status === "choice-required" || data.status === "not-selected") return invalid();
+  } else if (data.scenarioId != null || data.scenarioEvaluatedAt != null) return invalid();
   if (data.status === "evaluated") {
     economics(data.economics, snapshot);
+    if (input.mode === "actual-cart") {
     const shadow = record(data.shadow);
     if (shadow.fundingParityProved !== false || typeof shadow.differences !== "number" || !Number.isInteger(shadow.differences)
         || shadow.differences < 0 || shadow.differences > 31
         || !(shadow.status === "compared" && shadow.reason === "None"
           || shadow.status === "not-comparable" && shadow.differences === 0
             && ["MissingVerifiedFacts", "BaselineMismatch", "InvalidCapture", "ResourceLimit"].includes(String(shadow.reason)))) return invalid();
+    }
   } else if (data.economics != null || data.shadow != null) return invalid();
   if (data.status === "choice-required") {
-    if (!rows(data.giftChoices).length) return invalid();
+    if (input.mode !== "actual-cart" || !rows(data.giftChoices).length) return invalid();
+    const cart = input.cart;
     for (const row of rows(data.giftChoices)) {
       const c = record(row);
       if (c.cartId !== cart.cartId.toLowerCase() || c.cartVersion !== cart.expectedCartVersion || c.currency !== snapshot.currency
