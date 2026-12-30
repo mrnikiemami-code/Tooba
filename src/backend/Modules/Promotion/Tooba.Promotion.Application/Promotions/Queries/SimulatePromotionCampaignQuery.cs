@@ -34,7 +34,8 @@ public sealed record CampaignSimulatorEconomics(string Currency, int CurrencySca
 public sealed record CampaignSimulatorShadow(string Status, string Reason, int Differences, bool FundingParityProved);
 public sealed record CampaignSimulatorResult(string Mode, string Status, Guid CampaignId, Guid RevisionId,
     long CampaignRevision, string TermsFingerprint, CampaignSimulatorEconomics? Economics = null,
-    IReadOnlyList<CheckoutGiftChoiceRequirement>? GiftChoices = null, CampaignSimulatorShadow? Shadow = null);
+    IReadOnlyList<CheckoutGiftChoiceRequirement>? GiftChoices = null, CampaignSimulatorShadow? Shadow = null,
+    Guid? ScenarioId = null, DateTimeOffset? ScenarioEvaluatedAt = null);
 
 public sealed record SimulatePromotionCampaignQuery(CampaignCustomerEditScope Scope, CampaignSimulatorRequest Input)
     : IRequest<Result<CampaignSimulatorResult>>
@@ -62,7 +63,8 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
 
             var snapshot = await contracts.GetAsync(scope.Campaign, token, input.RevisionId);
             CampaignSimulatorResult Empty(string status) => new(input.Mode, status, snapshot.CampaignId,
-                input.RevisionId, input.CampaignRevision, input.TermsFingerprint);
+                input.RevisionId, input.CampaignRevision, input.TermsFingerprint,
+                ScenarioId: input.Scenario?.ScenarioId, ScenarioEvaluatedAt: input.Scenario?.EvaluatedAt);
             bool Exact(CampaignContractSnapshot s) => s.CampaignId == snapshot.CampaignId && s.RevisionId == input.RevisionId
                 && s.CampaignRevision == input.CampaignRevision && s.RevisionNumber == snapshot.RevisionNumber
                 && s.RevisionNumber > 0 && s.TermsFingerprint == input.TermsFingerprint && s.Document is not null;
