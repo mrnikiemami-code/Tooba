@@ -64,7 +64,8 @@ function economics(v: unknown, snapshot: CampaignContractSnapshot): SimulatorEco
 }
 
 export function validSimulatorCart(input: SimulatorCartInput): boolean {
-  return guid(input.cartId) && positive(input.expectedCartVersion) && positive(input.shippingSelectionRevision)
+  return guid(input.cartId) && positive(input.expectedCartVersion) && input.expectedCartVersion <= 2147483647
+    && positive(input.shippingSelectionRevision)
     && (input.payment === null || currency(input.payment.currency) && guid(input.payment.methodId))
     && (input.protectedCouponReference === null || guid(input.protectedCouponReference));
 }

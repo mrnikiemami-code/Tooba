@@ -54,7 +54,9 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
             if (input is null || scope is null || !user.IsAuthenticated || user.UserId != scope.ActorUserId
                 || scope.ActorUserId == Guid.Empty || input.RevisionId == Guid.Empty || input.CampaignRevision <= 0
                 || input.TermsFingerprint is not { Length: 64 } || !input.TermsFingerprint.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f')
-                || input.Mode is not ("actual-cart" or "hypothetical"))
+                || input.Mode is not ("actual-cart" or "hypothetical")
+                || (input.Mode == "actual-cart" ? input.Cart is null || input.Cart.GuestSecret is not null
+                    : input.Cart is not null))
                 throw new ContractOperationException(PromotionErrorCodes.CheckoutV2Invalid);
 
             var snapshot = await contracts.GetAsync(scope.Campaign, token, input.RevisionId);
@@ -73,13 +75,11 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
             if (input.Mode == "hypothetical") return Empty("scenario-unavailable");
             if (snapshot.Lifecycle is not (CampaignContractLifecycles.Published or CampaignContractLifecycles.Active))
                 return Empty("scenario-unavailable");
-            if (input.Cart is null || input.Cart.GuestSecret is not null)
-                throw new ContractOperationException(PromotionErrorCodes.CheckoutV2Invalid);
             var providers = readers.Take(2).ToArray();
             if (providers.Length != 1) return Empty("incomplete-facts");
 
             PromotionQuoteReadResult read;
-            try { read = await providers[0].QuoteWithShadowAsync(input.Cart, token); }
+            try { read = await providers[0].QuoteWithShadowAsync(input.Cart!, token); }
             catch (SemanticException) { return Empty("incomplete-facts"); }
             var quote = read.Outcome;
             var current = await contracts.GetAsync(scope.Campaign, token, input.RevisionId);
