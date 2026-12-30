@@ -21,10 +21,12 @@ public sealed class SimulatePromotionCampaignQueryValidator : AbstractValidator<
 
         return input.Mode switch
         {
-            "actual-cart" => input.Cart is { GuestSecret: null } cart && cart.CartId != Guid.Empty
+            "actual-cart" => input.Scenario is null && input.Cart is { GuestSecret: null } cart && cart.CartId != Guid.Empty
                 && cart.ExpectedCartVersion > 0 && PromotionCheckoutV2Validation.ValidPayment(cart.Payment)
                 && cart.ShippingSelectionRevision is not <= 0 && cart.ProtectedCouponReference != Guid.Empty,
-            "hypothetical" => input.Cart is null,
+            "hypothetical" => input.Cart is null && input.Scenario is { } scenario
+                && scenario.ScenarioId != Guid.Empty && scenario.EvaluatedAt != default
+                && scenario.EvaluatedAt.Offset == TimeSpan.Zero && scenario.EvaluatedAt.UtcTicks % 10 == 0,
             _ => false
         };
     }

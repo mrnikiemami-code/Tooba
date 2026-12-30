@@ -16,7 +16,10 @@ namespace Tooba.Promotion.Application.Promotions.Queries;
 // HTTP simulator results deliberately contain no QuoteIdentity, proposal hash,
 // accepted plan, intent ID, reserve token, or supplier-private owner proof.
 public sealed record CampaignSimulatorRequest(string Mode, Guid RevisionId, long CampaignRevision,
-    string TermsFingerprint, CheckoutAssessmentRequest? Cart = null);
+    string TermsFingerprint, CheckoutAssessmentRequest? Cart = null, CampaignHypotheticalScenarioInput? Scenario = null);
+
+/// <summary>Reference to an independent owner scenario, never a live Cart or an accepted plan.</summary>
+public sealed record CampaignHypotheticalScenarioInput(Guid ScenarioId, DateTimeOffset EvaluatedAt);
 
 public sealed record CampaignSimulatorAward(Guid BenefitId, string DiscountMinor);
 public sealed record CampaignSimulatorLine(Guid LineId, Guid SellerId, decimal Quantity,
@@ -43,7 +46,8 @@ public sealed record SimulatePromotionCampaignQuery(CampaignCustomerEditScope Sc
 /// The application independently binds the actor and exact persisted campaign and runs the same
 /// cart-wide evaluator. A draft or hypothetical scenario is never represented as an active quote.</summary>
 public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore contracts,
-    IEnumerable<IPromotionQuoteReader> readers, ICurrentAuthenticatedUser user)
+    IEnumerable<IPromotionQuoteReader> readers, ICurrentAuthenticatedUser user,
+    IEnumerable<ICampaignHypotheticalScenarioReader> scenarios)
     : IRequestHandler<SimulatePromotionCampaignQuery, Result<CampaignSimulatorResult>>
 {
     public Task<Result<CampaignSimulatorResult>> Handle(SimulatePromotionCampaignQuery request, CancellationToken token) =>
@@ -66,10 +70,27 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
                 && System.Transactions.Transaction.Current is null;
             if (!ActorCurrent() || !Exact(snapshot)) return Empty("reprice-required");
 
-            // No synthetic Cart, prices, customer history, owner consent, policy,
-            // publication, stock, funding or approval is manufactured. Hypothetical
-            // mode remains explicitly unavailable until its independent scenario facts exist.
-            if (input.Mode == "hypothetical") return Empty("scenario-unavailable");
+            if (input.Mode == "hypothetical")
+            {
+                var sources = scenarios.Take(2).ToArray();
+                if (sources.Length != 1) return Empty("scenario-unavailable");
+                CampaignHypotheticalScenarioRead? scenario;
+                try { scenario = await sources[0].ReadAsync(snapshot, input.Scenario!, scope.ActorUserId, token); }
+                catch (SemanticException) { return Empty("incomplete-facts"); }
+                var refreshed = await contracts.GetAsync(scope.Campaign, token, input.RevisionId);
+                if (!ActorCurrent() || !Exact(refreshed) || refreshed.Lifecycle != snapshot.Lifecycle)
+                    return Empty("reprice-required");
+                if (scenario is null) return Empty("scenario-unavailable");
+                return scenario.Status switch
+                {
+                    CampaignCompositionStatus.Evaluated when scenario.Economics is not null =>
+                        Empty("evaluated") with { Economics = scenario.Economics },
+                    CampaignCompositionStatus.NoEligible => Empty("no-eligible"),
+                    CampaignCompositionStatus.PolicyBlocked => Empty("policy-blocked"),
+                    CampaignCompositionStatus.ResourceLimit => Empty("resource-limit"),
+                    _ => Empty("incomplete-facts")
+                };
+            }
             if (snapshot.Lifecycle is not (CampaignContractLifecycles.Published or CampaignContractLifecycles.Active))
                 return Empty("scenario-unavailable");
             var providers = readers.Take(2).ToArray();
@@ -111,18 +132,29 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
             });
         });
 
-    private static CampaignSimulatorEconomics Project(PromotionQuoteProposal p)
+    private static CampaignSimulatorEconomics Project(PromotionQuoteProposal p) =>
+        CampaignSimulatorProjection.Project(p.Identity.Currency, p.Identity.CurrencyScale, p.MerchandiseOriginalMinor,
+            p.MerchandiseNetMinor, p.ShippingOriginalMinor, p.ShippingNetMinor, p.Lines, p.ShippingGroups, p.Gifts, p.DeferredAwards);
+}
+
+/// <summary>Presentation-only conversion shared by actual-cart and isolated hypothetical reads.</summary>
+public static class CampaignSimulatorProjection
+{
+    public static CampaignSimulatorEconomics Project(string currency, int scale, long merchandiseOriginal,
+        long merchandiseNet, long shippingOriginal, long shippingNet, IReadOnlyList<PromotionQuoteLine> lines,
+        IReadOnlyList<PromotionQuoteShippingGroup> shipping, IReadOnlyList<PromotionQuoteGift> gifts,
+        IReadOnlyList<PromotionQuoteDeferredAward> deferred)
     {
         static string Minor(long n) => n.ToString(CultureInfo.InvariantCulture);
-        return new(p.Identity.Currency, p.Identity.CurrencyScale, Minor(p.MerchandiseOriginalMinor),
-            Minor(p.MerchandiseNetMinor), Minor(p.ShippingOriginalMinor), Minor(p.ShippingNetMinor),
-            Array.AsReadOnly(p.Lines.Select(l => new CampaignSimulatorLine(l.LineId, l.SellerId, l.Quantity, l.QuantityPrecision,
+        return new(currency, scale, Minor(merchandiseOriginal),
+            Minor(merchandiseNet), Minor(shippingOriginal), Minor(shippingNet),
+            Array.AsReadOnly(lines.Select(l => new CampaignSimulatorLine(l.LineId, l.SellerId, l.Quantity, l.QuantityPrecision,
                 Minor(l.OriginalMinor), Minor(l.RemainingMinor), Array.AsReadOnly(l.Awards.Select(a =>
                     new CampaignSimulatorAward(a.BenefitId, Minor(a.DiscountMinor))).ToArray()))).ToArray()),
-            Array.AsReadOnly(p.ShippingGroups.Select(g => new CampaignSimulatorShipping(g.GroupId, g.SellerId, g.PaidLineIds,
+            Array.AsReadOnly(shipping.Select(g => new CampaignSimulatorShipping(g.GroupId, g.SellerId, g.PaidLineIds,
                 Minor(g.OriginalMinor), Minor(g.RemainingMinor), Array.AsReadOnly(g.Awards.Select(a =>
                     new CampaignSimulatorAward(a.BenefitId, Minor(a.DiscountMinor))).ToArray()))).ToArray()),
-            p.Gifts, Array.AsReadOnly(p.DeferredAwards.Select(a => new CampaignSimulatorDeferred(a.BenefitId,
+            gifts, Array.AsReadOnly(deferred.Select(a => new CampaignSimulatorDeferred(a.BenefitId,
                 a.CreditMinor.HasValue ? Minor(a.CreditMinor.Value) : null,
                 a.LoyaltyPoints.HasValue ? Minor(a.LoyaltyPoints.Value) : null)).ToArray()));
     }

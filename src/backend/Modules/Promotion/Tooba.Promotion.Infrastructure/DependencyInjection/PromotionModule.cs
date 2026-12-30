@@ -94,6 +94,7 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<ICheckoutPromotionPort, CheckoutPromotionAdapter>();
         services.AddScoped<Tooba.Promotion.Contracts.Checkout.V2.IPromotionEvaluationV2, PromotionEvaluationV2Adapter>();
         services.AddScoped<IPromotionQuoteReader, PromotionQuoteReader>();
+        services.AddScoped<ICampaignHypotheticalScenarioReader, PromotionHypotheticalScenarioReader>();
         services.AddScoped<Tooba.Promotion.Contracts.Checkout.V2.IPromotionQuoteV2, PromotionQuoteV2Adapter>();
         services.AddScoped<IPromotionCheckoutOwnershipReader, PromotionCheckoutOwnershipReader>();
         services.AddScoped<IPromotionClaimAuthorizer, OrderPromotionClaimAuthorizer>();
