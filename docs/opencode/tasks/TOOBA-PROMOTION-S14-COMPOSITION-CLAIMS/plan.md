@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B/C/D/E/F/G/H/I/J) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B/C/D/E/F/G/H/I/J/K) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -408,3 +408,7 @@
 
 ### S14-11 — تحویل J: mounted managed key authority
 `7fa1f985d38b67ab1bd8d01e7c7a2b7b338e2577`: آداپتور واقعی lease کلید با mount خارجی صریح و read-only، قالب binary محدود و scope digest/generation/version/grace/checksum، عدم وجود default یا raw key در config/DB/repo، پاک‌سازی بافر و lease. ثبت DI منفرد، تست‌های منبع parser. هیچ کلید یا mount واقعی provision/read نشده؛ مدیریت خارجی به مجری مجاز و مالک واگذار است. نرخ و key adapter پیاده شده‌اند، access/admin approval و `ICampaignAcceptedPlanFactsReader` و `IOrderPromotionTerminalAuthorityReader` هنوز منبع حقیقی لازم دارند. CheckoutProcessManager فعلی شناسه جدید مستقل می‌سازد و PaymentInbox فقط EventId/PaymentId دارد؛ بدون اتصال exact claim/intent و barrier نهایی، نمی‌توان Commit/Release/Expire را مجاز اعلام کرد. Build/AQ/DEV/V11/V12/benchmark NOT_RUN؛ قفل اقتصادی/ترکیب و S14-12 حفظ. [Checkpoint](S14-11-CHECKPOINT.md).
+
+### S14-11 — تحویل K: مسیر واقعی خواندن S13 برای accepted facts
+
+`ICampaignAcceptedPlanFactsReader` اکنون پیاده‌سازی و DI واقعی دارد: یک گذر final-fenced S12/S13 با همان بودجهٔ reserve، پارتیشن دقیق scope/cart/version/currency، fingerprint پایدار همه مثبت و منفی و source version، و استفاده از مبنای کالا/terms/price proofs/gift واقعی همان گذر. assembler مالک باید اثبات واقعی را با fingerprint پارتیشن bind کند؛ نبود یا تعدد assembler پیش از محاسبه deny می‌شود. این تحویل فقط قسمت S13 producer را تکمیل می‌کند، نه مصوبه/مجوز اقتصادی خارجی. هنوز assembler حقیقی و capture، terminal Order و access/admin حقیقی کوپن بازند. اجرای build/PG/AQ/V11/V12/benchmark NOT_RUN؛ ترکیب و اجرای اقتصادی قفل. [Checkpoint](S14-11-CHECKPOINT.md).

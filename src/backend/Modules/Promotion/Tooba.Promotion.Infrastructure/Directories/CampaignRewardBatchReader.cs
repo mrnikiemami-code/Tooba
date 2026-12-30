@@ -57,13 +57,21 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             expectedCartVersion, selections, shippingSelectionRevision, verifiedBinding.Reference, verifiedBinding);
     }
 
+    // Fresh accepted-plan preparation shares the reserve invocation's work/byte budget.
+    // It does not evaluate a second time or use an unverified caller coupon binding.
+    internal Task<CampaignRewardBatchPreparation> ReadAcceptedCompleteAsync(Guid cartId, int cartVersion,
+        Guid actor, CampaignSelectedPaymentMethod? payment, IReadOnlyList<CheckoutGiftSelection> selections,
+        long? shippingRevision, Guid? couponReference, CampaignRewardWorkBudget budget, CancellationToken token) =>
+        ReadCoreAsync(cartId, actor, null, payment, null, token, cartVersion, selections,
+            shippingRevision, couponReference, sharedBudget: budget);
+
     private async Task<CampaignRewardBatchPreparation> ReadCoreAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment, CampaignRewardGiftChoiceRequest? request,
         CancellationToken token, int? expectedCartVersion = null, IReadOnlyList<CheckoutGiftSelection>? selections = null,
         long? shippingSelectionRevision = null, Guid? protectedCouponReference = null,
-        CampaignCouponBinding? coupon = null)
+        CampaignCouponBinding? coupon = null, CampaignRewardWorkBudget? sharedBudget = null)
     {
-        var budget = new CampaignRewardWorkBudget(settings);
+        var budget = sharedBudget ?? new CampaignRewardWorkBudget(settings);
         CampaignFullGiftChoices? fullChoices = null;
         string? selectionError = null;
         bool resolveReference = protectedCouponReference.HasValue && coupon is null;
