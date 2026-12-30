@@ -17,11 +17,16 @@ import {
   previewStorefrontCheckout,
   toCustomerCheckoutMessage,
 } from "./storefront-checkout-api.ts";
+import { StorefrontPromotionCartPanel } from "./storefront-promotion-cart-panel.tsx";
+import { useStorefrontPromotionContext } from "./use-storefront-promotion-checkout.ts";
 import { formatOfferAmount } from "./storefront-money.ts";
 import { StorefrontCartSellerSections } from "./storefront-cart-seller-sections.tsx";
 
+const ignorePromotionBusy = () => {};
+
 export function StorefrontCartMountFixture(): ReactNode {
   const [cart, setCart] = useState<StorefrontCartPage | null>(null);
+  const promotion = useStorefrontPromotionContext(cart?.cartId ?? null, cart?.version);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -120,7 +125,11 @@ export function StorefrontCartMountFixture(): ReactNode {
         goodsLabel,
       ),
     ),
-    createElement(
+    promotion.context?.mode === "V2" ? createElement(StorefrontPromotionCartPanel, {
+      context: promotion.context,
+      disabled: busy,
+      onBusy: ignorePromotionBusy,
+    }) : promotion.context?.mode === "Legacy" ? createElement(
       "div",
       { "data-testid": "cart-coupon" },
       createElement("input", {
@@ -138,6 +147,6 @@ export function StorefrontCartMountFixture(): ReactNode {
         couponBusy ? "…" : "اعمال",
       ),
       couponMessage ? createElement("p", { "data-testid": "cart-coupon-message" }, couponMessage) : null,
-    ),
+    ) : null,
   );
 }

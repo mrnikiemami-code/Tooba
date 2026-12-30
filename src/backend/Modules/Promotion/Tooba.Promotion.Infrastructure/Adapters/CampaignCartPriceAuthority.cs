@@ -18,7 +18,7 @@ namespace Tooba.Promotion.Infrastructure.Adapters;
 /// <summary>
 /// مرجع قیمت کمپین برای Cart/Checkout: Store + runtime-active + membership + AuthoredPrice کمپین.
 /// </summary>
-public sealed class CampaignCartPriceAuthority : ICampaignCartPriceAuthority
+public sealed class CampaignCartPriceAuthority : ICampaignCartPriceBatchAuthority
 {
     private readonly PromotionDbContext _db;
     private readonly IPriceLookupGateway _prices;
@@ -85,18 +85,32 @@ public sealed class CampaignCartPriceAuthority : ICampaignCartPriceAuthority
         return batch.TryGetValue(offerId, out var quote) ? quote : null;
     }
 
-    // Internal S12 path: the Offer facts were resolved by the Offer owner in the same scope.
-    internal async Task<IReadOnlyDictionary<MerchandisingPriceKey, PriceQuote>> ResolveEligibleBatchAsync(
+    internal Task<IReadOnlyDictionary<MerchandisingPriceKey, PriceQuote>> ResolveEligibleBatchAsync(
         IReadOnlyCollection<MerchandisingPriceKey> keys, IReadOnlyDictionary<Guid, OfferReference> offerFacts,
-        string market, SalesChannel channel, string currency, DateTimeOffset at, CancellationToken token)
+        string market, SalesChannel channel, string currency, DateTimeOffset at, CancellationToken token) =>
+        ResolveEligiblePricesAsync(keys, offerFacts, market, channel, currency, at, checkout: false, token);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<MerchandisingPriceKey, PriceQuote>> ResolveEligibleCheckoutPricesAsync(
+        IReadOnlyCollection<MerchandisingPriceKey> keys, IReadOnlyDictionary<Guid, OfferReference> offerFacts,
+        string market, SalesChannel channel, string currency, DateTimeOffset at, CancellationToken token) =>
+        ResolveEligiblePricesAsync(keys, offerFacts, market, channel, currency, at, checkout: true, token);
+
+    private async Task<IReadOnlyDictionary<MerchandisingPriceKey, PriceQuote>> ResolveEligiblePricesAsync(
+        IReadOnlyCollection<MerchandisingPriceKey> keys, IReadOnlyDictionary<Guid, OfferReference> offerFacts,
+        string market, SalesChannel channel, string currency, DateTimeOffset at, bool checkout, CancellationToken token)
     {
         var result = new Dictionary<MerchandisingPriceKey, PriceQuote>();
         var eligible = await ReadEligibleMembersAsync(keys.Where(key =>
             offerFacts.TryGetValue(key.OfferId, out var offer) && offer.OfferId == key.OfferId
-            && offer.Status == OfferStatus.Active && offer.Channel == channel).ToArray(), at, token);
+            && offer.Status == OfferStatus.Active && (checkout || offer.Channel == channel)).ToArray(), at, token);
         if (eligible.Count == 0) return result;
         var batchPrices = _batchPrices ?? throw new InvalidOperationException("merchandising.price_batch.authority_missing");
-        var quotes = await batchPrices.ResolveMerchandisingPricesAsync(eligible, market, channel, currency, at, token);
+        var quotes = checkout
+            ? await (batchPrices as ICheckoutMerchandisingPriceBatchLookup
+                ?? throw new InvalidOperationException("merchandising.checkout_price_batch.authority_missing"))
+                .ResolveCheckoutMerchandisingPricesAsync(eligible, market, channel, currency, at, token)
+            : await batchPrices.ResolveMerchandisingPricesAsync(eligible, market, channel, currency, at, token);
         foreach (var pair in eligible)
             if (quotes.TryGetValue(pair, out var quote) && quote.OfferId == pair.OfferId)
                 result[pair] = quote;

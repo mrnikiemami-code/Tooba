@@ -13,3 +13,12 @@ public interface IMerchandisingPriceBatchLookup
         IReadOnlyCollection<MerchandisingPriceKey> keys, string market, SalesChannel channel,
         string currency, DateTimeOffset at, CancellationToken token);
 }
+
+/// <summary>خواندن دسته‌ای با همان خطای هم‌پوشانی قیمت در Checkout.</summary>
+public interface ICheckoutMerchandisingPriceBatchLookup : IMerchandisingPriceBatchLookup
+{
+    /// <summary>قیمت‌های یکتا را برمی‌گرداند و برای هم‌پوشانی قیمت مؤثر خطا می‌دهد.</summary>
+    Task<IReadOnlyDictionary<MerchandisingPriceKey, PriceQuote>> ResolveCheckoutMerchandisingPricesAsync(
+        IReadOnlyCollection<MerchandisingPriceKey> keys, string market, SalesChannel channel,
+        string currency, DateTimeOffset at, CancellationToken token);
+}

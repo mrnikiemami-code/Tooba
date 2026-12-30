@@ -9,6 +9,7 @@ namespace Tooba.Order.Infrastructure.Checkout.Persistence;
 
 public sealed partial class CheckoutDirectory : IStorefrontPromotionCheckoutContextDirectory
 {
+    /// <inheritdoc />
     public async Task<Result<StorefrontPromotionCheckoutContext>> ReadPromotionCheckoutContextAsync(Guid cartId,
         CartAccess access, CancellationToken token)
     {

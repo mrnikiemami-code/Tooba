@@ -8,6 +8,7 @@ using Tooba.Order.Application.Checkout.Process;
 using Tooba.Order.Application.Storefront.Services;
 using Tooba.Order.Domain;
 using Tooba.Order.Domain.Checkout;
+using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Contracts.Checkout.V2;
 
 namespace Tooba.Order.Infrastructure.Checkout.Persistence;
@@ -76,13 +77,38 @@ public sealed partial class CheckoutDirectory : IStorefrontPromotionQuoteDirecto
         var groups = new List<OrderQuoteShippingGroup>();
         try
         {
+            var offers = await _offers.FindOffersBatchAsync(cart.Lines.Select(line => line.OfferId).Distinct().ToArray(), token);
+            if (cart.Lines.Any(line => !offers.TryGetValue(line.OfferId, out var offer)
+                || offer.Status != OfferStatus.Active || offer.SellerPartyId != line.SellerPartyId))
+                return Result.Success(State(PromotionQuoteStatus.RepriceRequired));
+
+            var campaignKeys = cart.Lines
+                .Where(line => line.MerchandisingCampaignId is Guid campaignId && campaignId != Guid.Empty)
+                .Select(line => new MerchandisingPriceKey(line.MerchandisingCampaignId!.Value, line.OfferId))
+                .Distinct().ToArray();
+            IReadOnlyDictionary<MerchandisingPriceKey, PriceQuote> campaignQuotes =
+                new Dictionary<MerchandisingPriceKey, PriceQuote>();
+            if (campaignKeys.Length != 0)
+            {
+                if (_campaignPrices is not ICampaignCartPriceBatchAuthority campaignPrices)
+                    return Result.Success(State(PromotionQuoteStatus.IncompleteFacts));
+                campaignQuotes = await campaignPrices.ResolveEligibleCheckoutPricesAsync(campaignKeys, offers,
+                    cart.Market, cart.Channel, currency, now, token);
+            }
+
+            // An ineligible merchandising price uses the base price, as in the single-offer path.
+            // Current Pricing selects base prices by offer and scope; quantity is validated below.
+            var baseOfferIds = cart.Lines.Where(line => line.MerchandisingCampaignId is not Guid campaignId
+                || !campaignQuotes.ContainsKey(new MerchandisingPriceKey(campaignId, line.OfferId)))
+                .Select(line => line.OfferId).Distinct().ToArray();
+            var baseQuotes = await _prices.ResolvePricesBatchAsync(baseOfferIds, cart.Market, cart.Channel, currency, now, token);
             foreach (var line in cart.Lines)
             {
                 token.ThrowIfCancellationRequested();
-                var offer = await _offers.FindOfferAsync(line.OfferId, token);
-                var price = await ResolveCheckoutLineQuoteAsync(cart, line, currency, now, token);
-                if (offer is null || offer.Status != OfferStatus.Active || offer.SellerPartyId != line.SellerPartyId
-                    || price is null || price.PriceId == Guid.Empty || price.PriceId != line.PriceId
+                var price = line.MerchandisingCampaignId is Guid campaignId
+                    && campaignQuotes.TryGetValue(new MerchandisingPriceKey(campaignId, line.OfferId), out var campaignQuote)
+                        ? campaignQuote : baseQuotes.GetValueOrDefault(line.OfferId);
+                if (price is null || price.PriceId == Guid.Empty || price.PriceId != line.PriceId
                     || price.OfferId != line.OfferId || price.Amount < 0 || price.Amount != line.QuotedAmount
                     || price.Currency != currency || line.QuotedCurrency != currency
                     || !price.TaxExclusive || !line.QuotedTaxExclusive)

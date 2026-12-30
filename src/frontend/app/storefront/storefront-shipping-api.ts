@@ -1,3 +1,4 @@
+import type { Locale } from "../../lib/i18n/locale.ts";
 import { getShippingPromotionInput, loadStorefrontPromotionCheckoutContext } from "./storefront-promotion-checkout-context.ts";
 import { parseGroupLineMethods } from "./storefront-shipping-line-method-contract.ts";
 import { cartHeaders, persistCommittedCheckoutAndDetachActiveCart, readCartSession, StorefrontCartApiError, toCustomerCartMessage } from "./storefront-cart-api.ts";
@@ -570,6 +571,7 @@ export function toCustomerShippingMessage(cause: unknown, locale: Locale = "fa")
 
 export async function loadShippingProjection(input: {
   cartId: string;
+  locale: Locale;
   provinceName?: string;
   cityName?: string;
   destination?: {
@@ -606,7 +608,7 @@ export async function loadShippingProjection(input: {
       methodCode: input.methodCode || null,
       couponCode: context.mode === "Legacy" && input.couponCode?.trim() ? input.couponCode.trim() : null,
       ...(context.mode === "V2" ? { promotionInput: getShippingPromotionInput(context) } : {}),
-      language: "fa",
+      language: input.locale,
     }),
   });
   if (!response.ok) {

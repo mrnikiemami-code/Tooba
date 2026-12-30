@@ -2,6 +2,7 @@
 
 import { LocalizedLink as Link } from "../../lib/i18n/LocalizedLink.tsx";
 import { useLocale } from "../../lib/i18n/locale-context";
+import { storefrontPromotionMessagesFor } from "../../lib/i18n/storefront-promotion-messages.ts";
 import { acceptLanguageForLocale } from "../../lib/i18n/locale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -61,18 +62,18 @@ import { useCheckoutAuthGate } from "../storefront/use-checkout-auth-gate.ts";
 export function StorefrontPaymentHandoff() {
   useCheckoutAuthGate("/payment");
   const cartId = useSearchParams().get("cartId");
-  const locale = useLocale();
+  const messages = storefrontPromotionMessagesFor(useLocale());
   const promotion = useStorefrontPromotionContext(cartId);
   if (!cartId || promotion.context?.mode === "Legacy") return <LegacyStorefrontPaymentHandoff key={cartId ?? "checkout"} />;
   if (promotion.context?.mode === "V2") return <StorefrontPromotionPaymentHandoff context={promotion.context}
     reloadContext={promotion.retry} />;
   return <div className="min-h-screen bg-page py-16 text-center text-sm" role="status">
     {promotion.failed || promotion.context?.mode === "Unavailable" ? <>
-      <p>{locale === "en" ? "Checkout is currently unavailable." : "تسویه سفارش فعلاً در دسترس نیست."}</p>
+      <p>{messages.checkoutUnavailable}</p>
       <button type="button" onClick={promotion.retry} className="mt-4 px-4 py-2 rounded-xl bg-primary text-white">
-        {locale === "en" ? "Retry" : "تلاش دوباره"}
+        {messages.retry}
       </button>
-    </> : locale === "en" ? "Checking checkout…" : "در حال بررسی سفارش…"}
+    </> : messages.checkingCheckout}
   </div>;
 }
 

@@ -15,24 +15,38 @@ public interface IPromotionQuoteV2
 /// <summary>Only a complete positive or negative evaluation carries a quote identity.</summary>
 public enum PromotionQuoteStatus
 {
+    /// <summary>داده‌های لازم برای محاسبه کامل یا معتبر نیستند.</summary>
     IncompleteFacts = 0,
+    /// <summary>نسخه یا انتخاب مؤثر سبد نیاز به قیمت‌گذاری مجدد دارد.</summary>
     RepriceRequired,
+    /// <summary>محدودیت ارزیابی اجازهٔ نتیجهٔ کامل را نمی‌دهد.</summary>
     ResourceLimit,
+    /// <summary>ارزیابی کامل انجام شد و هیچ مزیتی احراز نشد.</summary>
     NoEligible,
+    /// <summary>سیاست معتبر و جاری برای محاسبه در دسترس نیست.</summary>
     PolicyBlocked,
+    /// <summary>انتخاب مشتری برای تکمیل ارزیابی لازم است.</summary>
     ChoiceRequired,
+    /// <summary>پیشنهاد قیمت کامل و قابل بازبینی تولید شد.</summary>
     Quoted
 }
 
 /// <summary>Stable, non-sensitive projection reason. Owner diagnostics and approval material stay internal.</summary>
 public enum PromotionQuoteReason
 {
+    /// <summary>شواهد معتبر برای داده‌های مؤثر کافی نیست.</summary>
     UnprovedFacts = 0,
+    /// <summary>سبد یا یکی از انتخاب‌های مؤثر تغییر کرده است.</summary>
     StaleCartOrSelection,
+    /// <summary>ظرفیت مجاز پردازش ارزیابی پایان یافته است.</summary>
     ResourceExhausted,
+    /// <summary>مزیتی برای سبد احراز نشده است.</summary>
     NoGrant,
+    /// <summary>سیاست معتبر در دسترس نیست.</summary>
     PolicyUnavailable,
+    /// <summary>مشتری باید گزینهٔ هدیه را انتخاب کند.</summary>
     GiftChoiceRequired,
+    /// <summary>پیشنهاد قیمت آمادهٔ بازبینی است.</summary>
     ProposalPrepared
 }
 
@@ -104,7 +118,9 @@ public sealed class PromotionQuoteOutcome
         GiftChoices = giftChoices;
     }
 
+    /// <summary>وضعیت نهایی ارزیابی.</summary>
     public PromotionQuoteStatus Status { get; }
+    /// <summary>علت نتیجه برای مصرف‌کنندهٔ قرارداد.</summary>
     public PromotionQuoteReason Reason { get; }
     /// <summary>Only present for the complete NoEligible or Quoted outcome.</summary>
     public PromotionQuoteIdentity? Identity { get; }
@@ -113,21 +129,27 @@ public sealed class PromotionQuoteOutcome
     /// <summary>Only present for ChoiceRequired, without monetary amounts.</summary>
     public IReadOnlyList<CheckoutGiftChoiceRequirement>? GiftChoices { get; }
 
+    /// <summary>نتیجهٔ بدون مبلغ برای داده‌های ناکافی.</summary>
     public static PromotionQuoteOutcome Incomplete() =>
         new(PromotionQuoteStatus.IncompleteFacts, PromotionQuoteReason.UnprovedFacts);
+    /// <summary>نتیجهٔ بدون مبلغ برای سبد یا انتخاب منقضی.</summary>
     public static PromotionQuoteOutcome Reprice() =>
         new(PromotionQuoteStatus.RepriceRequired, PromotionQuoteReason.StaleCartOrSelection);
+    /// <summary>نتیجهٔ بدون مبلغ هنگام رسیدن به حد پردازش.</summary>
     public static PromotionQuoteOutcome Limited() =>
         new(PromotionQuoteStatus.ResourceLimit, PromotionQuoteReason.ResourceExhausted);
+    /// <summary>نتیجهٔ بدون مبلغ هنگام نبود سیاست معتبر.</summary>
     public static PromotionQuoteOutcome Blocked() =>
         new(PromotionQuoteStatus.PolicyBlocked, PromotionQuoteReason.PolicyUnavailable);
 
+    /// <summary>نتیجهٔ کامل بدون مزیت با هویت معتبر پیشنهاد.</summary>
     public static PromotionQuoteOutcome NoEligible(PromotionQuoteIdentity identity)
     {
         ArgumentNullException.ThrowIfNull(identity);
         return new(PromotionQuoteStatus.NoEligible, PromotionQuoteReason.NoGrant, identity);
     }
 
+    /// <summary>گزینه‌های معتبر مشتری برای ادامهٔ ارزیابی.</summary>
     public static PromotionQuoteOutcome ChoiceRequired(IReadOnlyList<CheckoutGiftChoiceRequirement> choices)
     {
         ArgumentNullException.ThrowIfNull(choices);
@@ -140,6 +162,7 @@ public sealed class PromotionQuoteOutcome
         return new(PromotionQuoteStatus.ChoiceRequired, PromotionQuoteReason.GiftChoiceRequired, giftChoices: frozen);
     }
 
+    /// <summary>نتیجهٔ کامل با پیشنهاد قیمت محاسبه‌شده.</summary>
     public static PromotionQuoteOutcome Quoted(PromotionQuoteProposal proposal)
     {
         ArgumentNullException.ThrowIfNull(proposal);
