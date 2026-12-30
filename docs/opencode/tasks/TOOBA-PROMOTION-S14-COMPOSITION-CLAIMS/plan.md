@@ -440,3 +440,6 @@
 
 ### S14-11 — تحویل P: مرجع دسترسی مالی و شبکهٔ معتبر کوپن
 مرجع access واقعی ثبت DI شد: subject مالی امضاشده و ثابت، سیاست و نرخ صریح جاری، IP تأییدشده از transport Host بدون هدر کاربر و HMAC با کلید مستقل pinned به مصوبه. migration تضمین می‌کند تغییر کلید در پنجرهٔ جاری شمارنده را reset نکند؛ فقط rollover و نسخهٔ بالاتر. Cart قبل از limiter، limiter قبل از lookup. مصوبه/کلید واقعی provision نشده، build/V11/V12/benchmark NOT_RUN. دو مسیر accepted facts و terminal Order باقی‌اند؛ [Checkpoint](S14-11-CHECKPOINT.md).
+
+### S14-11 — برنامه تحویل Q
+اتصال gate evidence واقعی و امضاشده مالک به مسیرهای کوپن، یک خواندن نسخه دقیق خارج از قفل، حفظ تمام gateهای مستقل و رد نقص/تعدد. [Checkpoint](S14-11-CHECKPOINT.md).
