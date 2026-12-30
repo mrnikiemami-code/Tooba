@@ -208,7 +208,7 @@ internal sealed class PromotionTerminalReceiptStore(PromotionDbContext db, ICurr
         PromotionClaimStatus.Consumed => "consumed",
         PromotionClaimStatus.Released => "released",
         PromotionClaimStatus.Expired => "expired",
-        _ => throw new InvalidOperationException("Invalid terminal receipt status.")
+        _ => throw new InvalidOperationException("promotion.terminal_receipt_status_invalid")
     });
 
     internal static bool ValidResult(Key key, PromotionClaimReceipt? receipt)

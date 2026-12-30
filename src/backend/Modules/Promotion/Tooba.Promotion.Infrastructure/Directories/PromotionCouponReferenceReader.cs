@@ -1,5 +1,6 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
 using Tooba.Persistence;
@@ -23,7 +24,7 @@ internal sealed class PromotionCouponReferenceReader(DbContextOptions<PromotionD
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
     ICurrentAuthenticatedUser user, IEnumerable<IPromotionCouponAccessAuthority> authorities,
     IEnumerable<ICampaignExecutionGateVerifier> verifiers, CampaignAuthenticatedCartFence cartFence,
-    PromotionOwnerGateCatalog? ownerGates = null) : IPromotionCouponReferenceReader
+    ILogger<PromotionCouponReferenceReader> logger, PromotionOwnerGateCatalog? ownerGates = null) : IPromotionCouponReferenceReader
 {
     public async Task<CampaignCouponBinding?> ReadAsync(Guid actor, Guid cart, int version, Guid reference,
         CampaignRewardWorkBudget budget, CancellationToken token)
@@ -77,6 +78,11 @@ internal sealed class PromotionCouponReferenceReader(DbContextOptions<PromotionD
                 && verified.Decisions.All(g => g.EffectiveFrom <= checkedAt && g.EffectiveTo > checkedAt) ? binding : null;
         }
         catch (CampaignCompositionBudgetExceededException) { throw; }
-        catch (Exception) { token.ThrowIfCancellationRequested(); return null; }
+        catch (Exception ex)
+        {
+            token.ThrowIfCancellationRequested();
+            logger.LogWarning("Promotion coupon reference unavailable: {FailureType}", ex.GetType().Name);
+            return null;
+        }
     }
 }

@@ -81,7 +81,7 @@ internal sealed partial class PromotionReconciliationReader(DbContextOptions<Pro
                 PromotionReconciliationLane.Buckets => await ReadBucketPageAsync(db, scope, ns, start, limit, faults, ct),
                 PromotionReconciliationLane.Coupons => await ReadCouponPageAsync(db, scope, ns, start, limit, faults, ct),
                 PromotionReconciliationLane.Outbox => await ReadOutboxPageAsync(db, scope, ns, start, limit, faults, budget, ct),
-                _ => throw new InvalidOperationException("Unrecognized reconciliation lane.")
+                _ => throw new InvalidOperationException("promotion.reconciliation_lane_invalid")
             };
             if (!Current()) return null;
             await tx.CommitAsync(ct);

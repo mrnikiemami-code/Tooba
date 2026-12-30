@@ -1,5 +1,6 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
 using Tooba.Persistence;
@@ -18,7 +19,8 @@ internal sealed partial class PromotionCouponAdministration(DbContextOptions<Pro
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
     ICurrentAuthenticatedUser user, IEnumerable<IPromotionCouponAdministrationAuthority> authorities,
     IEnumerable<IPromotionCouponKeyAuthority> keyAuthority, IEnumerable<ICampaignExecutionGateVerifier> verifiers,
-    PromotionCouponAdministratorPermission permission, PromotionOwnerGateCatalog? ownerGates = null)
+    PromotionCouponAdministratorPermission permission, ILogger<PromotionCouponAdministration> logger,
+    PromotionOwnerGateCatalog? ownerGates = null)
 {
     private sealed record Invocation(CommerceContext Commerce, StoreCommerceContext Store, Guid Actor, CampaignPolicyScope Scope);
 
@@ -152,7 +154,13 @@ internal sealed partial class PromotionCouponAdministration(DbContextOptions<Pro
             }
             finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(digest); }
         }
-        catch (Exception) { ct.ThrowIfCancellationRequested(); return false; }
+        catch (Exception ex)
+        {
+            ct.ThrowIfCancellationRequested();
+            // No exception text or request/coupon material may reach logs.
+            logger.LogWarning("Promotion coupon issuance unresolved: {FailureType}", ex.GetType().Name);
+            return false;
+        }
     }
 
     private static Task<bool> PublicationAsync(PromotionDbContext db, CampaignCouponTokenFacts t, string ns,

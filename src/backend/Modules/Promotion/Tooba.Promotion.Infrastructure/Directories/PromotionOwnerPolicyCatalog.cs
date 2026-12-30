@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
@@ -12,7 +13,8 @@ internal sealed record PromotionOwnerPolicyDocument(string Purpose, string Scope
     DateTimeOffset EffectiveTo, CampaignCompositionRules Rules, string Fingerprint);
 
 internal sealed class PromotionOwnerPolicyCatalog(PromotionOwnerApprovalProjection projection,
-    ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores, IClock clock)
+    ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores, IClock clock,
+    ILogger<PromotionOwnerPolicyCatalog> logger)
 {
     internal async Task<CampaignCompositionPolicySnapshot?> ReadCurrentAsync(CampaignPolicyScope scope,
         CampaignRewardWorkBudget budget, CancellationToken ct)
@@ -23,9 +25,19 @@ internal sealed class PromotionOwnerPolicyCatalog(PromotionOwnerApprovalProjecti
             && ReferenceEquals(context, commerce.Current) && ReferenceEquals(store, stores.Current)
             && CampaignEconomicScopeAuthority.Matches(scope, context, store);
         if (!Current()) return null;
-        var ns = CampaignEconomicPublicationPolicy.ScopeHash(scope, budget, ct);
-        var signed = await projection.ReadAsync<PromotionOwnerPolicyDocument>(ns, "policy", budget, ct);
-        return Current() ? Materialize(signed, scope, ns, clock.UtcNow, budget, ct) : null;
+        try
+        {
+            var ns = CampaignEconomicPublicationPolicy.ScopeHash(scope, budget, ct);
+            var signed = await projection.ReadAsync<PromotionOwnerPolicyDocument>(ns, "policy", budget, ct);
+            return Current() ? Materialize(signed, scope, ns, clock.UtcNow, budget, ct) : null;
+        }
+        catch (CampaignCompositionBudgetExceededException) { throw; }
+        catch (Exception ex)
+        {
+            ct.ThrowIfCancellationRequested();
+            logger.LogWarning("Promotion owner policy unavailable: {FailureType}", ex.GetType().Name);
+            return null;
+        }
     }
 
     internal static CampaignCompositionPolicySnapshot? Materialize(PromotionOwnerPolicyDocument? signed,
@@ -42,6 +54,11 @@ internal sealed class PromotionOwnerPolicyCatalog(PromotionOwnerApprovalProjecti
             return policy.Fingerprint == signed.Fingerprint ? policy : null;
         }
         catch (CampaignCompositionBudgetExceededException) { throw; }
-        catch (Exception) { ct.ThrowIfCancellationRequested(); return null; }
+        // Expected structural/canonical validation failures are a denial, not a provider fault.
+        catch (Exception ex) when (ex is ContractOperationException or ArgumentException or OverflowException)
+        {
+            ct.ThrowIfCancellationRequested();
+            return null;
+        }
     }
 }

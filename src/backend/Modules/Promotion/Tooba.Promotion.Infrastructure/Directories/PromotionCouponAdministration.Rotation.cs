@@ -1,5 +1,6 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Persistence;
@@ -80,7 +81,12 @@ internal sealed partial class PromotionCouponAdministration
             if (rows != 1 || !Current(invocation)) return false;
             await tx.CommitAsync(ct); return Current(invocation);
         }
-        catch (Exception) { ct.ThrowIfCancellationRequested(); return false; }
+        catch (Exception ex)
+        {
+            ct.ThrowIfCancellationRequested();
+            logger.LogWarning("Promotion coupon rotation unresolved: {FailureType}", ex.GetType().Name);
+            return false;
+        }
     }
 
     internal static bool CanRotate(PromotionCouponRotationChange change, PromotionCouponRotationApproval approval,
@@ -140,6 +146,11 @@ internal sealed partial class PromotionCouponAdministration
             if (changed != 1 || !Current(invocation)) return false;
             await tx.CommitAsync(ct); return Current(invocation);
         }
-        catch (Exception) { ct.ThrowIfCancellationRequested(); return false; }
+        catch (Exception ex)
+        {
+            ct.ThrowIfCancellationRequested();
+            logger.LogWarning("Promotion coupon revocation unresolved: {FailureType}", ex.GetType().Name);
+            return false;
+        }
     }
 }

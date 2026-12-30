@@ -268,7 +268,7 @@ internal static class PromotionClaimAllocationProjection
 
     private static void Need([System.Diagnostics.CodeAnalysis.DoesNotReturnIf(false)] bool condition)
     {
-        if (!condition) throw new InvalidOperationException("Unproved claim allocation material.");
+        if (!condition) throw new InvalidOperationException("promotion.claim_allocation_unproved");
     }
 
     private static void SetSnapshot(PromotionClaimAllocationRow row, object snapshot,

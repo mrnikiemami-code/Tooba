@@ -127,7 +127,7 @@ internal static partial class CampaignAcceptedPlanPolicy
     {
         CampaignCompositionCapacityKind.OfferSupply => "offer:" + key.SupplierId?.ToString("N") + ":" + key.OfferId?.ToString("N"),
         CampaignCompositionCapacityKind.ClaimBucket => "claim:" + key.BucketKey,
-        _ => throw new ArgumentException("Unsupported capacity kind")
+        _ => throw new ArgumentException("promotion.capacity_kind_unsupported")
     };
 
     private static CampaignAcceptedLocalBucket[] WriteCapacity(CampaignCanonicalWriter w, CampaignPlanHeader h,

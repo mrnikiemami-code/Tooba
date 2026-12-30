@@ -1,4 +1,5 @@
 using System.Data;
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Tooba.BuildingBlocks;
@@ -111,7 +112,8 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
                 || until <= at.Value) return null;
             if ((Int128)proof.MaximumBindingSeconds * TimeSpan.TicksPerSecond < (until - at.Value).Ticks)
                 until = at.Value.AddSeconds(proof.MaximumBindingSeconds);
-            var reference = Guid.NewGuid(); // random opaque reference; not token id or code digest
+            // A capability-like opaque reference needs cryptographic randomness, not a time-ordered entity ID.
+            var reference = new Guid(RandomNumberGenerator.GetBytes(16));
             if (reference == Guid.Empty || !Current()) return null;
             db.Add(new PromotionCouponBindingRow
             {
@@ -123,9 +125,10 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
             await write.CommitAsync(ct);
             return Current() ? new(reference, until) : null;
         }
-        catch (Exception) // No raw input, digest, query parameter or owner exception text crosses the boundary.
+        catch (Exception ex) // No raw input, digest, query parameter or owner exception text crosses the boundary.
         {
             ct.ThrowIfCancellationRequested();
+            logger.LogWarning("Promotion coupon validation unavailable: {FailureType}", ex.GetType().Name);
             return null;
         }
     }
