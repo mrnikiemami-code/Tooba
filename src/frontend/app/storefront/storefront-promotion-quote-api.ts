@@ -79,6 +79,13 @@ export interface StorefrontPromotionQuoteInput {
   readonly protectedCouponReference?: string | null;
 }
 
+export interface StorefrontProtectedCouponReceipt {
+  readonly reference: string;
+  readonly validUntil: string;
+  readonly cartId: string;
+  readonly cartVersion: number;
+}
+
 export interface StorefrontPromotionAcceptanceBody {
   readonly proposalId: string;
   readonly payableFingerprint: string;
@@ -285,15 +292,73 @@ async function fetchQuote(input: StorefrontPromotionQuoteInput, owner: CartRespo
 export function createStorefrontPromotionQuoteController() {
   let generation = 0;
   let pending: AbortController | null = null;
+  let coupon: { receipt: StorefrontProtectedCouponReceipt; owner: CartResponseOwner } | null = null;
   function invalidate() {
     generation++;
     pending?.abort();
     pending = null;
   }
+  function removeCoupon() {
+    invalidate();
+    coupon = null;
+  }
+
+  /** Admission is not a discount. Only Promotion may issue the short-lived opaque reference.
+   * Raw code is submitted once in the protected POST body, never stored, echoed, or retried. */
+  async function applyCoupon(cartId: string, cartVersion: number, code: string): Promise<StorefrontProtectedCouponReceipt> {
+    removeCoupon();
+    const currentGeneration = generation;
+    const id = guid(cartId);
+    int(cartVersion, 1, 2147483647);
+    const owner = captureCartResponseOwner();
+    if (owner.access.cartId?.toLowerCase() !== id) return changed();
+    const controller = new AbortController();
+    pending = controller;
+    try {
+      const response = await fetch("/v1/storefront/promotion/checkout/coupon", {
+        method: "POST", cache: "no-store", signal: controller.signal,
+        headers: { ...cartHeadersFromAccess(owner.access), ...customerAuthHeaders() },
+        body: JSON.stringify({ cartId: id, expectedCartVersion: cartVersion, code }),
+      });
+      const raw: unknown = await response.json().catch(() => null);
+      if (currentGeneration !== generation || controller.signal.aborted) return changed();
+      assertCartResponseOwner(owner);
+      // Do not expose owner diagnostics or a server echo of the raw submitted code.
+      if (!response.ok) throw new StorefrontCartApiError(response.status, "promotion.checkout_v2.unavailable");
+      const r = record(raw);
+      const receipt = Object.freeze({
+        reference: guid(field(r, "reference")), validUntil: date(field(r, "validUntil")),
+        cartId: id, cartVersion,
+      });
+      if (Date.parse(receipt.validUntil) <= Date.now()) return changed();
+      coupon = { receipt, owner };
+      return receipt;
+    } finally {
+      if (pending === controller) pending = null;
+    }
+  }
+
+  /** Expiry or a changed actor/cart/version invalidates the admission; never re-send raw code. */
+  function assertCoupon(input: StorefrontPromotionQuoteInput) {
+    const reference = input.protectedCouponReference;
+    if (reference == null) return;
+    if (!coupon || coupon.receipt.reference !== reference || coupon.receipt.cartId !== input.cartId
+        || coupon.receipt.cartVersion !== input.expectedCartVersion
+        || Date.parse(coupon.receipt.validUntil) <= Date.now()) {
+      coupon = null;
+      return changed();
+    }
+    try { assertCartResponseOwner(coupon.owner); }
+    catch (error) { coupon = null; throw error; }
+  }
+
   async function refresh(value: StorefrontPromotionQuoteInput): Promise<StorefrontPromotionQuoteSnapshot> {
     invalidate();
     const currentGeneration = generation;
     const input = freezeInput(value);
+    // Dropping the reference is an explicit removal. Never resurrect an earlier admission.
+    if (!input.protectedCouponReference) coupon = null;
+    assertCoupon(input);
     const owner = captureCartResponseOwner();
     if (owner.access.cartId?.toLowerCase() !== input.cartId) return changed();
     const controller = new AbortController();
@@ -301,6 +366,7 @@ export function createStorefrontPromotionQuoteController() {
     function assertCurrent() {
       if (generation !== currentGeneration || controller.signal.aborted) return changed();
       assertCartResponseOwner(owner);
+      assertCoupon(input);
     }
     try {
       const quote = await fetchQuote(input, owner, controller.signal);
@@ -310,7 +376,7 @@ export function createStorefrontPromotionQuoteController() {
       if (pending === controller) pending = null;
     }
   }
-  return { refresh, invalidate };
+  return { refresh, invalidate, applyCoupon, removeCoupon };
 }
 
 /** Called only on an explicit confirmation of the displayed price. No money is sent to the server. */

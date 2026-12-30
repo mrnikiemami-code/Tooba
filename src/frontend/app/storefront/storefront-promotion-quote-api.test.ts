@@ -59,6 +59,27 @@ test("quote controller binds explicit acceptance to the exact cart/selection and
     controller.invalidate();
     assert.throws(() => accepted.assertCurrent(), StorefrontCartApiError);
 
+    const ref = "33333333-3333-4333-8333-333333333333";
+    const calls: { url: string; body: Record<string, unknown> }[] = [];
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+      return String(url).endsWith("/coupon")
+        ? Response.json({ reference: ref, validUntil: expiry })
+        : Response.json(quote);
+    };
+    const admitted = await controller.applyCoupon(cartId, 12, "one-time-raw");
+    assert.equal(admitted.reference, ref);
+    const couponQuote = await controller.refresh({ ...input, protectedCouponReference: ref });
+    assert.equal(createStorefrontPromotionAcceptance(couponQuote).body.protectedCouponReference, ref);
+    assert.equal(calls[0].url, "/v1/storefront/promotion/checkout/coupon");
+    assert.equal(calls[0].body.code, "one-time-raw");
+    assert.equal(calls[1].body.protectedCouponReference, ref);
+    assert.ok(!JSON.stringify(calls[1].body).includes("one-time-raw"));
+    controller.removeCoupon();
+    assert.throws(() => couponQuote.assertCurrent(), StorefrontCartApiError);
+    await assert.rejects(controller.refresh({ ...input, protectedCouponReference: ref }), StorefrontCartApiError);
+    assert.equal(calls.length, 2, "removed coupon reference must not be sent");
+
     const next = await controller.refresh(input);
     invalidateStorefrontSession();
     assert.throws(() => createStorefrontPromotionAcceptance(next), StorefrontCartApiError);
