@@ -420,3 +420,5 @@
 ### S14-11 — تحویل M: مانع durable انقضا در Order
 
 مسیر واقعی reaper با capability محدود به همان کاندید primary و reader واقعی Order، تطبیق receipt اولیه، DB clock و قفل ردیف یکتای intent، سپس ثبت barrier غیرقابل برگشت. trigger ساخت Checkout روی همان ردیف serialize می‌کند و شاهد ساخت را دائمی نگه می‌دارد؛ intent تاریخی فاقد fence و Checkout ایجادشده deny. بدون scheduler جدید یا فعال‌سازی اقتصادی. فقط Expire در سطح سورس پیاده شده؛ Commit/Release event حقیقی، assembler/capture و access/admin approval کوپن همچنان باز. V11/V12/build/PG/benchmark NOT_RUN. [Checkpoint](S14-11-CHECKPOINT.md).
+
+**مرجع دقیق ادامه (K–M):** `1ab358ae1e0af3040694c58416aed74d195d46b7` / `d06a11e4b98238a0913b52f646f1a9906c2a8e61` / `ae299ee29a0b93fbbd4a9b2ce39e6da2a8716047`. سه مانع واقعی سورس همچنان در بخش Handoff سند checkpoint به تفکیک مسئول/قرارداد ثبت‌اند؛ S14-11 باز است و نباید به‌عنوان پایان کدنویسی یا آمادهٔ deploy گزارش شود.
