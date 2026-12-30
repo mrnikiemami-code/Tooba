@@ -2,7 +2,7 @@ import { CampaignCustomerApiError, campaignCustomerTreePath, type CampaignCustom
 import type { CampaignContractSnapshot } from "./campaign-contract-api.ts";
 
 export type SimulatorGiftSelection = { campaignId: string; revisionId: string; termsFingerprint: string; benefitId: string; rowId: string; effectiveCommitmentId: string; compositionFingerprint?: string | null };
-export type SimulatorCartInput = { cartId: string; expectedCartVersion: number; shippingSelectionRevision: number; payment: { currency: string; methodId: string } | null; protectedCouponReference: string | null; giftSelections: SimulatorGiftSelection[] };
+export type SimulatorCartInput = { cartId: string; expectedCartVersion: number; shippingSelectionRevision: number | null; payment: { currency: string; methodId: string } | null; protectedCouponReference: string | null; giftSelections: SimulatorGiftSelection[] };
 export type SimulatorScenarioInput = { scenarioId: string; evaluatedAt: string };
 export type SimulatorMode = "actual-cart" | "hypothetical";
 type SimulatorInput = { mode: "actual-cart"; cart: SimulatorCartInput } | { mode: "hypothetical"; scenario: SimulatorScenarioInput };
@@ -68,7 +68,7 @@ function economics(v: unknown, snapshot: CampaignContractSnapshot): SimulatorEco
 
 export function validSimulatorCart(input: SimulatorCartInput): boolean {
   return guid(input.cartId) && positive(input.expectedCartVersion) && input.expectedCartVersion <= 2147483647
-    && positive(input.shippingSelectionRevision)
+    && (input.shippingSelectionRevision === null || positive(input.shippingSelectionRevision))
     && (input.payment === null || currency(input.payment.currency) && guid(input.payment.methodId))
     && (input.protectedCouponReference === null || guid(input.protectedCouponReference));
 }
@@ -88,6 +88,11 @@ export function canonicalScenarioTime(value: unknown): string | null {
 export function validSimulatorScenario(input: SimulatorScenarioInput): boolean {
   return guid(input.scenarioId) && canonicalScenarioTime(input.evaluatedAt) !== null;
 }
+// Authoritative lifecycle comes from the exact opened contract, not the
+// presentation status (which intentionally combines several lifecycle states).
+export function canSimulateActualCampaign(snapshot: CampaignContractSnapshot): boolean {
+  return snapshot.lifecycle === "published" || snapshot.lifecycle === "active";
+}
 export function simulateCampaignCart(owner: CampaignCustomerOwner, request: (path: string, init: RequestInit) => Promise<Response>,
   snapshot: CampaignContractSnapshot, cart: SimulatorCartInput): Promise<SimulatorResult> {
   return simulateCampaign(owner, request, snapshot, { mode: "actual-cart", cart });
@@ -101,7 +106,7 @@ async function simulateCampaign(owner: CampaignCustomerOwner, request: (path: st
   if (owner.kind === "seller" || !guid(snapshot.campaignId) || !guid(snapshot.revisionId) || !hash(snapshot.termsFingerprint)
       || !positive(snapshot.campaignRevision)) throw new RangeError("invalid-simulator-input");
   if (input.mode === "actual-cart") {
-    if (!validSimulatorCart(input.cart)) throw new RangeError("invalid-simulator-input");
+    if (!canSimulateActualCampaign(snapshot) || !validSimulatorCart(input.cart)) throw new RangeError("invalid-simulator-input");
     for (const choice of input.cart.giftSelections) selection(choice, snapshot);
   } else if (!validSimulatorScenario(input.scenario)) throw new RangeError("invalid-simulator-input");
   const path = campaignCustomerTreePath({ campaignId: snapshot.campaignId, owner }).replace(/\/customer-targeting$/, "/simulate");

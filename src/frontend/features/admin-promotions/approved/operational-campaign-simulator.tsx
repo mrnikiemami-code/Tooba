@@ -52,8 +52,9 @@ export function OperationalCampaignSimulator({ campaignId, editToken, controller
     if (disabled) { generation.current += 1; setResult(null); setBusy(false); setFailed(false); setGifts([]); }
   }, [disabled]);
   const invalidate = () => { generation.current += 1; setResult(null); setFailed(false); setBusy(false); setGifts([]); };
+  const parsedShippingRevision = parsePreviewTierInteger(shippingRevision);
   const cart: SimulatorCartInput = {
-    cartId: cartId.trim(), expectedCartVersion: parsePreviewTierInteger(version) ?? 0, shippingSelectionRevision: parsePreviewTierInteger(shippingRevision) ?? 0,
+    cartId: cartId.trim(), expectedCartVersion: parsePreviewTierInteger(version) ?? 0, shippingSelectionRevision: parsedShippingRevision === undefined ? 0 : parsedShippingRevision,
     payment: paymentId.trim() ? { currency: currency ?? "", methodId: paymentId.trim() } : null,
     protectedCouponReference: couponRef.trim() || null, giftSelections: gifts,
   };

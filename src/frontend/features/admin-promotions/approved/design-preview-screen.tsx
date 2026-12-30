@@ -563,7 +563,7 @@ export function PromotionDesignPreviewScreen({
 
   const workspace = draft !== null;
   const operationalSimulator = draft && controller ? <OperationalCampaignSimulator key={draft.id + ":" + openedEditToken.current} campaignId={draft.id} editToken={openedEditToken.current} controller={controller}
-    currency={draft.currencyCode} actualAllowed={draft.status !== "draft"} disabled={mode === "edit" && (JSON.stringify(draft) !== initial.current || description !== (draft.description ?? ""))} /> : null;
+    currency={draft.currencyCode} actualAllowed={Boolean(openedEditToken.current && controller.canSimulateActualCampaign?.(draft.id, openedEditToken.current))} disabled={mode === "edit" && (JSON.stringify(draft) !== initial.current || description !== (draft.description ?? ""))} /> : null;
 
   return (
     <div dir={registry.locale.direction} lang={registry.locale.culture} className="min-w-0 space-y-3" data-testid="promotion-design-preview">

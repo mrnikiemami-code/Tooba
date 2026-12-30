@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canonicalScenarioTime, simulateCampaignCart, simulateCampaignScenario, type SimulatorCartInput, type SimulatorScenarioInput } from "./campaign-simulator-api.ts";
+import { canSimulateActualCampaign, canonicalScenarioTime, simulateCampaignCart, simulateCampaignScenario, type SimulatorCartInput, type SimulatorScenarioInput } from "./campaign-simulator-api.ts";
 import type { CampaignContractSnapshot } from "./campaign-contract-api.ts";
 
 const id = (n: string) => "10000000-0000-0000-0000-" + n.padStart(12, "0");
-const revision = { campaignId: id("1"), revisionId: id("2"), campaignRevision: 3, termsFingerprint: "a".repeat(64), currency: "IRR" } as CampaignContractSnapshot;
+const revision = { campaignId: id("1"), revisionId: id("2"), campaignRevision: 3, termsFingerprint: "a".repeat(64), currency: "IRR", lifecycle: "active" } as CampaignContractSnapshot;
 const cart: SimulatorCartInput = { cartId: id("4"), expectedCartVersion: 2, shippingSelectionRevision: 3, payment: null, protectedCouponReference: null, giftSelections: [] };
 const result = { mode: "actual-cart", status: "incomplete-facts", campaignId: revision.campaignId,
   revisionId: revision.revisionId, campaignRevision: revision.campaignRevision, termsFingerprint: revision.termsFingerprint };
@@ -21,6 +21,23 @@ test("simulator uses only the authorized admin owner route and opened revision, 
   }, revision, cart);
   assert.equal(read.status, "incomplete-facts");
   await assert.rejects(simulateCampaignCart({ kind: "seller" }, async () => { throw new Error("not-called"); }, revision, cart), RangeError);
+});
+
+test("actual simulator uses exact persisted lifecycle and permits a cart before shipping selection", async () => {
+  const unselected = { ...cart, shippingSelectionRevision: null };
+  const read = await simulateCampaignCart({ kind: "platform" }, async (_path, init) => {
+    assert.equal(JSON.parse(init.body as string).cart.shippingSelectionRevision, null);
+    return json(result);
+  }, revision, unselected);
+  assert.equal(read.status, "incomplete-facts");
+  assert.equal(canSimulateActualCampaign({ ...revision, lifecycle: "published" }), true);
+  for (const lifecycle of ["draft", "confirmed", "expired", "withdrawn", "superseded"] as const) {
+    const snapshot = { ...revision, lifecycle };
+    assert.equal(canSimulateActualCampaign(snapshot), false);
+    await assert.rejects(simulateCampaignCart({ kind: "platform" }, async () => { throw new Error("not-called"); }, snapshot, cart), RangeError);
+  }
+  await assert.rejects(simulateCampaignCart({ kind: "platform" }, async () => { throw new Error("not-called"); },
+    revision, { ...cart, shippingSelectionRevision: 0 }), RangeError);
 });
 
 test("simulator rejects mismatched revision, acceptance identity and amounts on an incomplete response", async () => {
