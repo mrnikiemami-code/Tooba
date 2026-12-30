@@ -10,6 +10,7 @@ using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Infrastructure.Messaging;
 using Tooba.Promotion.Infrastructure.Persistence;
@@ -31,6 +32,16 @@ public sealed partial class PromotionReserveReceiptPostgresTests
                 && (!key.ClaimId.HasValue || key.ClaimId == fact.ClaimId)
                 && (!key.IntentId.HasValue || key.IntentId == fact.IntentId)
                 && (!key.CartId.HasValue || key.CartId == fact.CartId) ? fact : null);
+        }
+    }
+
+    // Test-only worker approval scoped independently of the Order expiry barrier.
+    private sealed record V10ExpiryScope(CampaignPolicyScope Scope, bool Allowed) : IPromotionExpiryScopeAuthority
+    {
+        public Task<bool> MaySweepAsync(CampaignPolicyScope scope, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(Allowed && scope == Scope);
         }
     }
 
@@ -143,12 +154,26 @@ public sealed partial class PromotionReserveReceiptPostgresTests
         }
         else
         {
-            PromotionExpiryReaper Reaper(bool barrier)
+            PromotionExpiryReaper Reaper(bool barrier, IEnumerable<IPromotionExpiryScopeAuthority>? providers = null)
             {
                 var owner = V10Executor(marketplace, f, expiry, now, barrier, true);
                 var worker = new User(null);
                 return new(new(V10Options(marketplace), V10Resolver(marketplace, f), f.CommerceAccessor, f.StoreAccessor, worker),
-                    owner.Executor, owner.Authority, f.CommerceAccessor, f.StoreAccessor, worker);
+                    owner.Executor, owner.Authority, f.CommerceAccessor, f.StoreAccessor, worker,
+                    new PromotionExpiryWorkerAuthority(f.CommerceAccessor, f.StoreAccessor, worker),
+                    providers ?? [new V10ExpiryScope(f.Scope, true)]);
+            }
+            foreach (var providers in new IPromotionExpiryScopeAuthority[][]
+            {
+                [], [new V10ExpiryScope(f.Scope, false)],
+                [new V10ExpiryScope(f.Scope with { StoreId = Guid.NewGuid() }, true)],
+                [new V10ExpiryScope(f.Scope, true), new V10ExpiryScope(f.Scope, true)]
+            })
+            {
+                var unauthorized = await Reaper(true, providers).SweepAsync(f.Scope, null, 100, Budget(), token);
+                Assert.False(unauthorized.Available);
+                Assert.Equal(0, unauthorized.Scanned);
+                Assert.Equal(0, unauthorized.ConfirmedExpired);
             }
             var denied = await Reaper(false).SweepAsync(f.Scope, null, 100, Budget(), token);
             Assert.Equal(1, denied.Deferred);

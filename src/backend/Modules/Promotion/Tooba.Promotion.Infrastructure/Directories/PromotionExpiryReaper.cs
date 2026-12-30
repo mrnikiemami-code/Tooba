@@ -9,6 +9,14 @@ using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
+/// <summary>Only an approved scheduled worker may authorize expiry in the exact
+/// database/store scope. A null HTTP identity does not grant this capability.
+/// There is deliberately no default or hosted implementation in S14.</summary>
+internal interface IPromotionExpiryScopeAuthority
+{
+    Task<bool> MaySweepAsync(CampaignPolicyScope scope, CancellationToken token);
+}
+
 internal sealed record PromotionExpirySweepResult(bool Available, int Scanned, int ConfirmedExpired, int Conflict,
     int Deferred, int Unknown, PromotionExpiryCursor? Next);
 
@@ -17,7 +25,8 @@ internal sealed record PromotionExpirySweepResult(bool Available, int Scanned, i
 /// Deferred or ambiguous operations retain their deterministic ID for a later sweep.</summary>
 internal sealed class PromotionExpiryReaper(PromotionExpiryScanner scanner, PromotionTerminalExecutor executor,
     PromotionTerminalOwnerAuthority authority, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
-    ICurrentAuthenticatedUser user, PromotionExpiryWorkerAuthority worker)
+    ICurrentAuthenticatedUser user, PromotionExpiryWorkerAuthority worker,
+    IEnumerable<IPromotionExpiryScopeAuthority> authorities)
 {
     internal async Task<PromotionExpirySweepResult> SweepAsync(CampaignPolicyScope scope, PromotionExpiryCursor? after,
         int limit, CampaignRewardWorkBudget budget, CancellationToken token)
@@ -27,7 +36,10 @@ internal sealed class PromotionExpiryReaper(PromotionExpiryScanner scanner, Prom
         bool Current() => System.Transactions.Transaction.Current is null && !user.IsAuthenticated && user.UserId is null
             && ReferenceEquals(context, commerce.Current) && ReferenceEquals(store, stores.Current)
             && CampaignEconomicScopeAuthority.Matches(scope, context, store);
-        if (!Current() || budget is null || !authority.HasSingleProvider) return new(false, 0, 0, 0, 0, 0, after);
+        var providers = authorities.Take(2).ToArray();
+        if (!Current() || budget is null || !authority.HasSingleProvider || providers.Length != 1
+            || !await providers[0].MaySweepAsync(scope, token) || !Current())
+            return new(false, 0, 0, 0, 0, 0, after);
         var page = await scanner.ScanAsync(scope, after, limit, budget, token);
         if (page is null || !Current()) return new(false, 0, 0, 0, 0, 0, after);
         int expired = 0, conflict = 0, deferred = 0, unknown = 0;
@@ -37,7 +49,8 @@ internal sealed class PromotionExpiryReaper(PromotionExpiryScanner scanner, Prom
         foreach (var candidate in page.Candidates)
         {
             token.ThrowIfCancellationRequested();
-            if (!Current()) return new(false, expired + conflict + deferred + unknown, expired, conflict, deferred, unknown, cursor);
+            if (!Current() || !await providers[0].MaySweepAsync(scope, token) || !Current())
+                return new(false, expired + conflict + deferred + unknown, expired, conflict, deferred, unknown, cursor);
             Guid operation;
             try { operation = CampaignClaimIntentHash.ExpireOperationId(scope, candidate.ClaimId, candidate.Version, budget, token); }
             catch (CampaignCompositionBudgetExceededException)
