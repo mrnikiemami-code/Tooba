@@ -8,6 +8,10 @@ internal static partial class CampaignAcceptedPlanPolicy
     // and immutable payload. The authoritative producer must rotate versions for ANY outcome-relevant change,
     // not just new economic amounts. Stable references/versions may not contain invocation IDs or clocks.
     private static void WriteSources(CampaignCanonicalWriter w, CampaignPlanHeader h, CampaignCompositionAuthorityFacts a,
+        CampaignSelectedCompositionEvidence e, ProofIndex proofs, CancellationToken token) =>
+        WriteSources(w, CampaignEconomicReadWindow.FromAccepted(h), a, e, proofs, token);
+
+    private static void WriteSources(CampaignCanonicalWriter w, CampaignEconomicReadWindow h, CampaignCompositionAuthorityFacts a,
         CampaignSelectedCompositionEvidence e, ProofIndex proofs, CancellationToken token)
     {
         Need(e.Basis is not null && e.Basis.Scope == h.Scope && e.Basis.CartId == h.CartId
@@ -131,6 +135,11 @@ internal static partial class CampaignAcceptedPlanPolicy
     };
 
     private static CampaignAcceptedLocalBucket[] WriteCapacity(CampaignCanonicalWriter w, CampaignPlanHeader h,
+        CampaignCompositionCapacitySnapshot capacity, CampaignSelectedCapacityOwnerEvidence owner,
+        ProofIndex proofs, CancellationToken token) =>
+        WriteCapacity(w, CampaignEconomicReadWindow.FromAccepted(h), capacity, owner, proofs, token);
+
+    private static CampaignAcceptedLocalBucket[] WriteCapacity(CampaignCanonicalWriter w, CampaignEconomicReadWindow h,
         CampaignCompositionCapacitySnapshot capacity, CampaignSelectedCapacityOwnerEvidence owner,
         ProofIndex proofs, CancellationToken token)
     {

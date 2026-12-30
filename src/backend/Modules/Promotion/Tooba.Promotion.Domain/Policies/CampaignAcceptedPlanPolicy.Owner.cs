@@ -15,9 +15,12 @@ internal static partial class CampaignAcceptedPlanPolicy
     private static void Required(string? value) => Need(!string.IsNullOrWhiteSpace(value));
     private static string Version(long value) => value.ToString(CultureInfo.InvariantCulture);
 
-    private static void Window(CampaignPlanHeader h, DateTimeOffset? from, DateTimeOffset? until)
+    private static void Window(CampaignPlanHeader h, DateTimeOffset? from, DateTimeOffset? until) =>
+        Window(CampaignEconomicReadWindow.FromAccepted(h), from, until);
+
+    private static void Window(CampaignEconomicReadWindow h, DateTimeOffset? from, DateTimeOffset? until)
     {
-        Need(from.HasValue && from <= h.AcceptedFrom && (!until.HasValue || until >= h.AcceptedUntil));
+        Need(from.HasValue && from <= h.ValidFrom && (!until.HasValue || until >= h.ValidUntil));
         Need(from.Value.UtcTicks % 10 == 0 && (!until.HasValue || until.Value.UtcTicks % 10 == 0));
     }
 
@@ -31,13 +34,17 @@ internal static partial class CampaignAcceptedPlanPolicy
         private readonly Dictionary<(CampaignAcceptedProofKind, string), CampaignAcceptedProof> rows = new();
 
         internal ProofIndex(CampaignCanonicalWriter w, CampaignAcceptedOwnerEvidence owner)
+            : this(w, CampaignEconomicReadWindow.FromAccepted(owner.Header), owner.Proofs) { }
+
+        internal ProofIndex(CampaignCanonicalWriter w, CampaignEconomicReadWindow window,
+            IReadOnlyList<CampaignAcceptedProof> proofs)
         {
-            foreach (var p in w.SortedUnique(owner.Proofs, x => (x.Kind, x.Key),
+            foreach (var p in w.SortedUnique(proofs, x => (x.Kind, x.Key),
                 Comparer<(CampaignAcceptedProofKind, string)>.Create((a, b) =>
                     a.Item1 != b.Item1 ? a.Item1.CompareTo(b.Item1) : StringComparer.Ordinal.Compare(a.Item2, b.Item2))))
             {
                 Need(Enum.IsDefined(p.Kind)); Required(p.Key); Required(p.Reference); Required(p.Version);
-                Window(owner.Header, p.ValidFrom, p.ValidUntil);
+                Window(window, p.ValidFrom, p.ValidUntil);
                 w.Number((int)p.Kind); w.Text(p.Key); w.Text(p.Reference); w.Text(p.Version);
                 w.Time(p.ValidFrom); w.Time(p.ValidUntil);
                 rows.Add((p.Kind, p.Key), p);
@@ -96,11 +103,18 @@ internal static partial class CampaignAcceptedPlanPolicy
 
     private static CampaignAcceptedLocalPublication[] WriteCandidates(CampaignCanonicalWriter w, CampaignCompositionCandidateSet set,
         CampaignSelectedCompositionEvidence evidence, CampaignAcceptedOwnerEvidence owner, ProofIndex proofs, CancellationToken token,
-        out CampaignPlanConsent[] localConsents)
+        out CampaignPlanConsent[] localConsents) =>
+        WriteCandidates(w, set, evidence, CampaignEconomicReadWindow.FromAccepted(owner.Header),
+            owner.Publications, owner.Consents, proofs, token, out localConsents);
+
+    private static CampaignAcceptedLocalPublication[] WriteCandidates(CampaignCanonicalWriter w, CampaignCompositionCandidateSet set,
+        CampaignSelectedCompositionEvidence evidence, CampaignEconomicReadWindow window,
+        IReadOnlyList<CampaignAcceptedPublication> ownerPublications, IReadOnlyList<CampaignPlanConsent> ownerConsents,
+        ProofIndex proofs, CancellationToken token, out CampaignPlanConsent[] localConsents)
     {
-        Need(evidence.Sources is not null && owner.Publications is not null && owner.Consents is not null
-            && evidence.Sources.Count == set.Candidates.Count && owner.Publications.Count == set.Candidates.Count);
-        w.ChargeRows(evidence.Sources.Count, owner.Publications.Count);
+        Need(evidence.Sources is not null && ownerPublications is not null && ownerConsents is not null
+            && evidence.Sources.Count == set.Candidates.Count && ownerPublications.Count == set.Candidates.Count);
+        w.ChargeRows(evidence.Sources.Count, ownerPublications.Count);
         var sources = new Dictionary<CampaignCompositionCandidateId, CampaignSelectedMerchandiseCampaign>();
         foreach (var source in evidence.Sources)
         {
@@ -109,19 +123,19 @@ internal static partial class CampaignAcceptedPlanPolicy
         }
         // All candidate publications, not just the eventual winner. Selected is deliberately not supplied by owner.
         var publications = new Dictionary<Guid, CampaignAcceptedPublication>();
-        foreach (var publication in owner.Publications)
+        foreach (var publication in ownerPublications)
         {
             token.ThrowIfCancellationRequested();
             Need(publication?.Revision is not null && publications.TryAdd(publication.Revision.RevisionId, publication));
         }
         var consents = new Dictionary<(Guid, Guid, string), CampaignPlanConsent>();
-        localConsents = w.SortedUnique(owner.Consents, x => (x.RevisionId, x.SellerId, x.Role),
+        localConsents = w.SortedUnique(ownerConsents, x => (x.RevisionId, x.SellerId, x.Role),
             Comparer<(Guid, Guid, string)>.Create((a, b) => a.Item1 != b.Item1 ? a.Item1.CompareTo(b.Item1)
                 : a.Item2 != b.Item2 ? a.Item2.CompareTo(b.Item2) : StringComparer.Ordinal.Compare(a.Item3, b.Item3)));
         foreach (var c in localConsents)
         {
             Required(c.Role); Required(c.ProofReference); Need(CampaignCanonicalWriter.IsFingerprint(c.TermsFingerprint));
-            Window(owner.Header, c.AcceptedAt, c.ValidUntil);
+            Window(window, c.AcceptedAt, c.ValidUntil);
             consents.Add((c.RevisionId, c.SellerId, c.Role), c);
             w.Id(c.RevisionId); w.Id(c.SellerId); w.Text(c.Role); w.Text(c.ProofReference); w.Text(c.TermsFingerprint);
             w.Time(c.AcceptedAt); w.Time(c.ValidUntil);
@@ -141,7 +155,7 @@ internal static partial class CampaignAcceptedPlanPolicy
                 && r.PayloadHash == s.PayloadHash && r.SellerId == c.SellerPartyId
                 && r.PublicationVersion > 0 && r.Epoch > 0 && CampaignCanonicalWriter.IsFingerprint(r.PayloadHash)
                 && CampaignCanonicalWriter.IsFingerprint(r.TermsFingerprint));
-            Required(p.Reference); Window(owner.Header, p.ValidFrom, p.ValidUntil);
+            Required(p.Reference); Window(window, p.ValidFrom, p.ValidUntil);
             proofs.Require(CampaignAcceptedProofKind.CandidateSources, c.Id.RevisionId.ToString("N"));
             w.Id(r.CampaignId); w.Id(r.RevisionId); w.Number(r.CommercialRevision); w.Id(r.PromotionId); w.Id(r.PromotionVersionId);
             w.Number(r.RuleVersion); w.Text(r.TermsFingerprint); w.Text(r.PayloadHash); w.Id(r.SellerId);
@@ -149,8 +163,8 @@ internal static partial class CampaignAcceptedPlanPolicy
             w.Flag(c.CombinableWithCampaigns); w.Flag(c.InvariantClaimsComplete);
             if (c.SelectionOrder is { } order)
             {
-                Need(order.Policy == owner.Header.Policy && order.Scope == owner.Header.Scope);
-                Window(owner.Header, order.ValidFrom, order.ValidUntil);
+                Need(order.Policy == window.Policy && order.Scope == window.Scope);
+                Window(window, order.ValidFrom, order.ValidUntil);
                 proofs.Require(CampaignAcceptedProofKind.SelectionOrder, c.Id.RevisionId.ToString("N"),
                     order.ProofReference, Version(order.Version));
                 w.Number(order.Rank); w.Number(order.Version); w.Text(order.ProofReference);
@@ -163,10 +177,10 @@ internal static partial class CampaignAcceptedPlanPolicy
             foreach (var gate in w.SortedUnique(c.Gates!.Decisions, x => x.GateId, StringComparer.Ordinal))
             {
                 Need(gate.Status == CampaignGateStatus.SatisfiedByApprovedEvidence && gate.Reason == CampaignGateReason.Verified
-                    && gate.Scope == owner.Header.Scope && gate.Policy == owner.Header.Policy
+                    && gate.Scope == window.Scope && gate.Policy == window.Policy
                     && gate.CampaignId == c.Id.CampaignId && gate.RevisionId == c.Id.RevisionId
                     && gate.CommercialRevision == c.CommercialRevision && gate.EffectiveTo.HasValue);
-                Required(gate.ProofReference); Window(owner.Header, gate.EffectiveFrom, gate.EffectiveTo);
+                Required(gate.ProofReference); Window(window, gate.EffectiveFrom, gate.EffectiveTo);
                 w.Text(gate.GateId); w.Text(gate.ProofReference); w.Time(gate.EffectiveFrom); w.Time(gate.EffectiveTo);
             }
             foreach (var gate in w.SortedUnique(c.RequiredGates, x => x, StringComparer.Ordinal)) w.Text(gate);
@@ -179,7 +193,7 @@ internal static partial class CampaignAcceptedPlanPolicy
                 if (requirement.Role == "selling") selling.Add(requirement.SellerId);
                 w.Id(requirement.SellerId); w.Text(requirement.Role);
             }
-            if (owner.Header.Scope.Edition == ToobaEdition.Marketplace && c.SellerPartyId is null)
+            if (window.Scope.Edition == ToobaEdition.Marketplace && c.SellerPartyId is null)
             {
                 w.ChargeRows(c.AuthorizedPaidSellers.Count, 0);
                 Need(c.AuthorizedPaidSellers.All(selling.Contains));

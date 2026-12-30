@@ -14,7 +14,12 @@ internal static partial class CampaignAcceptedPlanPolicy
             Role(proof.PartyType), proof.ProviderId, proof.AttributedSellerId);
 
     private static Dictionary<ReversalKey, CampaignAcceptedReversal> WriteReversals(CampaignCanonicalWriter w,
-        CampaignAcceptedOwnerEvidence owner, CampaignSelectedCompositionEvidence evidence, CancellationToken token)
+        CampaignAcceptedOwnerEvidence owner, CampaignSelectedCompositionEvidence evidence, CancellationToken token) =>
+        WriteReversals(w, CampaignEconomicReadWindow.FromAccepted(owner.Header), owner.Reversals, evidence, token);
+
+    private static Dictionary<ReversalKey, CampaignAcceptedReversal> WriteReversals(CampaignCanonicalWriter w,
+        CampaignEconomicReadWindow window, IReadOnlyList<CampaignAcceptedReversal> reversals,
+        CampaignSelectedCompositionEvidence evidence, CancellationToken token)
     {
         // Match potential routes to actual authored allocation IDs/roles, not arbitrary customer-provided routes.
         var allocations = new Dictionary<(Guid, Guid, Guid), (string, Guid?)>();
@@ -37,7 +42,7 @@ internal static partial class CampaignAcceptedPlanPolicy
             }
         }
         var result = new Dictionary<ReversalKey, CampaignAcceptedReversal>();
-        foreach (var proof in w.SortedUnique(owner.Reversals, x => (x.RevisionId, x.PlanId,
+        foreach (var proof in w.SortedUnique(reversals, x => (x.RevisionId, x.PlanId,
             x.AllocationId, (int)x.Dimension, Role(x.PartyType), x.ProviderId, x.AttributedSellerId),
             Comparer<(Guid, Guid, Guid, int, int, Guid?, Guid)>.Default))
         {
@@ -52,7 +57,7 @@ internal static partial class CampaignAcceptedPlanPolicy
                     "partner" => proof.ProviderId.HasValue && authored.Item2 == proof.ProviderId,
                     _ => false
                 }));
-            Required(proof.Reference); Required(proof.Version); Window(owner.Header, proof.ValidFrom, proof.ValidUntil);
+            Required(proof.Reference); Required(proof.Version); Window(window, proof.ValidFrom, proof.ValidUntil);
             result.Add(route, proof);
             w.Id(proof.RevisionId); w.Id(proof.PlanId); w.Id(proof.AllocationId); w.Number((int)proof.Dimension);
             w.Text(proof.PartyType); w.Id(proof.ProviderId); w.Id(proof.AttributedSellerId);

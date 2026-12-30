@@ -16,8 +16,20 @@ internal static class CampaignAcceptedLocalFactsFence
         CampaignRewardWorkBudget budget, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (facts?.Owner?.Header is not { } header || facts.Policy is null
-            || facts.Authority?.CurrentApprovedPolicy != header.Policy || facts.Policy.Identity != header.Policy
+        if (facts?.Owner?.Header is not { } header) return false;
+        return await VerifyAsync(db, commerce, store, clock, CampaignEconomicReadWindow.FromAccepted(header),
+            new(facts.Candidates, facts.Authority, facts.Capacity, facts.Policy, facts.Evidence),
+            facts.Owner.Publications, facts.Owner.Proofs, budget, token);
+    }
+
+    internal static async Task<bool> VerifyAsync(PromotionDbContext db, ICurrentCommerceContext commerce,
+        ICurrentStoreCommerceContext store, IClock clock, CampaignEconomicReadWindow window, CampaignOwnerSelectedFacts facts,
+        IReadOnlyList<CampaignAcceptedPublication> publications, IReadOnlyList<CampaignAcceptedProof> proofs,
+        CampaignRewardWorkBudget budget, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (facts.Policy is null || facts.Authority?.CurrentApprovedPolicy != window.Policy || facts.Policy.Identity != window.Policy
+            || facts.Authority.Scope != window.Scope || facts.Authority.CartId != window.CartId || facts.Authority.CartVersion != window.CartVersion
             || facts.Evidence?.Sources is not { } sources || facts.Evidence.CapacityOwner?.Bindings is not { } bindings
             || facts.Candidates?.Candidates is not { } candidates || sources.Count != candidates.Count)
             return false;
@@ -47,19 +59,28 @@ internal static class CampaignAcceptedLocalFactsFence
             requests.Add(new(binding.CandidateId.RevisionId, identity, binding.Scale, binding.WindowEnd, binding.Calendar));
         }
         var local = await new CampaignEconomicPublicationReader(db, commerce, store, clock)
-            .ReadWithCapacityAsync(header.Scope, facts.Policy, header.Policy, identities, requests, budget, token);
-        return Matches(facts, local, budget, token);
+            .ReadWithCapacityAsync(window.Scope, facts.Policy, window.Policy, identities, requests, budget, token);
+        return Matches(window, facts, publications, proofs, local, budget, token);
     }
 
     internal static bool Matches(CampaignAcceptedPlanFacts facts, CampaignLocalEconomicRead? local,
         CampaignRewardWorkBudget budget, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (facts?.Owner?.Header is not { } header || local is null || local.Scope != header.Scope
-            || local.Policy != header.Policy || local.Generation != header.Generation
-            || facts.Owner.Publications is not { } publications || local.Publications.Count != publications.Count
+        return facts?.Owner?.Header is { } header && Matches(CampaignEconomicReadWindow.FromAccepted(header),
+            new(facts.Candidates, facts.Authority, facts.Capacity, facts.Policy, facts.Evidence),
+            facts.Owner.Publications, facts.Owner.Proofs, local, budget, token);
+    }
+
+    internal static bool Matches(CampaignEconomicReadWindow window, CampaignOwnerSelectedFacts facts,
+        IReadOnlyList<CampaignAcceptedPublication> publications, IReadOnlyList<CampaignAcceptedProof> proofs,
+        CampaignLocalEconomicRead? local, CampaignRewardWorkBudget budget, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (local is null || local.Scope != window.Scope || local.Policy != window.Policy || local.Generation != window.Generation
+            || publications is null || local.Publications.Count != publications.Count
             || facts.Evidence?.CapacityOwner?.Bindings is not { } bindings || local.Capacity is not { } capacity
-            || bindings.Count != capacity.Count || facts.Owner.Proofs is not { } proofs
+            || bindings.Count != capacity.Count || proofs is null
             || facts.Capacity?.Entries is not { } entries) return false;
 
         budget.ChargeWork((long)publications.Count + bindings.Count + proofs.Count + entries.Count);
@@ -75,7 +96,7 @@ internal static class CampaignAcceptedLocalFactsFence
                 || !p.Complete || !p.Active || r.Selected || p.Reference != current.AdmissionEvidenceHash
                 || current.ValidFrom is not DateTimeOffset started || p.ValidFrom < started
                 || p.ValidUntil is not DateTimeOffset until || until > current.ValidUntil
-                || p.ValidFrom > header.AcceptedFrom || until < header.AcceptedUntil) return false;
+                || p.ValidFrom > window.ValidFrom || until < window.ValidUntil) return false;
         }
         var byBucket = new Dictionary<string, CampaignLocalCapacityFact>(StringComparer.Ordinal);
         foreach (var fact in capacity)
@@ -103,7 +124,7 @@ internal static class CampaignAcceptedLocalFactsFence
             if (binding is null || !byBucket.Remove(binding.BucketKey, out var fact)
                 || fact.Request.RevisionId != binding.CandidateId.RevisionId || fact.Request.Identity != binding.Identity
                 || fact.Request.Scale != binding.Scale || fact.Request.WindowEnd != binding.WindowEnd
-                || fact.Request.Calendar != binding.Calendar || fact.ValidUntil < header.AcceptedUntil)
+                || fact.Request.Calendar != binding.Calendar || fact.ValidUntil < window.ValidUntil)
                 return false;
             if (fact.Balance is { } observed && (observed.BucketKey != binding.BucketKey
                 || observed.Identity != binding.Identity || observed.Scale != binding.Scale
@@ -135,7 +156,7 @@ internal static class CampaignAcceptedLocalFactsFence
                 available = fact.AvailableUnits;
             }
             if (stamp.Reference != binding.ProofReference || stamp.Version != binding.OwnerVersion.ToString(CultureInfo.InvariantCulture)
-                || stamp.ValidFrom > header.AcceptedFrom || stamp.ValidUntil < header.AcceptedUntil
+                || stamp.ValidFrom > window.ValidFrom || stamp.ValidUntil < window.ValidUntil
                 || !localProofs.Remove((CampaignAcceptedProofKind.Capacity, key), out var provided) || provided != stamp)
                 return false;
             if (binding.LimitMode == "unlimited")
