@@ -1,6 +1,7 @@
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Infrastructure.Directories;
 using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
@@ -101,4 +102,32 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         Assert.Equal(PromotionShadowReason.BaselineMismatch, Compare(capture with { EvaluatedAt = At.AddSeconds(1) }).Reason);
         Assert.Equal(PromotionShadowReason.BaselineMismatch, Compare(capture with { Subject = owner.Subject with { CustomerId = Id(99999) } }).Reason);
     }
+
+    [Fact]
+    public void S15_scenario_economics_reuses_quote_receipt_without_quote_identity()
+    {
+        var f = SearchStage(secondBudget: 400000, secondRemaining: 249999, maximumStack: 1);
+        var (set, evidence, owner) = QuoteAcceptance(f, 1);
+        var result = CampaignAcceptedPlanPolicy.EvaluateProposal(set, f.First.Authority,
+            f.Capacity, f.First.Policy, evidence, owner, StageBudget(), default);
+        Assert.Equal(CampaignCompositionStatus.Evaluated, result.Status);
+        var receipt = result.Selection!.WinnerReceipt!;
+        var economics = CampaignQuoteProjection.ProjectEconomics(result.Selection, evidence, StageBudget(), default);
+        Assert.NotNull(economics);
+        Assert.Equal(receipt.RemainingDirectPayableMinor, economics.MerchandiseNetMinor + economics.ShippingNetMinor);
+        var h = owner.Window;
+        var identity = new PromotionQuoteIdentity(h.CartId, h.CartVersion, economics.Currency.Code, economics.Currency.Scale,
+            h.Policy.Version, h.Policy.Fingerprint, h.Generation, result.ProposalId!, result.MaterialFingerprint!,
+            h.ValidFrom, h.ValidUntil, evidence.Shipping.Selection.SelectionRevision, owner.Payment.MethodId);
+        var quote = CampaignQuoteProjection.Project(identity, result.Selection, evidence, StageBudget(), default);
+        Assert.NotNull(quote);
+        Assert.Equal(economics.CampaignId, quote.CampaignId);
+        Assert.Equal(economics.MerchandiseNetMinor, quote.MerchandiseNetMinor);
+        Assert.Equal(economics.ShippingNetMinor, quote.ShippingNetMinor);
+        // The scenario projection needs no proposal key; a malformed checkout
+        // identity must still remain unusable in the actual quote path.
+        Assert.Null(CampaignQuoteProjection.Project(identity with { ProposalId = "scenario" },
+            result.Selection, evidence, StageBudget(), default));
+    }
+
 }
