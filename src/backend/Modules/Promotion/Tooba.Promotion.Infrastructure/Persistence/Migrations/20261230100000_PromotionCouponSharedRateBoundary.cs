@@ -3,10 +3,12 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Tooba.Promotion.Infrastructure.Persistence.Migrations;
 
+/// <summary>مرز مشترک و ماندگار محدودیت تلاش کوپن.</summary>
 [DbContext(typeof(PromotionDbContext))]
 [Migration("20261230100000_PromotionCouponSharedRateBoundary")]
 public sealed class PromotionCouponSharedRateBoundary : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         CREATE TABLE promotion.promotion_coupon_rate_scopes (
             scope_fingerprint text NOT NULL,
@@ -112,6 +114,7 @@ public sealed class PromotionCouponSharedRateBoundary : Migration
 
     // Security counter state and monotonic active policy must not be silently
     // reset by a downgrade. Planned forward migration is required instead.
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder) =>
         throw new NotSupportedException("promotion.coupon.rate_boundary_forward_only");
 }

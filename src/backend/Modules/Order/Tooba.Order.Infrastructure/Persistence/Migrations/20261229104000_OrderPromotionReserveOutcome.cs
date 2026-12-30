@@ -8,6 +8,7 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations;
 [Migration("20261229104000_OrderPromotionReserveOutcome")]
 public sealed class OrderPromotionReserveOutcome : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
             -- Old unknown commitments require owner reconciliation, never invented receipts.
             DO $$ BEGIN
@@ -109,6 +110,7 @@ public sealed class OrderPromotionReserveOutcome : Migration
                 FOR EACH STATEMENT EXECUTE FUNCTION "order".reject_accepted_promotion_intent_delete();
             """);
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
             DO $$ BEGIN
                 IF EXISTS (SELECT 1 FROM "order".accepted_promotion_intents WHERE status = 'Rejected') THEN

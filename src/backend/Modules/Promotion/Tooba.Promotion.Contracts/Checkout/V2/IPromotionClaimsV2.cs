@@ -12,6 +12,7 @@ public sealed record PromotionClaimSelections(CheckoutPaymentSelection? Payment,
     long? ShippingSelectionRevision, IReadOnlyList<CheckoutGiftSelection> Gifts,
     Guid? ProtectedCouponReference = null)
 {
+    /// <inheritdoc />
     public override string ToString() => nameof(PromotionClaimSelections);
 }
 
@@ -21,6 +22,7 @@ public sealed record ReservePromotionClaimRequest(Guid OperationId, Guid ClaimId
     string AcceptedPlanFingerprint, long PolicyVersion, PromotionClaimSelections Selections,
     [property: JsonIgnore] string? GuestSecret = null)
 {
+    /// <inheritdoc />
     public override string ToString() => nameof(ReservePromotionClaimRequest);
 }
 
@@ -31,9 +33,13 @@ public sealed record CommitPromotionClaimRequest(Guid OperationId, Guid ClaimId,
 /// <summary>Request to release based on an Order-owned cancellation or compensation event.</summary>
 public enum PromotionClaimReleaseReason
 {
+    /// <summary>تعیین نشده؛ مجوز یا پیش‌فرض معتبر نیست.</summary>
     Unspecified = 0,
+    /// <summary>لغو Checkout با رخداد معتبر مالک.</summary>
     CheckoutCancelled,
+    /// <summary>رد قطعی سفارش از سوی مالک.</summary>
     OrderRejected,
+    /// <summary>جبران مبتنی بر مدرک معتبر مالک.</summary>
     Compensation
 }
 
@@ -45,16 +51,22 @@ public sealed record ReleasePromotionClaimRequest(Guid OperationId, Guid ClaimId
 public sealed record GetPromotionClaimRequest(Guid CheckoutId, Guid CartId, Guid? ClaimId = null,
     Guid? OperationId = null, [property: JsonIgnore] string? GuestSecret = null)
 {
+    /// <inheritdoc />
     public override string ToString() => nameof(GetPromotionClaimRequest);
 }
 
 /// <summary>Only durable states. Unknown/default is never a successful command outcome.</summary>
 public enum PromotionClaimStatus
 {
+    /// <summary>وضعیت معتبر احراز نشده است.</summary>
     Unknown = 0,
+    /// <summary>تعهد رزرو شده و هنوز مصرف نشده است.</summary>
     Reserved,
+    /// <summary>تعهد یک‌بار به مصرف قطعی تبدیل شده است.</summary>
     Consumed,
+    /// <summary>تعهد آزاد شده است.</summary>
     Released,
+    /// <summary>تعهد منقضی و آزاد شده است.</summary>
     Expired
 }
 

@@ -6,6 +6,7 @@ namespace Tooba.Promotion.Domain.Policies;
 /// of owner evidence. Consumers must use fully verified immutable material from the composition input/selected plan.</summary>
 public static class CampaignPlanFingerprint
 {
+    /// <summary>هویت و اثر انگشت قطعی طرح را محاسبه می‌کند.</summary>
     public static CampaignPlanHashes Compute(CampaignPlanMaterial material, ICampaignCompositionWorkBudget budget,
         CancellationToken token)
     {

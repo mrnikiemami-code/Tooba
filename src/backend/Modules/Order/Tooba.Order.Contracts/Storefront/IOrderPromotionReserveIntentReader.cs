@@ -5,8 +5,10 @@ namespace Tooba.Order.Contracts.Storefront;
 /// <summary>Exact owner namespace, not a client-supplied authority.</summary>
 public sealed record OrderPromotionIntentScope(string DeploymentId, string Edition, string? TenantId, Guid StoreId, string Market);
 
+/// <summary>انتخاب شناسه‌دار روش پرداخت در ارز مشخص.</summary>
 public sealed record OrderPromotionPaymentChoice(string Currency, Guid MethodId);
 
+/// <summary>انتخاب دقیق هدیه روی نسخه و تعهد معتبر.</summary>
 public sealed record OrderPromotionGiftChoice(Guid CampaignId, Guid RevisionId, string TermsFingerprint,
     Guid BenefitId, Guid RowId, Guid EffectiveCommitmentId, string? CompositionFingerprint = null);
 
@@ -15,6 +17,7 @@ public sealed record OrderPromotionIntentSelections(OrderPromotionPaymentChoice?
     long? ShippingSelectionRevision, IReadOnlyList<OrderPromotionGiftChoice> Gifts,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProtectedCouponReference = null)
 {
+    /// <inheritdoc />
     public override string ToString() => nameof(OrderPromotionIntentSelections);
 }
 
@@ -25,9 +28,11 @@ public sealed record OrderPromotionAcceptedMaterial(int Version, OrderPromotionI
     DateTimeOffset ValidFrom, DateTimeOffset ValidUntil,
     string AcceptanceReference, OrderPromotionIntentSelections Selections)
 {
+    /// <inheritdoc />
     public override string ToString() => nameof(OrderPromotionAcceptedMaterial);
 }
 
+/// <summary>هویت کامل عملیات و intent برای خواندن مالک.</summary>
 public sealed record OrderPromotionReserveLookup(Guid OperationId, Guid IntentId, Guid ClaimId,
     Guid CheckoutId, Guid CartId);
 
@@ -38,11 +43,13 @@ public sealed record OrderPromotionReserveAuthority(Guid OperationId, Guid Inten
     Guid ActorUserId, string AcceptedPlanFingerprint, long PolicyVersion,
     OrderPromotionAcceptedMaterial Material, bool ReplayOnly)
 {
+    /// <inheritdoc />
     public override string ToString() => nameof(OrderPromotionReserveAuthority);
 }
 
 /// <summary>Order-owned, authenticated in-process read seam. No API endpoint or grant from request DTOs.</summary>
 public interface IOrderPromotionReserveIntentReader
 {
+    /// <summary>مدرک معتبر مالک را برای هویت دقیق درخواست می‌خواند.</summary>
     Task<OrderPromotionReserveAuthority?> ReadAsync(OrderPromotionReserveLookup key, CancellationToken cancellationToken);
 }

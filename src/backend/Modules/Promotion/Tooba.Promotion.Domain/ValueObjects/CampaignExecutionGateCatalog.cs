@@ -3,6 +3,7 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 /// <summary>Frozen owner gate IDs from S11. Local S13 proof gates remain distinct, not substituted.</summary>
 public static class CampaignExecutionGateCatalog
 {
+    /// <summary>شناسه‌های ثابت گیت‌های مصوب مالک.</summary>
     public static IReadOnlyList<string> OwnerGates { get; } = Array.AsReadOnly(new[]
     {
         "GATE-BUDGET-FUNDING-RESIDUAL-REFUND",
@@ -23,6 +24,7 @@ public static class CampaignExecutionGateCatalog
         "GATE-TAX-ORDERING"
     });
 
+    /// <summary>شناسه‌های گیت‌های اثبات محلی S13.</summary>
     public static IReadOnlyList<string> LocalProofGates { get; } = Array.AsReadOnly(new[]
     {
         "GATE-GIFT-CHOICE-SCOPE",
@@ -31,6 +33,7 @@ public static class CampaignExecutionGateCatalog
         "GATE-TIER-QUANTITY-SCOPE-PROOF"
     });
 
+    /// <summary>گیت‌های الزامی همه ارزیابی‌های اقتصادی.</summary>
     public static IReadOnlyList<string> AlwaysRequired { get; } = Array.AsReadOnly(new[]
     {
         "GATE-BUDGET-FUNDING-RESIDUAL-REFUND",
@@ -41,19 +44,36 @@ public static class CampaignExecutionGateCatalog
 
     private static readonly HashSet<string> Known = new(OwnerGates.Concat(LocalProofGates), StringComparer.Ordinal);
 
+    /// <summary>شناخته‌شدن شناسه گیت را بررسی می‌کند.</summary>
     public static bool IsKnown(string id) => Known.Contains(id);
 }
 
-public enum CampaignGateStatus { Blocked = 0, SatisfiedByApprovedEvidence = 1 }
+/// <summary>وضعیت احراز گیت.</summary>
+public enum CampaignGateStatus
+{
+    /// <summary>مدرک معتبر برای عبور از گیت وجود ندارد.</summary>
+    Blocked = 0,
+    /// <summary>گیت با مدرک مصوب و معتبر تأیید شده است.</summary>
+    SatisfiedByApprovedEvidence = 1
+}
+/// <summary>دلیل نتیجه گیت.</summary>
 public enum CampaignGateReason
 {
+    /// <summary>تعیین نشده؛ مجوز یا پیش‌فرض معتبر نیست.</summary>
     Unspecified = 0,
+    /// <summary>شناسه گیت شناخته‌شده نیست.</summary>
     UnknownGate,
+    /// <summary>دامنه یا هویت درخواست نامعتبر است.</summary>
     InvalidContext,
+    /// <summary>سیاست مصوب غایب یا منقضی است.</summary>
     MissingOrStalePolicy,
+    /// <summary>تأییدکننده گیت موجود نیست.</summary>
     MissingVerifier,
+    /// <summary>بیش از یک تأییدکننده برای گیت وجود دارد.</summary>
     AmbiguousVerifier,
+    /// <summary>مدرک معتبر گیت موجود نیست.</summary>
     MissingOrInvalidEvidence,
+    /// <summary>مدرک دقیق بررسی و تأیید شده است.</summary>
     Verified
 }
 
@@ -75,7 +95,9 @@ public sealed record CampaignGateDecision(string GateId, CampaignGateStatus Stat
 public sealed class CampaignGateReport
 {
     internal CampaignGateReport(IReadOnlyList<CampaignGateDecision> decisions) => Decisions = decisions;
+    /// <summary>نتیجه هر گیت با مدرک مستقل آن.</summary>
     public IReadOnlyList<CampaignGateDecision> Decisions { get; }
+    /// <summary>فقط گزارش کامل و تأییدشده از تمام گیت‌ها را مشخص می‌کند.</summary>
     public bool AllSatisfied => Decisions.Count > 0
         && Decisions.All(d => d.Status == CampaignGateStatus.SatisfiedByApprovedEvidence);
 }

@@ -7,6 +7,7 @@ namespace Tooba.Promotion.Domain.Policies;
 /// optionally with buyer binding. OperationId, request trace, guest secret and current clock are excluded.</summary>
 public static class CampaignClaimIntentHash
 {
+    /// <summary>اثر انگشت قطعی intent رزرو را محاسبه می‌کند.</summary>
     public static string Reserve(CampaignPolicyScope scope, string servicePrincipal, CampaignPlanSubject subject,
         ReservePromotionClaimRequest request, ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
@@ -41,6 +42,7 @@ public static class CampaignClaimIntentHash
         return w.Complete();
     }
 
+    /// <summary>اثر انگشت قطعی intent مصرف را محاسبه می‌کند.</summary>
     public static string Commit(CampaignPolicyScope scope, string servicePrincipal, CampaignPlanSubject? subject,
         CommitPromotionClaimRequest request, ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
@@ -53,6 +55,7 @@ public static class CampaignClaimIntentHash
         return w.Complete();
     }
 
+    /// <summary>اثر انگشت قطعی intent آزادسازی را محاسبه می‌کند.</summary>
     public static string Release(CampaignPolicyScope scope, string servicePrincipal, CampaignPlanSubject? subject,
         ReleasePromotionClaimRequest request, ICampaignCompositionWorkBudget budget, CancellationToken token)
     {

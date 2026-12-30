@@ -3,10 +3,12 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Tooba.Promotion.Infrastructure.Persistence.Migrations;
 
+/// <summary>حفظ پیوستگی شمارنده تلاش هنگام تغییر کلید شبکه.</summary>
 [DbContext(typeof(PromotionDbContext))]
 [Migration("20261230210000_PromotionCouponNetworkKeyContinuity")]
 public sealed class PromotionCouponNetworkKeyContinuity : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         ALTER TABLE promotion.promotion_coupon_rate_scopes ADD COLUMN network_key_fingerprint text NULL;
         ALTER TABLE promotion.promotion_coupon_rate_scopes ADD CONSTRAINT ck_coupon_rate_scope_network_key
@@ -108,6 +110,7 @@ public sealed class PromotionCouponNetworkKeyContinuity : Migration
         $rate$;
         """);
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder) =>
         throw new NotSupportedException("promotion.coupon.network_key_boundary_forward_only");
 }

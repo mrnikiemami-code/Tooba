@@ -12,6 +12,7 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations;
 [Migration("20261230190000_OrderPromotionExpiryBarrier")]
 public sealed class OrderPromotionExpiryBarrier : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql("""
@@ -90,6 +91,7 @@ public sealed class OrderPromotionExpiryBarrier : Migration
             """);
     }
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         // Never silently erase a durable veto after a claim may have expired.

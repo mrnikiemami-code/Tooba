@@ -7,14 +7,59 @@ public sealed record CampaignSelectedMerchandiseCampaign(CampaignCompositionCand
     IReadOnlyDictionary<Guid, CampaignRewardEconomicBundleProof>? EconomicBundleProofs = null,
     string? PayloadHash = null, CampaignCouponBinding? Coupon = null);
 
-public enum CampaignSelectedMerchandiseStageStatus { IncompleteFacts, PolicyBlocked, ResourceLimit, Prepared }
+/// <summary>وضعیت محاسبه مرحله کالا.</summary>
+public enum CampaignSelectedMerchandiseStageStatus
+{
+    /// <summary>داده کافی برای نتیجه معتبر وجود ندارد.</summary>
+    IncompleteFacts,
+    /// <summary>قاعده یا تصمیم لازم مجاز یا اثبات نشده است.</summary>
+    PolicyBlocked,
+    /// <summary>سقف فنی منابع فرا رسیده است.</summary>
+    ResourceLimit,
+    /// <summary>داده و محاسبه مرحله آماده است؛ مجوز اجرا نیست.</summary>
+    Prepared
+}
+/// <summary>دلیل نتیجه مرحله کالا.</summary>
 public enum CampaignSelectedMerchandiseStageReason
 {
-    UnprovedInput, MissingOrStalePolicy, MissingGateEvidence, IncompatibleCampaigns,
-    SameFamilyOrderUnproved, ResidualQuantityUnproved, UnsupportedMerchandiseFamily,
-    CalculationUnproved, QuantityUnproved, ResourceExhausted, MerchandisePrepared, InvariantClaimsUnproved
+    /// <summary>ورودی کامل و معتبر اثبات نشده است.</summary>
+    UnprovedInput,
+    /// <summary>سیاست مصوب غایب یا منقضی است.</summary>
+    MissingOrStalePolicy,
+    /// <summary>مدرک گیت ضروری موجود نیست.</summary>
+    MissingGateEvidence,
+    /// <summary>نامزدها با قواعد مجاز سازگار نیستند.</summary>
+    IncompatibleCampaigns,
+    /// <summary>ترتیب لازم در یک خانواده اثبات نشده است.</summary>
+    SameFamilyOrderUnproved,
+    /// <summary>مقدار باقیمانده قابل مصرف اثبات نشده است.</summary>
+    ResidualQuantityUnproved,
+    /// <summary>خانواده مزیت کالا در محاسبه پشتیبانی نمی‌شود.</summary>
+    UnsupportedMerchandiseFamily,
+    /// <summary>محاسبه معتبر اثبات نشده است.</summary>
+    CalculationUnproved,
+    /// <summary>مقدار و تخصیص آن اثبات نشده است.</summary>
+    QuantityUnproved,
+    /// <summary>بودجه فنی محاسبه مصرف شده است.</summary>
+    ResourceExhausted,
+    /// <summary>محاسبه کالا تکمیل شده است.</summary>
+    MerchandisePrepared,
+    /// <summary>قیود قطعی مصرف مقدار اثبات نشده است.</summary>
+    InvariantClaimsUnproved
 }
-public enum CampaignSelectedMerchandiseFamily { SetPrice = 1, Percentage, Fixed, Tier }
+/// <summary>خانواده مزیت کالایی منتخب.</summary>
+public enum CampaignSelectedMerchandiseFamily
+{
+    /// <summary>خانواده تعیین قیمت.</summary>
+    SetPrice = 1,
+    /// <summary>مزیت درصدی.</summary>
+    Percentage,
+    /// <summary>مزیت با مبلغ ثابت.</summary>
+    Fixed,
+    /// <summary>مزیت پلکانی.</summary>
+    Tier
+}
+/// <summary>هویت یکتای مزیت در نامزد منتخب.</summary>
 public sealed record CampaignSelectedBenefitId(CampaignCompositionCandidateId CandidateId, Guid BenefitId);
 
 /// <summary>Actual per-step quantity allocation in native scaled units, not a pre-search invariant.
@@ -40,5 +85,6 @@ public sealed record CampaignSelectedMerchandisePreview(string MerchandiseFinger
     long OriginalMinor, long RemainingMinor, IReadOnlyDictionary<Guid, long> RemainingByLine,
     IReadOnlyList<CampaignSelectedMerchandiseStep> Steps, IReadOnlyList<CampaignSelectedBenefitId> DeferredBenefits);
 
+/// <summary>نتیجه مرحله مستقل محاسبه کالا.</summary>
 public sealed record CampaignSelectedMerchandiseStageResult(CampaignSelectedMerchandiseStageStatus Status,
     CampaignSelectedMerchandiseStageReason Reason, CampaignSelectedMerchandisePreview? Preview = null);

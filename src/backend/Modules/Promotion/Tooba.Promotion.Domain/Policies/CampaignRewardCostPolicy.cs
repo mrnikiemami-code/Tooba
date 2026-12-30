@@ -14,6 +14,7 @@ public static partial class CampaignRewardCostPolicy
             new(amount, amount == 0 ? CampaignRewardDeferredStatus.NoAward : CampaignRewardDeferredStatus.Calculated, portions ?? []);
     }
 
+    /// <summary>هزینه مستقل مزایا را از مبنای معتبر محاسبه می‌کند.</summary>
     public static IReadOnlyList<CampaignRewardCostProposal> ProjectIndependent(CampaignRewardSnapshotTerms terms,
         CampaignRewardScopeStamp stamp, CampaignRewardCandidateFacts facts, bool marketplace,
         CampaignRewardLimitProposal limits, CampaignRewardCostSources sources)

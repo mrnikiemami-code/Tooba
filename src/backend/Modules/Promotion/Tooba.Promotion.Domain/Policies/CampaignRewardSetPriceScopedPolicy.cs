@@ -14,9 +14,11 @@ public static class CampaignRewardSetPriceScopedPolicy
     private sealed record Portion(Guid Id, long Quantity, long Capacity, CampaignRewardFraction Raw);
     private sealed record Selected(CampaignRewardSetPriceGroup Result, Portion Group, long PromisedSaving, IReadOnlyList<Portion> Lines);
 
+    /// <summary>پشتیبانی خانواده و شکل مزیت را بررسی می‌کند.</summary>
     public static bool Supports(BenefitInput b) =>
         b.Form == "single" && b.Family == "set_price" && b.SetPriceVariant == "unit";
 
+    /// <summary>محاسبه مستقل مزایا را بدون ایجاد تعهد اجرا می‌کند.</summary>
     public static IReadOnlyList<CampaignRewardSetPriceProposal> CalculateIndependent(
         IReadOnlyList<BenefitInput> benefits, CampaignRewardPaidMoneyBasis? basis,
         IReadOnlyCollection<Guid> matchedIds, Guid? sellerId, string market, string currency,

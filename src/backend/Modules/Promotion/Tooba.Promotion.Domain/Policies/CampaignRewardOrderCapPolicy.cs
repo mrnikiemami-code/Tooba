@@ -41,6 +41,7 @@ public static class CampaignRewardOrderCapPolicy
 
     internal static IReadOnlyList<string> RequiredGates => Gates;
 
+    /// <summary>سقف مصوب سفارش را بر نتیجه مزایا اعمال می‌کند.</summary>
     public static CampaignRewardOrderCapProposal ApplyOrderCap(CampaignRewardSnapshotTerms terms,
         CampaignRewardScopeStamp scope, CampaignRewardOrderCapSelection? selected)
     {

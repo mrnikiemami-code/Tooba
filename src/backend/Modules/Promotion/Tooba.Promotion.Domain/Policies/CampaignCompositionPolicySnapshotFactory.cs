@@ -6,6 +6,7 @@ namespace Tooba.Promotion.Domain.Policies;
 /// a snapshot is current only when matched to an independently resolved approved identity.</summary>
 public static class CampaignCompositionPolicySnapshotFactory
 {
+    /// <summary>تصویر معتبر و تغییرناپذیر سیاست را با اثر انگشت قطعی ایجاد می‌کند.</summary>
     public static CampaignCompositionPolicySnapshot Create(long version, CampaignPolicyScope scope,
         string approvalReference, DateTimeOffset effectiveFrom, DateTimeOffset effectiveTo,
         CampaignCompositionRules rules, ICampaignCompositionWorkBudget budget, CancellationToken token)

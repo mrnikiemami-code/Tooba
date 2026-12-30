@@ -9,6 +9,7 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations;
 [Migration("20261230220000_OrderPromotionPostCheckoutDecision")]
 public sealed class OrderPromotionPostCheckoutDecision : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         ALTER TABLE "order".accepted_promotion_intents
             ADD COLUMN promotion_post_checkout_operation_id uuid NULL,
@@ -135,6 +136,7 @@ public sealed class OrderPromotionPostCheckoutDecision : Migration
             ON "order".seller_orders FOR EACH ROW EXECUTE FUNCTION "order".guard_promotion_post_checkout_sellers();
         """);
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         DO $$ BEGIN
             IF EXISTS (SELECT 1 FROM "order".accepted_promotion_intents WHERE promotion_post_checkout_operation_id IS NOT NULL) THEN

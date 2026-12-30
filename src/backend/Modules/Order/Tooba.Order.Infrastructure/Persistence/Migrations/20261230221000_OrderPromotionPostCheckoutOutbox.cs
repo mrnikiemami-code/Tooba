@@ -9,6 +9,7 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations;
 [Migration("20261230221000_OrderPromotionPostCheckoutOutbox")]
 public sealed class OrderPromotionPostCheckoutOutbox : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         CREATE FUNCTION "order".guard_promotion_post_checkout_outbox() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
@@ -31,6 +32,7 @@ public sealed class OrderPromotionPostCheckoutOutbox : Migration
             EXECUTE FUNCTION "order".guard_promotion_post_checkout_outbox();
         """);
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         DROP TRIGGER trg_promotion_post_checkout_outbox ON "order".accepted_promotion_intents;
         DROP FUNCTION "order".guard_promotion_post_checkout_outbox();

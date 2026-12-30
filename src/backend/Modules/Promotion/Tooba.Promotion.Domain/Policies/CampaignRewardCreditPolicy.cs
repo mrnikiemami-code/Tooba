@@ -9,8 +9,10 @@ public static class CampaignRewardCreditPolicy
     private static readonly IReadOnlyList<string> Gates = Array.AsReadOnly(new[]
         { "GATE-COMPOSITION-CONFLICT", "GATE-CREDIT-REDEMPTION-RELEASE" });
 
+    /// <summary>پشتیبانی خانواده و شکل مزیت را بررسی می‌کند.</summary>
     public static bool Supports(BenefitInput b) => b.Form == "single" && b.Family == "cashback";
 
+    /// <summary>مبنای محاسبه مستقل مزیت را آماده می‌کند.</summary>
     public static IReadOnlyList<CampaignRewardCreditProposal> PrepareIndependent(CampaignRewardSnapshotTerms terms,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, CampaignRewardPaidMoneyBasis? paid) =>
         Array.AsReadOnly(terms.Document.Benefits.Where(Supports).OrderBy(b => b.BenefitId)
@@ -67,6 +69,7 @@ public static class CampaignRewardCreditPolicy
         return true;
     }
 
+    /// <summary>مقدار مزیت را از مبنا و حدود معتبر محاسبه می‌کند.</summary>
     public static CampaignRewardCreditProposal Calculate(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, CampaignRewardPaidMoneyBasis? paid,
         CampaignRewardSelectedNetBasis? selected)

@@ -8,5 +8,6 @@ public sealed record OrderPromotionClaimRecoveryLookup(Guid CheckoutId, Guid Car
 /// For terminal operation IDs the independent lifecycle owner must supply the exact durable fact.</summary>
 public interface IOrderPromotionClaimRecoveryReader
 {
+    /// <summary>مجوز بازیابی دقیق تعهد را از مالک می‌خواند.</summary>
     Task<OrderPromotionReserveAuthority?> ReadRecoveryAsync(OrderPromotionClaimRecoveryLookup key, CancellationToken token);
 }

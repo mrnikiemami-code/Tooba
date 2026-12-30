@@ -15,6 +15,7 @@ public static class CampaignRewardTierPolicy
     private sealed record Reached(Bound Bound, long Covered, long? MoneyCap,
         IReadOnlyList<Component> Components);
 
+    /// <summary>محاسبه پلکانی را فقط با ورودی معتبر انجام می‌دهد.</summary>
     public static bool TryCalculate(BenefitInput benefit, long eligibleBaseMinor,
         long? eligibleQuantityScaled, out CampaignRewardTierCalculation? calculation)
         => TryCalculateSelectedDemand(benefit, eligibleBaseMinor, eligibleQuantityScaled, null, out calculation);

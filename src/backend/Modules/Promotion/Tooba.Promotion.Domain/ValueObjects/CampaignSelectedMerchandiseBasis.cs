@@ -6,11 +6,17 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 /// <summary>نتیجه آماده‌سازی مبنای کالا؛ نه مجوز اعطای مزیت و نه پرداخت کل Checkout.</summary>
 public enum CampaignSelectedMerchandiseStatus
 {
+    /// <summary>تهیه مبنای کالا لازم نیست.</summary>
     NotRequired = 0,
+    /// <summary>دامنه معتبر در دسترس نیست.</summary>
     MissingScope,
+    /// <summary>ارز معتبر در دسترس نیست.</summary>
     MissingCurrency,
+    /// <summary>قاعده مصوب گردکردن در دسترس نیست.</summary>
     MissingRounding,
+    /// <summary>مبنای پولی خطوط خرید اثبات نشده است.</summary>
     UnprovedPaidBasis,
+    /// <summary>داده و محاسبه مرحله آماده است؛ مجوز اجرا نیست.</summary>
     Prepared
 }
 
@@ -32,12 +38,19 @@ public sealed class CampaignSelectedMerchandiseBasis
         StableMaterialFingerprint = stableMaterialFingerprint;
     }
 
+    /// <summary>دامنه دقیق مالک و فروشگاه.</summary>
     public CampaignPolicyScope Scope { get; }
+    /// <summary>شناسه سبد در همان دامنه مالک.</summary>
     public Guid CartId { get; }
+    /// <summary>نسخه دقیق سبد.</summary>
     public int CartVersion { get; }
+    /// <summary>زمان معتبر ارزیابی از مالک.</summary>
     public DateTimeOffset EvaluatedAt { get; }
+    /// <summary>قاعده گردکردن مقدار از مالک.</summary>
     public QuantityRoundingMode OwnerRounding { get; }
+    /// <summary>مبنای پولی کامل خطوط خرید.</summary>
     public CampaignRewardPaidMoneyBasis Money { get; }
+    /// <summary>اثر انگشت مبنای کالایی.</summary>
     public string MerchandiseFingerprint { get; }
     /// <summary>Canonical paid price/quantity material without evaluation time. Acceptance must still bind owner validity.</summary>
     internal string StableMaterialFingerprint { get; }

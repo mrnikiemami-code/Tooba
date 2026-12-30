@@ -11,8 +11,11 @@ namespace Tooba.Promotion.Domain.Policies;
 /// <summary>One invocation shares the existing S13 technical work/byte budget across preparation and composition.</summary>
 public interface ICampaignCompositionWorkBudget
 {
+    /// <summary>بودجه فنی کار را مصرف می‌کند.</summary>
     void ChargeWork(long amount);
+    /// <summary>بودجه فنی حجم داده را مصرف می‌کند.</summary>
     void ChargePayload(long bytes);
+    /// <summary>هزینه کار حاصل از حاصل‌ضرب اندازه‌ها را کنترل می‌کند.</summary>
     void ChargeProduct(long left, long right);
 }
 
@@ -172,5 +175,6 @@ internal sealed class CampaignCanonicalWriter : IDisposable
     [System.Diagnostics.CodeAnalysis.DoesNotReturn]
     internal static void Invalid() => throw new ContractOperationException(PromotionErrorCodes.CheckoutV2Invalid);
 
+    /// <inheritdoc />
     public void Dispose() => hash.Dispose();
 }

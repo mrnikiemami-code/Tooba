@@ -27,6 +27,7 @@ public sealed class CartAuthenticatedAccessReader(DbContextOptions<CartDbContext
         public DateTimeOffset ExpiresAt { get; set; }
     }
 
+    /// <inheritdoc />
     public async Task<AuthenticatedCartAccessSnapshot?> ReadAsync(Guid cartId, int version, Guid actorUserId,
         string market, string channel, CancellationToken token)
     {

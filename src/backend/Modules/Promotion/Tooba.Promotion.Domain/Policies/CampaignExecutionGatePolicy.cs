@@ -6,7 +6,9 @@ namespace Tooba.Promotion.Domain.Policies;
 /// Production has no such approved implementations yet; fixtures live in tests only.</summary>
 public interface ICampaignExecutionGateVerifier
 {
+    /// <summary>شناسه گیت تحت مالکیت تأییدکننده.</summary>
     string GateId { get; }
+    /// <summary>مدرک دقیق همان گیت را بررسی می‌کند.</summary>
     CampaignGateEvidence? Verify(CampaignGateContext context, CampaignCompositionPolicySnapshot policy, CancellationToken token);
 }
 
@@ -15,6 +17,7 @@ public interface ICampaignExecutionGateVerifier
 /// Absence of a verifier, stale policy, ambiguous registration or unknown ID cannot grant a gate.</summary>
 public static class CampaignExecutionGatePolicy
 {
+    /// <summary>گیت‌های لازم را با مدرک و سیاست معتبر ارزیابی می‌کند.</summary>
     public static CampaignGateReport Evaluate(CampaignGateContext context,
         CampaignCompositionPolicySnapshot? policy, IReadOnlyList<string> requiredGates,
         IReadOnlyList<ICampaignExecutionGateVerifier> verifiers, ICampaignCompositionWorkBudget budget,

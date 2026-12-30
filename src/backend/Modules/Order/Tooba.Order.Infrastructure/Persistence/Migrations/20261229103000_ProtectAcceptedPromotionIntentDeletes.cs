@@ -11,6 +11,7 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations;
 [Migration("20261229103000_ProtectAcceptedPromotionIntentDeletes")]
 public partial class ProtectAcceptedPromotionIntentDeletes : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql(
@@ -31,6 +32,7 @@ public partial class ProtectAcceptedPromotionIntentDeletes : Migration
             """);
     }
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql(

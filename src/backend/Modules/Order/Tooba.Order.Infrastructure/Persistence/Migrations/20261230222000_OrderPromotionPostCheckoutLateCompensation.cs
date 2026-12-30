@@ -4,10 +4,12 @@ using Tooba.Order.Infrastructure.Persistence;
 
 namespace Tooba.Order.Infrastructure.Persistence.Migrations;
 
+/// <summary>تغییر افزایشی ثبت جبران دیرهنگام بدون از دست رفتن مدرک مالک.</summary>
 [DbContext(typeof(OrderDbContext))]
 [Migration("20261230222000_OrderPromotionPostCheckoutLateCompensation")]
 public sealed class OrderPromotionPostCheckoutLateCompensation : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         ALTER TABLE "order".accepted_promotion_intents
             ADD COLUMN promotion_post_checkout_compensation_event_id uuid NULL,
@@ -179,6 +181,7 @@ public sealed class OrderPromotionPostCheckoutLateCompensation : Migration
             EXECUTE FUNCTION "order".guard_promotion_post_checkout_compensation_complete();
         """);
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
         DO $$ BEGIN
             IF EXISTS (SELECT 1 FROM "order".accepted_promotion_intents WHERE promotion_post_checkout_compensation_event_id IS NOT NULL) THEN

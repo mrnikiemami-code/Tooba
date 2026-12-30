@@ -8,6 +8,7 @@ public sealed record CampaignPlanHeader(CampaignPolicyScope Scope, CampaignPlanS
     Guid CartId, int CartVersion, Guid CheckoutId, Guid OrderIntentId, string Currency, int CurrencyScale,
     CampaignPolicyIdentity Policy, long Generation, DateTimeOffset AcceptedFrom, DateTimeOffset AcceptedUntil);
 
+/// <summary>هویت و نسخه مدرک منبع مالک.</summary>
 public sealed record CampaignPlanSource(string Authority, string Reference, string Version,
     DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo);
 
@@ -23,9 +24,11 @@ public sealed record CampaignPlanRevision(Guid CampaignId, Guid RevisionId, long
     Guid PromotionId, Guid PromotionVersionId, int RuleVersion, string TermsFingerprint, string PayloadHash,
     Guid? SellerId, long PublicationVersion, long Epoch, bool Selected);
 
+/// <summary>مدرک رضایت فروشنده برای نسخه قرارداد.</summary>
 public sealed record CampaignPlanConsent(Guid RevisionId, Guid SellerId, string Role, string ProofReference,
     string TermsFingerprint, DateTimeOffset AcceptedAt, DateTimeOffset? ValidUntil);
 
+/// <summary>دامنه و انتخاب دقیق گروه ارسال.</summary>
 public sealed record CampaignPlanShipping(Guid GroupId, Guid SellerId, long SelectionRevision, string MethodCode,
     long OriginalMinor, IReadOnlyList<Guid> LineIds);
 
@@ -36,13 +39,26 @@ public sealed record CampaignPlanGift(Guid RevisionId, Guid BenefitId, Guid RowI
     long CostMinor, string SupplyVersion);
 
 /// <summary>Typed dimensions keep merchandise, shipping, gift cost, deferred credit and points separate.</summary>
-public enum CampaignPlanDimension { Merchandise = 1, Shipping = 2, GiftCost = 3, DeferredCredit = 4, LoyaltyPoints = 5 }
+public enum CampaignPlanDimension
+{
+    /// <summary>بعد پولی کالا.</summary>
+    Merchandise = 1,
+    /// <summary>بعد هزینه ارسال.</summary>
+    Shipping = 2,
+    /// <summary>هزینه هدیه؛ مستقل از تخفیف مستقیم.</summary>
+    GiftCost = 3,
+    /// <summary>اعتبار مالی مؤخر.</summary>
+    DeferredCredit = 4,
+    /// <summary>امتیاز وفاداری، جدا از مبلغ پولی.</summary>
+    LoyaltyPoints = 5
+}
 
 /// <summary>Allocation sequence is economic order, not a set; null is distinct from known zero.</summary>
 public sealed record CampaignPlanAllocation(Guid RevisionId, Guid BenefitId, Guid AllocationId,
     CampaignPlanDimension Dimension, Guid SellerId, Guid? LineId, Guid? GroupId, Guid? GiftRowId,
     decimal? Quantity, int? QuantityPrecision, long? Original, long Award, long? Remaining);
 
+/// <summary>سهم و تخصیص مالی با مرجع برگشت.</summary>
 public sealed record CampaignPlanFunding(Guid RevisionId, Guid BenefitId, Guid PlanId, Guid AllocationId,
     int AllocationOrder, CampaignPlanDimension Dimension, string PartyType, Guid? ProviderId,
     Guid AttributedSellerId, Guid? GiftRowId, int ShareBps, long Minor, long ResidualMinor,

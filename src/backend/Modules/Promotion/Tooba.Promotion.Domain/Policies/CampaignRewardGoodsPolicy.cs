@@ -14,9 +14,11 @@ public static partial class CampaignRewardGoodsPolicy
     private sealed record Portion(CampaignRewardGoodsScope.Group Group, long Capacity,
         CampaignRewardFraction Weight, IReadOnlyList<LinePortion> Lines);
 
+    /// <summary>پشتیبانی خانواده و شکل مزیت را بررسی می‌کند.</summary>
     public static bool Supports(BenefitInput benefit) =>
         benefit.Form == "single" && benefit.Family is "percentage_off" or "fixed_amount_off";
 
+    /// <summary>محاسبه مستقل مزایا را بدون ایجاد تعهد اجرا می‌کند.</summary>
     public static IReadOnlyList<CampaignRewardGoodsProposal> CalculateIndependent(
         IReadOnlyList<BenefitInput> benefits, CampaignRewardPaidMoneyBasis? basis,
         IReadOnlyCollection<Guid> matchedIds, Guid? sellerId)

@@ -2,6 +2,7 @@ using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
 
+/// <summary>سیاست محاسبه هزینه و سهم مزیت.</summary>
 public static partial class CampaignRewardCostPolicy
 {
     /// <summary>Project actual fresh selected steps (not independent diagnostics) to the

@@ -9,14 +9,17 @@ public static partial class CampaignRewardGiftPolicy
     private static readonly IReadOnlyList<string> ChoiceGates = Array.AsReadOnly(new[]
     { "GATE-COMPOSITION-CONFLICT", "GATE-GIFT-CHOICE-SCOPE", "GATE-GIFT-SUPPLY-VALUATION-CONTRACT" });
 
+    /// <summary>پشتیبانی شکل مزیت انتخاب هدیه را بررسی می‌کند.</summary>
     public static bool SupportsChoice(BenefitInput b) => b.Form == "single" && b.Family == "gift_choice";
 
+    /// <summary>هویت درخواست انتخاب را با مزیت و نسخه معتبر تطبیق می‌دهد.</summary>
     public static bool MatchesChoiceTarget(CampaignRewardSnapshotTerms terms, CampaignRewardGiftChoiceRequest request) =>
         request.CampaignId != Guid.Empty && request.RevisionId != Guid.Empty && request.BenefitId != Guid.Empty
         && request.CampaignId == terms.CampaignId && request.RevisionId == terms.RevisionId
         && request.TermsFingerprint == terms.TermsFingerprint
         && terms.Document.Benefits.Count(b => b.BenefitId == request.BenefitId && SupportsChoice(b)) == 1;
 
+    /// <summary>گزینه‌های مجاز انتخاب هدیه را از داده معتبر محاسبه می‌کند.</summary>
     public static IReadOnlyList<CampaignRewardGiftChoiceProposal> CalculateChoices(CampaignRewardSnapshotTerms terms,
         CampaignRewardCandidateFacts facts, IReadOnlyCollection<Guid> matchedIds, bool marketplace, string market,
         int channel, CampaignRewardGiftChoiceRequest? request = null)

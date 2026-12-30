@@ -6,6 +6,7 @@ namespace Tooba.Promotion.Domain.Policies;
 /// families (credit, then loyalty). Does not decide compatible benefits or grant liability.</summary>
 public static class CampaignRewardDeferredBasisPolicy
 {
+    /// <summary>تطابق دقیق دامنه مدرک و دامنه مورد انتظار را بررسی می‌کند.</summary>
     public static bool MatchesScope(CampaignRewardScopeStamp actual, CampaignRewardScopeStamp expected) =>
         actual.CartId != Guid.Empty && actual.CartId == expected.CartId
         && actual.CartVersion >= 0 && actual.CartVersion == expected.CartVersion

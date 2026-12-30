@@ -18,9 +18,11 @@ public static class CampaignRewardEconomicBundlePolicy
         long Capacity, IReadOnlyList<LinePortion> Lines);
     private sealed record LinePortion(Guid Id, long Quantity, long Capacity, CampaignRewardFraction Weight);
 
+    /// <summary>پشتیبانی خانواده و شکل مزیت را بررسی می‌کند.</summary>
     public static bool Supports(BenefitInput b) =>
         b.Form == "single" && b.Family == "set_price" && b.SetPriceVariant == "bundle";
 
+    /// <summary>محاسبه مستقل مزایا را بدون ایجاد تعهد اجرا می‌کند.</summary>
     public static IReadOnlyList<CampaignRewardEconomicBundleProposal> CalculateIndependent(
         IReadOnlyList<BenefitInput> benefits, CampaignRewardPaidMoneyBasis? basis,
         IReadOnlyCollection<Guid> matchedIds, Guid? seller, string market, string currency,

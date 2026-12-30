@@ -4,10 +4,50 @@ namespace Tooba.Promotion.Domain.Policies;
 
 // Access and quota are independent: a one-use token can be public or individual.
 // Unspecified is never approved. Unlimited is explicit, not inferred from a null limit.
-public enum CampaignCouponAccess { Unspecified = 0, Public = 1, Individual = 2 }
-public enum CampaignCouponQuota { Unspecified = 0, OneTime = 1, Limited = 2, Unlimited = 3 }
-public enum CampaignCouponReuse { Unspecified = 0, RestoreOnReleaseOrExpiry = 1, NeverRestore = 2 }
-public enum CampaignCouponTerminal { Unspecified = 0, Commit = 1, Release = 2, Expire = 3 }
+/// <summary>نوع دسترسی مصوب کوپن.</summary>
+public enum CampaignCouponAccess
+{
+    /// <summary>تعیین نشده؛ مجوز یا پیش‌فرض معتبر نیست.</summary>
+    Unspecified = 0,
+    /// <summary>کوپن با دسترسی عمومی طبق سیاست.</summary>
+    Public = 1,
+    /// <summary>کوپن مختص هویت تعیین‌شده.</summary>
+    Individual = 2
+}
+/// <summary>نوع سقف مصرف کوپن.</summary>
+public enum CampaignCouponQuota
+{
+    /// <summary>تعیین نشده؛ مجوز یا پیش‌فرض معتبر نیست.</summary>
+    Unspecified = 0,
+    /// <summary>سقف مصرف یک‌بار.</summary>
+    OneTime = 1,
+    /// <summary>سقف مصرف محدود و صریح.</summary>
+    Limited = 2,
+    /// <summary>بدون سقف عددی طبق سیاست مصوب.</summary>
+    Unlimited = 3
+}
+/// <summary>سیاست بازگرداندن مصرف کوپن.</summary>
+public enum CampaignCouponReuse
+{
+    /// <summary>تعیین نشده؛ مجوز یا پیش‌فرض معتبر نیست.</summary>
+    Unspecified = 0,
+    /// <summary>بازگرداندن سهم مصرف در آزادسازی یا انقضا.</summary>
+    RestoreOnReleaseOrExpiry = 1,
+    /// <summary>عدم بازگرداندن سهم مصرف.</summary>
+    NeverRestore = 2
+}
+/// <summary>عملیات نهایی مصرف کوپن.</summary>
+public enum CampaignCouponTerminal
+{
+    /// <summary>تعیین نشده؛ مجوز یا پیش‌فرض معتبر نیست.</summary>
+    Unspecified = 0,
+    /// <summary>مصرف قطعی تعهد با رخداد معتبر.</summary>
+    Commit = 1,
+    /// <summary>آزادسازی تعهد با مجوز معتبر.</summary>
+    Release = 2,
+    /// <summary>آزادسازی در انقضا با مانع معتبر نهایی‌سازی.</summary>
+    Expire = 3
+}
 
 /// <summary>Local validated token facts, not a proof of policy approval or a public DTO.
 /// Counters are token-wide; campaign/customer limits remain independently enforced by M1.</summary>
@@ -16,6 +56,7 @@ public sealed record CampaignCouponTokenFacts(Guid TokenId, CampaignPolicyScope 
     CampaignPlanSubject? AssignedSubject, CampaignCouponQuota Quota, long? Limit, CampaignCouponReuse Reuse,
     DateTimeOffset ValidFrom, DateTimeOffset ValidUntil, bool Revoked, long Reserved, long Spent, long Version)
 {
+    /// <inheritdoc />
     public override string ToString() => "[protected coupon token facts]";
 }
 
@@ -25,6 +66,7 @@ public sealed record CampaignCouponBinding(Guid Reference, Guid TokenId, Campaig
     CampaignPlanSubject Subject, Guid CartId, int CartVersion, Guid CampaignId, Guid RevisionId,
     long CommercialRevision, CampaignPolicyIdentity Policy, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil)
 {
+    /// <inheritdoc />
     public override string ToString() => "[protected coupon binding]";
 }
 
@@ -36,6 +78,7 @@ public sealed record CampaignCouponCounterDelta(long ExpectedVersion, long Reser
 /// with DB time and a locked token; not a substitute for a durable redemption row.</summary>
 public static class CampaignCouponTokenPolicy
 {
+    /// <summary>اعتبار ساختاری توکن، بازه، محدودیت و شمارنده را بررسی می‌کند.</summary>
     public static bool HasValidShape(CampaignCouponTokenFacts? token)
     {
         if (token is null || token.TokenId == Guid.Empty || token.Scope is not { IsValid: true }

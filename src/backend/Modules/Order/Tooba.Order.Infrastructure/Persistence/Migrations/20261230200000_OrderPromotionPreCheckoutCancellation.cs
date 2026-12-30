@@ -11,6 +11,7 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations;
 [Migration("20261230200000_OrderPromotionPreCheckoutCancellation")]
 public sealed class OrderPromotionPreCheckoutCancellation : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql("""
@@ -99,6 +100,7 @@ public sealed class OrderPromotionPreCheckoutCancellation : Migration
             """);
     }
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql("""

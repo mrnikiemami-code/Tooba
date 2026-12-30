@@ -26,6 +26,7 @@ public sealed class AcceptedPromotionIntentStore(OrderDbContext db, ICurrentComm
     private bool OwnsScope(OrderPromotionAcceptedMaterial material) =>
         OrderPromotionIntentScopeAuthority.Matches(material.Scope, commerce?.Current, stores?.Current);
 
+    /// <inheritdoc />
     public async Task<AcceptedPromotionIntent?> ReadOwnedAsync(OrderPromotionReserveLookup key, Guid actorId, CancellationToken token)
     {
         if (!Independent(actorId) || actorId == Guid.Empty || key is null || key.OperationId == Guid.Empty
@@ -45,6 +46,7 @@ public sealed class AcceptedPromotionIntentStore(OrderDbContext db, ICurrentComm
             && OwnsScope(material) ? record : null;
     }
 
+    /// <inheritdoc />
     public async Task<bool> TryInsertAcceptedAsync(AcceptedPromotionIntent intent, CancellationToken token)
     {
         if (!Independent(intent?.ActorUserId) || intent is null || intent.Status != "Accepted" || intent.AcceptedAt != intent.UpdatedAt
@@ -66,6 +68,7 @@ public sealed class AcceptedPromotionIntentStore(OrderDbContext db, ICurrentComm
         return count == 1;
     }
 
+    /// <inheritdoc />
     public async Task<bool> TryTransitionAsync(AcceptedPromotionIntent next, string expectedStatus,
         DateTimeOffset expectedUpdatedAt, CancellationToken token)
     {

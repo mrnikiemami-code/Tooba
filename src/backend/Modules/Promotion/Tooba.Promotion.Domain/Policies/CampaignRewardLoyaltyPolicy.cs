@@ -9,8 +9,10 @@ public static class CampaignRewardLoyaltyPolicy
     private static readonly IReadOnlyList<string> Gates = Array.AsReadOnly(new[]
         { "GATE-COMPOSITION-CONFLICT", "GATE-LOYALTY-PROGRAM-FUNDING" });
 
+    /// <summary>پشتیبانی خانواده و شکل مزیت را بررسی می‌کند.</summary>
     public static bool Supports(BenefitInput b) => b.Form == "single" && b.Family == "loyalty_points";
 
+    /// <summary>مبنای محاسبه مستقل مزیت را آماده می‌کند.</summary>
     public static IReadOnlyList<CampaignRewardLoyaltyProposal> PrepareIndependent(CampaignRewardSnapshotTerms terms,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, CampaignRewardPaidMoneyBasis? paid) =>
         Array.AsReadOnly(terms.Document.Benefits.Where(Supports).OrderBy(b => b.BenefitId)
@@ -73,6 +75,7 @@ public static class CampaignRewardLoyaltyPolicy
         return true;
     }
 
+    /// <summary>مقدار مزیت را از مبنا و حدود معتبر محاسبه می‌کند.</summary>
     public static CampaignRewardLoyaltyProposal Calculate(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, CampaignRewardPaidMoneyBasis? paid,
         CampaignRewardSelectedNetBasis? selected)
