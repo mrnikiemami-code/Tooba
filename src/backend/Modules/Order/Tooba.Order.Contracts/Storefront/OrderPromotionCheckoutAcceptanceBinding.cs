@@ -24,13 +24,13 @@ public sealed record OrderPromotionCheckoutPreparedMaterial(OrderPromotionReserv
 }
 
 /// <summary>
-/// Independent accepted-plan material authority. It may only return actual owner-approved signed evidence
-/// for the supplied binding; it must not sign or approve on behalf of Order or accept client-supplied hashes
-/// as evidence. No implementation is registered merely to make a draft checkout payable.
+/// Read-only discovery of exact owner-supplied accepted-plan material. Discovery is NOT approval:
+/// the S14 gateway must independently check the signed accepted-facts document for this exact reference
+/// and plan before any primary intent or reserve. No client material, signing key, or synthetic fallback.
 /// </summary>
 public interface IOrderPromotionCheckoutPreparedMaterialReader
 {
-    /// <summary>Reads the exact independently authorized accepted-plan material, or no proof.</summary>
+    /// <summary>Reads the exact owner-prepared locator material, or no material.</summary>
     Task<OrderPromotionCheckoutPreparedMaterial?> ReadPreparedAsync(
         OrderPromotionCheckoutAcceptanceBinding binding, CancellationToken token);
 }
