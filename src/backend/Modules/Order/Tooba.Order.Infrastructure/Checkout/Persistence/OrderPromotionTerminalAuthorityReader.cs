@@ -11,16 +11,19 @@ using Tooba.StoreContext.Contracts.Current;
 namespace Tooba.Order.Infrastructure.Checkout.Persistence;
 
 /// <summary>Order-owned terminal authority for the durable expiry barrier and an explicit
-/// pre-checkout cancellation. No final-order or post-creation release is inferred.</summary>
+/// pre-checkout cancellation, and exact persisted post-creation decision. No legacy finality inference.</summary>
 internal sealed partial class OrderPromotionTerminalAuthorityReader(DbContextOptions<OrderDbContext> options,
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
-    ICurrentAuthenticatedUser user, IClock clock, IEnumerable<IOrderPromotionExpiryWorkerAuthority> workers)
+    ICurrentAuthenticatedUser user, IClock clock, IEnumerable<IOrderPromotionExpiryWorkerAuthority> workers,
+    OrderPromotionPostCheckoutDispatchLease postCheckout)
     : IOrderPromotionTerminalAuthorityReader
 {
     public async Task<OrderPromotionTerminalAuthority?> ReadAsync(OrderPromotionTerminalLookup key, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (user.IsAuthenticated) return await ReadCancellationAsync(key, token);
+        if (user.IsAuthenticated)
+            return await ReadCancellationAsync(key, token) ?? await ReadPostCheckoutAsync(key, token);
+        if (postCheckout.Current is not null) return await ReadPostCheckoutAsync(key, token);
         var context = commerce.Current; var store = stores.Current;
         var readers = workers.Take(2).ToArray();
         if (readers.Length != 1 || key is null || key.OperationId == Guid.Empty

@@ -514,6 +514,8 @@ public sealed class OrderDbContext : DbContext
         {
             entity.ToTable("accepted_promotion_intents", table =>
             {
+                table.HasCheckConstraint("ck_order_promotion_post_checkout",
+                    "(promotion_post_checkout_operation_id IS NULL AND promotion_post_checkout_event_id IS NULL AND promotion_post_checkout_order_id IS NULL AND promotion_post_checkout_at IS NULL AND promotion_post_checkout_decision_json IS NULL AND promotion_post_checkout_receipt_json IS NULL) OR (promotion_post_checkout_operation_id IS NOT NULL AND promotion_post_checkout_event_id IS NOT NULL AND promotion_post_checkout_at IS NOT NULL AND promotion_post_checkout_decision_json IS NOT NULL AND promotion_post_checkout_operation_id <> operation_id AND promotion_post_checkout_operation_id <> '00000000-0000-0000-0000-000000000000' AND promotion_post_checkout_event_id <> '00000000-0000-0000-0000-000000000000' AND (promotion_post_checkout_order_id IS NULL OR promotion_post_checkout_order_id <> '00000000-0000-0000-0000-000000000000') AND status = 'Reserved' AND promotion_lifecycle_fenced_at IS NOT NULL AND promotion_checkout_created_at IS NOT NULL AND promotion_expiry_barrier_at IS NULL AND promotion_cancelled_at IS NULL)");
                 table.HasCheckConstraint("ck_order_promotion_cancel_decision",
                     "(promotion_cancel_operation_id IS NULL AND promotion_cancel_event_id IS NULL AND promotion_cancelled_at IS NULL) OR (promotion_cancel_operation_id IS NOT NULL AND promotion_cancel_event_id IS NOT NULL AND promotion_cancelled_at IS NOT NULL AND promotion_cancel_operation_id <> operation_id AND promotion_cancel_operation_id <> '00000000-0000-0000-0000-000000000000' AND promotion_cancel_event_id <> '00000000-0000-0000-0000-000000000000' AND status IN ('CompensationPending','Released') AND promotion_expiry_barrier_at IS NULL AND promotion_checkout_created_at IS NULL AND promotion_lifecycle_fenced_at IS NOT NULL)");
                 table.HasCheckConstraint("ck_order_promotion_intents_versions",
@@ -539,6 +541,12 @@ public sealed class OrderDbContext : DbContext
             entity.Property(x => x.PromotionReleaseReceiptJson).HasColumnType("jsonb");
             entity.Property(x => x.LastFailureCode).HasMaxLength(128);
             entity.Property(x => x.PromotionLifecycleFencedAt).HasDefaultValueSql("clock_timestamp()");
+            entity.Property(x => x.PromotionPostCheckoutDecisionJson).HasColumnType("jsonb");
+            entity.Property(x => x.PromotionPostCheckoutReceiptJson).HasColumnType("jsonb");
+            entity.HasIndex(x => x.PromotionPostCheckoutOperationId).IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_operation")
+                .HasFilter("promotion_post_checkout_operation_id IS NOT NULL");
+            entity.HasIndex(x => x.PromotionPostCheckoutEventId).IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_event")
+                .HasFilter("promotion_post_checkout_event_id IS NOT NULL");
             entity.HasIndex(x => x.PromotionCancelOperationId).IsUnique().HasDatabaseName("ux_order_promotion_cancel_operation")
                 .HasFilter("promotion_cancel_operation_id IS NOT NULL");
             entity.HasIndex(x => x.PromotionCancelEventId).IsUnique().HasDatabaseName("ux_order_promotion_cancel_event")

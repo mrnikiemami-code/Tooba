@@ -36,6 +36,14 @@ public sealed class AcceptedPromotionIntent
     public DateTimeOffset? PromotionLifecycleFencedAt { get; private set; }
     public DateTimeOffset? PromotionCheckoutCreatedAt { get; private set; }
     /// <summary>Immutable Order-owned explicit pre-checkout cancellation decision.</summary>
+    // Separate immutable post-creation terminal event and receipt. Status retains the original reserve outcome.
+    public Guid? PromotionPostCheckoutOperationId { get; private set; }
+    public Guid? PromotionPostCheckoutEventId { get; private set; }
+    public Guid? PromotionPostCheckoutOrderId { get; private set; }
+    public DateTimeOffset? PromotionPostCheckoutAt { get; private set; }
+    public string? PromotionPostCheckoutDecisionJson { get; private set; }
+    public string? PromotionPostCheckoutReceiptJson { get; private set; }
+
     public Guid? PromotionCancelOperationId { get; private set; }
     public Guid? PromotionCancelEventId { get; private set; }
     public DateTimeOffset? PromotionCancelledAt { get; private set; }

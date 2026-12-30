@@ -105,6 +105,7 @@ public sealed class AcceptedPromotionIntentStore(OrderDbContext db, ICurrentComm
                 AND claim_id={next.ClaimId} AND checkout_id={next.CheckoutId} AND cart_id={next.CartId}
                 AND actor_user_id={next.ActorUserId} AND customer_id={next.CustomerId} AND store_id={next.StoreId}
                 AND commerce_scope={next.CommerceScope} AND status={expectedStatus} AND updated_at={expectedUpdatedAt}
+                AND promotion_post_checkout_operation_id IS NULL
                 AND cart_version={next.CartVersion} AND intent_schema_version={next.IntentSchemaVersion}
                 AND accepted_plan_fingerprint={next.AcceptedPlanFingerprint} AND policy_version={next.PolicyVersion}
                 AND accepted_selections_json=CAST({next.AcceptedSelectionsJson} AS jsonb) AND accepted_at={next.AcceptedAt}

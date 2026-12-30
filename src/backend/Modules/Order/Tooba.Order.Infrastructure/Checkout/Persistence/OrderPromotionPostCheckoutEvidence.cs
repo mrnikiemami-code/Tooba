@@ -1,0 +1,87 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Tooba.Order.Application.Checkout.Process;
+using Tooba.Order.Contracts.Storefront;
+using Tooba.Order.Domain.Checkout;
+
+namespace Tooba.Order.Infrastructure.Checkout.Persistence;
+
+// Order-owned, checkout-wide decision. Never a transport input or payment-status projection.
+internal sealed record OrderPromotionPostCheckoutMaterial(OrderPromotionTerminalOperation Operation,
+    OrderPromotionTerminalReason Reason, string AcceptedFingerprint, string SellerSetFingerprint);
+
+internal sealed record OrderPromotionPostCheckoutReceipt(Guid OperationId, Guid ClaimId, Guid CheckoutId,
+    long ClaimVersion, DateTimeOffset ExpiresAt, Guid EventId, string Status);
+
+internal sealed record OrderPromotionPostCheckoutFact(OrderPromotionReserveLookup Key, OrderPromotionIntentScope Scope,
+    Guid ActorUserId, Guid CustomerId, Guid OperationId, Guid EventId, Guid? OrderId,
+    DateTimeOffset DecidedAt, DateTimeOffset ClaimExpiresAt, OrderPromotionPostCheckoutMaterial Material,
+    OrderPromotionPostCheckoutReceipt? Receipt = null)
+{
+    internal string ExpectedStatus => Material.Operation == OrderPromotionTerminalOperation.Commit ? "Consumed" : "Released";
+
+    internal bool Matches(OrderPromotionPostCheckoutReceipt? receipt) => receipt is not null
+        && receipt.OperationId == OperationId && receipt.ClaimId == Key.ClaimId && receipt.CheckoutId == Key.CheckoutId
+        && receipt.ClaimVersion == 2 && receipt.EventId != Guid.Empty && receipt.ExpiresAt == ClaimExpiresAt
+        && receipt.Status == ExpectedStatus;
+
+    public override string ToString() => nameof(OrderPromotionPostCheckoutFact);
+}
+
+internal static class OrderPromotionPostCheckoutEvidence
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        MaxDepth = 8, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, PropertyNameCaseInsensitive = false
+    };
+
+    // Technical bound, above the 1,000-seller scale target; reject instead of silently truncating.
+    internal const int MaximumOrders = 4096;
+
+    internal static string? SellerFingerprint(IReadOnlyCollection<Guid>? ids)
+    {
+        if (ids is null || ids.Count is < 1 or > MaximumOrders) return null;
+        var copy = ids.ToArray();
+        if (copy.Length != ids.Count || copy.Any(x => x == Guid.Empty) || copy.Distinct().Count() != copy.Length) return null;
+        return Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(
+            string.Join("", copy.OrderBy(x => x).Select(x => x.ToString("N"))))));
+    }
+
+    internal static bool ValidDecision(OrderPromotionTerminalOperation operation, OrderPromotionTerminalReason reason, Guid? orderId) =>
+        orderId != Guid.Empty && (operation == OrderPromotionTerminalOperation.Commit && reason == OrderPromotionTerminalReason.Unspecified
+            && orderId.HasValue || operation == OrderPromotionTerminalOperation.Release
+            && reason is (OrderPromotionTerminalReason.CheckoutCancelled or OrderPromotionTerminalReason.OrderRejected or OrderPromotionTerminalReason.Compensation)
+            && (reason != OrderPromotionTerminalReason.Compensation || orderId.HasValue));
+
+    internal static string Encode<T>(T value) => JsonSerializer.Serialize(value, Json);
+
+    internal static OrderPromotionPostCheckoutFact? Read(AcceptedPromotionIntent row)
+    {
+        if (row.Status != "Reserved" || row.PromotionLifecycleFencedAt is null
+            || row.PromotionCheckoutCreatedAt is not DateTimeOffset created || row.PromotionExpiryBarrierAt is not null
+            || row.PromotionCancelledAt is not null || row.PromotionPostCheckoutOperationId is not Guid operation
+            || operation == Guid.Empty || operation == row.OperationId || row.PromotionPostCheckoutEventId is not Guid evt
+            || evt == Guid.Empty || row.PromotionPostCheckoutAt is not DateTimeOffset at || at < created
+            || row.PromotionPostCheckoutDecisionJson is not { Length: > 0 and <= 4096 } json
+            || AcceptedPromotionIntentMaterialCodec.Decode(row) is not { } material
+            || AcceptedPromotionIntentMaterialCodec.ReadOriginalReservedReceipt(row, material)
+                is not { ClaimVersion: 1, ExpiresAt: DateTimeOffset expiry }) return null;
+        try
+        {
+            var decision = JsonSerializer.Deserialize<OrderPromotionPostCheckoutMaterial>(json, Json);
+            if (decision is null || !ValidDecision(decision.Operation, decision.Reason, row.PromotionPostCheckoutOrderId)
+                || decision.Operation == OrderPromotionTerminalOperation.Commit && at >= expiry
+                || decision.AcceptedFingerprint != row.AcceptedPlanFingerprint
+                || decision.SellerSetFingerprint is not { Length: 64 } hash || hash.Any(c => !Uri.IsHexDigit(c) || char.IsLower(c))) return null;
+            var fact = new OrderPromotionPostCheckoutFact(new(row.OperationId, row.IntentId, row.ClaimId, row.CheckoutId, row.CartId),
+                material.Scope, row.ActorUserId, row.CustomerId, operation, evt, row.PromotionPostCheckoutOrderId, at, expiry, decision);
+            if (row.PromotionPostCheckoutReceiptJson is null) return fact;
+            if (row.PromotionPostCheckoutReceiptJson is not { Length: > 0 and <= 4096 } receiptJson) return null;
+            var receipt = JsonSerializer.Deserialize<OrderPromotionPostCheckoutReceipt>(receiptJson, Json);
+            return fact.Matches(receipt) ? fact with { Receipt = receipt } : null;
+        }
+        catch (JsonException) { return null; }
+    }
+}

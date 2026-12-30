@@ -417,11 +417,21 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("PromotionExpiryBarrierAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_expiry_barrier_at");
                     b.Property<DateTimeOffset?>("PromotionLifecycleFencedAt").ValueGeneratedOnAdd().HasColumnType("timestamp with time zone").HasColumnName("promotion_lifecycle_fenced_at").HasDefaultValueSql("clock_timestamp()");
                     b.Property<DateTimeOffset?>("PromotionCheckoutCreatedAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_checkout_created_at");
+                    b.Property<Guid?>("PromotionPostCheckoutOperationId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_operation_id");
+                    b.Property<Guid?>("PromotionPostCheckoutEventId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_event_id");
+                    b.Property<Guid?>("PromotionPostCheckoutOrderId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_order_id");
+                    b.Property<DateTimeOffset?>("PromotionPostCheckoutAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_post_checkout_at");
+                    b.Property<string>("PromotionPostCheckoutDecisionJson").HasColumnType("jsonb").HasColumnName("promotion_post_checkout_decision_json");
+                    b.Property<string>("PromotionPostCheckoutReceiptJson").HasColumnType("jsonb").HasColumnName("promotion_post_checkout_receipt_json");
                     b.Property<Guid?>("PromotionCancelOperationId").HasColumnType("uuid").HasColumnName("promotion_cancel_operation_id");
                     b.Property<Guid?>("PromotionCancelEventId").HasColumnType("uuid").HasColumnName("promotion_cancel_event_id");
                     b.Property<DateTimeOffset?>("PromotionCancelledAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_cancelled_at");
 
                     b.HasKey("IntentId").HasName("pk_accepted_promotion_intents");
+                    b.HasIndex("PromotionPostCheckoutOperationId").IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_operation")
+                        .HasFilter("promotion_post_checkout_operation_id IS NOT NULL");
+                    b.HasIndex("PromotionPostCheckoutEventId").IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_event")
+                        .HasFilter("promotion_post_checkout_event_id IS NOT NULL");
                     b.HasIndex("PromotionCancelOperationId").IsUnique().HasDatabaseName("ux_order_promotion_cancel_operation")
                         .HasFilter("promotion_cancel_operation_id IS NOT NULL");
                     b.HasIndex("PromotionCancelEventId").IsUnique().HasDatabaseName("ux_order_promotion_cancel_event")
@@ -433,6 +443,8 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_accepted_promotion_intents_customer_store_time");
                     b.ToTable("accepted_promotion_intents", "order", t =>
                     {
+                        t.HasCheckConstraint("ck_order_promotion_post_checkout",
+                            "(promotion_post_checkout_operation_id IS NULL AND promotion_post_checkout_event_id IS NULL AND promotion_post_checkout_order_id IS NULL AND promotion_post_checkout_at IS NULL AND promotion_post_checkout_decision_json IS NULL AND promotion_post_checkout_receipt_json IS NULL) OR (promotion_post_checkout_operation_id IS NOT NULL AND promotion_post_checkout_event_id IS NOT NULL AND promotion_post_checkout_at IS NOT NULL AND promotion_post_checkout_decision_json IS NOT NULL AND promotion_post_checkout_operation_id <> operation_id AND promotion_post_checkout_operation_id <> '00000000-0000-0000-0000-000000000000' AND promotion_post_checkout_event_id <> '00000000-0000-0000-0000-000000000000' AND (promotion_post_checkout_order_id IS NULL OR promotion_post_checkout_order_id <> '00000000-0000-0000-0000-000000000000') AND status = 'Reserved' AND promotion_lifecycle_fenced_at IS NOT NULL AND promotion_checkout_created_at IS NOT NULL AND promotion_expiry_barrier_at IS NULL AND promotion_cancelled_at IS NULL)");
                         t.HasCheckConstraint("ck_order_promotion_cancel_decision",
                             "(promotion_cancel_operation_id IS NULL AND promotion_cancel_event_id IS NULL AND promotion_cancelled_at IS NULL) OR (promotion_cancel_operation_id IS NOT NULL AND promotion_cancel_event_id IS NOT NULL AND promotion_cancelled_at IS NOT NULL AND promotion_cancel_operation_id <> operation_id AND promotion_cancel_operation_id <> '00000000-0000-0000-0000-000000000000' AND promotion_cancel_event_id <> '00000000-0000-0000-0000-000000000000' AND status IN ('CompensationPending','Released') AND promotion_expiry_barrier_at IS NULL AND promotion_checkout_created_at IS NULL AND promotion_lifecycle_fenced_at IS NOT NULL)");
                         t.HasCheckConstraint("ck_order_promotion_intents_versions",
