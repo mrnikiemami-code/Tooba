@@ -40,17 +40,19 @@ export function useStorefrontPromotionContext(cartId: string | null, version?: n
 }
 
 export function useStorefrontPromotionQuote(context: StorefrontPromotionCheckoutContext, paymentMethodId: string | null) {
-  const [snapshot, setSnapshot] = useState<StorefrontPromotionQuoteSnapshot | null>(null);
+  const [published, setPublished] = useState<{ context: StorefrontPromotionCheckoutContext; snapshot: StorefrontPromotionQuoteSnapshot } | null>(null);
+  const snapshot = published?.context === context ? published.snapshot : null;
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(true);
   const [couponApplied, setCouponApplied] = useState(false);
   const [gifts, setGifts] = useState<readonly StorefrontGiftSelection[]>([]);
   const [revision, setRevision] = useState(0);
   const action = useRef(0);
-  const refresh = useCallback(() => { setSnapshot(null); setPending(true); setRevision(v => v + 1); }, []);
+  const couponActionInFlight = useRef(false);
+  const refresh = useCallback(() => { setPublished(null); setPending(true); setRevision(v => v + 1); }, []);
   useEffect(() => {
     let disposed = false;
-    setSnapshot(null); setFailed(false); setPending(true);
+    setPublished(null); setFailed(false); setPending(true);
     const mine = ++action.current;
     let session: ReturnType<typeof getPromotionDraftSession>;
     try { session = getPromotionDraftSession(context); }
@@ -61,7 +63,7 @@ export function useStorefrontPromotionQuote(context: StorefrontPromotionCheckout
       paymentMethodId, shippingSelectionRevision: context.shippingSelectionRevision,
       protectedCouponReference: session.coupon?.reference ?? null, giftSelections: session.gifts,
     }).then(value => {
-      if (!disposed && action.current === mine) setSnapshot(value);
+      if (!disposed && action.current === mine) setPublished({ context, snapshot: value });
     }).catch(() => {
       if (!disposed && action.current === mine) setFailed(true);
     }).finally(() => {
@@ -71,9 +73,10 @@ export function useStorefrontPromotionQuote(context: StorefrontPromotionCheckout
   }, [context, paymentMethodId, revision]);
 
   async function applyCoupon(code: string) {
-    if (!code.trim()) return;
+    if (!code.trim() || couponActionInFlight.current) return;
+    couponActionInFlight.current = true;
     const mine = ++action.current;
-    setPending(true); setSnapshot(null); setFailed(false); setCouponApplied(false);
+    setPending(true); setPublished(null); setFailed(false); setCouponApplied(false);
     try {
       const session = getPromotionDraftSession(context);
       session.coupon = null;
@@ -85,7 +88,7 @@ export function useStorefrontPromotionQuote(context: StorefrontPromotionCheckout
       refresh();
     } catch {
       if (mine === action.current) { setFailed(true); setPending(false); refresh(); throw new Error("coupon"); }
-    }
+    } finally { couponActionInFlight.current = false; }
   }
   function removeCoupon() {
     action.current++;
@@ -106,6 +109,18 @@ export function useStorefrontPromotionQuote(context: StorefrontPromotionCheckout
     const session = getPromotionDraftSession(context);
     session.controller.invalidate(); session.gifts = []; setGifts([]); refresh();
   }
+  // A stale displayed amount expires even when the customer leaves the page idle.
+  // Invalidation also revokes the customer's checkbox bound to the previous snapshot.
+  useEffect(() => {
+    if (!snapshot?.quote.validUntil) return;
+    const delay = Date.parse(snapshot.quote.validUntil) - Date.now();
+    if (delay <= 0) { setPublished(null); setFailed(true); return; }
+    const timer = window.setTimeout(() => {
+      try { snapshot.assertCurrent(); } catch { return; }
+      setPublished(value => value?.snapshot === snapshot ? null : value); setFailed(true);
+    }, Math.min(delay, 2147483647));
+    return () => window.clearTimeout(timer);
+  }, [snapshot]);
   let current = snapshot?.input.paymentMethodId === paymentMethodId
     && snapshot?.input.expectedCartVersion === context.cartVersion
     && snapshot?.input.shippingSelectionRevision === context.shippingSelectionRevision ? snapshot : null;

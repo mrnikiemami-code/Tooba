@@ -77,6 +77,9 @@ export function StorefrontShopeivaCart() {
   const locale = useLocale();
   const promotion = useStorefrontPromotionContext(cart?.lines.length ? cart.cartId : null, cart?.version);
   const [promotionBusy, setPromotionBusy] = useState(false);
+  useEffect(() => {
+    if (promotion.context?.mode === "V2") { setCouponInput(""); invalidateCoupon(); }
+  }, [promotion.context?.mode, invalidateCoupon]);
   const [checkoutHref, setCheckoutHref] = useState("/shipping");
   const applyPendingItems = useCallback((items: StorefrontPendingPaymentItem[]) => {
     setPendingItems(items.filter((item) => !removedPendingIds.current.has(item.checkoutId)));

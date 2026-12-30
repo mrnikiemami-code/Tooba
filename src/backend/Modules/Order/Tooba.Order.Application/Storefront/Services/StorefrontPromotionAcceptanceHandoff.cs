@@ -21,6 +21,14 @@ public interface IStorefrontPromotionCheckoutContinuation
     /// <summary>Verifies readiness of the exact durable checkout/recovery path before a reserve can be attempted.</summary>
     Task<bool> CanContinueAsync(OrderPromotionCheckoutAcceptanceBinding binding, CancellationToken token);
 
+    /// <summary>Continues a verified negative quote through the exact V2 Order lifecycle, with no Promotion claim.</summary>
+    Task<StorefrontStartPaymentResult> ContinueWithoutPromotionAsync(StorefrontStartPaymentRequest request,
+        StorefrontProviderSelection selection, OrderPromotionCheckoutAcceptanceBinding binding, CancellationToken token);
+
+    /// <summary>Recovers a preexisting exact negative-quote checkout. Null means no matching durable operation.</summary>
+    Task<StorefrontStartPaymentResult?> TryResumeWithoutPromotionAsync(StorefrontStartPaymentRequest request,
+        StorefrontProviderSelection selection, OrderPromotionReserveLookup key, CancellationToken token);
+
     /// <summary>Verifies that the primary accepted operation can be recovered without a fresh quote or new claim.</summary>
     Task<bool> CanResumeAsync(OrderPromotionReserveAuthority authority, CancellationToken token);
 
@@ -55,7 +63,7 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
             || user.UserId is not Guid actor || actor == Guid.Empty || request.AuthenticatedUserId != actor
             || commerce.Current is not { } context || stores.Current is not { } store
             || store.MerchandisingStoreId is not Guid storeId || storeId == Guid.Empty
-            || request.PromotionAcceptance is not { } intent || quote.Status != "Quoted"
+            || request.PromotionAcceptance is not { } intent || quote.Status is not ("Quoted" or "NoEligible")
             || quote.Payable is not { } payable || quote.PayableStatus != "Quoted"
             || quote.CartId != request.CartId || quote.CartVersion != request.ExpectedCartVersion
             || quote.Currency is not { Length: > 0 } currency || quote.CurrencyScale is not int scale
@@ -69,7 +77,7 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
         // storefront draft mode to V2 cannot grant economic execution or strand a reserved claim.
         var readers = materialReaders.Take(2).ToArray();
         var paths = continuations.Take(2).ToArray();
-        if (readers.Length != 1 || paths.Length != 1) return null;
+        if (paths.Length != 1 || (quote.Status == "Quoted" && readers.Length != 1)) return null;
         var cart = await carts.GetCartAsync(request.CartId, new CartAccess(actor, request.GuestSecret), token);
         if (cart is null || cart.Status != CartStatus.Active || cart.Version != request.ExpectedCartVersion
             || string.IsNullOrWhiteSpace(cart.Market)
@@ -91,9 +99,17 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
         var reference = Reference(key, scope, actor, request, currency, scale, choices);
         var binding = new OrderPromotionCheckoutAcceptanceBinding(key, scope, actor, cart.Version,
             request.IdempotencyKey.Trim(), intent.ProposalId, quote.MaterialFingerprint!, payable.Fingerprint,
-            reference, currency, scale, payable.ValidUntil, choices);
+            reference, currency, scale, payable.ValidUntil, quote.Status == "NoEligible", choices);
 
         if (!await paths[0].CanContinueAsync(binding, token) || !Current()) return null;
+        if (binding.IsNoEligible)
+        {
+            if (gifts.Count != 0) return null;
+            // The actual independent negative evaluation already proved no grant. There is
+            // no claim to accept or reserve. S16 must continue the exact base-payable checkout.
+            var negative = await paths[0].ContinueWithoutPromotionAsync(request, selection, binding, token);
+            return negative.CheckoutId == key.CheckoutId ? negative : null;
+        }
         var prepared = await readers[0].ReadPreparedAsync(binding, token);
         if (!Current() || prepared is null || prepared.Key != key || prepared.CartVersion != cart.Version
             || prepared.Material is not { } material || material.Scope != scope
@@ -142,7 +158,13 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
             context.Tenant?.TenantId.Value, storeId, store.Market ?? string.Empty);
         var key = StableKey(scope, actor, request.CartId);
         var record = await primary[0].ReadOwnedAsync(key, actor, token);
-        if (record is null) return null;
+        if (record is null)
+        {
+            // Negative V2 checkouts have no S14 intent. The continuation must prove the
+            // existing canonical Order operation and exact acceptance before resuming.
+            var negative = await paths[0].TryResumeWithoutPromotionAsync(request, selection, key, token);
+            return negative?.CheckoutId == key.CheckoutId ? negative : null;
+        }
         bool Current() => user.IsAuthenticated && user.UserId == actor
             && ReferenceEquals(commerce.Current, context) && ReferenceEquals(stores.Current, store)
             && System.Transactions.Transaction.Current is null;

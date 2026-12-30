@@ -8,7 +8,7 @@ public sealed record OrderPromotionCheckoutAcceptanceBinding(
     OrderPromotionReserveLookup Key, OrderPromotionIntentScope Scope, Guid ActorUserId,
     int CartVersion, string IdempotencyKey, string ProposalId, string ProposalMaterialFingerprint,
     string PayableFingerprint, string AcceptanceReference, string Currency, int CurrencyScale,
-    DateTimeOffset QuoteValidUntil, OrderPromotionIntentSelections Selections)
+    DateTimeOffset QuoteValidUntil, bool IsNoEligible, OrderPromotionIntentSelections Selections)
 {
     /// <inheritdoc />
     public override string ToString() => nameof(OrderPromotionCheckoutAcceptanceBinding);

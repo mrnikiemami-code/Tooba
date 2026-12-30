@@ -256,6 +256,11 @@ export function mapStorefrontPromotionQuote(raw: unknown): StorefrontPromotionQu
   if ((status === "ChoiceRequired") !== Boolean(result.giftChoices.length)
       || result.giftChoices.some(c => c.cartId !== result.cartId || c.cartVersion !== result.cartVersion
         || c.currency !== result.currency)) return invalid();
+  const presentationKeys = result.giftPresentations.map(p => JSON.stringify(p.selection));
+  const visibleSelections = new Set([...result.giftChoices.flatMap(choice => choice.options.map(o => o.selection)),
+    ...result.gifts.map(g => g.selection)].map(x => JSON.stringify(x)));
+  if (new Set(presentationKeys).size !== presentationKeys.length
+      || presentationKeys.some(key => !visibleSelections.has(key))) return invalid();
   if ((payableStatus === "Quoted") !== Boolean(result.payable)
       || (result.payable && ((status !== "Quoted" && status !== "NoEligible") || result.payable.validUntil !== result.validUntil))) return invalid();
   return Object.freeze(result);
