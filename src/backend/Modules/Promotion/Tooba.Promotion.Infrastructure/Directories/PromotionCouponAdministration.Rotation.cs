@@ -23,11 +23,13 @@ internal sealed partial class PromotionCouponAdministration
             || One(keyAuthority) is not { } keyReader) return false;
         try
         {
+            if (!await permission.AllowsAsync(invocation.Actor, budget, ct) || !Current(invocation)) return false;
             var approved = await owner.AuthorizeRotationAsync(invocation.Actor, change, ct);
             using var keys = await keyReader.ReadAsync(change.Scope, ct);
             if (!Current(invocation) || approved is null || approved.Change != change || !approved.ContinuityVerified
                 || keys is null || keys.Generation != change.Generation || keys.CurrentVersion != change.CurrentVersion
-                || keys.PreviousVersion != change.PreviousVersion || keys.PreviousUntil != change.PreviousUntil) return false;
+                || keys.PreviousVersion != change.PreviousVersion || keys.PreviousUntil != change.PreviousUntil
+                || !await permission.AllowsAsync(invocation.Actor, budget, ct) || !Current(invocation)) return false;
             var ns = CampaignEconomicPublicationPolicy.ScopeHash(change.Scope, budget, ct);
             await using var db = new PromotionDbContext(options);
             if (!Safe(db, invocation)) return false;
@@ -110,7 +112,9 @@ internal sealed partial class PromotionCouponAdministration
             || One(authorities) is not { } owner) return false;
         try
         {
-            if (!await owner.MayRevokeAsync(invocation.Actor, scope, tokenId, ct) || !Current(invocation)) return false;
+            if (!await permission.AllowsAsync(invocation.Actor, budget, ct) || !Current(invocation)
+                || !await owner.MayRevokeAsync(invocation.Actor, scope, tokenId, ct) || !Current(invocation)
+                || !await permission.AllowsAsync(invocation.Actor, budget, ct) || !Current(invocation)) return false;
             var ns = CampaignEconomicPublicationPolicy.ScopeHash(scope, budget, ct);
             await using var db = new PromotionDbContext(options);
             if (!Safe(db, invocation)) return false;

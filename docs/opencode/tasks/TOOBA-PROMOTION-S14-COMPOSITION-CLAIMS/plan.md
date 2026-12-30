@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B/C/D/E/F/G/H/I/J/K) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B/C/D/E/F/G/H/I/J/K/L) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -412,3 +412,7 @@
 ### S14-11 — تحویل K: مسیر واقعی خواندن S13 برای accepted facts
 
 `ICampaignAcceptedPlanFactsReader` اکنون پیاده‌سازی و DI واقعی دارد: یک گذر final-fenced S12/S13 با همان بودجهٔ reserve، پارتیشن دقیق scope/cart/version/currency، fingerprint پایدار همه مثبت و منفی و source version، و استفاده از مبنای کالا/terms/price proofs/gift واقعی همان گذر. assembler مالک باید اثبات واقعی را با fingerprint پارتیشن bind کند؛ نبود یا تعدد assembler پیش از محاسبه deny می‌شود. این تحویل فقط قسمت S13 producer را تکمیل می‌کند، نه مصوبه/مجوز اقتصادی خارجی. هنوز assembler حقیقی و capture، terminal Order و access/admin حقیقی کوپن بازند. اجرای build/PG/AQ/V11/V12/benchmark NOT_RUN؛ ترکیب و اجرای اقتصادی قفل. [Checkpoint](S14-11-CHECKPOINT.md).
+
+### S14-11 — تحویل L: مجوز واقعی ادمین کوپن
+
+اتصال مستقل عملیات صدور/چرخش/لغو به AccessControl مؤثر واقعی (ثبت Host موجود): فقط grant یکتا و global از `promotion.manage` بدون ceiling، پیش از کلید و قبل از قفل. همچنان مصوبه دقیق اقتصادی جداگانه الزامی است؛ نقش مدیر جایگزین آن نیست. [Checkpoint](S14-11-CHECKPOINT.md). V11/V12 NOT_RUN، فعال‌سازی ممنوع.

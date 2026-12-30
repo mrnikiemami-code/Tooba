@@ -17,7 +17,8 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed partial class PromotionCouponAdministration(DbContextOptions<PromotionDbContext> options,
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
     ICurrentAuthenticatedUser user, IEnumerable<IPromotionCouponAdministrationAuthority> authorities,
-    IEnumerable<IPromotionCouponKeyAuthority> keyAuthority, IEnumerable<ICampaignExecutionGateVerifier> verifiers)
+    IEnumerable<IPromotionCouponKeyAuthority> keyAuthority, IEnumerable<ICampaignExecutionGateVerifier> verifiers,
+    PromotionCouponAdministratorPermission permission)
 {
     private sealed record Invocation(CommerceContext Commerce, StoreCommerceContext Store, Guid Actor, CampaignPolicyScope Scope);
 
@@ -67,6 +68,7 @@ internal sealed partial class PromotionCouponAdministration(DbContextOptions<Pro
             || One(authorities) is not { } owner || One(keyAuthority) is not { } keyReader) return false;
         try
         {
+            if (!await permission.AllowsAsync(invocation.Actor, budget, ct) || !Current(invocation)) return false;
             var ns = CampaignEconomicPublicationPolicy.ScopeHash(requested.Scope, budget, ct);
             using var keys = await keyReader.ReadAsync(requested.Scope, ct);
             if (keys is null || !Current(invocation)) return false;
@@ -89,7 +91,8 @@ internal sealed partial class PromotionCouponAdministration(DbContextOptions<Pro
             var gates = CampaignExecutionGatePolicy.Evaluate(new(requested.CampaignId, requested.RevisionId,
                 requested.CommercialRevision, requested.Scope, requested.Policy, observed.Value), approval.Policy,
                 PromotionProtectedCouponUseCase.RequiredGates, verify, budget, ct);
-            if (!gates.AllSatisfied || !Current(invocation)) return false;
+            if (!gates.AllSatisfied || !Current(invocation)
+                || !await permission.AllowsAsync(invocation.Actor, budget, ct) || !Current(invocation)) return false;
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'", ct);
             await db.Database.ExecuteSqlRawAsync("SET LOCAL statement_timeout = '5s'", ct);

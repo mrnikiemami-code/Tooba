@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Tooba.Cart.Contracts.Checkout;
+using Tooba.BuildingBlocks.Security;
 using Tooba.Persistence;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Checkout.V2;
@@ -21,6 +22,14 @@ public sealed partial class PromotionReserveReceiptPostgresTests
 {
     // Test-only capabilities, not registered in any production host. The provider
     // is real isolated PostgreSQL; the owner/key/rate approvals are explicit fixtures.
+    private sealed class V11AdminPermission : IPlatformEffectiveAccessReader
+    {
+        internal bool Allow { get; set; } = true;
+        public Task<IReadOnlyList<PlatformPermissionGrant>> GetEffectivePermissionsAsync(Guid userId,
+            PlatformAccessOwnerKind ownerKind, Guid? ownerScopeId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PlatformPermissionGrant>>(
+                [new("promotion.manage", PlatformAccessScopeKind.GlobalWithinOwner, null, !Allow)]);
+    }
     private sealed class V11AdminAuthority(CampaignCompositionPolicySnapshot policy, DateTimeOffset at)
         : IPromotionCouponAdministrationAuthority
     {
@@ -111,8 +120,14 @@ public sealed partial class PromotionReserveReceiptPostgresTests
         var calls = new List<string>();
         var keys = new V11Keys(calls);
         var gates = PromotionProtectedCouponUseCase.RequiredGates.Select(x => new V11Gate(x)).ToArray();
+        var permission = new V11AdminPermission();
         var admin = new PromotionCouponAdministration(opts, resolver, a.CommerceAccessor, a.StoreAccessor, a.Actor,
-            [new V11AdminAuthority(a.Prepared!.Policy, a.Now)], [keys], gates);
+            [new V11AdminAuthority(a.Prepared!.Policy, a.Now)], [keys], gates,
+            new PromotionCouponAdministratorPermission([permission]));
+        permission.Allow = false;
+        Assert.False(await admin.RotateAsync(new(a.Scope, 0, 1, 1, null, null), Budget(), ct));
+        Assert.Empty(calls);
+        permission.Allow = true;
         Assert.True(await admin.RotateAsync(new(a.Scope, 0, 1, 1, null, null), Budget(), ct));
         var header = a.Prepared.Receipt.Header;
         var facts = new CampaignCouponTokenFacts(tokenId, a.Scope, identity.CampaignId, identity.RevisionId,
