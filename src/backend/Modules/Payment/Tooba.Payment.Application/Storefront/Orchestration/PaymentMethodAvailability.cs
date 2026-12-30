@@ -18,7 +18,15 @@ public static class PaymentMethodAvailability
         });
 
     public static bool IsSelectable(IEnumerable<PaymentMethod> methods, string code, IPaymentGatewayCatalogPort catalog) =>
-        methods.Any(method => string.Equals(method.Code, code, StringComparison.OrdinalIgnoreCase) && IsSelectable(method, catalog));
+        FindSelectableMethod(methods, code, catalog) is not null;
+
+    private static PaymentMethod? FindSelectableMethod(
+        IEnumerable<PaymentMethod> methods, string code, IPaymentGatewayCatalogPort catalog)
+    {
+        var matches = methods.Where(method => string.Equals(method.Code, code, StringComparison.OrdinalIgnoreCase)
+            && IsSelectable(method, catalog)).Take(2).ToArray();
+        return matches.Length == 1 && matches[0].PaymentMethodId != Guid.Empty ? matches[0] : null;
+    }
 
     public static StorefrontProviderSelection? Resolve(
         IEnumerable<PaymentMethod> methods, IPaymentGatewayCatalogPort catalog, string? requestedProviderCode, bool useWallet)
@@ -27,8 +35,9 @@ public static class PaymentMethodAvailability
         var code = useWallet ? PaymentProviderCodes.Wallet : selector.ToLowerInvariant();
         // Wallet is selected through its existing wallet flag, not an arbitrary provider override.
         if (!useWallet && code == PaymentProviderCodes.Wallet) return null;
-        if (!IsSelectable(methods, code, catalog)) return null;
+        var method = FindSelectableMethod(methods, code, catalog);
+        if (method is null) return null;
         var provider = code == PaymentProviderCodes.GatewayCatalog ? catalog.DefaultProvider.Trim() : code;
-        return new StorefrontProviderSelection(selector, provider);
+        return new StorefrontProviderSelection(selector, provider) { PaymentMethodId = method.PaymentMethodId };
     }
 }

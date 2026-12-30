@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Tooba.Payment.Application.Ports;
+using Tooba.Payment.Application.Storefront.Orchestration;
 using Tooba.Payment.Domain.Aggregates;
 using Tooba.Payment.Contracts.Storefront;
 using Tooba.Payment.Infrastructure.Adapters;
@@ -96,6 +97,39 @@ public sealed class PaymentProviderSelectionAdapterTests
         };
 
         Assert.Null(await Resolve(catalog, selector, useWallet: false));
+    }
+
+    [Theory]
+    [InlineData("gateway", false)]
+    [InlineData("manual", false)]
+    [InlineData("wallet", true)]
+    public async Task Resolved_selector_carries_the_exact_payment_owned_reference(string code, bool wallet)
+    {
+        var catalog = new CatalogFake { ManualCardToCardEnabled = true, OnlineGatewayOffered = true };
+        var store = new MethodStoreFake();
+        var expected = Assert.Single((await store.ListAsync(true, CancellationToken.None)).Where(x => x.Code == code));
+        var adapter = new PaymentProviderSelectionAdapter(catalog, store);
+
+        var selection = await adapter.ResolveAsync(code, wallet, CancellationToken.None);
+
+        Assert.NotNull(selection);
+        Assert.Equal<Guid?>(expected.PaymentMethodId, selection!.PaymentMethodId);
+        Assert.NotEqual(Guid.Empty, selection.PaymentMethodId.GetValueOrDefault());
+        if (code == PaymentProviderCodes.GatewayCatalog)
+            Assert.Equal(catalog.DefaultProvider, selection.CanonicalProviderCode);
+    }
+
+    [Fact]
+    public void Ambiguous_active_method_identity_cannot_authorize_a_selection()
+    {
+        var catalog = new CatalogFake { OnlineGatewayOffered = true };
+        var rows = new[]
+        {
+            PaymentMethod.Create("gateway", "Gateway A", null, true, 0, [], DateTimeOffset.UtcNow, Guid.NewGuid()),
+            PaymentMethod.Create("gateway", "Gateway B", null, true, 0, [], DateTimeOffset.UtcNow, Guid.NewGuid())
+        };
+        Assert.False(PaymentMethodAvailability.IsSelectable(rows, PaymentProviderCodes.GatewayCatalog, catalog));
+        Assert.Null(PaymentMethodAvailability.Resolve(rows, catalog, PaymentProviderCodes.GatewayCatalog, false));
     }
 
     [Fact]
