@@ -78,11 +78,15 @@ public sealed partial class CheckoutDirectory
         IReadOnlyList<SellerOrder> sellerOrders,
         DateTimeOffset now,
         bool requireExplicitSelectionRevision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyDictionary<Guid, ShippingGroupGoodsFactsBuilder.FactsLine>? promotionV2Lines = null)
+
     {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(cart);
 
+        if (promotionV2Lines is not null && requireExplicitSelectionRevision)
+            throw new ContractOperationException(CapturedIntentInvalid);
         var callerPlans = command.ShippingGroups ?? [];
         var callerSuppliedEvidence = callerPlans.Any(plan => plan.AcceptedEvidence is not null);
 
@@ -96,7 +100,7 @@ public sealed partial class CheckoutDirectory
 
         // Legacy submission is also subject to current Offer eligibility, before inventory reservation.
         // No captured evidence is fabricated and the existing group materializer remains authoritative.
-        if (!storedCaptured && !callerSuppliedEvidence && !revisionIntent)
+        if (!storedCaptured && !callerSuppliedEvidence && !revisionIntent && promotionV2Lines is null)
         {
             if (_offerShippingRestrictions is not null)
             {
@@ -178,7 +182,9 @@ public sealed partial class CheckoutDirectory
             // هیچ به‌روزرسانی هم‌زمان نتواند سفارشی با نسخهٔ ریشهٔ مخلوط بسازد.
             await LockStoredCapturedRootAsync(command.CartId, expectedRevision, cancellationToken);
         }
-        else if (stored.CartVersion != cart.Version)
+        else if (stored.CartVersion != cart.Version || (promotionV2Lines is not null
+            && (!TryParseSelectionRevision(command.ExpectedSelectionRevision, out var quotedRevision)
+                || quotedRevision != stored.SelectionRevision)))
         {
             // خواندن هم نسخهٔ ذخیره‌شده را با سبد جاری می‌سنجد؛ انتخاب کهنه نمای تازه نمی‌سازد.
             throw new ContractOperationException(CapturedConflict);
@@ -210,11 +216,14 @@ public sealed partial class CheckoutDirectory
             cart);
 
         // فکت‌های همین submit از خطوط واقعی SellerOrder — بدون هیچ نقل‌قول دوباره.
-        var orderLines = sellerOrders.SelectMany(order => order.Lines).ToList();
-        var linesByCartLineId = ShippingGroupGoodsFactsBuilder.BuildAuthoritativeLinesByCartLineId(
-            orderLines,
-            cart,
-            _orderLineIdByCartLineId);
+        var linesByCartLineId = promotionV2Lines
+            ?? ShippingGroupGoodsFactsBuilder.BuildAuthoritativeLinesByCartLineId(
+                sellerOrders.SelectMany(order => order.Lines).ToList(), cart, _orderLineIdByCartLineId);
+        if (linesByCartLineId.Count != cart.Lines.Count || cart.Lines.Any(line =>
+            !linesByCartLineId.TryGetValue(line.LineId, out var factsLine)
+            || factsLine.OfferId != line.OfferId || factsLine.SellerPartyId != line.SellerPartyId
+            || factsLine.Quantity != line.Quantity))
+            throw new ContractOperationException(CapturedConflict);
         var currency = StorefrontCartCurrencyCompatibility.ResolveSoleCurrency(cart);
         var weightByVariant = await _catalog.GetShippingWeightGramsByVariantIdsAsync(
             cart.Lines.Select(line => line.CatalogVariantId).Distinct().ToArray(),

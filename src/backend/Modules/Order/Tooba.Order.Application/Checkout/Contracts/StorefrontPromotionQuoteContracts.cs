@@ -18,7 +18,12 @@ public sealed record StorefrontPromotionQuoteView(Guid CartId, int CartVersion, 
     string? MaterialFingerprint = null, DateTimeOffset? ValidUntil = null,
     string? MerchandiseDiscountMinor = null, string? ShippingDiscountMinor = null,
     IReadOnlyList<CheckoutGiftChoiceRequirement>? GiftChoices = null,
-    IReadOnlyList<PromotionQuoteGift>? Gifts = null);
+    IReadOnlyList<PromotionQuoteGift>? Gifts = null,
+    string? PayableStatus = null, StorefrontPromotionPayableView? Payable = null);
+
+/// <summary>Server-calculated proposal, never a durable acceptance or payment permission.</summary>
+public sealed record StorefrontPromotionPayableView(string Fingerprint, DateTimeOffset ValidUntil,
+    string MerchandiseNetMinor, string MerchandiseTaxMinor, string ShippingNetMinor, string FinalPayableMinor);
 
 /// <summary>Order-owned read-only checkout quote, distinct from the legacy submit contract.</summary>
 public interface IStorefrontPromotionQuoteDirectory
