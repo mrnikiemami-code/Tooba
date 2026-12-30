@@ -50,18 +50,43 @@ public sealed partial class CheckoutDirectory : ICheckoutShippingGroupGoodsFacts
         // result. The final V2 quote revalidates the exact selected rates on allocated goods.
         if (!_promotionCheckoutMode.AllowsLegacy && !_promotionCheckoutMode.UsesV2)
             throw new ContractOperationException("checkout.rejected");
-        var snapshot = await QuotePreviewSnapshotAsync(cart, goodsCommand, cancellationToken,
-            baseShippingEstimate: _promotionCheckoutMode.UsesV2);
         var cartCurrency = StorefrontCartCurrencyCompatibility.ResolveSoleCurrency(cart);
-        if (!string.Equals(snapshot.Currency, cartCurrency, StringComparison.Ordinal))
+        IReadOnlyDictionary<Guid, ShippingGroupGoodsFactsBuilder.FactsLine> linesByCartLineId;
+        if (request.PromotionInput is { } promotionInput)
         {
-            throw new ContractOperationException(GroupGoodsAmountInvalid);
+            // Re-capture the actual group rate after payment/gift/coupon selection changes.
+            // The old root is only a quote basis, and all new shipping candidates are
+            // obtained from Shipping again. No customer-provided money and no V1 fallback.
+            if (!_promotionCheckoutMode.UsesV2 || promotionInput.ExpectedCartVersion != cart.Version
+                || promotionInput.ShippingSelectionRevision is null || promotionInput.PaymentMethodId is null
+                || !promotionInput.HasValidSelections())
+                throw new ContractOperationException(GroupGoodsAmountInvalid);
+            PromotionPayableBasis? basis = null;
+            QuantityRoundingMode rounding = default;
+            var result = await QuotePromotionV2CoreAsync(cart.CartId, command.CartAccess, promotionInput, cancellationToken,
+                (value, mode) => { basis = value; rounding = mode; });
+            if (result.IsFailure || basis is null)
+                throw new ContractOperationException(GroupGoodsAmountInvalid);
+            var lineFacts = await ReadPromotionPayableLineFactsAsync(cart, basis, rounding, _clock.UtcNow, cancellationToken);
+            var current = await _carts.GetCartAsync(cart.CartId, command.CartAccess, cancellationToken);
+            var stored = await ReadStoredCapturedDraftAsync(cart.CartId, cancellationToken);
+            if (lineFacts is null || _clock.UtcNow >= basis.Identity.ValidUntil
+                || current is null || current.Version != cart.Version || current.Status != CartStatus.Active
+                || stored is null || stored.CartVersion != cart.Version
+                || stored.SelectionRevision != basis.Identity.ShippingSelectionRevision)
+                throw new ContractOperationException(GroupGoodsAmountInvalid);
+            linesByCartLineId = lineFacts.Value.Facts;
         }
-
-        var linesByCartLineId = ShippingGroupGoodsFactsBuilder.BuildAuthoritativeLinesByCartLineId(
-            snapshot.SellerOrders.SelectMany(order => order.Lines).ToList(),
-            cart,
-            _orderLineIdByCartLineId);
+        else
+        {
+            var snapshot = await QuotePreviewSnapshotAsync(cart, goodsCommand, cancellationToken,
+                baseShippingEstimate: _promotionCheckoutMode.UsesV2);
+            if (!string.Equals(snapshot.Currency, cartCurrency, StringComparison.Ordinal))
+                throw new ContractOperationException(GroupGoodsAmountInvalid);
+            linesByCartLineId = ShippingGroupGoodsFactsBuilder.BuildAuthoritativeLinesByCartLineId(
+                snapshot.SellerOrders.SelectMany(order => order.Lines).ToList(),
+                cart, _orderLineIdByCartLineId);
+        }
 
         var weightByVariant = await _catalog.GetShippingWeightGramsByVariantIdsAsync(
             cart.Lines.Select(line => line.CatalogVariantId).Distinct().ToArray(),

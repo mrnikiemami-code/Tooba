@@ -63,7 +63,7 @@ public sealed class StorefrontCapturedGroupProjectionComposer(
                 command,
                 request.Groups
                     .Select(group => new CheckoutShippingGroupMembership(group.GroupKey, group.CartLineIds))
-                    .ToArray()),
+                    .ToArray(), request.PromotionInput),
             cancellationToken);
 
         return await _core.ComposeFromFactsAsync(

@@ -19,8 +19,13 @@ public sealed partial class CheckoutDirectory : IStorefrontPromotionQuoteDirecto
     /// evaluator (never per-line V1). An incomplete capture can ask for a diagnostic/gift choice;
     /// no incomplete capture can emit monetary amounts. No order, reservation or payment is created.
     /// </summary>
-    public async Task<Result<StorefrontPromotionQuoteView>> QuotePromotionV2Async(Guid cartId,
-        CartAccess access, StorefrontPromotionQuoteInput input, CancellationToken token)
+    public Task<Result<StorefrontPromotionQuoteView>> QuotePromotionV2Async(Guid cartId,
+        CartAccess access, StorefrontPromotionQuoteInput input, CancellationToken token) =>
+        QuotePromotionV2CoreAsync(cartId, access, input, token);
+
+    private async Task<Result<StorefrontPromotionQuoteView>> QuotePromotionV2CoreAsync(Guid cartId,
+        CartAccess access, StorefrontPromotionQuoteInput input, CancellationToken token,
+        Action<PromotionPayableBasis, QuantityRoundingMode>? onShippingBasis = null)
     {
         if (input is null || !input.HasValidSelections())
             throw new ContractOperationException("checkout.rejected");
@@ -129,20 +134,23 @@ public sealed partial class CheckoutDirectory : IStorefrontPromotionQuoteDirecto
         if (result.IsFailure) return Result.Failure<StorefrontPromotionQuoteView>(result.Errors);
         var outcome = result.Value;
         var payable = (Status: "IncompleteFacts", Payable: (StorefrontPromotionPayableView?)null);
+        PromotionPayableBasis? basis;
         try
         {
-            PromotionPayableBasis? basis = outcome.Proposal is { } priceProposal
+            basis = outcome.Proposal is { } priceProposal
                 ? PromotionPayableBasis.FromQuoted(priceProposal)
                 : outcome.Status == PromotionQuoteStatus.NoEligible && outcome.Identity is { } negative
                     && revision.HasValue && input.PaymentMethodId.HasValue
                     && (input.GiftSelections?.Count ?? 0) == 0
                     ? PromotionPayableBasis.FromVerifiedNegative(negative, owner, rounding)
                     : null;
-            if (basis is not null)
+            if (basis is not null && onShippingBasis is null)
                 payable = await ProjectPromotionPayableV2Async(cart, access, input, basis, rounding, now, token);
         }
         catch (OverflowException) { return Result.Success(State(PromotionQuoteStatus.IncompleteFacts)); }
-        var giftPresentations = await ReadPromotionGiftPresentationsAsync(outcome, token);
+        var giftPresentations = onShippingBasis is null
+            ? await ReadPromotionGiftPresentationsAsync(outcome, token)
+            : Array.Empty<StorefrontPromotionGiftPresentation>();
         if (giftPresentations is null) return Result.Success(State(PromotionQuoteStatus.IncompleteFacts));
         // Recheck the real cart and selection versions after independent owner evaluation (and tax/ship).
         var current = await _carts.GetCartAsync(cartId, access, token);
@@ -156,6 +164,8 @@ public sealed partial class CheckoutDirectory : IStorefrontPromotionQuoteDirecto
         }
         if (outcome.Identity is { } identity && _clock.UtcNow >= identity.ValidUntil)
             return Result.Success(State(PromotionQuoteStatus.RepriceRequired));
+        if (onShippingBasis is not null && basis is not null)
+            onShippingBasis(basis, rounding);
         return Result.Success(new StorefrontPromotionQuoteView(cartId, cart.Version, outcome.Status.ToString(),
             currency, scale, outcome.Identity?.ProposalId, outcome.Identity?.MaterialFingerprint,
             outcome.Identity?.ValidUntil,

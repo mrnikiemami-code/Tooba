@@ -161,7 +161,7 @@ public sealed class StorefrontCapturedSelectionWriter(
             currency: null,
             languageId: Guid.Empty,
             cancellationToken,
-            couponIntent);
+            couponIntent, request.PromotionInput);
 
         if (resolved.Context is not { } context)
         {

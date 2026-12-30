@@ -40,34 +40,11 @@ public sealed partial class CheckoutDirectory
             return ("RepriceRequired", null);
         var factor = 1m;
         for (var i = 0; i < identity.CurrencyScale; i++) factor *= 10m;
-        var facts = new Dictionary<Guid, ShippingGroupGoodsFactsBuilder.FactsLine>();
-        var taxRows = new List<PromotionPayableTaxRow>();
-        var byId = cart.Lines.ToDictionary(x => x.LineId);
         try
         {
-            foreach (var allocation in basis.Lines.OrderBy(x => x.LineId))
-            {
-                token.ThrowIfCancellationRequested();
-                var line = byId[allocation.LineId];
-                var net = allocation.RemainingMinor / factor;
-                var original = allocation.OriginalMinor / factor;
-                var tax = await _taxes.CalculateAsync(new TaxCalculationRequest(line.OfferId,
-                    StorefrontCheckoutService.StorefrontTaxJurisdiction, cart.Market, identity.Currency,
-                    net, 1, now, null, AllowTrustedOverride: false, TrustedOverrideRate: null, rounding), token);
-                if (tax.Outcome is not (TaxOutcome.Taxable or TaxOutcome.Exempt or TaxOutcome.ZeroRated)
-                    || tax.Currency != identity.Currency || tax.TaxExclusiveAmount != net || tax.TaxAmount < 0
-                    || tax.TaxInclusiveAmount != net + tax.TaxAmount || tax.TaxRate < 0
-                    || tax.RuleId is not Guid rule || rule == Guid.Empty)
-                    return ("IncompleteFacts", null);
-                var taxMinor = checked(tax.TaxAmount * factor);
-                if (taxMinor != decimal.Truncate(taxMinor)) return ("IncompleteFacts", null);
-                taxRows.Add(new(line.LineId, rule, tax.Outcome.ToString(), tax.TaxRate, checked((long)taxMinor)));
-                // Like the legacy preview these are ephemeral line identities used only by
-                // Shipping's in-memory fact adapter, never accepted or persisted order IDs.
-                facts.Add(line.LineId, new(UuidV7.New(), line.OfferId, line.SellerPartyId, line.Quantity,
-                    identity.Currency, line.QuotedAmount!.Value, original, original - net, net,
-                    tax.TaxAmount, tax.TaxInclusiveAmount));
-            }
+            var lineFacts = await ReadPromotionPayableLineFactsAsync(cart, basis, rounding, now, token);
+            if (lineFacts is null) return ("IncompleteFacts", null);
+            var (facts, taxRows) = lineFacts.Value;
 
             var command = new SubmitCheckoutCommand(cart.CartId, access, cart.Version, OrderMode.OnlinePurchase,
                 BuyerPartyId: null, PlacedByUserId: access.UserId ?? StorefrontCheckoutService.StorefrontGuestActorId,
@@ -113,6 +90,47 @@ public sealed partial class CheckoutDirectory
             // withhold the final price until the actual selection has been re-established.
             return ("RepriceRequired", null);
         }
+    }
+
+
+    private async Task<(Dictionary<Guid, ShippingGroupGoodsFactsBuilder.FactsLine> Facts,
+        List<PromotionPayableTaxRow> TaxRows)?> ReadPromotionPayableLineFactsAsync(CartSnapshot cart,
+        PromotionPayableBasis basis, QuantityRoundingMode rounding, DateTimeOffset now, CancellationToken token)
+    {
+        var identity = basis.Identity;
+        if (FinancialRounder.MoneyPlaces(identity.Currency) != identity.CurrencyScale
+            || cart.CartId != identity.CartId || cart.Version != identity.CartVersion
+            || now >= identity.ValidUntil) return null;
+        var factor = 1m;
+        for (var i = 0; i < identity.CurrencyScale; i++) factor *= 10m;
+        var facts = new Dictionary<Guid, ShippingGroupGoodsFactsBuilder.FactsLine>();
+        var taxRows = new List<PromotionPayableTaxRow>();
+        var byId = cart.Lines.ToDictionary(x => x.LineId);
+        foreach (var allocation in basis.Lines.OrderBy(x => x.LineId))
+        {
+            token.ThrowIfCancellationRequested();
+            var line = byId[allocation.LineId];
+            var net = allocation.RemainingMinor / factor;
+            var original = allocation.OriginalMinor / factor;
+            var tax = await _taxes.CalculateAsync(new TaxCalculationRequest(line.OfferId,
+                StorefrontCheckoutService.StorefrontTaxJurisdiction, cart.Market, identity.Currency,
+                net, 1, now, null, AllowTrustedOverride: false, TrustedOverrideRate: null, rounding), token);
+            if (tax.Outcome is not (TaxOutcome.Taxable or TaxOutcome.Exempt or TaxOutcome.ZeroRated)
+                || tax.Currency != identity.Currency || tax.TaxExclusiveAmount != net || tax.TaxAmount < 0
+                || tax.TaxInclusiveAmount != net + tax.TaxAmount || tax.TaxRate < 0
+                || tax.RuleId is not Guid rule || rule == Guid.Empty)
+                return null;
+            var taxMinor = checked(tax.TaxAmount * factor);
+            if (taxMinor != decimal.Truncate(taxMinor)) return null;
+            taxRows.Add(new(line.LineId, rule, tax.Outcome.ToString(), tax.TaxRate, checked((long)taxMinor)));
+            // Like the legacy preview these are ephemeral line identities used only by
+            // Shipping's in-memory fact adapter, never accepted or persisted order IDs.
+            facts.Add(line.LineId, new(UuidV7.New(), line.OfferId, line.SellerPartyId, line.Quantity,
+                identity.Currency, line.QuotedAmount!.Value, original, original - net, net,
+                tax.TaxAmount, tax.TaxInclusiveAmount));
+        }
+
+        return facts.Count == cart.Lines.Count ? (facts, taxRows) : null;
     }
 
     internal sealed record PromotionPayableTaxRow(Guid LineId, Guid RuleId, string Outcome, decimal Rate, long TaxMinor);

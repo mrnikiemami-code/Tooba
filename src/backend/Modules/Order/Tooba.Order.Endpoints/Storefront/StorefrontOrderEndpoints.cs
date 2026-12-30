@@ -166,7 +166,7 @@ internal static class StorefrontOrderEndpoints
                 body.Language,
                 body.CityName,
                 body.Destination,
-                body.CouponCode),
+                body.CouponCode, body.PromotionInput),
             ct));
     }
 

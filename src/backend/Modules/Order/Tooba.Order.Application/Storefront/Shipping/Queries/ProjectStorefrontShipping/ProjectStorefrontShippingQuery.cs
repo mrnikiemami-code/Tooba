@@ -33,7 +33,7 @@ public sealed record ProjectStorefrontShippingQuery(
     /// قصد کوپن همین خواندن (TB-236): همان توکنی که انتخاب/پیش‌نمایش/ثبت با آن سنجیده می‌شود.
     /// فاصله/تهی یعنی نبود؛ هیچ مبلغ/تخفیفی از آن پذیرفته نمی‌شود.
     /// </summary>
-    string? CouponCode = null) : IRequest<Result<StorefrontShippingProjection>>;
+    string? CouponCode = null, StorefrontPromotionQuoteInput? PromotionInput = null) : IRequest<Result<StorefrontShippingProjection>>;
 
 public sealed class ProjectStorefrontShippingHandler(
     StorefrontShippingService shipping,
@@ -47,7 +47,9 @@ public sealed class ProjectStorefrontShippingHandler(
         CancellationToken cancellationToken)
     {
         var mode = promotionMode?.Value ?? new StorefrontPromotionCheckoutOptions();
-        if (!mode.AllowsLegacy && (!mode.UsesV2 || !string.IsNullOrWhiteSpace(request.CouponCode)))
+        if ((!mode.AllowsLegacy && (!mode.UsesV2 || !string.IsNullOrWhiteSpace(request.CouponCode)))
+            || (request.PromotionInput is { } intent && (!mode.UsesV2 || !intent.HasValidSelections()
+                || intent.ShippingSelectionRevision is null || intent.PaymentMethodId is null)))
             return await StorefrontOrderResult.ExecuteAsync<StorefrontShippingProjection>(
                 () => throw new StorefrontOrderException("checkout.rejected"));
 
@@ -55,7 +57,7 @@ public sealed class ProjectStorefrontShippingHandler(
         // نرخ مالک (پیش‌فرض خاموش) به سرویس می‌رسند و در حالت خاموش هیچ اثری ندارند.
         var result = await StorefrontOrderResult.ExecuteAsync(() => shipping.ProjectAsync(
             request.CartId, request.GuestSecret, request.ProvinceName, request.MethodCode, request.Language, cancellationToken,
-            request.CityName, request.Destination, request.CouponCode));
+            request.CityName, request.Destination, request.CouponCode, request.PromotionInput));
 
         if (mode.UsesV2)
         {

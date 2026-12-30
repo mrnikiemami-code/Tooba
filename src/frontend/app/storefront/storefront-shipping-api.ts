@@ -1,4 +1,4 @@
-import { loadStorefrontPromotionCheckoutContext } from "./storefront-promotion-checkout-context.ts";
+import { getShippingPromotionInput, loadStorefrontPromotionCheckoutContext } from "./storefront-promotion-checkout-context.ts";
 import { parseGroupLineMethods } from "./storefront-shipping-line-method-contract.ts";
 import { cartHeaders, persistCommittedCheckoutAndDetachActiveCart, readCartSession, StorefrontCartApiError, toCustomerCartMessage } from "./storefront-cart-api.ts";
 import { customerAuthHeaders } from "../customer-panel/customer-api.ts";
@@ -605,6 +605,7 @@ export async function loadShippingProjection(input: {
         : null,
       methodCode: input.methodCode || null,
       couponCode: context.mode === "Legacy" && input.couponCode?.trim() ? input.couponCode.trim() : null,
+      ...(context.mode === "V2" ? { promotionInput: getShippingPromotionInput(context) } : {}),
       language: "fa",
     }),
   });
@@ -684,6 +685,7 @@ export async function saveShippingSelection(
         : null,
       expectedSelectionRevision: selection.expectedSelectionRevision ?? null,
       couponCode: context.mode === "Legacy" && selection.couponCode?.trim() ? selection.couponCode.trim() : null,
+      ...(context.mode === "V2" ? { promotionInput: getShippingPromotionInput(context) } : {}),
     }),
   });
   if (!response.ok) {

@@ -17,8 +17,11 @@ public sealed class SaveStorefrontShippingSelectionHandler(StorefrontShippingSer
     public Task<Result<StorefrontShippingDraftView>> Handle(SaveStorefrontShippingSelectionCommand request, CancellationToken cancellationToken)
     {
         var mode = promotionMode?.Value ?? new StorefrontPromotionCheckoutOptions();
-        if (!mode.AllowsLegacy && (!mode.UsesV2 || !string.IsNullOrWhiteSpace(request.Body.CouponCode)
+        if ((!mode.AllowsLegacy && (!mode.UsesV2 || !string.IsNullOrWhiteSpace(request.Body.CouponCode)
             || request.Body.CapturedGroups is not { Count: > 0 }))
+            || (request.Body.PromotionInput is { } intent && (!mode.UsesV2 || !intent.HasValidSelections()
+                || intent.PaymentMethodId is null || intent.ExpectedCartVersion != request.Body.ExpectedCartVersion
+                || intent.ShippingSelectionRevision is null || intent.ShippingSelectionRevision != request.Body.ExpectedSelectionRevision)))
             return StorefrontOrderResult.ExecuteAsync<StorefrontShippingDraftView>(
                 () => throw new StorefrontOrderException("checkout.rejected"));
         return StorefrontOrderResult.ExecuteAsync(() => shipping.SaveSelectionAsync(request.Body, request.GuestSecret, cancellationToken));

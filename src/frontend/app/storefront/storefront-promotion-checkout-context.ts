@@ -6,7 +6,7 @@ import { customerAuthHeaders } from "../customer-panel/customer-api.ts";
 import { writeStoredCouponCode } from "./storefront-checkout-api.ts";
 import {
   createStorefrontPromotionQuoteController, type StorefrontGiftSelection,
-  type StorefrontProtectedCouponReceipt,
+  type StorefrontProtectedCouponReceipt, type StorefrontPromotionQuoteInput,
 } from "./storefront-promotion-quote-api.ts";
 
 export interface StorefrontPromotionCheckoutContext {
@@ -62,6 +62,7 @@ interface PromotionDraftSession {
   cartVersion: number;
   controller: ReturnType<typeof createStorefrontPromotionQuoteController>;
   coupon: StorefrontProtectedCouponReceipt | null;
+  paymentMethodId: string | null;
   gifts: readonly StorefrontGiftSelection[];
 }
 let active: PromotionDraftSession | null = null;
@@ -83,11 +84,21 @@ export function getPromotionDraftSession(context: StorefrontPromotionCheckoutCon
       || active.cartVersion !== context.cartVersion) {
     clearPromotionDraftSession();
     active = { owner: captureCartResponseOwner(), generation, cartId: context.cartId, cartVersion: context.cartVersion,
-      controller: createStorefrontPromotionQuoteController(), coupon: null, gifts: [] };
+      controller: createStorefrontPromotionQuoteController(), coupon: null, gifts: [], paymentMethodId: null };
   }
   if (active.coupon && Date.parse(active.coupon.validUntil) <= Date.now()) {
     active.controller.removeCoupon();
     active.coupon = null;
   }
   return active;
+}
+
+/** Prior real payment choice is only a rate-recapture intent, never payment acceptance. */
+export function getShippingPromotionInput(context: StorefrontPromotionCheckoutContext): Omit<StorefrontPromotionQuoteInput, "cartId"> | null {
+  if (context.mode !== "V2" || !context.shippingSelectionRevision) return null;
+  const session = getPromotionDraftSession(context);
+  if (!session.paymentMethodId) return null;
+  return { expectedCartVersion: context.cartVersion, paymentMethodId: session.paymentMethodId,
+    shippingSelectionRevision: context.shippingSelectionRevision, protectedCouponReference: session.coupon?.reference ?? null,
+    giftSelections: session.gifts };
 }

@@ -263,7 +263,8 @@ public sealed record StorefrontShippingProjectionRequest(
     /// فاصله/تهی یعنی نبود. هیچ قیمت/تخفیفی از این فیلد پذیرفته نمی‌شود؛ قیمت از Promotion/Tax همان
     /// مسیر ۲۱۷ می‌آید.
     /// </summary>
-    string? CouponCode = null);
+    string? CouponCode = null,
+    StorefrontPromotionQuoteInput? PromotionInput = null);
 
 /// <summary>
 /// انتخاب یک گروه ارسال از سمت کلاینت: تنها قصد انتخاب (روش متعارف + خطوط سبد).
@@ -446,7 +447,8 @@ public sealed record StorefrontShippingSelectionRequest(
     IReadOnlyList<StorefrontShippingGroupSelection>? ShippingGroups = null,
     IReadOnlyList<StorefrontCapturedGroupSelection>? CapturedGroups = null,
     string? ExpectedSelectionRevision = null,
-    string? CouponCode = null);
+    string? CouponCode = null,
+    StorefrontPromotionQuoteInput? PromotionInput = null);
 
 /// <summary>ثبت نهایی ارسال و ساخت checkout برای پرداخت.</summary>
 public sealed record StorefrontShippingCommitRequest(

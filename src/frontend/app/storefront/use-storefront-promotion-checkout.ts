@@ -55,6 +55,7 @@ export function useStorefrontPromotionQuote(context: StorefrontPromotionCheckout
     let session: ReturnType<typeof getPromotionDraftSession>;
     try { session = getPromotionDraftSession(context); }
     catch { setPending(false); setFailed(true); return; }
+    if (paymentMethodId) session.paymentMethodId = paymentMethodId;
     setCouponApplied(Boolean(session.coupon)); setGifts(session.gifts);
     void session.controller.refresh({ cartId: context.cartId, expectedCartVersion: context.cartVersion,
       paymentMethodId, shippingSelectionRevision: context.shippingSelectionRevision,
