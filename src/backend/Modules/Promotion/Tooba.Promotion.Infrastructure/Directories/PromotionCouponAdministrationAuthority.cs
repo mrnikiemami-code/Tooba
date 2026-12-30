@@ -24,6 +24,12 @@ internal sealed record PromotionCouponRotationApproval(PromotionCouponRotationCh
     public override string ToString() => "[coupon rotation approval]";
 }
 
+internal sealed record PromotionCouponRevocationApproval(CampaignPolicyScope Scope, Guid Actor, Guid TokenId,
+    string ProofReference, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil)
+{
+    public override string ToString() => "[coupon revocation approval]";
+}
+
 internal interface IPromotionCouponAdministrationAuthority
 {
     // Transient alias only. The provider must not log/return/persist it or
@@ -35,5 +41,5 @@ internal interface IPromotionCouponAdministrationAuthority
     // usable prior-key token (rekey during grace or controlled retirement).
     Task<PromotionCouponRotationApproval?> AuthorizeRotationAsync(Guid actor, PromotionCouponRotationChange change,
         CancellationToken ct);
-    Task<bool> MayRevokeAsync(Guid actor, CampaignPolicyScope scope, Guid tokenId, CancellationToken ct);
+    Task<PromotionCouponRevocationApproval?> AuthorizeRevocationAsync(Guid actor, CampaignPolicyScope scope, Guid tokenId, CancellationToken ct);
 }

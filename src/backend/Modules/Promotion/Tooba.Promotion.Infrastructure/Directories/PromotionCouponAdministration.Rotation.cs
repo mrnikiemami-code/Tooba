@@ -112,23 +112,29 @@ internal sealed partial class PromotionCouponAdministration
             || One(authorities) is not { } owner) return false;
         try
         {
-            if (!await permission.AllowsAsync(invocation.Actor, budget, ct) || !Current(invocation)
-                || !await owner.MayRevokeAsync(invocation.Actor, scope, tokenId, ct) || !Current(invocation)
+            if (!await permission.AllowsAsync(invocation.Actor, budget, ct) || !Current(invocation)) return false;
+            var approved = await owner.AuthorizeRevocationAsync(invocation.Actor, scope, tokenId, ct);
+            if (approved is null || approved.Scope != scope || approved.Actor != invocation.Actor
+                || approved.TokenId != tokenId || !Current(invocation)
                 || !await permission.AllowsAsync(invocation.Actor, budget, ct) || !Current(invocation)) return false;
             var ns = CampaignEconomicPublicationPolicy.ScopeHash(scope, budget, ct);
             await using var db = new PromotionDbContext(options);
             if (!Safe(db, invocation)) return false;
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'", ct);
+            await db.Database.ExecuteSqlRawAsync("SET LOCAL statement_timeout = '5s'", ct);
             if (!await GenerationAsync(db, false, ct) || !Current(invocation)) return false;
             var row = await db.Set<PromotionCouponTokenRow>().FromSqlInterpolated($"""
                 SELECT * FROM promotion.promotion_coupon_tokens WHERE scope_fingerprint={ns} AND token_id={tokenId} FOR UPDATE
                 """).AsNoTracking().SingleOrDefaultAsync(ct);
-            if (row is null || !CampaignCouponTokenPolicy.HasValidShape(PromotionCouponClaimLedger.Facts(row, scope))) return false;
+            var now = await new PromotionCouponAdmissionStore(db).PrimaryNowAsync(ct);
+            if (row is null || !CampaignCouponTokenPolicy.HasValidShape(PromotionCouponClaimLedger.Facts(row, scope))
+                || now is null || !Window(approved.ProofReference, approved.ValidFrom, approved.ValidUntil, now.Value)
+                || !Current(invocation)) return false;
             if (row.RevokedAt is not null) { await tx.CommitAsync(ct); return Current(invocation); }
             if (row.Version == long.MaxValue) return false;
             var changed = await db.Database.ExecuteSqlInterpolatedAsync($"""
-                UPDATE promotion.promotion_coupon_tokens SET revoked_at=clock_timestamp(),version=version+1
+                UPDATE promotion.promotion_coupon_tokens SET revoked_at={now.Value},version=version+1
                 WHERE token_id={tokenId} AND scope_fingerprint={ns} AND version={row.Version} AND revoked_at IS NULL
                 """, ct);
             if (changed != 1 || !Current(invocation)) return false;

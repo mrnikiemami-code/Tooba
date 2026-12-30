@@ -40,8 +40,9 @@ public sealed partial class PromotionReserveReceiptPostgresTests
         public Task<PromotionCouponRotationApproval?> AuthorizeRotationAsync(Guid actor, PromotionCouponRotationChange change,
             CancellationToken ct) => Task.FromResult<PromotionCouponRotationApproval?>(
                 new(change, true, 180, "TEST-ONLY-V11-ROTATION", at.AddMinutes(-1), at.AddMinutes(5)));
-        public Task<bool> MayRevokeAsync(Guid actor, CampaignPolicyScope scope, Guid tokenId, CancellationToken ct)
-            => Task.FromResult(true);
+        public Task<PromotionCouponRevocationApproval?> AuthorizeRevocationAsync(Guid actor, CampaignPolicyScope scope,
+            Guid tokenId, CancellationToken ct) => Task.FromResult<PromotionCouponRevocationApproval?>(
+                new(scope, actor, tokenId, "TEST-ONLY-V11-REVOKE", at.AddMinutes(-1), at.AddMinutes(5)));
     }
     private sealed class V11Keys(List<string> calls) : IPromotionCouponKeyAuthority
     {

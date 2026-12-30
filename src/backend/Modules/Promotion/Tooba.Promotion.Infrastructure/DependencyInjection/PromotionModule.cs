@@ -110,6 +110,9 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<IPromotionCouponKeyAuthority, PromotionCouponMountedKeyAuthority>();
         services.AddScoped<PromotionProtectedCouponUseCase>();
         services.AddScoped<IPromotionCouponReferenceReader, PromotionCouponReferenceReader>();
+        services.AddScoped<PromotionOwnerApprovalProjection>();
+        services.AddScoped<PromotionOwnerPolicyCatalog>();
+        services.AddScoped<IPromotionCouponAdministrationAuthority, PromotionOwnerCouponAdministrationAuthority>();
         services.AddScoped<PromotionCouponAdministratorPermission>();
         services.AddScoped<PromotionCouponAdministration>();
         services.AddScoped<PromotionClaimRecoveryReader>();
