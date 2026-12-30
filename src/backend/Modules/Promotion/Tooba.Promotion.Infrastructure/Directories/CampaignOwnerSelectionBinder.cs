@@ -62,6 +62,7 @@ internal static class CampaignOwnerSelectionBinder
             ct.ThrowIfCancellationRequested();
             if (item is null || item.Id is null || !seeds.TryGetValue(item.Id, out var seed)
                 || !rows.TryGetValue(item.Id, out var row) || row.Terms is not { } terms || item.CommercialRevision <= 0
+                || item.CommercialRevision != seed.Header.RevisionNumber
                 || item.PayloadHash != seed.PayloadHash || item.TermsFingerprint != seed.Header.TermsFingerprint
                 || item.RequiredGates is null || item.InvariantClaims is null || item.GateEvidence is null) return null;
             budget.ChargeWork((long)item.RequiredGates.Count + seed.RequiredGates.Count + item.InvariantClaims.Count);
