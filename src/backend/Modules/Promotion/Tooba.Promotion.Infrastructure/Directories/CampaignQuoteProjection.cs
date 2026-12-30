@@ -9,9 +9,39 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 /// This is not an evaluator, authority provider, accepted-plan producer, or reserve entry point.</summary>
 internal static class CampaignQuoteProjection
 {
+    // This intermediate contains only the reconciled calculation. It has no
+    // quote/acceptance identity and can also be used by an isolated admin scenario.
+    internal sealed record CalculatedEconomics(Guid CampaignId, Guid RevisionId, long CommercialRevision,
+        string TermsFingerprint, CampaignRewardCurrency Currency, IReadOnlyList<PromotionQuoteLine> Lines,
+        IReadOnlyList<PromotionQuoteShippingGroup> ShippingGroups, IReadOnlyList<Guid> NonShippablePaidLineIds,
+        IReadOnlyList<PromotionQuoteGift> Gifts, IReadOnlyList<PromotionQuoteDeferredAward> DeferredAwards,
+        long MerchandiseOriginalMinor, long MerchandiseNetMinor, long ShippingOriginalMinor, long ShippingNetMinor);
+
     internal static PromotionQuoteProposal? Project(PromotionQuoteIdentity identity,
         CampaignSelectedCompositionEvaluation evaluation, CampaignSelectedCompositionEvidence evidence,
         ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var basis = evidence.Basis;
+        var receipt = evaluation.WinnerReceipt;
+        if (receipt is null || identity.CartId != basis.CartId || identity.CartVersion != basis.CartVersion
+            || identity.Currency != receipt.Currency.Code || identity.CurrencyScale != receipt.Currency.Scale
+            || identity.PolicyVersion != receipt.Policy.Version || identity.PolicyFingerprint != receipt.Policy.Fingerprint
+            || identity.Generation <= 0 || !CampaignCanonicalWriter.IsFingerprint(identity.ProposalId)
+            || !CampaignCanonicalWriter.IsFingerprint(identity.MaterialFingerprint)
+            || identity.ValidFrom > basis.EvaluatedAt || identity.ValidUntil <= basis.EvaluatedAt
+            || evidence.Shipping?.Selection?.SelectionRevision != identity.ShippingSelectionRevision)
+            return null;
+
+        var economics = ProjectEconomics(evaluation, evidence, budget, token);
+        return economics is null ? null : new(identity, economics.CampaignId, economics.RevisionId,
+            economics.CommercialRevision, economics.TermsFingerprint, economics.Lines, economics.ShippingGroups,
+            economics.NonShippablePaidLineIds, economics.Gifts, economics.DeferredAwards, economics.MerchandiseOriginalMinor,
+            economics.MerchandiseNetMinor, economics.ShippingOriginalMinor, economics.ShippingNetMinor);
+    }
+
+    internal static CalculatedEconomics? ProjectEconomics(CampaignSelectedCompositionEvaluation evaluation,
+        CampaignSelectedCompositionEvidence evidence, ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (evaluation.Result.Status != CampaignCompositionStatus.Evaluated
@@ -25,20 +55,13 @@ internal static class CampaignQuoteProjection
 
         var basis = evidence.Basis;
         var shippingEvidence = evidence.Shipping;
-        if (identity.CartId != basis.CartId || identity.CartVersion != basis.CartVersion
-            || identity.Currency != receipt.Currency.Code || identity.CurrencyScale != receipt.Currency.Scale
-            || basis.Money.Currency != receipt.Currency || identity.PolicyVersion != receipt.Policy.Version
-            || identity.PolicyFingerprint != receipt.Policy.Fingerprint || identity.Generation <= 0
-            || !CampaignCanonicalWriter.IsFingerprint(identity.ProposalId)
-            || !CampaignCanonicalWriter.IsFingerprint(identity.MaterialFingerprint)
-            || identity.ValidFrom > basis.EvaluatedAt || identity.ValidUntil <= basis.EvaluatedAt
+        if (basis.Money.Currency != receipt.Currency
             || shippingEvidence.Scope != basis.Scope || shippingEvidence.EvaluatedAt != basis.EvaluatedAt
             || shippingEvidence.Currency != receipt.Currency || shippingEvidence.Policy != receipt.Policy
             || shippingEvidence.BaselineFingerprint != receipt.InvocationBaselineFingerprint
             || shippingEvidence.Selection is not { Complete: true, NonShippablePaidLineIds: not null } selection
             || selection.CartId != basis.CartId || selection.CartVersion != basis.CartVersion
-            || selection.Currency != identity.Currency || selection.SelectionRevision <= 0
-            || selection.SelectionRevision != identity.ShippingSelectionRevision) return null;
+            || selection.Currency != receipt.Currency.Code || selection.SelectionRevision <= 0) return null;
 
         var selectedId = receipt.CandidateIds[0];
         budget.ChargeWork(evidence.Sources.Count);
@@ -64,7 +87,7 @@ internal static class CampaignQuoteProjection
 
         var lines = ProjectLines(basis, merchandise, candidate, budget, token);
         if (lines is null) return null;
-        var groups = ProjectShipping(identity, shipping, selection, lines, candidate, budget, token);
+        var groups = ProjectShipping(receipt.Currency, shipping, selection, lines, candidate, budget, token);
         if (groups is null) return null;
         var gifts = ProjectGifts(shipping.GiftPhase, candidate, budget, token);
         if (gifts is null) return null;
@@ -80,8 +103,8 @@ internal static class CampaignQuoteProjection
             awards.Add(new(step.Id.BenefitId, step.Credit?.AwardMinor, step.Loyalty?.AwardPoints));
         }
 
-        return new(identity, selectedId.CampaignId, selectedId.RevisionId, candidate.CommercialRevision,
-            candidate.TermsFingerprint, lines, groups, Array.AsReadOnly(selection.NonShippablePaidLineIds.ToArray()),
+        return new(selectedId.CampaignId, selectedId.RevisionId, candidate.CommercialRevision,
+            candidate.TermsFingerprint, receipt.Currency, lines, groups, Array.AsReadOnly(selection.NonShippablePaidLineIds.ToArray()),
             gifts, awards.AsReadOnly(), merchandise.OriginalMinor, merchandise.RemainingMinor,
             shipping.OriginalShippingMinor, shipping.RemainingShippingMinor);
     }
@@ -158,7 +181,7 @@ internal static class CampaignQuoteProjection
         internal List<PromotionQuoteShippingAward> Awards { get; } = [];
     }
 
-    private static IReadOnlyList<PromotionQuoteShippingGroup>? ProjectShipping(PromotionQuoteIdentity identity,
+    private static IReadOnlyList<PromotionQuoteShippingGroup>? ProjectShipping(CampaignRewardCurrency currency,
         CampaignSelectedShippingPhasePreview shipping, CampaignRewardShippingSelection selection,
         IReadOnlyList<PromotionQuoteLine> lines, CampaignCompositionCandidate candidate,
         ICampaignCompositionWorkBudget budget, CancellationToken token)
@@ -180,9 +203,9 @@ internal static class CampaignQuoteProjection
         {
             token.ThrowIfCancellationRequested();
             var charge = balance.Charge;
-            if (charge.GroupId == Guid.Empty || charge.SelectionRevision != identity.ShippingSelectionRevision
-                || charge.CartId != identity.CartId || charge.CartVersion != identity.CartVersion
-                || charge.Currency != identity.Currency || charge.CurrencyScale != identity.CurrencyScale
+            if (charge.GroupId == Guid.Empty || charge.SelectionRevision != selection.SelectionRevision
+                || charge.CartId != selection.CartId || charge.CartVersion != selection.CartVersion
+                || charge.Currency != currency.Code || charge.CurrencyScale != currency.Scale
                 || charge.ChargeMinor < 0 || balance.PaidLineIds.Count == 0
                 || !expected.Remove(charge.GroupId, out var group) || group.Charge != charge
                 || group.PaidLineIds.Count != balance.PaidLineIds.Count
