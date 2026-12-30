@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A–S; T late-commit barrier) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 SOURCE_READY_FOR_REVIEW (A–T) · PRODUCT_OWNER_PRODUCER_BLOCKED · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -464,3 +464,7 @@ assembler واقعی روی owner capture امضاشده و دقیق intent/subj
 
 ### S14-11 — برنامه تحویل T
 مانع غیرقابل بازگشت پس از جبران واقعی مالک S16 برای Commit دیرهنگام؛ Outbox دوم همان عملیات را بازیابی می‌کند، Expired رسید رد قطعی است نه موفقیت سفارش. بدون انقضای حدسی، بدون Release رقیب و بدون اجرای واقعی جبران یا S14-12. [Checkpoint](S14-11-CHECKPOINT.md).
+
+
+### S14-11 — تحویل T و تحویل نهایی محدودهٔ مستقل سورس
+`930be96a53633c4d893136c8016dbe133c7a6631`: مانع ماندگار جبران واقعی مالک بعد از انقضا، Outbox دوم دقیق همان Commit، قید لغو تمام سفارش‌های Checkout در تراکنش مالک، منع restore، بازیابی کارگر دقیق و رسید Expired+Stale به‌عنوان رد نه موفقیت؛ اگر Consumed قبلاً قطعی شد، برگشت مالی معتبر S16 لازم است. **SOURCE_READY_FOR_REVIEW / INDEPENDENT_S14_11_PORT_WIRING_COMPLETE**؛ همه providerها و پروتکل داخلی قابل انجام در محدوده S14 ثبت شدند. **PRODUCT_OWNER_PRODUCER_BLOCKED**: جریان واقعی پذیرش/ثبت و پرداخت/جبران V2 و factual capture در S15/S16، مصوبات واقعی مالک/کلیدها و فعال‌سازی مستقل هنوز انجام نشده‌اند. این مانع کدنویسی محصول خارج از S14 و داده واقعی مالک است، نه صرفاً تست لوکال. V12/build/PG/AQ/Graphify NOT_RUN و پرفورمنس NOT_MEASURED. S14-12 شروع نشده و هیچ فعال‌سازی انجام نشده. [جدول دقیق ادامه و SHAها](S14-11-CHECKPOINT.md).
