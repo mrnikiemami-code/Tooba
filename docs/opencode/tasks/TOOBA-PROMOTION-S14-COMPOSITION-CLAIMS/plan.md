@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B/C/D/E/F/G/H/I/J/K/L/M/N) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A–S; T late-commit barrier) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -456,3 +456,7 @@ assembler واقعی روی owner capture امضاشده و دقیق intent/subj
 
 ### S14-11 — برنامه تحویل S
 ثبت تصمیم قطعی پس از ایجاد Checkout در همان تراکنش مالک V2، اتصال reader و dispatch/retry به ClaimsV2 با مجوز دقیق عملیات و رسید قطعی، بدون جعل event از وضعیت قدیمی. تولید واقعی capture/تصمیم و compensation در S15/S16 طبق محدودهٔ مصوب باقی می‌ماند. [Checkpoint](S14-11-CHECKPOINT.md).
+
+
+### S14-11 — تحویل S: تصمیم نهایی واقعی Order در سطح پروتکل داخلی
+`645649f10f2db7c1dc0551c292fec973d15600bd` / `1f6d343ffe9cce8583bbb4483e1aca77d0670b9b` / `a10af3d45cdb2bda53e84fb5984e0116c0e20d2a`: ثبت اتمیک تصمیم exact V2 در تراکنش مالک، قید تمام فروشندگان و جلوگیری از لغو/ساخت/restore رقیب، Outbox و consumer واقعی، ثبت رسید قطعی و retry همان عملیات. مرجع R: `8b65b79f59000b1c4207de3733c41a64337eda78`. producer واقعی V2 از S15/S16 باید recorder را در تراکنش تصمیم واقعی فراخوانی کند؛ در V1 نباید event مصنوعی تولید شود. مسیر T برای جبران بعد از Commit دیرهنگام و اثبات قطعی عدم finality باقی است؛ اجرای واقعی Payment/Inventory/refund خارج محدوده S14، بدون فعال‌سازی. Build/PG/V12/benchmark NOT_RUN. [Checkpoint](S14-11-CHECKPOINT.md).
