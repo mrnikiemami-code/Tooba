@@ -23,6 +23,8 @@ const input = { cartId, expectedCartVersion: 12, paymentMethodId: method, shippi
 
 test("V2 quote preserves exact minor strings and rejects money on non-quoted or malformed outcomes", () => {
   assert.equal(mapStorefrontPromotionQuote(quote).payable?.finalPayableMinor, "9007199254741003");
+  assert.equal(mapStorefrontPromotionQuote({ ...quote, status: "NoEligible", merchandiseDiscountMinor: null,
+    shippingDiscountMinor: null }).payable?.finalPayableMinor, "9007199254741003");
   assert.throws(() => mapStorefrontPromotionQuote({ ...quote, status: "PolicyBlocked" }), StorefrontCartApiError);
   assert.throws(() => mapStorefrontPromotionQuote({ ...quote, payable: { ...price, finalPayableMinor: 10 } }), StorefrontCartApiError);
   assert.throws(() => mapStorefrontPromotionQuote({ ...quote, payable: { ...price, finalPayableMinor: "9223372036854775808" } }), StorefrontCartApiError);

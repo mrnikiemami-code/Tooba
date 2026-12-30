@@ -4,6 +4,7 @@ using System.Text.Json;
 using Tooba.BuildingBlocks;
 using Tooba.Cart.Contracts;
 using Tooba.Order.Application.Checkout.Contracts;
+using Tooba.Order.Application.Checkout.Process;
 using Tooba.Order.Application.Storefront.Services;
 using Tooba.Order.Domain;
 using Tooba.Order.Domain.Checkout;
@@ -22,9 +23,9 @@ public sealed partial class CheckoutDirectory
     /// </summary>
     private async Task<(string Status, StorefrontPromotionPayableView? Payable)> ProjectPromotionPayableV2Async(
         CartSnapshot cart, CartAccess access, StorefrontPromotionQuoteInput input,
-        PromotionQuoteProposal proposal, QuantityRoundingMode rounding, DateTimeOffset now, CancellationToken token)
+        PromotionPayableBasis basis, QuantityRoundingMode rounding, DateTimeOffset now, CancellationToken token)
     {
-        var identity = proposal.Identity;
+        var identity = basis.Identity;
         // The stored shipping root is a selection of destination, method, rate and slot.
         // Its legacy coupon must be absent; V2 protected admission is bound to the fresh proposal
         // and payable, never translated to a legacy code.
@@ -44,7 +45,7 @@ public sealed partial class CheckoutDirectory
         var byId = cart.Lines.ToDictionary(x => x.LineId);
         try
         {
-            foreach (var allocation in proposal.Lines.OrderBy(x => x.LineId))
+            foreach (var allocation in basis.Lines.OrderBy(x => x.LineId))
             {
                 token.ThrowIfCancellationRequested();
                 var line = byId[allocation.LineId];
@@ -81,10 +82,10 @@ public sealed partial class CheckoutDirectory
             var shipping = await AcceptCapturedShippingCoreAsync(command, cart, [], now,
                 requireExplicitSelectionRevision: false, token, promotionV2Lines: facts);
             if (shipping.SelectionRevisionText != revision.ToString(CultureInfo.InvariantCulture)
-                || shipping.Groups.Count != proposal.ShippingGroups.Count)
+                || shipping.Groups.Count != basis.ShippingGroups.Count)
                 return ("RepriceRequired", null);
             var live = shipping.Groups.ToDictionary(x => x.ShippingGroupId);
-            foreach (var group in proposal.ShippingGroups)
+            foreach (var group in basis.ShippingGroups)
                 if (!live.TryGetValue(group.GroupId, out var accepted) || accepted.SellerPartyId != group.SellerId
                     || accepted.Currency != identity.Currency || accepted.ShippingCharge * factor != group.OriginalMinor
                     || !accepted.CartLineIds.ToHashSet().SetEquals(group.PaidLineIds))
@@ -101,7 +102,7 @@ public sealed partial class CheckoutDirectory
                 draft.DestinationCountryId, draft.DestinationAdministrativeAreaId, draft.DestinationCityId,
                 draft.DestinationServiceAreaId, draft.SavedAddressId,
                 shipping.Groups.OrderBy(x => x.ShippingGroupId).ToArray());
-            return ("Quoted", CreatePromotionPayableView(proposal, taxRows, selection));
+            return ("Quoted", CreatePromotionPayableView(basis, taxRows, selection));
         }
         catch (OverflowException) { return ("IncompleteFacts", null); }
         catch (ContractOperationException ex) when (ex.Code.StartsWith("storefront.captured_", StringComparison.Ordinal)
@@ -142,11 +143,15 @@ public sealed partial class CheckoutDirectory
     /// <summary>Distinct Order price identity. Stable on equivalent material and insensitive to
     /// preview-only line IDs. Not a signature, accepted intent, authorization or reservation.</summary>
     internal static StorefrontPromotionPayableView CreatePromotionPayableView(PromotionQuoteProposal proposal,
-        IReadOnlyList<PromotionPayableTaxRow> taxRows, PromotionPayableSelection? selection = null)
+        IReadOnlyList<PromotionPayableTaxRow> taxRows, PromotionPayableSelection? selection = null) =>
+        CreatePromotionPayableView(PromotionPayableBasis.FromQuoted(proposal), taxRows, selection);
+
+    private static StorefrontPromotionPayableView CreatePromotionPayableView(PromotionPayableBasis basis,
+        IReadOnlyList<PromotionPayableTaxRow> taxRows, PromotionPayableSelection? selection)
     {
-        var identity = proposal.Identity;
+        var identity = basis.Identity;
         var taxMinor = taxRows.Sum(x => x.TaxMinor);
-        var final = checked(proposal.MerchandiseNetMinor + taxMinor + proposal.ShippingNetMinor);
+        var final = checked(basis.MerchandiseNetMinor + taxMinor + basis.ShippingNetMinor);
         string Number(long x) => x.ToString(CultureInfo.InvariantCulture);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new
         {
@@ -154,7 +159,8 @@ public sealed partial class CheckoutDirectory
             identity.CartId, identity.CartVersion, identity.Currency, identity.CurrencyScale,
             identity.PolicyVersion, identity.PolicyFingerprint, identity.Generation,
             identity.ProposalId, identity.MaterialFingerprint, identity.ValidFrom, identity.ValidUntil,
-            identity.ShippingSelectionRevision, identity.PaymentMethodId,
+            identity.ShippingSelectionRevision, identity.PaymentMethodId, basis.IsNoEligible,
+            BaseLines = basis.Lines.OrderBy(x => x.LineId).ToArray(),
             // Bind the independent Order owner selections as well as the independently
             // generated Promotion material fingerprint. Never serialize these details to the client.
             Selection = selection is null ? null : new
@@ -173,11 +179,52 @@ public sealed partial class CheckoutDirectory
                 x.LineId, x.RuleId, x.Outcome, Rate = x.Rate.ToString("G29", CultureInfo.InvariantCulture),
                 TaxMinor = Number(x.TaxMinor),
             }).ToArray(),
-            Merchandise = Number(proposal.MerchandiseNetMinor),
-            Shipping = Number(proposal.ShippingNetMinor), Tax = Number(taxMinor), Payable = Number(final)
+            Merchandise = Number(basis.MerchandiseNetMinor),
+            Shipping = Number(basis.ShippingNetMinor), Tax = Number(taxMinor), Payable = Number(final)
         });
         var fingerprint = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-        return new(fingerprint, identity.ValidUntil, Number(proposal.MerchandiseNetMinor), Number(taxMinor),
-            Number(proposal.ShippingNetMinor), Number(final));
+        return new(fingerprint, identity.ValidUntil, Number(basis.MerchandiseNetMinor), Number(taxMinor),
+            Number(basis.ShippingNetMinor), Number(final));
+    }
+    // Order-owned price basis. A verified negative quote is not a Promotion grant.
+    // Compute only the base amount from already reconciled owner money, using the
+    // same grouped rounding boundary. Never instantiate a fictitious campaign/proposal.
+    internal sealed record PromotionPayableLine(Guid LineId, Guid PriceId, long OriginalMinor, long RemainingMinor);
+    internal sealed record PromotionPayableGroup(Guid GroupId, Guid SellerId, IReadOnlyList<Guid> PaidLineIds,
+        long OriginalMinor, long RemainingMinor);
+    internal sealed record PromotionPayableBasis(PromotionQuoteIdentity Identity, bool IsNoEligible,
+        IReadOnlyList<PromotionPayableLine> Lines, IReadOnlyList<PromotionPayableGroup> ShippingGroups)
+    {
+        public long MerchandiseNetMinor => Lines.Sum(x => x.RemainingMinor);
+        public long ShippingNetMinor => ShippingGroups.Sum(x => x.RemainingMinor);
+
+        public static PromotionPayableBasis FromQuoted(PromotionQuoteProposal proposal) =>
+            new(proposal.Identity, false,
+                proposal.Lines.Select(l => new PromotionPayableLine(l.LineId, l.PriceId, l.OriginalMinor, l.RemainingMinor)).ToArray(),
+                proposal.ShippingGroups.Select(g => new PromotionPayableGroup(g.GroupId, g.SellerId, g.PaidLineIds,
+                    g.OriginalMinor, g.RemainingMinor)).ToArray());
+
+        public static PromotionPayableBasis FromVerifiedNegative(PromotionQuoteIdentity identity,
+            OrderQuoteOwnerCapture capture, QuantityRoundingMode rounding)
+        {
+            var lines = new List<PromotionPayableLine>();
+            foreach (var group in capture.Lines.GroupBy(l => l.PriceId))
+            {
+                // At the price-group boundary round once, then distribute only rounding
+                // remainder to the largest fractional parts, stably by CartLineId.
+                var rows = group.Select(l => (Line: l, Exact: l.ExactOriginalMinor ?? l.OriginalMinor))
+                    .OrderByDescending(l => l.Exact - decimal.Floor(l.Exact)).ThenBy(l => l.Line.LineId).ToArray();
+                var total = FinancialRounder.Round(rows.Sum(l => l.Exact), 0, rounding);
+                var remainder = checked((int)(total - rows.Sum(l => decimal.Floor(l.Exact))));
+                if (remainder < 0 || remainder > rows.Length) throw new OverflowException();
+                for (var i = 0; i < rows.Length; i++)
+                {
+                    var amount = checked((long)decimal.Floor(rows[i].Exact) + (i < remainder ? 1 : 0));
+                    lines.Add(new(rows[i].Line.LineId, rows[i].Line.PriceId, amount, amount));
+                }
+            }
+            return new(identity, true, lines, capture.ShippingGroups.Select(g =>
+                new PromotionPayableGroup(g.GroupId, g.SellerId, g.PaidLineIds, g.OriginalMinor, g.OriginalMinor)).ToArray());
+        }
     }
 }

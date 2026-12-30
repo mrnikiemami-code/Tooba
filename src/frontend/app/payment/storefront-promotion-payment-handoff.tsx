@@ -58,7 +58,7 @@ export function StorefrontPromotionPaymentHandoff({ context, reloadContext }: {
   const quote = snapshot?.quote;
   const price = quote?.payable;
   const canConfirm = Boolean(selected && context.shippingSelectionRevision && snapshot && price
-    && quote?.status === "Quoted" && quote.payableStatus === "Quoted"
+    && (quote?.status === "Quoted" || quote?.status === "NoEligible") && quote.payableStatus === "Quoted"
     && Date.parse(price.validUntil) > Date.now() && !state.pending && !paying);
   const confirmed = canConfirm && accepted === snapshot;
   const amount = (minor: string) => quote?.currency && quote.currencyScale !== null

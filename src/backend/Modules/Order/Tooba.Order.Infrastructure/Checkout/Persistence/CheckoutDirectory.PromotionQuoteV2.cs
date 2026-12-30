@@ -128,9 +128,20 @@ public sealed partial class CheckoutDirectory : IStorefrontPromotionQuoteDirecto
         var result = await new OrderPromotionQuoteReader(providers[0]).ReadAsync(request, owner, now, token);
         if (result.IsFailure) return Result.Failure<StorefrontPromotionQuoteView>(result.Errors);
         var outcome = result.Value;
-        var payable = outcome.Proposal is { } priceProposal
-            ? await ProjectPromotionPayableV2Async(cart, access, input, priceProposal, rounding, now, token)
-            : (Status: "IncompleteFacts", Payable: (StorefrontPromotionPayableView?)null);
+        var payable = (Status: "IncompleteFacts", Payable: (StorefrontPromotionPayableView?)null);
+        try
+        {
+            PromotionPayableBasis? basis = outcome.Proposal is { } priceProposal
+                ? PromotionPayableBasis.FromQuoted(priceProposal)
+                : outcome.Status == PromotionQuoteStatus.NoEligible && outcome.Identity is { } negative
+                    && revision.HasValue && input.PaymentMethodId.HasValue
+                    && (input.GiftSelections?.Count ?? 0) == 0
+                    ? PromotionPayableBasis.FromVerifiedNegative(negative, owner, rounding)
+                    : null;
+            if (basis is not null)
+                payable = await ProjectPromotionPayableV2Async(cart, access, input, basis, rounding, now, token);
+        }
+        catch (OverflowException) { return Result.Success(State(PromotionQuoteStatus.IncompleteFacts)); }
         var giftPresentations = await ReadPromotionGiftPresentationsAsync(outcome, token);
         if (giftPresentations is null) return Result.Success(State(PromotionQuoteStatus.IncompleteFacts));
         // Recheck the real cart and selection versions after independent owner evaluation (and tax/ship).

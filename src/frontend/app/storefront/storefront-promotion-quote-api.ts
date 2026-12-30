@@ -257,7 +257,7 @@ export function mapStorefrontPromotionQuote(raw: unknown): StorefrontPromotionQu
       || result.giftChoices.some(c => c.cartId !== result.cartId || c.cartVersion !== result.cartVersion
         || c.currency !== result.currency)) return invalid();
   if ((payableStatus === "Quoted") !== Boolean(result.payable)
-      || (result.payable && (status !== "Quoted" || result.payable.validUntil !== result.validUntil))) return invalid();
+      || (result.payable && ((status !== "Quoted" && status !== "NoEligible") || result.payable.validUntil !== result.validUntil))) return invalid();
   return Object.freeze(result);
 }
 
@@ -398,7 +398,7 @@ export function createStorefrontPromotionAcceptance(snapshot: StorefrontPromotio
   const payment = input.paymentMethodId;
   const revision = input.shippingSelectionRevision;
   const proposal = quote.proposalId;
-  if (quote.status !== "Quoted" || quote.payableStatus !== "Quoted" || !price || !proposal || !payment || !revision
+  if ((quote.status !== "Quoted" && quote.status !== "NoEligible") || quote.payableStatus !== "Quoted" || !price || !proposal || !payment || !revision
       || quote.cartVersion !== input.expectedCartVersion || quote.cartId !== input.cartId) return changed();
   function assertCurrent() {
     snapshot.assertCurrent();

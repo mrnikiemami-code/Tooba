@@ -421,7 +421,7 @@ public sealed class StorefrontStartPaymentComposer
             if (rechecked.IsFailure) return Reject(StorefrontStartPaymentFault.PromotionQuoteChanged);
             var quote = rechecked.Value;
             var price = quote.Payable;
-            if (quote.Status != "Quoted" || quote.PayableStatus != "Quoted" || price is null
+            if (quote.Status is not ("Quoted" or "NoEligible") || quote.PayableStatus != "Quoted" || price is null
                 || quote.CartId != request.CartId || quote.CartVersion != request.ExpectedCartVersion
                 || !string.Equals(quote.ProposalId, accepted.ProposalId, StringComparison.Ordinal)
                 || !string.Equals(price.Fingerprint, accepted.PayableFingerprint, StringComparison.Ordinal))
