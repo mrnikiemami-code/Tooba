@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 SOURCE_SCOPE_COMPLETE (A–T + independent audit) · S14-12 IN_PROGRESS (independent source V13) · V13 NOT_RUN · PRODUCT_OWNER_PRODUCER_BLOCKED · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 SOURCE_SCOPE_COMPLETE (A–T + independent audit) · S14-12 SOURCE_SCOPE_COMPLETE (independent V13 source audit; runtime V13 blocked) · V13 NOT_RUN · PRODUCT_OWNER_PRODUCER_BLOCKED · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -474,3 +474,8 @@ assembler واقعی روی owner capture امضاشده و دقیق intent/subj
 
 ### S14-12 — شروع ممیزی مستقل V13 با دستور مالک
 S14-11 از نظر محدوده مستقل سورس بسته و اصلاح نهایی `c021824ba01005eb3fb63d4c20524e6cc8ce8a3e` روی ریموت تأیید شد. S14-12 **IN_PROGRESS / V13 NOT_RUN**؛ ممیزی migration، rollback بدون از دست دادن رسید و توقف پذیرش با حفظ بازیابی در [S14-12-CHECKPOINT.md](S14-12-CHECKPOINT.md). بدون فعال‌سازی، پذیرش اجرایی یا شروع S15.
+
+
+### S14-12 — پایان محدوده مستقل سورس (V13)، نه پذیرش اجرایی
+
+**S14-12 SOURCE_SCOPE_COMPLETE / V13 NOT_RUN / BLOCKED_DEPENDENCY**. ممیزی مستقل سورس و اصلاح آخرین ایرادهای شناسایی‌شده ثبت شد: گارد دقیق CQRS/migration/registry، رفع خرابی نحوی mapping/snapshot توقف پذیرش با CHECK عین migration اصلی، diagnostics بدون اطلاعات محافظت‌شده و fence بازیابی/rollback. آخرین SHA سورس ممیزی‌شده و تأییدشده روی ریموت: `371ea23648999bda30dfdfb94bda262a1130f0e1`؛ جزئیات در [S14-12-CHECKPOINT.md](S14-12-CHECKPOINT.md). کنترل ۶۴ code، ۳۷ descriptor و ۲۷ domain invariant با دو resource، بدون تضعیف گارد. محدوده مستقل کدنویسی S14 بسته است؛ پذیرش کل S14، build/guards/AQ/Graphify، اجرای migration و rollback در دو DEV edition و V08–V13 همچنان NOT_RUN/وابسته به runner مجاز، شواهد و owner واقعی S15/S16. هیچ فعال‌سازی اقتصادی/ترکیب کمپین، شروع S15 یا تغییر شاخه کلاد انجام نشده است.

@@ -1,6 +1,6 @@
 # S14-12 — V13 independent migration, rollback and admission verification
 
-Status: **IN_PROGRESS · V13 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED**. Owner explicitly authorized starting this source phase after S14-11 independent source closeout; this is not release of any runtime gate. Branch `architect/s11-f04-f09-parallel`, exact parent `c021824ba01005eb3fb63d4c20524e6cc8ce8a3e`. No local/DEV access or execution.
+Status: **SOURCE_SCOPE_COMPLETE (independent V13 source audit) · V13 NOT_RUN / BLOCKED_DEPENDENCY · ECONOMIC_EXECUTION_BLOCKED**. Owner explicitly authorized starting this source phase after S14-11 independent source closeout; this is not release of any runtime gate. Branch `architect/s11-f04-f09-parallel`, exact parent `c021824ba01005eb3fb63d4c20524e6cc8ce8a3e`. No local/DEV access or execution.
 
 ## Source findings and implementation plan
 
@@ -33,3 +33,20 @@ Source fix `a4dda4d5d40701d594bc25c44d501720f9e10d30` read back on remote. Exist
 ### Blocking model/snapshot syntax defect repaired
 
 Exact source parent `a86e2054339077ada61d020e5dbb8a03994ed394`. The existing reconciliation stop mapping and snapshot had a truncated regex CHECK string at `ck_prestop_scope` with an embedded duplicated suffix (25 lines in PromotionClaimMapping.cs and 203 in PromotionDbContextModelSnapshot.cs). That is a concrete source compilation blocker, not a database change or evidence gap. Removed only that duplicate text and restored the IDENTICAL predicate `scope_fingerprint ~ '^[0-9a-f]{64}$'` from the original immutable migration 20261229131000. Retained the same next fault constraint and single normal receipt projection/foreign-key mapping; no new migration or data changes. Extended existing economic metadata parity coverage by the previously omitted reconciliation stop row. Source recheck finds exactly one canonical stop CHECK per surface, no orphan string suffix, no duplicated receipt mapping from the corruption. Build and provider execution remain NOT_RUN. No weakening of schema guards or economics.
+
+
+## Independent V13 source closeout — 2026-12-30
+
+Exact audited source candidate: `371ea23648999bda30dfdfb94bda262a1130f0e1` (architect branch, remote head read back). This is the implementation/source candidate before this documentation-only checkpoint, not a passing runtime evidence SHA. **S14-12 independent source scope complete; V13 execution/acceptance remains NOT_RUN / BLOCKED_DEPENDENCY.** No known actionable independent source defect remains from this bounded audit. No acceptance, production enablement, composition enablement, S15 launch, or external-owner authority is inferred.
+
+| Source slice | Remote commit |
+| --- | --- |
+| Order forward recovery/compensation primary fence and metadata checks | `fe8024a66c9ee815af88b3cd0e73e56419868880`, subsequent source correction through `3fb087e31e3fc3008fe729e7c1c10146e88175ec` |
+| Stable internal diagnostics, explicit failure/cancellation handling and random opaque coupon capability | `a4dda4d5d40701d594bc25c44d501720f9e10d30` |
+| Exact W2/W3/W3-R3 inventory corrections (no weakened guard) | `a86e2054339077ada61d020e5dbb8a03994ed394` |
+| Restore canonical stop constraint and corrupted model/snapshot; parity regression | `55b679a42bbe21fae6703ffa21d66961112b8d06` |
+| Exact 64-code/37-HTTP/27-domain registry and network continuity rollback regression | `371ea23648999bda30dfdfb94bda262a1130f0e1` |
+
+- Bounded source audit: two nontruncated comparisons (137 + 242 changed paths, 353 distinct); 194 distinct changed Promotion production C# files and 30 Order production C# files inspected for path/namespace and module layer ownership; Host changes limited to transport/DI, project references preserve owner boundaries. Static lexical scan across 323 changed C# files after restoring the damaged mappings found no remaining lexical flags; this is not compilation. Reviewed identity and Down/source shape for the 22 Order/Promotion migrations (9 + 13), including forward-only Order and rate network fences. Exact legacy 21-route/21-dispatch count retained in the three W3 route groups. All 64 literal Promotion error codes checked against both bilingual resource files; 37 HTTP descriptors match registered names exactly once, 27 domain-only identifiers, no overlap/missing classification. The exact guard now asserts this split and descriptor identity; existing uniqueness/localization assertions remain. Network migration regression checks fail-closed old signature, new key fence, monotone rotation and forbidden downgrade. Tests are source only; **NOT_RUN**.
+- GitHub push workflow runs and combined statuses for the exact source candidate are both empty. No local access, DEV credentials, database operation, build, runtime guard, Graphify or two-edition V13 test executed. No claim of clean compilation, provider parity, operational rollback, scale or activation is made. Do not downgrade the economic/recovery schema; stop admission and preserve recovery/terminal processing on compatible binaries/schema. Runtime acceptance requires the official authorized runner, both DEV editions, independent V13 evidence and signed approval on the exact candidate. Existing V08–V12/AQ gates also remain unexecuted. Preserve S15/S16 owner evidence, actual producer/capture/authority/worker scope and approved key/rate provisioning dependencies; no fabricated approval or data repair.
+- S14 source handoff: independent implementation and S14-12 source audit completed; the full economic/product acceptance remains blocked and cannot be represented as ACCEPTED. Best/First retained; composition still inactive/hidden until explicit owner direction. No Cloud branch change.
