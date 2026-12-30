@@ -56,6 +56,51 @@ public sealed class PromotionOwnerApprovalProjectionTests
     }
 
     [Fact]
+    public void Signed_economic_currency_is_reconstructed_through_the_domain_factory()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        Assert.True(CampaignRewardCurrency.TryCreate("IRR", 0, out var currency));
+        var capture = new CampaignCompositionCapacitySnapshot(true, Digest, currency, []);
+        var signed = Sign(key, JsonSerializer.SerializeToUtf8Bytes(capture));
+        var restored = PromotionOwnerApprovalProjection.Decode<CampaignCompositionCapacitySnapshot>(
+            signed, signed.Length, key.ExportSubjectPublicKeyInfo());
+        Assert.NotNull(restored);
+        Assert.Equal(currency, restored!.Currency);
+        Assert.True(restored.Currency.IsValid);
+    }
+
+    [Theory]
+    [InlineData("{\"Code\":\"IRR\",\"Scale\":0}")]
+    [InlineData("{\"Code\":\"USD\",\"Scale\":2,\"IsValid\":true}")]
+    public void Explicit_signed_currency_shape_accepts_valid_owner_material(string currency)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var payload = Encoding.UTF8.GetBytes("{\"Complete\":true,\"BaselineFingerprint\":\"" + Digest + "\",\"Currency\":" + currency + ",\"Entries\":[]}");
+        var signed = Sign(key, payload);
+        var decoded = PromotionOwnerApprovalProjection.Decode<CampaignCompositionCapacitySnapshot>(
+            signed, signed.Length, key.ExportSubjectPublicKeyInfo());
+        Assert.NotNull(decoded);
+        Assert.True(decoded!.Currency.IsValid);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"Code\":\"IRR\"}")]
+    [InlineData("{\"Code\":\"irr\",\"Scale\":0}")]
+    [InlineData("{\"Code\":\"IRR\",\"Scale\":5}")]
+    [InlineData("{\"Code\":\"IRR\",\"Scale\":0,\"IsValid\":false}")]
+    [InlineData("{\"Code\":\"IRR\",\"Scale\":0,\"Scale\":2}")]
+    [InlineData("{\"Code\":\"IRR\",\"Scale\":0,\"Unknown\":0}")]
+    public void Malformed_signed_currency_cannot_become_a_default_or_coerced_value(string currency)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var payload = Encoding.UTF8.GetBytes("{\"Complete\":true,\"BaselineFingerprint\":\"" + Digest + "\",\"Currency\":" + currency + ",\"Entries\":[]}");
+        var signed = Sign(key, payload);
+        Assert.Null(PromotionOwnerApprovalProjection.Decode<CampaignCompositionCapacitySnapshot>(
+            signed, signed.Length, key.ExportSubjectPublicKeyInfo()));
+    }
+
+    [Fact]
     public void Policy_is_reconstructed_and_must_match_its_approved_scope_window_and_fingerprint()
     {
         var rules = new CampaignCompositionRules(CampaignCompetitionScope.CurrencyPartition, 1,
