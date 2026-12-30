@@ -18,7 +18,7 @@ internal sealed partial class PromotionCouponAdministration(DbContextOptions<Pro
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
     ICurrentAuthenticatedUser user, IEnumerable<IPromotionCouponAdministrationAuthority> authorities,
     IEnumerable<IPromotionCouponKeyAuthority> keyAuthority, IEnumerable<ICampaignExecutionGateVerifier> verifiers,
-    PromotionCouponAdministratorPermission permission)
+    PromotionCouponAdministratorPermission permission, PromotionOwnerGateCatalog? ownerGates = null)
 {
     private sealed record Invocation(CommerceContext Commerce, StoreCommerceContext Store, Guid Actor, CampaignPolicyScope Scope);
 
@@ -86,12 +86,11 @@ internal sealed partial class PromotionCouponAdministration(DbContextOptions<Pro
                 || approval.Policy is null || !approval.Policy.IsCurrent(requested.Policy, requested.Scope, observed.Value)
                 || !CampaignCompositionSelectionPolicy.AllowsEconomicExecution(approval.Policy.Rules)
                 || requested.ValidUntil > approval.Policy.EffectiveTo || !Current(invocation)) return false;
-            var verify = verifiers.Take(65).ToArray();
-            if (verify.Length > 64) return false;
-            var gates = CampaignExecutionGatePolicy.Evaluate(new(requested.CampaignId, requested.RevisionId,
-                requested.CommercialRevision, requested.Scope, requested.Policy, observed.Value), approval.Policy,
-                PromotionProtectedCouponUseCase.RequiredGates, verify, budget, ct);
-            if (!gates.AllSatisfied || !Current(invocation)
+            var gates = await PromotionOwnerGateCatalog.EvaluateAsync(ownerGates,
+                new(requested.CampaignId, requested.RevisionId, requested.CommercialRevision, requested.Scope,
+                    requested.Policy, observed.Value), approval.Policy, PromotionProtectedCouponUseCase.RequiredGates,
+                verifiers, budget, ct);
+            if (gates is not { AllSatisfied: true } || !Current(invocation)
                 || !await permission.AllowsAsync(invocation.Actor, budget, ct) || !Current(invocation)) return false;
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'", ct);

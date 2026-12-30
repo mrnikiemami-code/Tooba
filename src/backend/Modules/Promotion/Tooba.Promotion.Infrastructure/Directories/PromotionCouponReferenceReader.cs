@@ -22,7 +22,8 @@ internal interface IPromotionCouponReferenceReader
 internal sealed class PromotionCouponReferenceReader(DbContextOptions<PromotionDbContext> options,
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
     ICurrentAuthenticatedUser user, IEnumerable<IPromotionCouponAccessAuthority> authorities,
-    IEnumerable<ICampaignExecutionGateVerifier> verifiers, CampaignAuthenticatedCartFence cartFence) : IPromotionCouponReferenceReader
+    IEnumerable<ICampaignExecutionGateVerifier> verifiers, CampaignAuthenticatedCartFence cartFence,
+    PromotionOwnerGateCatalog? ownerGates = null) : IPromotionCouponReferenceReader
 {
     public async Task<CampaignCouponBinding?> ReadAsync(Guid actor, Guid cart, int version, Guid reference,
         CampaignRewardWorkBudget budget, CancellationToken token)
@@ -68,13 +69,11 @@ internal sealed class PromotionCouponReferenceReader(DbContextOptions<PromotionD
                 await read.CommitAsync(token);
             }
             // External gate verifiers run outside SQL snapshots, under the same work budget.
-            var gates = verifiers.Take(65).ToArray();
-            if (!Current() || gates.Length > 64) return null;
-            var verified = CampaignExecutionGatePolicy.Evaluate(new(binding.CampaignId, binding.RevisionId,
-                binding.CommercialRevision, scope, binding.Policy, checkedAt), proof.Policy,
-                PromotionProtectedCouponUseCase.RequiredGates, gates, budget, token);
+            var verified = await PromotionOwnerGateCatalog.EvaluateAsync(ownerGates,
+                new(binding.CampaignId, binding.RevisionId, binding.CommercialRevision, scope, binding.Policy, checkedAt),
+                proof.Policy, PromotionProtectedCouponUseCase.RequiredGates, verifiers, budget, token);
             token.ThrowIfCancellationRequested();
-            return Current() && verified.AllSatisfied
+            return Current() && verified is { AllSatisfied: true }
                 && verified.Decisions.All(g => g.EffectiveFrom <= checkedAt && g.EffectiveTo > checkedAt) ? binding : null;
         }
         catch (CampaignCompositionBudgetExceededException) { throw; }

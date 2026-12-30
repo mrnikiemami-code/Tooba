@@ -19,7 +19,7 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
     ICurrentAuthenticatedUser user, IEnumerable<IPromotionCouponAccessAuthority> access,
     IEnumerable<IPromotionCouponAttemptRateBoundary> rate, IEnumerable<IPromotionCouponKeyAuthority> keyAuthority,
     IEnumerable<ICampaignExecutionGateVerifier> verifiers, CampaignAuthenticatedCartFence cartFence,
-    ILogger<PromotionProtectedCouponUseCase> logger)
+    ILogger<PromotionProtectedCouponUseCase> logger, PromotionOwnerGateCatalog? ownerGates = null)
 {
     internal static readonly string[] RequiredGates = ["GATE-COUPON-CODE-POLICY", "GATE-COUPON-ORDERING-EXCLUSIVITY"];
 
@@ -79,11 +79,10 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
             }
             // Gate-specific owner verifiers are outside database locks. No default or
             // implicit exclusivity approval; absent verifiers give no binding.
-            var verify = verifiers.Take(65).ToArray();
-            if (verify.Length > 64 || !Current()) return null;
-            var gates = CampaignExecutionGatePolicy.Evaluate(new(found.CampaignId, found.RevisionId, found.CommercialRevision,
-                scope, proof.Policy.Identity, checkedAt), proof.Policy, RequiredGates, verify, budget, ct);
-            if (!gates.AllSatisfied || !Current()) return null;
+            var gates = await PromotionOwnerGateCatalog.EvaluateAsync(ownerGates,
+                new(found.CampaignId, found.RevisionId, found.CommercialRevision, scope, proof.Policy.Identity, checkedAt),
+                proof.Policy, RequiredGates, verifiers, budget, ct);
+            if (gates is not { AllSatisfied: true } || !Current()) return null;
 
             // No cross-module owner read while holding a Promotion lock.
             var latestCart = await cartFence.ReadAsync(scope, store?.SalesChannel, actor!.Value, cart, version, budget, ct);

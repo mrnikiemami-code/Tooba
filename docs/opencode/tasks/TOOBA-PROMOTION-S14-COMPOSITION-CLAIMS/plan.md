@@ -443,3 +443,6 @@
 
 ### S14-11 — برنامه تحویل Q
 اتصال gate evidence واقعی و امضاشده مالک به مسیرهای کوپن، یک خواندن نسخه دقیق خارج از قفل، حفظ تمام gateهای مستقل و رد نقص/تعدد. [Checkpoint](S14-11-CHECKPOINT.md).
+
+### S14-11 — تحویل Q: gate evidence واقعی مالک
+گیت‌های مستقل اقتصادی در issue/raw/reference کوپن اکنون از یک bundle امضاشده exact revision دریافت و با evaluator اصلی بررسی می‌شوند؛ نقص/تعدد/نسخه نامعتبر رد. هیچ مصوبه واقعی تولید نشده و V11/V12 NOT_RUN. [Checkpoint](S14-11-CHECKPOINT.md).
