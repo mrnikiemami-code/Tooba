@@ -65,11 +65,19 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
         ReadCoreAsync(cartId, actor, null, payment, null, token, cartVersion, selections,
             shippingRevision, couponReference, sharedBudget: budget);
 
+    // Quote needs the verified paid basis even for a complete negative partition.
+    internal Task<CampaignRewardBatchPreparation> ReadQuoteCompleteAsync(Guid cartId, int cartVersion,
+        Guid actor, CampaignSelectedPaymentMethod? payment, IReadOnlyList<CheckoutGiftSelection> selections,
+        long? shippingRevision, Guid? couponReference, CampaignRewardWorkBudget budget, CancellationToken token) =>
+        ReadCoreAsync(cartId, actor, null, payment, null, token, cartVersion, selections,
+            shippingRevision, couponReference, sharedBudget: budget, prepareEmptyQuoteBasis: true);
+
     private async Task<CampaignRewardBatchPreparation> ReadCoreAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment, CampaignRewardGiftChoiceRequest? request,
         CancellationToken token, int? expectedCartVersion = null, IReadOnlyList<CheckoutGiftSelection>? selections = null,
         long? shippingSelectionRevision = null, Guid? protectedCouponReference = null,
-        CampaignCouponBinding? coupon = null, CampaignRewardWorkBudget? sharedBudget = null)
+        CampaignCouponBinding? coupon = null, CampaignRewardWorkBudget? sharedBudget = null,
+        bool prepareEmptyQuoteBasis = false)
     {
         var budget = sharedBudget ?? new CampaignRewardWorkBudget(settings);
         CampaignFullGiftChoices? fullChoices = null;
@@ -165,7 +173,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
                 choiceTargetSeen = snapshots.Count > 0;
             }
             facts = await factsReader.ReadAsync(prepared, snapshots, budget, token,
-                () => eligibility.RequirePreparedScope(prepared, token), request, fullChoices);
+                () => eligibility.RequirePreparedScope(prepared, token), request, fullChoices, prepareEmptyQuoteBasis);
             eligibility.RequirePreparedScope(prepared, token);
             setPriceProofs = request is not null || setPriceProofReader is null
                 ? new Dictionary<Guid, IReadOnlyDictionary<Guid, CampaignRewardSetPriceMatrixProof>>()
@@ -389,7 +397,7 @@ internal sealed class CampaignRewardBatchReader(CampaignCartEligibilityReader el
             try
             {
                 compositionProjection = CampaignCompositionPartitionProjection.Project(prepared, verified, candidates,
-                    composition, facts.CurrencyScales, budget, token, facts.OwnerRoundingMode);
+                    composition, facts.CurrencyScales, budget, token, facts.OwnerRoundingMode, prepareEmptyQuoteBasis);
                 if (compositionProjection is not null)
                     compositionProjection = CampaignCompositionPriceProofProjection.Attach(compositionProjection,
                         candidates, verified.Market, setPriceProofs, bundleProofs, budget, token);

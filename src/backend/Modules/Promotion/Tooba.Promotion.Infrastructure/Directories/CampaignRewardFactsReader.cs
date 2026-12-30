@@ -20,7 +20,8 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
     internal async Task<RewardFactRead> ReadAsync(
         PreparedCartEligibility prepared, IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots,
         CampaignRewardWorkBudget budget, CancellationToken token, Action? verifyScope = null,
-        CampaignRewardGiftChoiceRequest? target = null, CampaignFullGiftChoices? fullChoices = null)
+        CampaignRewardGiftChoiceRequest? target = null, CampaignFullGiftChoices? fullChoices = null,
+        bool prepareEmptyQuoteBasis = false)
     {
         void Check()
         {
@@ -28,7 +29,7 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             verifyScope?.Invoke();
         }
         Check();
-        if (snapshots.Count == 0) return new(new Dictionary<Guid, CampaignRewardCandidateFacts>());
+        if (snapshots.Count == 0 && !prepareEmptyQuoteBasis) return new(new Dictionary<Guid, CampaignRewardCandidateFacts>());
         var candidates = prepared.Batches.SelectMany(b => b.Decisions.Where(d => d.Eligible == true
             && snapshots.ContainsKey(d.RevisionId))).ToArray();
         ChargeWorkBudget(candidates, snapshots, budget);
@@ -53,6 +54,8 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             .ToDictionary(g => g.Key, g => g.Single().DecimalPlaces, StringComparer.Ordinal);
 
         Check();
+        if (snapshots.Count == 0)
+            return new(new Dictionary<Guid, CampaignRewardCandidateFacts>(), CurrencyScales: scales, OwnerRoundingMode: rounding);
         var result = new Dictionary<Guid, CampaignRewardCandidateFacts>(candidates.Length);
         foreach (var candidate in candidates)
         {

@@ -12,7 +12,7 @@ internal static class CampaignSelectedMerchandiseProjection
     internal static CampaignCompositionBatchProjection Prepare(CampaignCompositionBatchProjection projection,
         IReadOnlyDictionary<string, IReadOnlyList<EligibilityPurchase>> paid,
         IReadOnlyList<CampaignRewardCandidatePreparation> candidates, QuantityRoundingMode? ownerRounding,
-        CampaignRewardWorkBudget budget, CancellationToken token)
+        CampaignRewardWorkBudget budget, CancellationToken token, bool prepareEmptyQuoteBasis = false)
     {
         token.ThrowIfCancellationRequested();
         budget.ChargeWork((long)projection.Partitions.Count + candidates.Count);
@@ -22,7 +22,7 @@ internal static class CampaignSelectedMerchandiseProjection
         {
             token.ThrowIfCancellationRequested();
             CampaignSelectedMerchandisePreparation preparation;
-            if (partition.Candidates.Count == 0)
+            if (partition.Candidates.Count == 0 && !prepareEmptyQuoteBasis)
                 preparation = new(CampaignSelectedMerchandiseStatus.NotRequired);
             else if (!paid.TryGetValue(partition.Currency, out var purchases) || !MatchesPaid(partition, purchases, budget, token))
                 preparation = new(CampaignSelectedMerchandiseStatus.UnprovedPaidBasis);
