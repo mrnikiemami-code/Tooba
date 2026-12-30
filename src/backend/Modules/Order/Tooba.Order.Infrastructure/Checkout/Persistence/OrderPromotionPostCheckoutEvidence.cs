@@ -37,6 +37,7 @@ internal sealed record OrderPromotionPostCheckoutFact(OrderPromotionReserveLooku
     internal bool Matches(OrderPromotionPostCheckoutReceipt? receipt) => receipt is not null
         && receipt.OperationId == OperationId && receipt.ClaimId == Key.ClaimId && receipt.CheckoutId == Key.CheckoutId
         && receipt.ClaimVersion == 2 && receipt.EventId != Guid.Empty && receipt.ExpiresAt == ClaimExpiresAt
+        && (Compensation is null || OrderPromotionPostCheckoutEvidence.ValidCompensation(this, Compensation))
         && (receipt.Status == ExpectedStatus && receipt.RejectionCode is null
             || Material.Operation == OrderPromotionTerminalOperation.Commit && Compensation is not null
                 && receipt.Status == "Expired" && receipt.RejectionCode == PromotionErrorCodes.CheckoutV2Stale);
@@ -76,6 +77,22 @@ internal static class OrderPromotionPostCheckoutEvidence
 
     internal static string Encode<T>(T value) => JsonSerializer.Serialize(value, Json);
 
+    private const string CompensationPrefix = "owner-compensation-v1:";
+
+    // Reject persisted material that could not have been produced by BindCompensation.
+    // An unbound historical reference must not authorize expiry: only the owner can resolve it.
+    internal static bool ValidCompensation(OrderPromotionPostCheckoutFact decision, OrderPromotionPostCheckoutCompensation compensation) =>
+        decision.Material.Operation == OrderPromotionTerminalOperation.Commit
+        && ValidCompensationEvent(decision, compensation.EventId)
+        && compensation.At >= decision.ClaimExpiresAt && compensation.At >= decision.DecidedAt
+        && compensation.OwnerProofReference is { } reference
+        && reference.Length == CompensationPrefix.Length + 64
+        && reference.StartsWith(CompensationPrefix, StringComparison.Ordinal)
+        && reference.Skip(CompensationPrefix.Length).All(c => c is (>= '0' and <= '9') or (>= 'A' and <= 'F'));
+
+    private static bool ValidCompensationEvent(OrderPromotionPostCheckoutFact decision, Guid eventId) =>
+        eventId != Guid.Empty && eventId != decision.EventId && eventId != decision.OperationId && eventId != decision.Key.OperationId;
+
     // Bind the independently verified references to the exact prior immutable decision.
     // The bounded digest is retained, not raw external economic references; the owner event
     // remains the auditable lookup identity. Never create a proof in this module.
@@ -83,12 +100,11 @@ internal static class OrderPromotionPostCheckoutEvidence
         OrderPromotionPostCheckoutCompensationProof? proof)
     {
         if (decision.Material.Operation != OrderPromotionTerminalOperation.Commit || proof is null
-            || proof.CompensationEventId == Guid.Empty || proof.CompensationEventId == decision.EventId
-            || proof.CompensationEventId == decision.OperationId || proof.CompensationEventId == decision.Key.OperationId
+            || !ValidCompensationEvent(decision, proof.CompensationEventId)
             || proof.OriginalOperationId != decision.OperationId || proof.OriginalDecisionEventId != decision.EventId
             || proof.AcceptedFingerprint != decision.Material.AcceptedFingerprint || proof.SellerSetFingerprint != decision.Material.SellerSetFingerprint
             || !ValidReference(proof.CompensationReference) || !ValidReference(proof.NoFinalityReference)) return null;
-        return "owner-compensation-v1:" + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(proof, Json)));
+        return CompensationPrefix + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(proof, Json)));
     }
 
     private static bool ValidReference(string? value) => value is { Length: > 0 and <= 256 } && !string.IsNullOrWhiteSpace(value);
@@ -115,12 +131,11 @@ internal static class OrderPromotionPostCheckoutEvidence
                 material.Scope, row.ActorUserId, row.CustomerId, operation, evt, row.PromotionPostCheckoutOrderId, at, expiry, decision);
             if (row.PromotionPostCheckoutCompensationEventId is Guid compensationEvent)
             {
-                if (decision.Operation != OrderPromotionTerminalOperation.Commit || compensationEvent == Guid.Empty
-                    || compensationEvent == evt || row.PromotionPostCheckoutCompensatedAt is not DateTimeOffset compensatedAt
-                    || compensatedAt < expiry || compensatedAt < at
-                    || row.PromotionPostCheckoutCompensationReference is not { Length: > 0 and <= 256 } proof
-                    || string.IsNullOrWhiteSpace(proof)) return null;
-                fact = fact with { Compensation = new(compensationEvent, compensatedAt, proof) };
+                if (row.PromotionPostCheckoutCompensatedAt is not DateTimeOffset compensatedAt
+                    || row.PromotionPostCheckoutCompensationReference is not { } proof) return null;
+                var compensation = new OrderPromotionPostCheckoutCompensation(compensationEvent, compensatedAt, proof);
+                if (!ValidCompensation(fact, compensation)) return null;
+                fact = fact with { Compensation = compensation };
             }
             else if (row.PromotionPostCheckoutCompensatedAt is not null || row.PromotionPostCheckoutCompensationReference is not null)
                 return null;

@@ -64,6 +64,22 @@ public sealed class OrderPromotionPostCheckoutEvidenceTests
         Assert.Null(OrderPromotionPostCheckoutEvidence.BindCompensation(fact, proof with { CompensationEventId = fact.EventId }));
         Assert.NotEqual(binding, OrderPromotionPostCheckoutEvidence.BindCompensation(fact, proof with { NoFinalityReference = "TEST-other" }));
         var compensated = fact with { Compensation = new(proof.CompensationEventId, fact.ClaimExpiresAt, binding) };
+        Assert.True(OrderPromotionPostCheckoutEvidence.ValidCompensation(fact, compensated.Compensation!));
+        foreach (var invalid in new[]
+        {
+            compensated.Compensation! with { EventId = fact.OperationId },
+            compensated.Compensation! with { EventId = fact.Key.OperationId },
+            compensated.Compensation! with { At = fact.ClaimExpiresAt.AddTicks(-1) },
+            compensated.Compensation! with { OwnerProofReference = "unbound-owner-reference" },
+            compensated.Compensation! with { OwnerProofReference = binding.ToLowerInvariant() },
+            compensated.Compensation! with { OwnerProofReference = binding[..^1] },
+            compensated.Compensation! with { OwnerProofReference = binding[..^1] + "G" }
+        })
+        {
+            Assert.False(OrderPromotionPostCheckoutEvidence.ValidCompensation(fact, invalid));
+            Assert.Null(OrderPromotionPostCheckoutDispatcher.Project(fact with { Compensation = invalid }, expired));
+        }
+
         var exact = Assert.IsType<OrderPromotionPostCheckoutReceipt>(OrderPromotionPostCheckoutDispatcher.Project(compensated, expired));
         Assert.False((compensated with { Receipt = exact }).CanConfirmOrder);
         Assert.Null(OrderPromotionPostCheckoutDispatcher.Project(compensated, expired with { RejectionCode = null }));
