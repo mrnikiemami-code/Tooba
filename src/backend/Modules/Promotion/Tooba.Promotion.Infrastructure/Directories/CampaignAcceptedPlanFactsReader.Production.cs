@@ -11,13 +11,17 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 /// <summary>External economic owner proof assembly, downstream of the actual complete
 /// S12/S13 owner read. It cannot supply replacement merchandise, omit a candidate,
-/// or transform diagnostic inputs into approvals. No default implementation.</summary>
+/// or transform diagnostic inputs into approvals. No default approval.</summary>
 internal interface ICampaignAcceptedOwnerFactsAssembler
 {
+    Task<CampaignAcceptedOwnerAssembly?> PreflightAsync(CampaignPolicyScope scope, Guid actor,
+        ReservePromotionClaimRequest request, PromotionAcceptedReserveIdentity expected,
+        CampaignRewardWorkBudget budget, CancellationToken token);
+
     Task<CampaignAcceptedPlanFacts?> AssembleAsync(PromotionDbContext db,
         ReservePromotionClaimRequest request, PromotionAcceptedReserveIdentity expected,
         CampaignRewardBatchPreparation preparation, CampaignCompositionPartitionInput partition,
-        string partitionVersion, CampaignRewardWorkBudget budget, CancellationToken token);
+        string partitionVersion, CampaignAcceptedOwnerAssembly preflight, CampaignRewardWorkBudget budget, CancellationToken token);
 }
 
 /// <summary>Production accepted-facts entry point. Obtain the final-fenced S13 partition
@@ -47,6 +51,8 @@ internal sealed class CampaignAcceptedPlanFactsReader(CampaignRewardBatchReader 
         if (!CampaignEconomicScopeAuthority.Matches(scope, context, store)) return null;
         var providers = assemblers.Take(2).ToArray();
         if (providers.Length != 1) return null; // no expensive candidate pass without external authority
+        var preflight = await providers[0].PreflightAsync(scope, actor!.Value, request, expected, budget, token);
+        if (preflight is null || !Current()) return null;
 
         var payment = request.Selections.Payment is { } selected
             ? new CampaignSelectedPaymentMethod(request.CartId, request.CartVersion, selected.Currency, selected.MethodId) : null;
@@ -64,7 +70,7 @@ internal sealed class CampaignAcceptedPlanFactsReader(CampaignRewardBatchReader 
         var partition = partitions[0];
         var partitionVersion = CaptureVersion(batch, projection, partition, budget, token);
         if (partitionVersion is null) return null;
-        var facts = await providers[0].AssembleAsync(db, request, expected, batch, partition, partitionVersion, budget, token);
+        var facts = await providers[0].AssembleAsync(db, request, expected, batch, partition, partitionVersion, preflight, budget, token);
         return Current() ? Bind(batch, projection, partition, partitionVersion, facts, budget, token) : null;
     }
 

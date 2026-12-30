@@ -106,6 +106,7 @@ public sealed class PromotionModule : IToobaModule
         // Internal protected operations deny without exactly one authorized owner/rate/key provider.
         services.AddScoped<CampaignAuthenticatedCartFence>();
         services.AddScoped<ICampaignAcceptedPlanFactsReader, CampaignAcceptedPlanFactsReader>();
+        services.AddScoped<ICampaignAcceptedOwnerFactsAssembler, PromotionOwnerAcceptedFactsAssembler>();
         services.AddScoped<IPromotionCouponAttemptRateBoundary, PromotionCouponAttemptRateBoundary>();
         services.AddScoped<IPromotionCouponKeyAuthority, PromotionCouponMountedKeyAuthority>();
         services.AddScoped<PromotionProtectedCouponUseCase>();

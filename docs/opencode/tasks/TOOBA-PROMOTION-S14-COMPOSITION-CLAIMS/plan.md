@@ -449,3 +449,6 @@
 
 ### S14-11 — برنامه تحویل R
 assembler واقعی روی owner capture امضاشده و دقیق intent/subject/policy، preflight پیش از S13، binding اثبات partition/actual S13 و کنترل مستقل local facts؛ داده واقعی مالک هنوز باید از جریان مالک تأمین شود. [Checkpoint](S14-11-CHECKPOINT.md).
+
+### S14-11 — تحویل R: assembler واقعی accepted owner facts
+ثبت DI و preflight مصوبه/subject/capture دقیق پیش از S13؛ تطبیق partition و همه منابع فیزیکی/ارسال و گیت‌ها با خواندن واقعی S13 و کنترل مستقل primary/Cart/hash. هیچ داده مالی حدسی یا پذیرش جعلی ایجاد نشده. تولید factual capture از جریان واقعی S15/S16 و terminal بعد از Checkout نیاز به اتصال مالک دارد؛ build/V12 NOT_RUN. [Checkpoint](S14-11-CHECKPOINT.md).
