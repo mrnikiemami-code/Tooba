@@ -78,3 +78,21 @@ export function eventRefreshWithinBounds(
 export function acceptStaleGeneration(mine: number, current: number): boolean {
   return mine === current;
 }
+
+type CartRevision = Readonly<{ cartId: string; version: number }>;
+
+export function isSameCartRevision(
+  cart: CartRevision | null,
+  cartId: string,
+  version: number,
+): boolean {
+  return cart !== null && cart.cartId === cartId && cart.version === version;
+}
+
+/** Versions are only ordered within the same cart identity. */
+export function acceptCartSnapshot<T extends CartRevision>(previous: T | null, next: T | null): T | null {
+  if (previous && next && previous.cartId === next.cartId && next.version < previous.version) {
+    return previous;
+  }
+  return next;
+}
