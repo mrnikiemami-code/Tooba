@@ -22,7 +22,7 @@ import { resetStorefrontSessionCacheForTests } from "./storefront-identity-api.t
 
 const ARMAN = "seller-arman-250";
 const NILVA = "seller-nilva-250";
-const CART_ID = "cart-tb250-mount";
+const CART_ID = "11111111-1111-4111-8111-111111111250";
 
 type CartDto = {
   cartId: string;
@@ -162,6 +162,9 @@ function installCartFetch(state: { cart: CartDto }): Ledger & { restore: () => v
         headers: { "Content-Type": "application/json" },
       });
     }
+    if (url.endsWith(`/v1/storefront/cart/${CART_ID}/promotion-checkout-context`) && method === "GET") {
+      return Response.json({ cartId: CART_ID, cartVersion: state.cart.version, mode: "Legacy", shippingSelectionRevision: null });
+    }
     if (url.includes(`/v1/storefront/cart/${CART_ID}`) && method === "GET") {
       ledger.cartGets += 1;
       return new Response(JSON.stringify(state.cart), {
@@ -255,6 +258,7 @@ test("mount cart: two seller sections, integer IRR amounts, update/remove/coupon
     await waitFor(() => fx.lineDeletes >= 1);
     await waitFor(() => tree.container.querySelectorAll('[data-testid="cart-line"]').length === 2);
 
+    await waitFor(() => !!tree.container.querySelector("#cart-coupon"));
     await setInputValue(q(tree.container, "#cart-coupon"), "SAVE");
     const apply = [...tree.container.querySelectorAll("button")].find((b) =>
       (b.textContent ?? "").includes("اعمال"),
