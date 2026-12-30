@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { simulateCampaignCart, type SimulatorCartInput } from "./campaign-simulator-api.ts";
+import { canonicalScenarioTime, simulateCampaignCart, simulateCampaignScenario, type SimulatorCartInput, type SimulatorScenarioInput } from "./campaign-simulator-api.ts";
 import type { CampaignContractSnapshot } from "./campaign-contract-api.ts";
 
 const id = (n: string) => "10000000-0000-0000-0000-" + n.padStart(12, "0");
@@ -27,4 +27,27 @@ test("simulator rejects mismatched revision, acceptance identity and amounts on 
   for (const invalid of [{ ...result, revisionId: id("8") }, { ...result, identity: {} }, { ...result, economics: {} }, { ...result, shadow: {} }]) {
     await assert.rejects(simulateCampaignCart({ kind: "platform" }, async () => json(invalid), revision, cart));
   }
+});
+
+test("hypothetical simulator binds the exact owner scenario and UTC microseconds", async () => {
+  const scenario: SimulatorScenarioInput = { scenarioId: id("9"), evaluatedAt: "2027-01-02T03:04:05.123456Z" };
+  const hypothetical = { ...result, mode: "hypothetical", scenarioId: scenario.scenarioId,
+    scenarioEvaluatedAt: "2027-01-02T03:04:05.123456+00:00" };
+  const read = await simulateCampaignScenario({ kind: "platform" }, async (path, init) => {
+    assert.equal(path, "/v1/admin/promotion-campaigns/" + revision.campaignId + "/simulate");
+    assert.deepEqual(JSON.parse(init.body as string), { mode: "hypothetical", revisionId: revision.revisionId,
+      campaignRevision: revision.campaignRevision, termsFingerprint: revision.termsFingerprint, scenario });
+    return json(hypothetical);
+  }, revision, scenario);
+  assert.equal(read.mode, "hypothetical");
+  for (const rejected of [{ ...hypothetical, scenarioId: id("10") },
+    { ...hypothetical, scenarioEvaluatedAt: "2027-01-02T03:04:05.123457Z" },
+    { ...hypothetical, shadow: {} }, { ...hypothetical, giftChoices: [] }, { ...hypothetical, proposalId: "x" },
+    { ...hypothetical, mode: "actual-cart" }]) {
+    await assert.rejects(simulateCampaignScenario({ kind: "platform" }, async () => json(rejected), revision, scenario));
+  }
+  assert.equal(canonicalScenarioTime("2027-01-02T03:04:05.1234560+00:00"), scenario.evaluatedAt);
+  assert.equal(canonicalScenarioTime("2027-01-02T03:04:05.1234567Z"), null);
+  assert.equal(canonicalScenarioTime("2027-02-30T03:04:05Z"), null);
+  assert.equal(canonicalScenarioTime("2027-01-02T03:04:05+03:30"), null);
 });
