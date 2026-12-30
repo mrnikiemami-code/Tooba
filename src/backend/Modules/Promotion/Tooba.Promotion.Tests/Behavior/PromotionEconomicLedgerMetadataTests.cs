@@ -15,7 +15,7 @@ public sealed class PromotionEconomicLedgerMetadataTests
         typeof(CampaignEconomicGenerationRow), typeof(CampaignCapacityDefinitionRow), typeof(CampaignEconomicPublicationRow),
         typeof(CampaignEconomicStateRow), typeof(CampaignEconomicAdmissionProofRow), typeof(CampaignEconomicPolicyRevocationRow), typeof(PromotionClaimRow), typeof(PromotionClaimCampaignRow),
         typeof(PromotionClaimAllocationRow), typeof(PromotionCapacityRow), typeof(PromotionClaimDemandRow),
-        typeof(PromotionCapacityMovementRow), typeof(PromotionOperationReceiptRow)
+        typeof(PromotionCapacityMovementRow), typeof(PromotionOperationReceiptRow), typeof(PromotionReconciliationStopRow)
     ];
 
     [Fact]
