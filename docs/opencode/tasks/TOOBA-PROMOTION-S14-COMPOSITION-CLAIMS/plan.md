@@ -446,3 +446,6 @@
 
 ### S14-11 — تحویل Q: gate evidence واقعی مالک
 گیت‌های مستقل اقتصادی در issue/raw/reference کوپن اکنون از یک bundle امضاشده exact revision دریافت و با evaluator اصلی بررسی می‌شوند؛ نقص/تعدد/نسخه نامعتبر رد. هیچ مصوبه واقعی تولید نشده و V11/V12 NOT_RUN. [Checkpoint](S14-11-CHECKPOINT.md).
+
+### S14-11 — برنامه تحویل R
+assembler واقعی روی owner capture امضاشده و دقیق intent/subject/policy، preflight پیش از S13، binding اثبات partition/actual S13 و کنترل مستقل local facts؛ داده واقعی مالک هنوز باید از جریان مالک تأمین شود. [Checkpoint](S14-11-CHECKPOINT.md).
