@@ -562,6 +562,8 @@ export function PromotionDesignPreviewScreen({
   };
 
   const workspace = draft !== null;
+  const operationalSimulator = draft && controller ? <OperationalCampaignSimulator key={draft.id + ":" + openedEditToken.current} campaignId={draft.id} editToken={openedEditToken.current} controller={controller}
+    currency={draft.currencyCode} disabled={mode === "edit" && (draft.status === "draft" || JSON.stringify(draft) !== initial.current || description !== (draft.description ?? ""))} /> : null;
 
   return (
     <div dir={registry.locale.direction} lang={registry.locale.culture} className="min-w-0 space-y-3" data-testid="promotion-design-preview">
@@ -638,6 +640,7 @@ export function PromotionDesignPreviewScreen({
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" tone="secondary" onClick={back} disabled={busy || Boolean(controller?.saving || controller?.confirming)}>{promotionPreviewOwnerText(locale, "back")}</Button>
+              {mode === "view" && operational && controller?.simulateCampaign && openedEditToken.current ? <Button type="button" tone="secondary" onClick={() => setScreen(screen === "simulator" ? "basic" : "simulator")}>{screen === "simulator" ? m.readOnlyBadge : pm[PROMOTION_PREVIEW_TAB_KEYS.simulator]}</Button> : null}
               {mode === "edit" ? (
                 <>
                   <Button type="button" onClick={save} disabled={!catalogReady || busy || (controller?.saving ?? false) || (controller?.confirming ?? false)} data-testid="promotion-preview-save-draft">
@@ -653,12 +656,7 @@ export function PromotionDesignPreviewScreen({
             </div>
           </div>
 
-          {mode === "view" ? <>
-            {operational && controller?.simulateCampaign && openedEditToken.current ? <Button type="button" tone="secondary" onClick={() => setScreen(screen === "simulator" ? "basic" : "simulator")}>{screen === "simulator" ? promotionPreviewOwnerText(locale, "back") : pm[PROMOTION_PREVIEW_TAB_KEYS.simulator]}</Button> : null}
-            {screen === "simulator" && operational && controller
-              ? <OperationalCampaignSimulator key={draft.id + ":" + openedEditToken.current} campaignId={draft.id} editToken={openedEditToken.current} controller={controller} currency={draft.currencyCode} disabled={false} />
-              : <PreviewReadOnly campaign={draft} locale={locale} messages={m} />}
-          </> : null}
+          {mode === "view" ? (screen === "simulator" && operationalSimulator ? operationalSimulator : <PreviewReadOnly campaign={draft} locale={locale} messages={m} />) : null}
 
           {mode === "edit" ? (
             <>
@@ -771,11 +769,7 @@ export function PromotionDesignPreviewScreen({
               ) : null}
 
               {screen === "simulator" ? (
-                operational && controller ? (
-                  <OperationalCampaignSimulator key={draft.id + ":" + openedEditToken.current} campaignId={draft.id}
-                    editToken={openedEditToken.current} controller={controller} currency={draft.currencyCode}
-                    disabled={draft.status === "draft" || JSON.stringify(draft) !== initial.current || description !== (draft.description ?? "")} />
-                ) : (
+                operational ? operationalSimulator : (
                   <PreviewSimulator
                     currency={scopeCurrency}
                     edition={edition}
