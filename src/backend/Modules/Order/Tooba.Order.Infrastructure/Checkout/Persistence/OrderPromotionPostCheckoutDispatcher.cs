@@ -20,7 +20,7 @@ internal sealed class OrderPromotionPostCheckoutDispatcher(DbContextOptions<Orde
     ICurrentAuthenticatedUser user, OrderPromotionPostCheckoutDispatchLease lease, IEnumerable<IPromotionClaimsV2> providers,
     ILogger<OrderPromotionPostCheckoutDispatcher> logger)
 {
-    internal async Task<OrderPromotionPostCheckoutReceipt?> DispatchAsync(OrderPromotionReserveLookup key, CancellationToken token)
+    internal async Task<OrderPromotionPostCheckoutReceipt?> DispatchAsync(OrderPromotionReserveLookup key, Guid terminalOperationId, Guid orderEventId, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var context = commerce.Current; var store = stores.Current; var actor = user.UserId; var authenticated = user.IsAuthenticated;
@@ -30,7 +30,8 @@ internal sealed class OrderPromotionPostCheckoutDispatcher(DbContextOptions<Orde
             && (authenticated ? actor.HasValue && actor.Value != Guid.Empty : actor is null);
         bool Routed(OrderDbContext db) => Current() && db.Database.IsNpgsql() && db.Database.CurrentTransaction is null
             && string.Equals(db.Database.GetConnectionString(), ToobaNpgsql.ResolveForContext(commerce, database), StringComparison.Ordinal);
-        if (!Current() || !OrderPromotionPostCheckoutQuery.Valid(key)) return null;
+        if (!Current() || !OrderPromotionPostCheckoutQuery.Valid(key)
+            || terminalOperationId == Guid.Empty || orderEventId == Guid.Empty) return null;
         var selected = providers.Take(2).ToArray();
         if (selected.Length != 1) return null;
         async Task<OrderPromotionPostCheckoutFact?> ReadAsync()
@@ -41,6 +42,7 @@ internal sealed class OrderPromotionPostCheckoutDispatcher(DbContextOptions<Orde
             if (authenticated) rows = rows.Where(x => x.ActorUserId == actor);
             var row = await rows.SingleOrDefaultAsync(token);
             return Current() && row is not null && OrderPromotionPostCheckoutEvidence.Read(row) is { } found
+                && found.OperationId == terminalOperationId && found.EventId == orderEventId
                 && OrderPromotionIntentScopeAuthority.Matches(found.Scope, context, store) ? found : null;
         }
         try

@@ -63,6 +63,11 @@ public sealed class OrderOutboxRegistration : IOutboxModuleRegistration
             return SellerOrderCreatedIntegrationEvent.EventTypeName;
         }
 
+        if (integrationEventType == typeof(OrderPromotionPostCheckoutIntegrationEvent))
+        {
+            return OrderPromotionPostCheckoutIntegrationEvent.EventTypeName;
+        }
+
         throw new InvalidOperationException($"رویداد Order ناشناخته: {integrationEventType.FullName}");
     }
 
@@ -71,6 +76,7 @@ public sealed class OrderOutboxRegistration : IOutboxModuleRegistration
     {
         CheckoutSubmittedIntegrationEvent.EventTypeName => typeof(CheckoutSubmittedIntegrationEvent),
         SellerOrderCreatedIntegrationEvent.EventTypeName => typeof(SellerOrderCreatedIntegrationEvent),
+        OrderPromotionPostCheckoutIntegrationEvent.EventTypeName => typeof(OrderPromotionPostCheckoutIntegrationEvent),
         _ => null,
     };
 }

@@ -27,6 +27,7 @@ using Tooba.Order.Infrastructure.Checkout.Abuse;
 using Tooba.Order.Infrastructure.Checkout.Persistence;
 using Tooba.Order.Infrastructure.Customer;
 using Tooba.Order.Infrastructure.Events.Payment;
+using Tooba.Order.Infrastructure.Events;
 using Tooba.Order.Infrastructure.Guards;
 using Tooba.Order.Infrastructure.Integrations.Fulfillment;
 using Tooba.Order.Infrastructure.Integrations.GridEnrichment;
@@ -237,6 +238,7 @@ public sealed class OrderModule : IToobaModule
         services.AddScoped<Application.Storefront.Services.StorefrontPendingPaymentService>();
         services.AddScoped<Application.Storefront.Services.StorefrontStartPaymentComposer>();
         services.AddScoped<IIntegrationEventHandler<PaymentSucceededIntegrationEvent>, OrderPaymentSucceededHandler>();
+        services.AddScoped<IIntegrationEventHandler<OrderPromotionPostCheckoutIntegrationEvent>, OrderPromotionPostCheckoutIntegrationHandler>();
         services.AddScoped<Tooba.Order.Contracts.Fulfillment.IOfferOrderReferenceReader, Directories.OfferOrderReferenceReader>();
         services.AddModuleSchemaMigrator<OrderDbContext>("Order", ModuleSchemaMigrationOrder.Order);
         services.AddDbContext<OrderDbContext>((sp, options) =>
