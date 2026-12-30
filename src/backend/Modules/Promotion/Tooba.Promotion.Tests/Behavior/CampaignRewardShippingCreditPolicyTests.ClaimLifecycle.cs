@@ -30,6 +30,23 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     }
 
     [Fact]
+    public void New_capacity_hold_leaves_numeric_and_version_space_for_every_terminal()
+    {
+        var identity = new CampaignSelectedMovementIdentity(CampaignSelectedMovementKind.LifetimeBudget, Id(900), "IRR");
+        var maximum = BigInteger.Pow(10, 38) - 1;
+        var bucket = new CampaignClaimBucketBalance(CampaignCapacityBucketKey.Create(identity)!, identity, 0,
+            "unlimited", null, 0, maximum - 1, 9);
+        Assert.True(CampaignClaimLifecycle.HasTerminalHeadroom(bucket, 1));
+        Assert.False(CampaignClaimLifecycle.HasTerminalHeadroom(bucket, 2));
+        Assert.False(CampaignClaimLifecycle.HasTerminalHeadroom(bucket with { Reserved = 1 }, 1));
+        var final = bucket with { Consumed = 0, Version = long.MaxValue - 2 };
+        Assert.True(CampaignClaimLifecycle.HasTerminalHeadroom(final, 1));
+        Assert.False(CampaignClaimLifecycle.HasTerminalHeadroom(final with { Version = long.MaxValue - 1 }, 1));
+        Assert.False(CampaignClaimLifecycle.HasTerminalHeadroom(final with { Reserved = 1 }, 1));
+        Assert.True(CampaignClaimLifecycle.HasTerminalHeadroom(final with { Reserved = 1, Version = long.MaxValue - 3 }, 1));
+    }
+
+    [Fact]
     public void Claim_lifecycle_moves_frozen_winner_only_and_never_reprices_terminal_transition()
     {
         var f = SearchStage(secondBudget: 400000, secondRemaining: 249999, maximumStack: 1);

@@ -157,6 +157,23 @@ public sealed class CampaignCouponPolicyTests
         Assert.Equal("[protected coupon binding]", Binding(facts.Scope).ToString());
     }
 
+    [Fact]
+    public void Reserve_preserves_versions_for_all_held_terminals_and_revocation()
+    {
+        var scope = Scope(ToobaEdition.SingleStore);
+        var facts = Facts(scope) with { Version = long.MaxValue - 3 };
+        Assert.NotNull(CampaignCouponTokenPolicy.Reserve(facts, Binding(scope), Plan(scope), Selected(), Reference, Now));
+        Assert.Null(CampaignCouponTokenPolicy.Reserve(facts with { Version = long.MaxValue - 2 },
+            Binding(scope), Plan(scope), Selected(), Reference, Now));
+        Assert.False(CampaignCouponTokenPolicy.HasReserveHeadroom(long.MaxValue - 4, 2));
+        Assert.True(CampaignCouponTokenPolicy.HasReserveHeadroom(long.MaxValue - 5, 2));
+        Assert.True(CampaignCouponTokenPolicy.HasRevocationHeadroom(long.MaxValue - 2, 1));
+        Assert.False(CampaignCouponTokenPolicy.HasRevocationHeadroom(long.MaxValue - 1, 1));
+        var revoked = facts with { Reserved = 1, Revoked = true, Version = long.MaxValue - 1 };
+        Assert.Equal(new CampaignCouponCounterDelta(long.MaxValue - 1, -1, 1),
+            CampaignCouponTokenPolicy.Terminal(revoked, CampaignCouponReuse.RestoreOnReleaseOrExpiry, CampaignCouponTerminal.Commit));
+    }
+
     private static CampaignPolicyScope Scope(ToobaEdition edition) =>
         new("test-deployment", edition, edition == ToobaEdition.SingleStore ? "test-tenant" : null, Guid.NewGuid(), "IR");
     private static string ScopeHash(CampaignPolicyScope scope) =>

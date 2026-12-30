@@ -50,7 +50,8 @@ internal sealed class PromotionCouponClaimLedger(PromotionDbContext db)
         // before reading its binding or taking any capacity locks. The full
         // DB-clock/window fence still runs after all remaining locks.
         if (t is null || !CampaignCouponTokenPolicy.HasValidShape(Facts(t, expected.Scope))
-            || t.RevokedAt is not null || t.Version == long.MaxValue || t.Reserved + t.Spent == long.MaxValue
+            || t.RevokedAt is not null || !CampaignCouponTokenPolicy.HasReserveHeadroom(t.Version, t.Reserved)
+            || t.Reserved + t.Spent == long.MaxValue
             || t.UseLimit is long cap && t.Reserved + t.Spent >= cap) return null;
         var b = await db.Set<PromotionCouponBindingRow>().AsNoTracking().SingleOrDefaultAsync(x =>
             x.ReferenceId == expected.Reference && x.TokenId == t.TokenId, ct);

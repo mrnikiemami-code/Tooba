@@ -24,6 +24,14 @@ internal static class CampaignClaimLifecycle
         return true;
     }
 
+    // Each outstanding hold has one future terminal version and may be fully consumed.
+    // Positive integral demands and version-1 initialization bound the number of existing
+    // holds by both reserved units and prior versions. Never create an unfinishable hold.
+    internal static bool HasTerminalHeadroom(CampaignClaimBucketBalance b, long demand) =>
+        demand > 0 && b.Version > 0 && b.Reserved >= 0 && b.Consumed >= 0
+        && b.Reserved + b.Consumed + demand <= Maximum
+        && (BigInteger)b.Version + 2 + BigInteger.Min(b.Reserved, b.Version - 1) <= long.MaxValue;
+
     internal static CampaignClaimDomainResult Reserve(Guid claimId, CampaignAcceptedPlanReceipt receipt,
         CampaignAcceptedLocalVersions lockedVersions, IReadOnlyList<CampaignClaimBucketBalance> lockedBalances,
         DateTimeOffset now, ICampaignCompositionWorkBudget budget, CancellationToken token)
@@ -173,6 +181,8 @@ internal static class CampaignClaimLifecycle
                 outcome = CampaignClaimDomainOutcome.CapacityExceeded;
                 return null;
             }
+            if (reserve && !HasTerminalHeadroom(b, d.Units))
+                return null;
             long reservedDelta = reserve ? d.Units : -d.Units;
             long consumedDelta = consume ? d.Units : 0;
             var next = b with { Reserved = b.Reserved + reservedDelta, Consumed = b.Consumed + consumedDelta, Version = b.Version + 1 };

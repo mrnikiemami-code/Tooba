@@ -138,7 +138,7 @@ internal sealed partial class PromotionCouponAdministration
                 || now is null || !Window(approved.ProofReference, approved.ValidFrom, approved.ValidUntil, now.Value)
                 || !Current(invocation)) return false;
             if (row.RevokedAt is not null) { await tx.CommitAsync(ct); return Current(invocation); }
-            if (row.Version == long.MaxValue) return false;
+            if (!CampaignCouponTokenPolicy.HasRevocationHeadroom(row.Version, row.Reserved)) return false;
             var changed = await db.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE promotion.promotion_coupon_tokens SET revoked_at={now.Value},version=version+1
                 WHERE token_id={tokenId} AND scope_fingerprint={ns} AND version={row.Version} AND revoked_at IS NULL

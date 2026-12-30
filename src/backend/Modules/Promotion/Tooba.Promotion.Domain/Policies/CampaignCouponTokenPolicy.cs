@@ -103,6 +103,14 @@ public static class CampaignCouponTokenPolicy
         });
     }
 
+    // Reserve consumes one version now, leaves one for every held redemption (including
+    // the new hold), and leaves one for the only permitted revocation of an active token.
+    internal static bool HasReserveHeadroom(long version, long reserved) =>
+        version > 0 && reserved >= 0 && (Int128)version + reserved + 3 <= long.MaxValue;
+
+    internal static bool HasRevocationHeadroom(long version, long reserved) =>
+        version > 0 && reserved >= 0 && (Int128)version + reserved + 1 <= long.MaxValue;
+
     /// <summary>All mismatch/exhaustion/expiry cases are one public denial upstream.
     /// Recheck against the exact selected revision and current trusted plan, never just the submitted reference.</summary>
     public static CampaignCouponCounterDelta? Reserve(CampaignCouponTokenFacts? token,
@@ -132,7 +140,7 @@ public static class CampaignCouponTokenPolicy
             || databaseNow < plan.AcceptedFrom || databaseNow >= plan.AcceptedUntil
             || plan.AcceptedUntil > binding.ValidUntil
             || token.Revoked || databaseNow < binding.ValidFrom || databaseNow >= binding.ValidUntil
-            || token.Version == long.MaxValue || token.Reserved + token.Spent == long.MaxValue
+            || !HasReserveHeadroom(token.Version, token.Reserved) || token.Reserved + token.Spent == long.MaxValue
             || token.Limit is long cap && token.Reserved + token.Spent >= cap)
             return null;
         return new(token.Version, 1, 0);

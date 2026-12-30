@@ -123,7 +123,7 @@ internal sealed class PromotionCouponAdmissionStore(PromotionDbContext db)
     internal static bool Usable(PromotionCouponTokenRow t, CampaignPolicyScope scope, DateTimeOffset now) =>
         CampaignCouponTokenPolicy.HasValidShape(PromotionCouponClaimLedger.Facts(t, scope))
         && t.RevokedAt is null && t.ValidFrom <= now && now < t.ValidUntil
-        && t.Version < long.MaxValue && t.Reserved + t.Spent < long.MaxValue
+        && CampaignCouponTokenPolicy.HasReserveHeadroom(t.Version, t.Reserved) && t.Reserved + t.Spent < long.MaxValue
         && (t.UseLimit is null || t.Reserved + t.Spent < t.UseLimit);
     internal static bool SubjectMatches(PromotionCouponTokenRow t, CampaignPlanSubject subject) =>
         t.Access == (int)CampaignCouponAccess.Public
