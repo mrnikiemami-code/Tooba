@@ -1,4 +1,4 @@
-import { loadStorefrontSession } from "./storefront-identity-api.ts";
+import { loadStorefrontSession, storefrontSessionGeneration } from "./storefront-identity-api.ts";
 import { acceptLanguageForLocale, type Locale } from "../../lib/i18n/locale.ts";
 import { readBrowserLocaleCookie } from "../../lib/i18n/locale-cookie.ts";
 import { isDisplayableServerDetail } from "../../lib/i18n/displayable-server-detail.ts";
@@ -9,6 +9,7 @@ import { cartErrorText } from "./storefront-customer-error-text.ts";
  */
 const CART_ID_KEY = "tooba.storefront.cartId";
 const GUEST_SECRET_KEY = "tooba.storefront.guestSecret";
+let cartSessionRevision = 0;
 
 export const CART_CHANGED_EVENT = "tooba-cart-changed";
 
@@ -41,10 +42,13 @@ export function notifyCartChanged(): void {
  * به‌تنهایی رویداد UI شلیک نمی‌کند.
  */
 export function writeCartSession(cartId: string, guestSecret: string | null | undefined): void {
+  const before = readCartSession();
+  const nextSecret = guestSecret === undefined && before.cartId === cartId ? before.guestSecret : guestSecret ?? null;
+  if (before.cartId !== cartId || before.guestSecret !== nextSecret) cartSessionRevision += 1;
   window.sessionStorage.setItem(CART_ID_KEY, cartId);
-  if (guestSecret) {
-    window.sessionStorage.setItem(GUEST_SECRET_KEY, guestSecret);
-  } else if (guestSecret === null) {
+  if (nextSecret) {
+    window.sessionStorage.setItem(GUEST_SECRET_KEY, nextSecret);
+  } else {
     window.sessionStorage.removeItem(GUEST_SECRET_KEY);
   }
 }
@@ -77,6 +81,7 @@ export function clearCartSession(): void {
   if (typeof window === "undefined") {
     return;
   }
+  cartSessionRevision += 1;
   window.sessionStorage.removeItem(CART_ID_KEY);
   window.sessionStorage.removeItem(GUEST_SECRET_KEY);
   notifyCartChanged();
@@ -365,9 +370,39 @@ export function toCustomerCartMessage(error: unknown, locale: Locale = "fa"): st
   return cartErrorText("cart.failed", locale);
 }
 
-async function parseCartResponse(response: Response): Promise<StorefrontCartPage> {
+type CartResponseOwner = Readonly<{
+  identity: number;
+  revision: number;
+  access: ReturnType<typeof readCartSession>;
+}>;
+
+function captureCartResponseOwner(): CartResponseOwner {
+  return { identity: storefrontSessionGeneration(), revision: cartSessionRevision, access: readCartSession() };
+}
+
+function assertIdentityGeneration(identity: number): void {
+  if (identity !== storefrontSessionGeneration()) {
+    throw new StorefrontCartApiError(409, "cart.version.conflict");
+  }
+}
+
+/** A completed request cannot restore an earlier actor or overwrite a different active cart. */
+function assertCartResponseOwner(owner: CartResponseOwner, returned?: StorefrontCartPage): void {
+  assertIdentityGeneration(owner.identity);
+  const current = readCartSession();
+  if (owner.revision === cartSessionRevision
+      && owner.access.cartId === current.cartId && owner.access.guestSecret === current.guestSecret) return;
+  // Concurrent authoritative reads of the same newly installed cart may both complete.
+  if (returned && returned.cartId === current.cartId
+      && (returned.guestSecret ?? null) === current.guestSecret) return;
+  throw new StorefrontCartApiError(409, "cart.version.conflict");
+}
+
+async function parseCartResponse(response: Response, owner: CartResponseOwner, expectedCartId?: string): Promise<StorefrontCartPage> {
   const payload: unknown = await response.json().catch(() => null);
+  assertIdentityGeneration(owner.identity);
   if (!response.ok) {
+    assertCartResponseOwner(owner);
     const record = asRecord(payload);
     throw new StorefrontCartApiError(
       response.status,
@@ -379,17 +414,21 @@ async function parseCartResponse(response: Response): Promise<StorefrontCartPage
   if (!cart) {
     throw new StorefrontCartApiError(response.status, "cart.invalid", "پاسخ سبد نامعتبر است.");
   }
+  assertCartResponseOwner(owner, cart);
+  if (expectedCartId && cart.cartId !== expectedCartId) throw new StorefrontCartApiError(409, "cart.version.conflict");
   persistActiveCartSession(cart);
   return cart;
 }
 
 let mergeInFlight: Promise<StorefrontCartPage | null> | null = null;
 let lastMergedAuthUserId: string | null = null;
+let mergeGeneration = 0;
 
 /**
  * Clears the login-transition merge lock so the next login can merge once.
  */
 export function resetStorefrontMergeTransition(): void {
+  mergeGeneration += 1;
   mergeInFlight = null;
   lastMergedAuthUserId = null;
 }
@@ -398,33 +437,40 @@ export async function mergeStorefrontCartAfterLogin(): Promise<StorefrontCartPag
   if (mergeInFlight) {
     return mergeInFlight;
   }
-  mergeInFlight = runMergeAfterLogin().finally(() => {
-    mergeInFlight = null;
+  const generation = mergeGeneration;
+  const identityGeneration = storefrontSessionGeneration();
+  const request = runMergeAfterLogin(generation, identityGeneration).finally(() => {
+    if (mergeInFlight === request) mergeInFlight = null;
   });
-  return mergeInFlight;
+  mergeInFlight = request;
+  return request;
 }
 
-async function runMergeAfterLogin(): Promise<StorefrontCartPage | null> {
+async function runMergeAfterLogin(generation: number, identityGeneration: number): Promise<StorefrontCartPage | null> {
   const identity = await loadStorefrontSession();
+  assertIdentityGeneration(identityGeneration);
+  if (generation !== mergeGeneration || !identity.authenticated) return null;
   const guestPending = Boolean(readCartSession().guestSecret);
   if (identity.authenticated && identity.userId && lastMergedAuthUserId === identity.userId && !guestPending) {
     return null;
   }
-  const session = readCartSession();
+  const owner = captureCartResponseOwner();
+  const session = owner.access;
   const response = await fetch("/v1/storefront/cart/merge", {
     method: "POST",
     cache: "no-store",
     credentials: "include",
-    headers: cartHeaders(),
+    headers: cartHeadersFromAccess(session),
     body: JSON.stringify(session.cartId ? { cartId: session.cartId } : {}),
   });
   if (!response.ok) {
+    assertCartResponseOwner(owner);
     return null;
   }
   const cart = mapStorefrontCart(await response.json().catch(() => null));
-  if (!cart || !isActiveShoppingCartStatus(cart.status)) {
-    return null;
-  }
+  if (generation !== mergeGeneration) return null;
+  assertCartResponseOwner(owner, cart ?? undefined);
+  if (!cart || !isActiveShoppingCartStatus(cart.status)) return null;
   writeCartSession(cart.cartId, null);
   if (identity.authenticated && identity.userId) {
     lastMergedAuthUserId = identity.userId;
@@ -439,17 +485,18 @@ async function isStorefrontAuthenticated(): Promise<boolean> {
 }
 
 async function loadAuthenticatedCurrentCart(): Promise<StorefrontCartPage | null> {
+  const owner = captureCartResponseOwner();
   const response = await fetch("/v1/storefront/cart/current", {
     cache: "no-store",
     credentials: "include",
   });
   if (!response.ok) {
+    assertCartResponseOwner(owner);
     return null;
   }
   const cart = mapStorefrontCart(await response.json().catch(() => null));
-  if (!cart || !isActiveShoppingCartStatus(cart.status)) {
-    return null;
-  }
+  assertCartResponseOwner(owner, cart ?? undefined);
+  if (!cart || !isActiveShoppingCartStatus(cart.status)) return null;
   const guestPending = Boolean(readCartSession().guestSecret);
   if (guestPending && cart.lines.length === 0) {
     return cart;
@@ -465,7 +512,8 @@ function persistActiveCartSession(cart: StorefrontCartPage): void {
   if (cart.guestSecret) {
     writeCartSession(cart.cartId, cart.guestSecret);
   } else {
-    writeCartSession(cart.cartId, readCartSession().guestSecret);
+    const current = readCartSession();
+    writeCartSession(cart.cartId, current.cartId === cart.cartId ? current.guestSecret : null);
   }
 }
 
@@ -488,8 +536,9 @@ export function cartHeadersFromAccess(access: StorefrontCommittedAccess, version
 }
 
 async function createFreshActiveCart(): Promise<StorefrontCartPage> {
+  const owner = captureCartResponseOwner();
   const created = await fetch("/v1/storefront/cart", { method: "POST", cache: "no-store" });
-  return parseCartResponse(created);
+  return parseCartResponse(created, owner);
 }
 
 function shouldRotateActiveCart(status: number): boolean {
@@ -500,12 +549,16 @@ function shouldRotateActiveCart(status: number): boolean {
  * فقط سبد Active را برای خرید برمی‌گرداند. Converted/غیرقابل‌دسترسی rotate می‌شود.
  */
 export async function ensureStorefrontCart(): Promise<StorefrontCartPage> {
+  const identity = storefrontSessionGeneration();
   const authenticated = await isStorefrontAuthenticated();
+  assertIdentityGeneration(identity);
   if (authenticated) {
     const current = await loadAuthenticatedCurrentCart();
+    assertIdentityGeneration(identity);
     const guestPending = Boolean(readCartSession().guestSecret);
     if (guestPending && (!current || current.lines.length === 0)) {
       const merged = await mergeStorefrontCartAfterLogin();
+      assertIdentityGeneration(identity);
       if (merged) {
         return merged;
       }
@@ -514,29 +567,36 @@ export async function ensureStorefrontCart(): Promise<StorefrontCartPage> {
       return current;
     }
   }
-  const session = readCartSession();
+  assertIdentityGeneration(identity);
+  const owner = captureCartResponseOwner();
+  const session = owner.access;
   if (session.cartId && (session.guestSecret || authenticated)) {
     const existing = await fetch(`/v1/storefront/cart/${session.cartId}`, {
       cache: "no-store",
       credentials: "include",
-      headers: cartHeaders(),
+      headers: cartHeadersFromAccess(session),
     });
     if (existing.ok) {
       const payload: unknown = await existing.json().catch(() => null);
       const cart = mapStorefrontCart(payload);
+      assertCartResponseOwner(owner, cart ?? undefined);
+      if (cart && cart.cartId !== session.cartId) throw new StorefrontCartApiError(409, "cart.version.conflict");
       if (cart && isActiveShoppingCartStatus(cart.status)) {
         persistActiveCartSession(cart);
         return cart;
       }
       clearCartSession();
     } else if (shouldRotateActiveCart(existing.status)) {
+      assertCartResponseOwner(owner);
       clearCartSession();
     } else {
-      return parseCartResponse(existing);
+      return parseCartResponse(existing, owner);
     }
   }
+  assertIdentityGeneration(identity);
   if (authenticated) {
     const merged = await mergeStorefrontCartAfterLogin();
+    assertIdentityGeneration(identity);
     if (merged) {
       return merged;
     }
@@ -549,11 +609,16 @@ export async function ensureStorefrontCart(): Promise<StorefrontCartPage> {
  * سبد جاری را می‌خواند. بدون نشست یا سبد غیر Active مقدار null است.
  */
 export async function loadStorefrontCart(): Promise<StorefrontCartPage | null> {
-  if (await isStorefrontAuthenticated()) {
+  const identity = storefrontSessionGeneration();
+  const authenticated = await isStorefrontAuthenticated();
+  assertIdentityGeneration(identity);
+  if (authenticated) {
     const current = await loadAuthenticatedCurrentCart();
+    assertIdentityGeneration(identity);
     const guestPending = Boolean(readCartSession().guestSecret);
     if (guestPending && (!current || current.lines.length === 0)) {
       const merged = await mergeStorefrontCartAfterLogin();
+      assertIdentityGeneration(identity);
       if (merged) {
         return merged;
       }
@@ -562,12 +627,15 @@ export async function loadStorefrontCart(): Promise<StorefrontCartPage | null> {
       return current;
     }
   }
-  const session = readCartSession();
+  assertIdentityGeneration(identity);
+  const owner = captureCartResponseOwner();
+  const session = owner.access;
   if (!session.cartId) {
     return null;
   }
   if (!session.guestSecret) {
     const me = await loadStorefrontSession();
+    assertCartResponseOwner(owner);
     if (!me.authenticated) {
       return null;
     }
@@ -575,17 +643,20 @@ export async function loadStorefrontCart(): Promise<StorefrontCartPage | null> {
   const response = await fetch(`/v1/storefront/cart/${session.cartId}`, {
     cache: "no-store",
     credentials: "include",
-    headers: cartHeaders(),
+    headers: cartHeadersFromAccess(session),
   });
   if (shouldRotateActiveCart(response.status)) {
+    assertCartResponseOwner(owner);
     clearCartSession();
     return null;
   }
   if (!response.ok) {
-    return parseCartResponse(response);
+    return parseCartResponse(response, owner);
   }
   const payload: unknown = await response.json().catch(() => null);
   const cart = mapStorefrontCart(payload);
+  assertCartResponseOwner(owner, cart ?? undefined);
+  if (cart && cart.cartId !== session.cartId) throw new StorefrontCartApiError(409, "cart.version.conflict");
   if (!cart || !isActiveShoppingCartStatus(cart.status)) {
     clearCartSession();
     return null;
@@ -604,12 +675,14 @@ export async function addOfferToCart(
   quantity: number,
   merchandisingCampaignId?: string | null,
 ): Promise<StorefrontCartPage> {
+  const identity = storefrontSessionGeneration();
   try {
     return await addOfferToActiveCart(offerId, quantity, merchandisingCampaignId);
   } catch (cause) {
     if (!shouldRotateAfterAddFailure(cause)) {
       throw cause;
     }
+    assertIdentityGeneration(identity);
     clearCartSession();
     return addOfferToActiveCart(offerId, quantity, merchandisingCampaignId);
   }
@@ -624,7 +697,11 @@ async function addOfferToActiveCart(
   quantity: number,
   merchandisingCampaignId?: string | null,
 ): Promise<StorefrontCartPage> {
+  const identity = storefrontSessionGeneration();
   const cart = await ensureStorefrontCart();
+  assertIdentityGeneration(identity);
+  const owner = captureCartResponseOwner();
+  if (owner.access.cartId !== cart.cartId) throw new StorefrontCartApiError(409, "cart.version.conflict");
   const body: Record<string, unknown> = { offerId, quantity };
   if (merchandisingCampaignId) {
     body.merchandisingCampaignId = merchandisingCampaignId;
@@ -632,10 +709,10 @@ async function addOfferToActiveCart(
   const response = await fetch(`/v1/storefront/cart/${cart.cartId}/lines?expectedVersion=${cart.version}`, {
     method: "POST",
     cache: "no-store",
-    headers: cartHeaders(cart.version),
+    headers: cartHeadersFromAccess(owner.access, cart.version),
     body: JSON.stringify(body),
   });
-  const next = await parseCartResponse(response);
+  const next = await parseCartResponse(response, owner, cart.cartId);
   notifyCartChanged();
   return next;
 }
@@ -644,14 +721,18 @@ async function addOfferToActiveCart(
  * تعداد خط را از پاسخ Host عوض می‌کند.
  */
 export async function changeCartLineQuantity(lineId: string, quantity: number): Promise<StorefrontCartPage> {
+  const identity = storefrontSessionGeneration();
   const cart = await ensureStorefrontCart();
+  assertIdentityGeneration(identity);
+  const owner = captureCartResponseOwner();
+  if (owner.access.cartId !== cart.cartId) throw new StorefrontCartApiError(409, "cart.version.conflict");
   const response = await fetch(`/v1/storefront/cart/${cart.cartId}/lines/${lineId}?expectedVersion=${cart.version}`, {
     method: "PATCH",
     cache: "no-store",
-    headers: cartHeaders(cart.version),
+    headers: cartHeadersFromAccess(owner.access, cart.version),
     body: JSON.stringify({ quantity }),
   });
-  const next = await parseCartResponse(response);
+  const next = await parseCartResponse(response, owner, cart.cartId);
   notifyCartChanged();
   return next;
 }
@@ -660,13 +741,17 @@ export async function changeCartLineQuantity(lineId: string, quantity: number): 
  * خط را از سبد Host حذف می‌کند.
  */
 export async function removeCartLine(lineId: string): Promise<StorefrontCartPage> {
+  const identity = storefrontSessionGeneration();
   const cart = await ensureStorefrontCart();
+  assertIdentityGeneration(identity);
+  const owner = captureCartResponseOwner();
+  if (owner.access.cartId !== cart.cartId) throw new StorefrontCartApiError(409, "cart.version.conflict");
   const response = await fetch(`/v1/storefront/cart/${cart.cartId}/lines/${lineId}?expectedVersion=${cart.version}`, {
     method: "DELETE",
     cache: "no-store",
-    headers: cartHeaders(cart.version),
+    headers: cartHeadersFromAccess(owner.access, cart.version),
   });
-  const next = await parseCartResponse(response);
+  const next = await parseCartResponse(response, owner, cart.cartId);
   notifyCartChanged();
   return next;
 }

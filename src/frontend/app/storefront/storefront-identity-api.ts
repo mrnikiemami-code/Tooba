@@ -123,6 +123,11 @@ export function markStorefrontSessionAnonymous(fallback = "حساب کاربری
   sessionCache.knownAnonymous = true;
 }
 
+/** Request generation used by the Cart ownership fence. */
+export function storefrontSessionGeneration(): number {
+  return sessionCache.generation;
+}
+
 export function resetStorefrontSessionCacheForTests(): void {
   invalidateStorefrontSession();
 }
