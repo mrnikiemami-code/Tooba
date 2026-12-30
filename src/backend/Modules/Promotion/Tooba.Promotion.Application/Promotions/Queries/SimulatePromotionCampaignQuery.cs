@@ -27,10 +27,14 @@ public sealed record CampaignSimulatorLine(Guid LineId, Guid SellerId, decimal Q
 public sealed record CampaignSimulatorShipping(Guid GroupId, Guid SellerId, IReadOnlyList<Guid> PaidLineIds,
     string OriginalMinor, string RemainingMinor, IReadOnlyList<CampaignSimulatorAward> Awards);
 public sealed record CampaignSimulatorDeferred(Guid BenefitId, string? CreditMinor, string? LoyaltyPoints);
+// A calculated simulator gift is informational. Only an actual-cart choice-required
+// response may carry a selectable commitment; hypothetical results expose none.
+public sealed record CampaignSimulatorGift(Guid BenefitId, Guid RowId, Guid ReferenceOfferId,
+    Guid? BundleId, long? BundleRevision, decimal Quantity, int QuantityPrecision);
 public sealed record CampaignSimulatorEconomics(string Currency, int CurrencyScale,
     string MerchandiseOriginalMinor, string MerchandiseNetMinor, string ShippingOriginalMinor, string ShippingNetMinor,
     IReadOnlyList<CampaignSimulatorLine> Lines, IReadOnlyList<CampaignSimulatorShipping> ShippingGroups,
-    IReadOnlyList<PromotionQuoteGift> Gifts, IReadOnlyList<CampaignSimulatorDeferred> DeferredAwards);
+    IReadOnlyList<CampaignSimulatorGift> Gifts, IReadOnlyList<CampaignSimulatorDeferred> DeferredAwards);
 public sealed record CampaignSimulatorShadow(string Status, string Reason, int Differences, bool FundingParityProved);
 public sealed record CampaignSimulatorResult(string Mode, string Status, Guid CampaignId, Guid RevisionId,
     long CampaignRevision, string TermsFingerprint, CampaignSimulatorEconomics? Economics = null,
@@ -156,7 +160,9 @@ public static class CampaignSimulatorProjection
             Array.AsReadOnly(shipping.Select(g => new CampaignSimulatorShipping(g.GroupId, g.SellerId, g.PaidLineIds,
                 Minor(g.OriginalMinor), Minor(g.RemainingMinor), Array.AsReadOnly(g.Awards.Select(a =>
                     new CampaignSimulatorAward(a.BenefitId, Minor(a.DiscountMinor))).ToArray()))).ToArray()),
-            gifts, Array.AsReadOnly(deferred.Select(a => new CampaignSimulatorDeferred(a.BenefitId,
+            Array.AsReadOnly(gifts.Select(g => new CampaignSimulatorGift(g.Selection.BenefitId, g.Selection.RowId,
+                g.ReferenceOfferId, g.BundleId, g.BundleRevision, g.Quantity, g.QuantityPrecision)).ToArray()),
+            Array.AsReadOnly(deferred.Select(a => new CampaignSimulatorDeferred(a.BenefitId,
                 a.CreditMinor.HasValue ? Minor(a.CreditMinor.Value) : null,
                 a.LoyaltyPoints.HasValue ? Minor(a.LoyaltyPoints.Value) : null)).ToArray()));
     }

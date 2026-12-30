@@ -9,7 +9,7 @@ type SimulatorInput = { mode: "actual-cart"; cart: SimulatorCartInput } | { mode
 type Award = { benefitId: string; discountMinor: string };
 type Line = { lineId: string; sellerId: string; quantity: number; quantityPrecision: number; originalMinor: string; remainingMinor: string; awards: Award[] };
 type Shipping = { groupId: string; sellerId: string; paidLineIds: string[]; originalMinor: string; remainingMinor: string; awards: Award[] };
-type Gift = { selection: SimulatorGiftSelection; referenceOfferId: string; bundleId?: string | null; bundleRevision?: number | null; quantity: number; quantityPrecision: number };
+type Gift = { benefitId: string; rowId: string; referenceOfferId: string; bundleId?: string | null; bundleRevision?: number | null; quantity: number; quantityPrecision: number };
 type Deferred = { benefitId: string; creditMinor: string | null; loyaltyPoints: string | null };
 type Choice = { cartId: string; cartVersion: number; currency: string; options: { selection: SimulatorGiftSelection; rowKind: string; offerId?: string | null; bundleId?: string | null; bundleRevision?: number | null }[] };
 export type SimulatorEconomics = { currency: string; currencyScale: number; merchandiseOriginalMinor: string; merchandiseNetMinor: string; shippingOriginalMinor: string; shippingNetMinor: string; lines: Line[]; shippingGroups: Shipping[]; gifts: Gift[]; deferredAwards: Deferred[] };
@@ -54,8 +54,8 @@ function economics(v: unknown, snapshot: CampaignContractSnapshot): SimulatorEco
     awards(g.awards);
   }
   for (const row of rows(e.gifts)) {
-    const g = record(row); selection(g.selection, snapshot);
-    if (!guid(g.referenceOfferId) || !quantity(g.quantity) || !precision(g.quantityPrecision)
+    const g = record(row);
+    if ("selection" in g || "effectiveCommitmentId" in g || !guid(g.benefitId) || !guid(g.rowId) || !guid(g.referenceOfferId) || !quantity(g.quantity) || !precision(g.quantityPrecision)
         || !(g.bundleId == null && g.bundleRevision == null || guid(g.bundleId) && positive(g.bundleRevision))) return invalid();
   }
   for (const row of rows(e.deferredAwards)) {
