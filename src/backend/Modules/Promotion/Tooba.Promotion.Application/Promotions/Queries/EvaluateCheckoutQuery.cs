@@ -48,7 +48,7 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignFullRewardBatchReader 
             token.ThrowIfCancellationRequested();
             if (authenticated != user.IsAuthenticated || buyer != user.UserId || batch.Eligibility.CartId != input.CartId)
                 throw Unavailable();
-            var status = Assess(input, batch, buyer, token);
+            var status = AssessPrepared(input, batch, buyer, token);
             return new CheckoutAssessment(status, status == CheckoutAssessmentStatus.ChoiceRequired ? batch.ChoiceRequirements : null);
         });
 
@@ -104,7 +104,8 @@ public sealed class EvaluateCheckoutQueryHandler(ICampaignFullRewardBatchReader 
         return keys.Count == 0;
     }
 
-    private static CheckoutAssessmentStatus Assess(CheckoutAssessmentRequest input,
+    /// <summary>Check the final-fenced complete owner batch; positive status is diagnostic only.</summary>
+    public static CheckoutAssessmentStatus AssessPrepared(CheckoutAssessmentRequest input,
         CampaignRewardBatchPreparation batch, Guid? buyer, CancellationToken token)
     {
         if (batch.Eligibility.CartVersion != input.ExpectedCartVersion)

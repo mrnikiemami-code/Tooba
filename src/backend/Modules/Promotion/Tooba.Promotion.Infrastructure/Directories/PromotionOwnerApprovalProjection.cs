@@ -34,12 +34,12 @@ internal sealed class PromotionOwnerApprovalProjection(IConfiguration configurat
         ct.ThrowIfCancellationRequested();
         if (!CampaignCanonicalWriter.IsFingerprint(key)
             || purpose is not ("policy" or "coupon-issue" or "coupon-rotate" or "coupon-revoke"
-                or "coupon-access-policy" or "financial-subject" or "campaign-gates" or "accepted-facts")) return null;
+                or "coupon-access-policy" or "financial-subject" or "campaign-gates" or "accepted-facts" or "quote-facts")) return null;
         var directory = configuration[DirectorySetting];
         var publicKey = configuration[PublicKeySetting];
         if (string.IsNullOrWhiteSpace(directory) || !Path.IsPathFullyQualified(directory)
             || publicKey is not { Length: > 0 and <= 512 }) return null;
-        var limit = purpose == "accepted-facts" ? MaximumAcceptedPayload : MaximumPayload;
+        var limit = purpose is "accepted-facts" or "quote-facts" ? MaximumAcceptedPayload : MaximumPayload;
         byte[] buffer = [];
         try
         {

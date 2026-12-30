@@ -11,6 +11,30 @@ public static class PromotionCheckoutV2Validation
         || (choice.MethodId != Guid.Empty && choice.Currency is { Length: 3 }
             && choice.Currency.All(c => c is >= 'A' and <= 'Z'));
 
+    /// <summary>Freeze exactly the pre-acceptance selections, without creating intent or acceptance identifiers.</summary>
+    public static CheckoutAssessmentRequest FreezeQuote(CheckoutAssessmentRequest input, int maxGiftSelections)
+    {
+        if (input is null || maxGiftSelections <= 0 || input.CartId == Guid.Empty || input.ExpectedCartVersion <= 0
+            || input.GuestSecret is { Length: > 256 } || !ValidPayment(input.Payment)
+            || input.ShippingSelectionRevision is <= 0 || input.ProtectedCouponReference == Guid.Empty
+            || input.GiftSelections?.Count > maxGiftSelections)
+            throw Invalid();
+
+        var rows = input.GiftSelections ?? [];
+        var gifts = rows.Take(maxGiftSelections == int.MaxValue ? int.MaxValue : maxGiftSelections + 1).ToArray();
+        if (gifts.Length != rows.Count || gifts.Length > maxGiftSelections) throw Invalid();
+        var keys = new HashSet<(Guid RevisionId, Guid BenefitId)>();
+        foreach (var gift in gifts)
+        {
+            if (gift is null || gift.CampaignId == Guid.Empty || gift.RevisionId == Guid.Empty
+                || gift.BenefitId == Guid.Empty || gift.RowId == Guid.Empty || gift.EffectiveCommitmentId == Guid.Empty
+                || !Fingerprint(gift.TermsFingerprint) || (gift.CompositionFingerprint is not null
+                    && !Fingerprint(gift.CompositionFingerprint)) || !keys.Add((gift.RevisionId, gift.BenefitId)))
+                throw Invalid();
+        }
+        return input with { GiftSelections = Array.AsReadOnly(gifts) };
+    }
+
     /// <summary>Freeze selections before I/O. The gift bound must come from the server's technical work budget.</summary>
     public static ReservePromotionClaimRequest FreezeReserve(ReservePromotionClaimRequest input, int maxGiftSelections)
     {
