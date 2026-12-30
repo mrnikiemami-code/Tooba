@@ -30,6 +30,8 @@ internal static class CampaignContractEndpoints
         group.MapPut(item + "/contract/workspace", SaveWorkspace).WithMetadata(new CampaignCustomerRouteAuthority(owner));
         group.MapPost(item + "/contract/transitions", Transition)
             .WithMetadata(new CampaignCustomerRouteAuthority(owner));
+        if (owner != CampaignCustomerRouteOwner.Seller)
+            group.MapPost(item + "/simulate", Simulate).WithMetadata(new CampaignCustomerRouteAuthority(owner));
     }
 
     private static async Task<IResult> Get(Guid campaignId, ISender sender, CampaignCustomerAccess access,
@@ -37,6 +39,13 @@ internal static class CampaignContractEndpoints
     {
         var authorized = await access.RequireAsync(context, campaignId, false, token);
         return api.From(await sender.Send(new GetCampaignContractQuery(authorized.Scope.Campaign, revisionId), token));
+    }
+
+    private static async Task<IResult> Simulate(Guid campaignId, CampaignSimulatorRequest body, ISender sender,
+        CampaignCustomerAccess access, ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        var authorized = await access.RequireAsync(context, campaignId, false, token);
+        return api.From(await sender.Send(new SimulatePromotionCampaignQuery(authorized.Scope, body), token));
     }
 
     private static async Task<IResult> Save(Guid campaignId, SaveCampaignContractDraftBody body, ISender sender,
