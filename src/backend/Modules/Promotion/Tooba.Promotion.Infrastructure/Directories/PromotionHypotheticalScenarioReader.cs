@@ -162,6 +162,6 @@ internal sealed class PromotionHypotheticalScenarioReader(ICurrentCommerceContex
         return new(CampaignCompositionStatus.Evaluated, CampaignSimulatorProjection.Project(economics.Currency.Code,
             economics.Currency.Scale, economics.MerchandiseOriginalMinor, economics.MerchandiseNetMinor,
             economics.ShippingOriginalMinor, economics.ShippingNetMinor, economics.Lines, economics.ShippingGroups,
-            economics.Gifts, economics.DeferredAwards));
+            economics.Gifts, economics.DeferredAwards, basis, budget, token));
     }
 }

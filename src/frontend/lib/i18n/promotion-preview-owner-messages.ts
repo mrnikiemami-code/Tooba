@@ -41,6 +41,8 @@ const messages = {
   simActualShippingAfter: {"fa":"ارسال پس از تخفیف","en":"Shipping after discount","ru":"Доставка после скидки"},
   simActualLine: {"fa":"خط خرید","en":"Paid line","ru":"Строка покупки"},
   simActualGroup: {"fa":"گروه ارسال","en":"Shipping group","ru":"Группа доставки"},
+  simActualReferenceUnavailable: {"fa":"نام کالا در دسترس نیست","en":"Item name unavailable","ru":"Название товара недоступно"},
+  simActualBundleRevision: {"fa":"نسخه بسته","en":"Bundle revision","ru":"Версия комплекта"},
   simActualBefore: {"fa":"قبل","en":"Before","ru":"До"},
   simActualAfter: {"fa":"بعد","en":"After","ru":"После"},
   simActualGifts: {"fa":"هدایا","en":"Gifts","ru":"Подарки"},

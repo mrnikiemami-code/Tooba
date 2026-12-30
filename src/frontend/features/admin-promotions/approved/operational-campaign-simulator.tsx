@@ -5,6 +5,7 @@ import { Button, Card, Field, Input } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { validSimulatorCart, validSimulatorScenario, type SimulatorMode, type SimulatorScenarioInput, type SimulatorCartInput, type SimulatorGiftSelection, type SimulatorResult, type SimulatorStatus } from "../api/campaign-simulator-api.ts";
+import { giftReferenceLabel } from "../api/gift-replacement-reference-labels.ts";
 import { parsePreviewTierInteger } from "./preview-numeric-input.ts";
 import type { PromotionWorkspaceController } from "./workspace-controller.ts";
 
@@ -80,6 +81,11 @@ export function OperationalCampaignSimulator({ campaignId, editToken, controller
   const visibleResult = available && result?.mode === mode ? result : null;
   const economics = visibleResult?.status === "evaluated" ? visibleResult.economics : null;
   const price = (value: string) => economics ? money(value, economics.currencyScale, locale.culture) : value;
+  const referenceName = (offerId: string | null | undefined, bundleId: string | null | undefined, revision: number | null | undefined) =>
+    giftReferenceLabel({ rowKind: bundleId ? "bundle" : "offer", referenceOfferId: offerId ?? "",
+      bundleId: bundleId ?? null, bundleRevision: revision ?? null }, visibleResult?.referenceNames ?? {},
+      t("simActualReferenceUnavailable"), locale.culture, t("simActualBundleRevision"));
+  const number = (value: number) => new Intl.NumberFormat(locale.culture).format(value);
   return <div className="space-y-3" data-testid="promotion-operational-simulator">
     <Card className="!p-3">
       <h3 className="text-sm font-semibold">{t(mode === "actual-cart" ? "simActualTitle" : "simScenarioTitle")}</h3>
@@ -113,7 +119,7 @@ export function OperationalCampaignSimulator({ campaignId, editToken, controller
         {group.options.map(option => {
           const chosen = gifts.some(g => g.benefitId === option.selection.benefitId && g.rowId === option.selection.rowId);
           return <Button type="button" key={option.selection.rowId} tone={chosen ? "primary" : "secondary"} disabled={busy} onClick={() => selectGift(option.selection)}>
-            <span dir="ltr">{option.offerId ?? option.bundleId}</span>
+            <span>{referenceName(option.offerId, option.bundleId, option.bundleRevision)}</span>
           </Button>;
         })}
       </div>)}
@@ -126,13 +132,13 @@ export function OperationalCampaignSimulator({ campaignId, editToken, controller
       </div>
       <div className="mt-3 overflow-x-auto"><table className="w-full text-sm">
         <thead><tr className="border-b border-border">{(["simActualLine", "simActualBefore", "simActualAfter"] as const).map(k => <th key={k} className="px-2 py-2 text-start">{t(k)}</th>)}</tr></thead>
-        <tbody>{economics.lines.map(l => <tr key={l.lineId} className="border-b border-border"><td className="px-2 py-2" dir="ltr">{l.lineId}</td><td className="px-2 py-2">{price(l.originalMinor)}</td><td className="px-2 py-2">{price(l.remainingMinor)}</td></tr>)}</tbody>
+        <tbody>{economics.lines.map(l => <tr key={l.lineId} className="border-b border-border"><td className="px-2 py-2">{referenceName(l.referenceOfferId, l.bundleId, l.bundleRevision)} · {number(l.quantity)}</td><td className="px-2 py-2">{price(l.originalMinor)}</td><td className="px-2 py-2">{price(l.remainingMinor)}</td></tr>)}</tbody>
       </table></div>
       {economics.shippingGroups.length ? <div className="mt-3 overflow-x-auto"><table className="w-full text-sm">
         <thead><tr className="border-b border-border">{(["simActualGroup", "simActualBefore", "simActualAfter"] as const).map(k => <th key={k} className="px-2 py-2 text-start">{t(k)}</th>)}</tr></thead>
-        <tbody>{economics.shippingGroups.map(g => <tr key={g.groupId} className="border-b border-border"><td className="px-2 py-2" dir="ltr">{g.groupId}</td><td className="px-2 py-2">{price(g.originalMinor)}</td><td className="px-2 py-2">{price(g.remainingMinor)}</td></tr>)}</tbody>
+        <tbody>{economics.shippingGroups.map((g, i) => <tr key={g.groupId} className="border-b border-border"><td className="px-2 py-2">{t("simActualGroup")} {number(i + 1)} · {number(g.paidLineIds.length)} {t("simActualLine")}</td><td className="px-2 py-2">{price(g.originalMinor)}</td><td className="px-2 py-2">{price(g.remainingMinor)}</td></tr>)}</tbody>
       </table></div> : null}
-      {economics.gifts.length ? <div className="mt-3"><p className="text-xs font-medium">{t("simActualGifts")}</p><ul className="space-y-1 text-sm">{economics.gifts.map(g => <li key={g.benefitId + ":" + g.rowId}><span dir="ltr">{g.bundleId ?? g.referenceOfferId}</span> · {new Intl.NumberFormat(locale.culture).format(g.quantity)}</li>)}</ul></div> : null}
+      {economics.gifts.length ? <div className="mt-3"><p className="text-xs font-medium">{t("simActualGifts")}</p><ul className="space-y-1 text-sm">{economics.gifts.map(g => <li key={g.benefitId + ":" + g.rowId}><span>{referenceName(g.referenceOfferId, g.bundleId, g.bundleRevision)}</span> · {number(g.quantity)}</li>)}</ul></div> : null}
       {economics.deferredAwards.length ? <div className="mt-3"><p className="text-xs font-medium">{t("simActualDeferred")}</p><ul className="space-y-1 text-sm">{economics.deferredAwards.map((a, i) => <li key={a.benefitId + i}>{a.creditMinor != null ? price(a.creditMinor) : new Intl.NumberFormat(locale.culture).format(BigInt(a.loyaltyPoints!)) + " " + t("simActualPoints")}</li>)}</ul></div> : null}
     </Card> : null}
     {visibleResult?.shadow ? <Card className="!p-3"><p className="text-sm font-medium">{t(visibleResult.shadow.status === "compared" ? "simActualShadowCompared" : "simActualShadowUnavailable")}</p>

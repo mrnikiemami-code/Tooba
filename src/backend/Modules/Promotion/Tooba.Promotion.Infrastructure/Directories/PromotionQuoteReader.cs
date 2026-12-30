@@ -25,18 +25,20 @@ internal sealed class PromotionQuoteReader(DbContextOptions<PromotionDbContext> 
     CampaignAuthenticatedCartFence cartFence, ILogger<PromotionQuoteReader> logger) : IPromotionQuoteReader
 {
     public Task<PromotionQuoteOutcome> QuoteAsync(CheckoutAssessmentRequest input, CancellationToken token) =>
-        QuoteCoreAsync(input, null, token);
+        QuoteCoreAsync(input, null, null, token);
 
     public async Task<PromotionQuoteReadResult> QuoteWithShadowAsync(CheckoutAssessmentRequest input, CancellationToken token)
     {
         var shadow = CampaignPromotionShadowPolicy.Unavailable(PromotionShadowReason.MissingVerifiedFacts);
-        var outcome = await QuoteCoreAsync(input, value => shadow = value, token);
+        CampaignSimulatorEconomics? economics = null;
+        var outcome = await QuoteCoreAsync(input, value => shadow = value, value => economics = value, token);
         return new(outcome, outcome.Status == PromotionQuoteStatus.ResourceLimit
-            ? CampaignPromotionShadowPolicy.Unavailable(PromotionShadowReason.ResourceLimit) : shadow);
+            ? CampaignPromotionShadowPolicy.Unavailable(PromotionShadowReason.ResourceLimit) : shadow,
+            outcome.Status == PromotionQuoteStatus.Quoted ? economics : null);
     }
 
     private async Task<PromotionQuoteOutcome> QuoteCoreAsync(CheckoutAssessmentRequest input,
-        Action<PromotionShadowAssessment>? observeShadow, CancellationToken token)
+        Action<PromotionShadowAssessment>? observeShadow, Action<CampaignSimulatorEconomics>? observeEconomics, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var budget = new CampaignRewardWorkBudget(settings);
@@ -138,6 +140,11 @@ internal sealed class PromotionQuoteReader(DbContextOptions<PromotionDbContext> 
             if (observeShadow is not null)
                 observeShadow(CampaignPromotionShadowPolicy.CompareProposal(capture.LegacyShadow, calculated,
                     facts.Evidence, owner, budget, token));
+            if (observeEconomics is not null)
+                observeEconomics(CampaignSimulatorProjection.Project(identity.Currency, identity.CurrencyScale,
+                    proposal.MerchandiseOriginalMinor, proposal.MerchandiseNetMinor, proposal.ShippingOriginalMinor,
+                    proposal.ShippingNetMinor, proposal.Lines, proposal.ShippingGroups, proposal.Gifts,
+                    proposal.DeferredAwards, facts.Evidence.Basis, budget, token));
             // Projection/shadow work consumes the same bounded invocation. Expiry or
             // a changed commerce/actor during that work cannot emit a usable proposal.
             var completedAt = clock.UtcNow;

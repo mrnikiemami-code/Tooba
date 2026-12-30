@@ -23,7 +23,8 @@ public sealed record CampaignHypotheticalScenarioInput(Guid ScenarioId, DateTime
 
 public sealed record CampaignSimulatorAward(Guid BenefitId, string DiscountMinor);
 public sealed record CampaignSimulatorLine(Guid LineId, Guid SellerId, decimal Quantity,
-    int QuantityPrecision, string OriginalMinor, string RemainingMinor, IReadOnlyList<CampaignSimulatorAward> Awards);
+    int QuantityPrecision, string OriginalMinor, string RemainingMinor, IReadOnlyList<CampaignSimulatorAward> Awards,
+    Guid? ReferenceOfferId, Guid? BundleId, long? BundleRevision);
 public sealed record CampaignSimulatorShipping(Guid GroupId, Guid SellerId, IReadOnlyList<Guid> PaidLineIds,
     string OriginalMinor, string RemainingMinor, IReadOnlyList<CampaignSimulatorAward> Awards);
 public sealed record CampaignSimulatorDeferred(Guid BenefitId, string? CreditMinor, string? LoyaltyPoints);
@@ -133,7 +134,9 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
                 // proposal binds the immutable contract RevisionNumber, not that stamp.
                 if (p.CommercialRevision != snapshot.RevisionNumber || p.TermsFingerprint != input.TermsFingerprint)
                     return Empty("reprice-required");
-                return Empty("evaluated") with { Economics = Project(p), Shadow = new(
+                if (read.SimulatorEconomics is not { } economics || economics.Currency != p.Identity.Currency
+                    || economics.CurrencyScale != p.Identity.CurrencyScale) return Empty("incomplete-facts");
+                return Empty("evaluated") with { Economics = economics, Shadow = new(
                     read.Shadow.Status == PromotionShadowStatus.Compared ? "compared" : "not-comparable",
                     read.Shadow.Reason.ToString(), (int)read.Shadow.Differences, read.Shadow.FundingParityProved) };
             }
@@ -161,9 +164,6 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
             });
         });
 
-    private static CampaignSimulatorEconomics Project(PromotionQuoteProposal p) =>
-        CampaignSimulatorProjection.Project(p.Identity.Currency, p.Identity.CurrencyScale, p.MerchandiseOriginalMinor,
-            p.MerchandiseNetMinor, p.ShippingOriginalMinor, p.ShippingNetMinor, p.Lines, p.ShippingGroups, p.Gifts, p.DeferredAwards);
 }
 
 /// <summary>Presentation-only conversion shared by actual-cart and isolated hypothetical reads.</summary>
@@ -172,14 +172,44 @@ public static class CampaignSimulatorProjection
     public static CampaignSimulatorEconomics Project(string currency, int scale, long merchandiseOriginal,
         long merchandiseNet, long shippingOriginal, long shippingNet, IReadOnlyList<PromotionQuoteLine> lines,
         IReadOnlyList<PromotionQuoteShippingGroup> shipping, IReadOnlyList<PromotionQuoteGift> gifts,
-        IReadOnlyList<PromotionQuoteDeferredAward> deferred)
+        IReadOnlyList<PromotionQuoteDeferredAward> deferred, CampaignSelectedMerchandiseBasis basis,
+        ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
+        // Presentation references come only from the already reconciled paid basis.
+        // Keep the H0 financial quote unchanged and avoid per-line provider reads.
+        var rows = (long)lines.Count + shipping.Count + gifts.Count + deferred.Count;
+        budget.ChargeWork(rows);
+        budget.ChargePayload(128L * rows);
+        foreach (var line in lines)
+        {
+            token.ThrowIfCancellationRequested();
+            budget.ChargeWork(line.Awards.Count);
+            budget.ChargePayload(64L * line.Awards.Count);
+        }
+        foreach (var group in shipping)
+        {
+            token.ThrowIfCancellationRequested();
+            budget.ChargeWork((long)group.Awards.Count + group.PaidLineIds.Count);
+            budget.ChargePayload(64L * group.Awards.Count + 16L * group.PaidLineIds.Count);
+        }
+        var references = new Dictionary<Guid, CampaignRewardPaidGroupKey>(lines.Count);
+        foreach (var group in basis.Money.Groups)
+        foreach (var line in group.Lines)
+        {
+            token.ThrowIfCancellationRequested();
+            references.Add(line.LineId, group.Key);
+        }
         static string Minor(long n) => n.ToString(CultureInfo.InvariantCulture);
         return new(currency, scale, Minor(merchandiseOriginal),
             Minor(merchandiseNet), Minor(shippingOriginal), Minor(shippingNet),
-            Array.AsReadOnly(lines.Select(l => new CampaignSimulatorLine(l.LineId, l.SellerId, l.Quantity, l.QuantityPrecision,
-                Minor(l.OriginalMinor), Minor(l.RemainingMinor), Array.AsReadOnly(l.Awards.Select(a =>
-                    new CampaignSimulatorAward(a.BenefitId, Minor(a.DiscountMinor))).ToArray()))).ToArray()),
+            Array.AsReadOnly(lines.Select(l =>
+            {
+                var reference = references[l.LineId];
+                return new CampaignSimulatorLine(l.LineId, l.SellerId, l.Quantity, l.QuantityPrecision,
+                    Minor(l.OriginalMinor), Minor(l.RemainingMinor), Array.AsReadOnly(l.Awards.Select(a =>
+                        new CampaignSimulatorAward(a.BenefitId, Minor(a.DiscountMinor))).ToArray()),
+                    reference.OfferId, reference.Bundle?.BundleId, reference.Bundle?.BundleRevision);
+            }).ToArray()),
             Array.AsReadOnly(shipping.Select(g => new CampaignSimulatorShipping(g.GroupId, g.SellerId, g.PaidLineIds,
                 Minor(g.OriginalMinor), Minor(g.RemainingMinor), Array.AsReadOnly(g.Awards.Select(a =>
                     new CampaignSimulatorAward(a.BenefitId, Minor(a.DiscountMinor))).ToArray()))).ToArray()),

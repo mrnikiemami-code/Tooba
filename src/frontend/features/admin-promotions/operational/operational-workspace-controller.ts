@@ -1,4 +1,6 @@
-import { canSimulateActualCampaign, simulateCampaignCart, simulateCampaignScenario, type SimulatorCartInput, type SimulatorScenarioInput } from "../api/campaign-simulator-api.ts";
+import { canSimulateActualCampaign, simulateCampaignCart, simulateCampaignScenario, type SimulatorCartInput, type SimulatorScenarioInput, type SimulatorResult } from "../api/campaign-simulator-api.ts";
+import { giftReferenceKey, readGiftReplacementNames, type GiftReferenceIdentity } from "../api/gift-replacement-reference-labels.ts";
+import { PROMOTION_REFERENCE_PAGE_SIZE } from "../api/condition-reference-api.ts";
 import { adminCommercialCampaignOwner } from "../api/commercial-campaign-api.ts";
 import type { PromotionWorkspaceController, WorkspaceListStatus, WorkspaceOpenResult, WorkspaceOpenStatus } from "../approved/workspace-controller.ts";
 import type { PreviewCampaign, PreviewCampaignListRow } from "../approved/preview-model-campaign.ts";
@@ -105,6 +107,25 @@ export function createPromotionWorkspaceController(
     notify?.();
   }
 
+  // Resolve display labels only for references returned by the authorized simulation,
+  // using the existing bounded exact-revision reference reader. Labels cannot alter results.
+  async function nameSimulatorReferences(result: SimulatorResult, effective: OperationalRuntime): Promise<SimulatorResult> {
+    const rows: GiftReferenceIdentity[] = [
+      ...(result.economics?.lines ?? []).map(l => ({ rowKind: l.bundleId ? "bundle" : "offer",
+        referenceOfferId: l.referenceOfferId ?? "", bundleId: l.bundleId, bundleRevision: l.bundleRevision })),
+      ...(result.economics?.gifts ?? []).map(g => ({ rowKind: g.bundleId ? "bundle" : "offer",
+        referenceOfferId: g.referenceOfferId, bundleId: g.bundleId ?? null, bundleRevision: g.bundleRevision ?? null })),
+      ...(result.giftChoices ?? []).flatMap(c => c.options.map(o => ({ rowKind: o.rowKind,
+        referenceOfferId: o.offerId ?? "", bundleId: o.bundleId ?? null, bundleRevision: o.bundleRevision ?? null }))),
+    ];
+    const keys = [...new Set(rows.map(giftReferenceKey).filter(Boolean))];
+    const referenceNames: Record<string, string> = {};
+    const window = 4 * PROMOTION_REFERENCE_PAGE_SIZE;
+    for (let i = 0; i < keys.length; i += window)
+      Object.assign(referenceNames, await readGiftReplacementNames(keys.slice(i, i + window), effective.request, "admin"));
+    return { ...result, referenceNames };
+  }
+
   return {
     operational: true,
     canCreate: true,
@@ -207,13 +228,13 @@ export function createPromotionWorkspaceController(
         const edit = openedEdits.get(editToken);
         if (!edit || edit.campaignId !== campaignId.toLowerCase() || edit.runtime.owner.kind === "seller")
           throw new RangeError("contract.stale");
-        return simulateCampaignCart(edit.runtime.owner, edit.runtime.request, edit.opened.contract, cart);
+        return nameSimulatorReferences(await simulateCampaignCart(edit.runtime.owner, edit.runtime.request, edit.opened.contract, cart), edit.runtime);
       },
       async simulateHypothetical(campaignId: string, editToken: string, scenario: SimulatorScenarioInput) {
         const edit = openedEdits.get(editToken);
         if (!edit || edit.campaignId !== campaignId.toLowerCase() || edit.runtime.owner.kind === "seller")
           throw new RangeError("contract.stale");
-        return simulateCampaignScenario(edit.runtime.owner, edit.runtime.request, edit.opened.contract, scenario);
+        return nameSimulatorReferences(await simulateCampaignScenario(edit.runtime.owner, edit.runtime.request, edit.opened.contract, scenario), edit.runtime);
       },
     }),
     clearSaveError() {

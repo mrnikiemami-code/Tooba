@@ -46,6 +46,22 @@ test("simulator rejects mismatched revision, acceptance identity and amounts on 
   }
 });
 
+test("evaluated simulator lines expose one exact offer or bundle reference for presentation", async () => {
+  const line = { lineId: id("11"), sellerId: id("12"), quantity: 1, quantityPrecision: 0,
+    originalMinor: "100", remainingMinor: "90", awards: [], referenceOfferId: id("13"), bundleId: null, bundleRevision: null };
+  const economics = { currency: "IRR", currencyScale: 0, merchandiseOriginalMinor: "100", merchandiseNetMinor: "90",
+    shippingOriginalMinor: "0", shippingNetMinor: "0", lines: [line], shippingGroups: [], gifts: [], deferredAwards: [] };
+  const positive = { ...result, status: "evaluated", economics,
+    shadow: { status: "not-comparable", reason: "MissingVerifiedFacts", differences: 0, fundingParityProved: false } };
+  const read = await simulateCampaignCart({ kind: "platform" }, async () => json(positive), revision, cart);
+  assert.equal(read.economics?.lines[0]?.referenceOfferId, line.referenceOfferId);
+  for (const invalidLine of [{ ...line, referenceOfferId: null }, { ...line, bundleId: id("14"), bundleRevision: 2 },
+    { ...line, referenceOfferId: null, bundleId: id("14"), bundleRevision: 0 }]) {
+    await assert.rejects(simulateCampaignCart({ kind: "platform" }, async () =>
+      json({ ...positive, economics: { ...economics, lines: [invalidLine] } }), revision, cart));
+  }
+});
+
 test("hypothetical simulator binds the exact owner scenario and UTC microseconds", async () => {
   const scenario: SimulatorScenarioInput = { scenarioId: id("9"), evaluatedAt: "2027-01-02T03:04:05.123456Z" };
   const hypothetical = { ...result, mode: "hypothetical", scenarioId: scenario.scenarioId,

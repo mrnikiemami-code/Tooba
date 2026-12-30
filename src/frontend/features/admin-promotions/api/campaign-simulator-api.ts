@@ -7,7 +7,7 @@ export type SimulatorScenarioInput = { scenarioId: string; evaluatedAt: string }
 export type SimulatorMode = "actual-cart" | "hypothetical";
 type SimulatorInput = { mode: "actual-cart"; cart: SimulatorCartInput } | { mode: "hypothetical"; scenario: SimulatorScenarioInput };
 type Award = { benefitId: string; discountMinor: string };
-type Line = { lineId: string; sellerId: string; quantity: number; quantityPrecision: number; originalMinor: string; remainingMinor: string; awards: Award[] };
+type Line = { lineId: string; sellerId: string; referenceOfferId: string | null; bundleId: string | null; bundleRevision: number | null; quantity: number; quantityPrecision: number; originalMinor: string; remainingMinor: string; awards: Award[] };
 type Shipping = { groupId: string; sellerId: string; paidLineIds: string[]; originalMinor: string; remainingMinor: string; awards: Award[] };
 type Gift = { benefitId: string; rowId: string; referenceOfferId: string; bundleId?: string | null; bundleRevision?: number | null; quantity: number; quantityPrecision: number };
 type Deferred = { benefitId: string; creditMinor: string | null; loyaltyPoints: string | null };
@@ -15,7 +15,7 @@ type Choice = { cartId: string; cartVersion: number; currency: string; options: 
 export type SimulatorEconomics = { currency: string; currencyScale: number; merchandiseOriginalMinor: string; merchandiseNetMinor: string; shippingOriginalMinor: string; shippingNetMinor: string; lines: Line[]; shippingGroups: Shipping[]; gifts: Gift[]; deferredAwards: Deferred[] };
 export type SimulatorStatus = "evaluated" | "not-selected" | "no-eligible" | "choice-required" | "incomplete-facts" | "policy-blocked" | "resource-limit" | "reprice-required" | "scenario-unavailable";
 export type SimulatorShadow = { status: "compared" | "not-comparable"; reason: string; differences: number; fundingParityProved: false };
-export type SimulatorResult = { mode: SimulatorMode; status: SimulatorStatus; campaignId: string; revisionId: string; campaignRevision: number; termsFingerprint: string; economics?: SimulatorEconomics | null; giftChoices?: Choice[] | null; shadow?: SimulatorShadow | null; scenarioId?: string | null; scenarioEvaluatedAt?: string | null };
+export type SimulatorResult = { mode: SimulatorMode; status: SimulatorStatus; campaignId: string; revisionId: string; campaignRevision: number; termsFingerprint: string; economics?: SimulatorEconomics | null; giftChoices?: Choice[] | null; shadow?: SimulatorShadow | null; scenarioId?: string | null; scenarioEvaluatedAt?: string | null; referenceNames?: Record<string, string> };
 
 const statuses: readonly SimulatorStatus[] = ["evaluated", "not-selected", "no-eligible", "choice-required", "incomplete-facts", "policy-blocked", "resource-limit", "reprice-required", "scenario-unavailable"];
 const guid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) && v !== "00000000-0000-0000-0000-000000000000";
@@ -45,7 +45,9 @@ function economics(v: unknown, snapshot: CampaignContractSnapshot): SimulatorEco
       || !minor(e.merchandiseOriginalMinor) || !minor(e.merchandiseNetMinor) || !minor(e.shippingOriginalMinor) || !minor(e.shippingNetMinor)) return invalid();
   for (const row of rows(e.lines)) {
     const l = record(row);
-    if (!guid(l.lineId) || !guid(l.sellerId) || !quantity(l.quantity) || !precision(l.quantityPrecision) || !minor(l.originalMinor) || !minor(l.remainingMinor)) return invalid();
+    if (!guid(l.lineId) || !guid(l.sellerId) || !quantity(l.quantity) || !precision(l.quantityPrecision) || !minor(l.originalMinor) || !minor(l.remainingMinor)
+        || !(guid(l.referenceOfferId) && l.bundleId == null && l.bundleRevision == null
+          || l.referenceOfferId == null && guid(l.bundleId) && positive(l.bundleRevision))) return invalid();
     awards(l.awards);
   }
   for (const row of rows(e.shippingGroups)) {
