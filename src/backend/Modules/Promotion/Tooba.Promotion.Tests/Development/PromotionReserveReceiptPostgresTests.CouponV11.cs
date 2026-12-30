@@ -154,24 +154,24 @@ public sealed partial class PromotionReserveReceiptPostgresTests
             [new V11Access(a, calls)], [rate], [keys], gates, cartFence, NullLogger<PromotionProtectedCouponUseCase>.Instance);
         calls.Clear();
         Assert.Null(await access.ValidateAsync(a.Scope, a.Request.CartId, a.Request.CartVersion, raw, Budget(), ct));
-        Assert.Equal(new[] { "owner", "rate" }, calls); // blocked before key reader or lookup
+        Assert.Equal(new[] { "owner", "cart", "rate" }, calls); // blocked before key reader or lookup
         rate.Allow = true; calls.Clear();
         cartOwner.DriftOnRead = cartOwner.Reads + 1;
         Assert.Null(await access.ValidateAsync(a.Scope, a.Request.CartId, a.Request.CartVersion, raw, Budget(), ct));
-        Assert.Equal(new[] { "owner", "rate", "cart" }, calls); // no key/lookup on foreign version
+        Assert.Equal(new[] { "owner", "cart" }, calls); // no attempt/key/lookup on foreign version
         cartOwner.DriftOnRead = -1;
         calls.Clear();
         Assert.Null(await access.ValidateAsync(a.Scope, a.Request.CartId, a.Request.CartVersion, "UNKNOWN", Budget(), ct));
-        Assert.Equal(new[] { "owner", "rate", "cart", "key" }, calls);
+        Assert.Equal(new[] { "owner", "cart", "rate", "key" }, calls);
         calls.Clear();
         cartOwner.DriftOnRead = cartOwner.Reads + 2;
         Assert.Null(await access.ValidateAsync(a.Scope, a.Request.CartId, a.Request.CartVersion, raw, Budget(), ct));
-        Assert.Equal(new[] { "owner", "rate", "cart", "key", "cart" }, calls);
+        Assert.Equal(new[] { "owner", "cart", "rate", "key", "cart" }, calls);
         cartOwner.DriftOnRead = -1;
         calls.Clear();
         var admitted = Assert.IsType<PromotionCouponReference>(await access.ValidateAsync(a.Scope, a.Request.CartId,
             a.Request.CartVersion, raw, Budget(), ct));
-        Assert.Equal(new[] { "owner", "rate", "cart", "key", "cart" }, calls);
+        Assert.Equal(new[] { "owner", "cart", "rate", "key", "cart" }, calls);
         Assert.True(admitted.ValidUntil <= a.Now.AddMinutes(3));
         // The read-only reference route uses genuine persisted binding/token/publication
         // and the existing owner/gate fixtures, without re-reading a code or creating a binding.

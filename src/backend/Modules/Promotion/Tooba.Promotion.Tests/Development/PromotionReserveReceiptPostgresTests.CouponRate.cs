@@ -25,7 +25,7 @@ public sealed partial class PromotionReserveReceiptPostgresTests
         var d = new Scenario(marketplace, 1, a, identity);
         var opts = V10Options(marketplace);
         var approval = new PromotionCouponRateApproval(1, "TEST-RATE-1", 604800, 3, 1, 2,
-            a.Now.AddMinutes(-1), a.Now.AddMinutes(5));
+            a.Now.AddMinutes(-1), a.Now.AddMinutes(5), new string('d', 64));
         PromotionCouponAccessProof Proof(Scenario s, string network, PromotionCouponRateApproval rate) =>
             new(s.Scope, s.Subject, s.Request.CartId, s.Request.CartVersion, s.Prepared!.Policy, network, rate.Reference,
                 60, a.Now.AddMinutes(-1), a.Now.AddMinutes(5), rate);
@@ -38,6 +38,9 @@ public sealed partial class PromotionReserveReceiptPostgresTests
         Assert.False(await Attempts(a, first with { VerifiedNetworkBinding = "unverified-raw-address" }));
         var outcomes = await Task.WhenAll(Attempts(a, first), Attempts(a, first));
         Assert.Single(outcomes.Where(x => x)); // two separate contexts, one subject admission
+        var switched = approval with { Version = 2, Reference = "TEST-RATE-KEY-CHANGE",
+            NetworkKeyFingerprint = new string('e', 64), ScopeLimit = 4 };
+        Assert.False(await Attempts(b, Proof(b, net3, switched))); // cannot reset network partition inside live window
         Assert.False(await Attempts(a, Proof(a, net2, approval))); // same subject, new network
         Assert.True(await Attempts(b, Proof(b, net1, approval)));
         Assert.False(await Attempts(c, Proof(c, net1, approval))); // shared network
@@ -68,11 +71,15 @@ public sealed partial class PromotionReserveReceiptPostgresTests
                 WHERE scope_fingerprint={scope}
                 """, ct);
         }
-        Assert.True(await Attempts(a, Proof(a, net1, up)));
+        var rotated = up with { Version = 4, Reference = "TEST-RATE-ROTATED", NetworkKeyFingerprint = new string('e', 64) };
+        Assert.False(await Attempts(a, Proof(a, net1, rotated with { Version = 3, Reference = up.Reference })));
+        Assert.True(await Attempts(a, Proof(a, net1, rotated)));
+        Assert.False(await Attempts(b, Proof(b, net2, up))); // old key/version cannot reopen
         await using (var db = TerminalFixture.CreateContext(marketplace))
         {
             var row = await db.Set<PromotionCouponRateScopeRow>().AsNoTracking().SingleAsync(x => x.ScopeFingerprint == scope, ct);
-            Assert.Equal((3L, 1), (row.PolicyVersion, row.Admitted));
+            Assert.Equal((4L, 1), (row.PolicyVersion, row.Admitted));
+            Assert.Equal(rotated.NetworkKeyFingerprint, row.NetworkKeyFingerprint);
             Assert.Equal(2, await db.Set<PromotionCouponRatePartitionRow>().CountAsync(x => x.ScopeFingerprint == scope, ct));
         }
     }

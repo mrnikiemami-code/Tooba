@@ -36,20 +36,23 @@ internal interface IPromotionCouponAccessAuthority
 // VerifiedNetworkBinding must be a stable keyed opaque 64-hex partition for the
 // whole active window (not raw IP, forwarded header, or a rotating request identifier).
 internal sealed record PromotionCouponRateApproval(long Version, string Reference, int WindowSeconds,
-    int ScopeLimit, int SubjectLimit, int NetworkLimit, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil)
+    int ScopeLimit, int SubjectLimit, int NetworkLimit, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil,
+    string NetworkKeyFingerprint)
 {
     internal const int MaxTechnicalScopeAttempts = 10_000;
     internal const int MaxTechnicalWindowSeconds = 604_800;
 
-    internal bool Matches(PromotionCouponAccessProof proof) => Version > 0
+    internal bool HasValidShape() => Version > 0
         && Reference is { Length: > 0 and <= 256 } && !string.IsNullOrWhiteSpace(Reference)
-        && Reference == proof.RatePolicyReference
+        && CampaignCanonicalWriter.IsFingerprint(NetworkKeyFingerprint)
         && WindowSeconds is > 0 and <= MaxTechnicalWindowSeconds
         && ScopeLimit is > 0 and <= MaxTechnicalScopeAttempts
         && SubjectLimit > 0 && SubjectLimit <= ScopeLimit && NetworkLimit > 0 && NetworkLimit <= ScopeLimit
         && ValidFrom < ValidUntil && ValidFrom.Offset == TimeSpan.Zero && ValidUntil.Offset == TimeSpan.Zero
-        && ValidFrom.UtcTicks % 10 == 0 && ValidUntil.UtcTicks % 10 == 0
-        && CampaignCanonicalWriter.IsFingerprint(proof.VerifiedNetworkBinding);
+        && ValidFrom.UtcTicks % 10 == 0 && ValidUntil.UtcTicks % 10 == 0;
+
+    internal bool Matches(PromotionCouponAccessProof proof) => HasValidShape()
+        && Reference == proof.RatePolicyReference && CampaignCanonicalWriter.IsFingerprint(proof.VerifiedNetworkBinding);
     public override string ToString() => nameof(PromotionCouponRateApproval);
 }
 

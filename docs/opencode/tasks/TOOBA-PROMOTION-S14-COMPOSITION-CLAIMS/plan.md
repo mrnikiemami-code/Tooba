@@ -437,3 +437,6 @@
 
 ### S14-11 — برنامه تحویل P
 مرجع واقعی subject مالی و rate/binding مصوب و network HMAC مستقل، source شبکه از مرز واقعی Host و حفظ شمارنده در تغییر کلید؛ بدون مقدار حدسی یا فعال‌سازی. [Checkpoint](S14-11-CHECKPOINT.md).
+
+### S14-11 — تحویل P: مرجع دسترسی مالی و شبکهٔ معتبر کوپن
+مرجع access واقعی ثبت DI شد: subject مالی امضاشده و ثابت، سیاست و نرخ صریح جاری، IP تأییدشده از transport Host بدون هدر کاربر و HMAC با کلید مستقل pinned به مصوبه. migration تضمین می‌کند تغییر کلید در پنجرهٔ جاری شمارنده را reset نکند؛ فقط rollover و نسخهٔ بالاتر. Cart قبل از limiter، limiter قبل از lookup. مصوبه/کلید واقعی provision نشده، build/V11/V12/benchmark NOT_RUN. دو مسیر accepted facts و terminal Order باقی‌اند؛ [Checkpoint](S14-11-CHECKPOINT.md).

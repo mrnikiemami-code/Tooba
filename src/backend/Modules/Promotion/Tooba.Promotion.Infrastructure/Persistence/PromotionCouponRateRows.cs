@@ -6,6 +6,7 @@ internal sealed class PromotionCouponRateScopeRow
     public string ScopeFingerprint { get; set; } = "";
     public long PolicyVersion { get; set; }
     public string PolicyFingerprint { get; set; } = "";
+    public string? NetworkKeyFingerprint { get; set; }
     public int WindowSeconds { get; set; }
     public long WindowStartSeconds { get; set; }
     public int ScopeLimit { get; set; }

@@ -57,7 +57,7 @@ internal sealed class PromotionCouponAttemptRateBoundary(DbContextOptions<Promot
             var outcomes = await db.Database.SqlQuery<bool>($"""
                 SELECT promotion.record_coupon_attempt({scope},{subject},{network},{approval.Version},
                     {policy},{approval.WindowSeconds},{approval.ScopeLimit},{approval.SubjectLimit},
-                    {approval.NetworkLimit},{from},{until}) AS "Value"
+                    {approval.NetworkLimit},{from},{until},{approval.NetworkKeyFingerprint}) AS "Value"
                 """).ToArrayAsync(ct);
             if (!Current() || outcomes.Length != 1) return false;
             // Even a denial can persist a monotonic policy version/rolled window. No

@@ -39,11 +39,12 @@ internal sealed class PromotionProtectedCouponUseCase(DbContextOptions<Promotion
         {
             var proof = await authorities[0].VerifyAsync(scope, actor!.Value, cart, version, ct);
             if (!Current() || proof is null || !proof.Matches(scope, actor!.Value, cart, version)) return null;
-            // The approved limiter records attempts (also malformed/unknown codes)
-            // before the key reader and before any coupon lookup. No local fallback.
-            if (!await limiters[0].TryRecordAsync(proof, ct) || !Current()) return null;
+            // First verify the exact primary Cart owner, independently of the signed
+            // economic subject. Then charge even malformed/unknown codes, before any
+            // code-key read or coupon lookup. The final Cart recheck remains below.
             var cartProof = await cartFence.ReadAsync(scope, store?.SalesChannel, actor!.Value, cart, version, budget, ct);
-            if (cartProof is null || !Current()) return null;
+            if (cartProof is null || !proof.IsCurrentAt(cartProof.CheckedAt) || !Current()) return null;
+            if (!await limiters[0].TryRecordAsync(proof, ct) || !Current()) return null;
             budget.ChargeWork(16); budget.ChargePayload(2048);
             using var keys = await keyReaders[0].ReadAsync(scope, ct);
             if (keys is null || !Current()) return null;
