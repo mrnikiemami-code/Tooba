@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
 using Tooba.Offer.Contracts.Dtos;
@@ -21,7 +22,7 @@ internal sealed class PromotionQuoteReader(DbContextOptions<PromotionDbContext> 
     ICurrentAuthenticatedUser user, IClock clock, CampaignRewardEvaluationSettings settings,
     CampaignRewardBatchReader rewards, PromotionOwnerApprovalProjection approvals,
     PromotionOwnerPolicyCatalog policies, PromotionFinancialSubjectAuthority subjects,
-    CampaignAuthenticatedCartFence cartFence) : IPromotionQuoteReader
+    CampaignAuthenticatedCartFence cartFence, ILogger<PromotionQuoteReader> logger) : IPromotionQuoteReader
 {
     public Task<PromotionQuoteOutcome> QuoteAsync(CheckoutAssessmentRequest input, CancellationToken token) =>
         QuoteCoreAsync(input, null, token);
@@ -148,6 +149,14 @@ internal sealed class PromotionQuoteReader(DbContextOptions<PromotionDbContext> 
         {
             token.ThrowIfCancellationRequested();
             return PromotionQuoteOutcome.Limited();
+        }
+        catch (Exception ex) when (ex is ArgumentException or OverflowException or NullReferenceException or InvalidOperationException)
+        {
+            token.ThrowIfCancellationRequested();
+            // A signed payload can still be structurally incomplete, and an owner reader
+            // can fail. An unproved quote must not expose private material or become money.
+            logger.LogWarning("Promotion quote unavailable: {FailureType}", ex.GetType().Name);
+            return PromotionQuoteOutcome.Incomplete();
         }
     }
 }

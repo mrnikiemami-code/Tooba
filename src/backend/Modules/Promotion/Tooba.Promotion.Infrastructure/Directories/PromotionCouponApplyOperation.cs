@@ -13,7 +13,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 /// <summary>Product entry to the existing S14 protected owner. No alternate lookup, key, limiter,
 /// campaign discovery or cart mutation. All owner denials for a valid locator have the same public result.</summary>
 internal sealed class PromotionCouponApplyOperation(PromotionProtectedCouponUseCase protectedCoupons,
-    ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores, ICurrentAuthenticatedUser user,
+    ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores, ICurrentAuthenticatedUser user, IClock clock,
     CampaignRewardEvaluationSettings settings, ILogger<PromotionCouponApplyOperation> logger)
     : IPromotionCouponApplyOperation
 {
@@ -38,7 +38,7 @@ internal sealed class PromotionCouponApplyOperation(PromotionProtectedCouponUseC
             var binding = await protectedCoupons.ValidateAsync(scope, cartId, expectedCartVersion, code,
                 new CampaignRewardWorkBudget(settings), token);
             token.ThrowIfCancellationRequested();
-            return Current() && binding is not null && binding.Reference != Guid.Empty
+            return Current() && binding is not null && binding.Reference != Guid.Empty && clock.UtcNow < binding.ValidUntil
                 ? Result.Success(new PromotionCouponApplyReceipt(binding.Reference, binding.ValidUntil))
                 : Unavailable();
         }

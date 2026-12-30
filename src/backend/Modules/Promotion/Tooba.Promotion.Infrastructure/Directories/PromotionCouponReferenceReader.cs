@@ -22,7 +22,7 @@ internal interface IPromotionCouponReferenceReader
 // Rechecking an opaque reference is not a raw-code attempt and never creates a new one.
 internal sealed class PromotionCouponReferenceReader(DbContextOptions<PromotionDbContext> options,
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
-    ICurrentAuthenticatedUser user, IEnumerable<IPromotionCouponAccessAuthority> authorities,
+    ICurrentAuthenticatedUser user, IClock clock, IEnumerable<IPromotionCouponAccessAuthority> authorities,
     IEnumerable<ICampaignExecutionGateVerifier> verifiers, CampaignAuthenticatedCartFence cartFence,
     ILogger<PromotionCouponReferenceReader> logger, PromotionOwnerGateCatalog? ownerGates = null) : IPromotionCouponReferenceReader
 {
@@ -72,8 +72,13 @@ internal sealed class PromotionCouponReferenceReader(DbContextOptions<PromotionD
                 new(binding.CampaignId, binding.RevisionId, binding.CommercialRevision, scope, binding.Policy, checkedAt),
                 proof.Policy, PromotionProtectedCouponUseCase.RequiredGates, verifiers, budget, token);
             token.ThrowIfCancellationRequested();
-            return Current() && verified is { AllSatisfied: true }
-                && verified.Decisions.All(g => g.EffectiveFrom <= checkedAt && g.EffectiveTo > checkedAt) ? binding : null;
+            var completedAt = clock.UtcNow;
+            // External verifiers may outlive the read transaction's proof window.
+            // Do not return a reference that expired during their work.
+            return Current() && completedAt >= checkedAt && completedAt < cartProof.ExpiresAt
+                && binding.ValidFrom <= completedAt && completedAt < binding.ValidUntil && proof.IsCurrentAt(completedAt)
+                && verified is { AllSatisfied: true }
+                && verified.Decisions.All(g => g.EffectiveFrom <= checkedAt && g.EffectiveTo > completedAt) ? binding : null;
         }
         catch (CampaignCompositionBudgetExceededException) { throw; }
         catch (Exception ex)

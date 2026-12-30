@@ -44,6 +44,7 @@ internal static class CampaignContractEndpoints
     private static async Task<IResult> Simulate(Guid campaignId, CampaignSimulatorRequest body, ISender sender,
         CampaignCustomerAccess access, ApiResponseFactory api, HttpContext context, CancellationToken token)
     {
+        context.Response.Headers.CacheControl = "no-store";
         var authorized = await access.RequireAsync(context, campaignId, false, token);
         return api.From(await sender.Send(new SimulatePromotionCampaignQuery(authorized.Scope, body), token));
     }
