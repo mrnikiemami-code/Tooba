@@ -23,7 +23,7 @@ export function StorefrontPaymentMethodPicker({
   methodReference,
   accent = DEFAULT_ACCENT,
 }: {
-  selected: StorefrontPaymentMethodId;
+  selected: StorefrontPaymentMethodId | null;
   onChange: (id: StorefrontPaymentMethodId) => void;
   quote: StorefrontWalletQuote | null;
   /** اگر mixed LIVE نیست، نشان «به‌زودی» یا پنهان — پیش‌فرض نشان deferred. */
