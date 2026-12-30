@@ -1,0 +1,104 @@
+import { CampaignCustomerApiError, campaignCustomerTreePath, type CampaignCustomerOwner } from "./campaign-customer-selection-api.ts";
+import type { CampaignContractSnapshot } from "./campaign-contract-api.ts";
+
+export type SimulatorGiftSelection = { campaignId: string; revisionId: string; termsFingerprint: string; benefitId: string; rowId: string; effectiveCommitmentId: string; compositionFingerprint?: string | null };
+export type SimulatorCartInput = { cartId: string; expectedCartVersion: number; shippingSelectionRevision: number; payment: { currency: string; methodId: string } | null; protectedCouponReference: string | null; giftSelections: SimulatorGiftSelection[] };
+type Award = { benefitId: string; discountMinor: string };
+type Line = { lineId: string; sellerId: string; quantity: number; quantityPrecision: number; originalMinor: string; remainingMinor: string; awards: Award[] };
+type Shipping = { groupId: string; sellerId: string; paidLineIds: string[]; originalMinor: string; remainingMinor: string; awards: Award[] };
+type Gift = { selection: SimulatorGiftSelection; referenceOfferId: string; bundleId?: string | null; bundleRevision?: number | null; quantity: number; quantityPrecision: number };
+type Deferred = { benefitId: string; creditMinor: string | null; loyaltyPoints: string | null };
+type Choice = { cartId: string; cartVersion: number; currency: string; options: { selection: SimulatorGiftSelection; rowKind: string; offerId?: string | null; bundleId?: string | null; bundleRevision?: number | null }[] };
+export type SimulatorEconomics = { currency: string; currencyScale: number; merchandiseOriginalMinor: string; merchandiseNetMinor: string; shippingOriginalMinor: string; shippingNetMinor: string; lines: Line[]; shippingGroups: Shipping[]; gifts: Gift[]; deferredAwards: Deferred[] };
+export type SimulatorStatus = "evaluated" | "not-selected" | "no-eligible" | "choice-required" | "incomplete-facts" | "policy-blocked" | "resource-limit" | "reprice-required" | "scenario-unavailable";
+export type SimulatorResult = { mode: "actual-cart"; status: SimulatorStatus; campaignId: string; revisionId: string; campaignRevision: number; termsFingerprint: string; economics?: SimulatorEconomics | null; giftChoices?: Choice[] | null };
+
+const statuses: readonly SimulatorStatus[] = ["evaluated", "not-selected", "no-eligible", "choice-required", "incomplete-facts", "policy-blocked", "resource-limit", "reprice-required", "scenario-unavailable"];
+const guid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) && v !== "00000000-0000-0000-0000-000000000000";
+const hash = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
+const positive = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
+const currency = (v: unknown): v is string => typeof v === "string" && /^[A-Z]{3}$/.test(v);
+const minor = (v: unknown): v is string => typeof v === "string" && /^(0|[1-9][0-9]{0,18})$/.test(v);
+const quantity = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
+const precision = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 6;
+const invalid = (): never => { throw new CampaignCustomerApiError(0, "admin.invalid-response"); };
+const record = (v: unknown): Record<string, unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : invalid();
+const rows = (v: unknown): unknown[] => Array.isArray(v) ? v : invalid();
+
+function selection(v: unknown, snapshot: CampaignContractSnapshot): SimulatorGiftSelection {
+  const s = record(v);
+  if (s.campaignId !== snapshot.campaignId || s.revisionId !== snapshot.revisionId || s.termsFingerprint !== snapshot.termsFingerprint
+      || !guid(s.benefitId) || !guid(s.rowId) || !guid(s.effectiveCommitmentId)
+      || (s.compositionFingerprint != null && !hash(s.compositionFingerprint))) return invalid();
+  return s as SimulatorGiftSelection;
+}
+function awards(v: unknown) {
+  rows(v).forEach(x => { const a = record(x); if (!guid(a.benefitId) || !minor(a.discountMinor)) invalid(); });
+}
+function economics(v: unknown, snapshot: CampaignContractSnapshot): SimulatorEconomics {
+  const e = record(v);
+  if (!currency(e.currency) || e.currency !== snapshot.currency || !precision(e.currencyScale) || e.currencyScale > 4
+      || !minor(e.merchandiseOriginalMinor) || !minor(e.merchandiseNetMinor) || !minor(e.shippingOriginalMinor) || !minor(e.shippingNetMinor)) return invalid();
+  for (const row of rows(e.lines)) {
+    const l = record(row);
+    if (!guid(l.lineId) || !guid(l.sellerId) || !quantity(l.quantity) || !precision(l.quantityPrecision) || !minor(l.originalMinor) || !minor(l.remainingMinor)) return invalid();
+    awards(l.awards);
+  }
+  for (const row of rows(e.shippingGroups)) {
+    const g = record(row);
+    if (!guid(g.groupId) || !guid(g.sellerId) || !minor(g.originalMinor) || !minor(g.remainingMinor) || !rows(g.paidLineIds).every(guid)) return invalid();
+    awards(g.awards);
+  }
+  for (const row of rows(e.gifts)) {
+    const g = record(row); selection(g.selection, snapshot);
+    if (!guid(g.referenceOfferId) || !quantity(g.quantity) || !precision(g.quantityPrecision)
+        || !(g.bundleId == null && g.bundleRevision == null || guid(g.bundleId) && positive(g.bundleRevision))) return invalid();
+  }
+  for (const row of rows(e.deferredAwards)) {
+    const d = record(row);
+    if (!guid(d.benefitId) || (d.creditMinor == null) === (d.loyaltyPoints == null)
+        || d.creditMinor != null && !minor(d.creditMinor) || d.loyaltyPoints != null && !minor(d.loyaltyPoints)) return invalid();
+  }
+  return e as SimulatorEconomics;
+}
+
+export function validSimulatorCart(input: SimulatorCartInput): boolean {
+  return guid(input.cartId) && positive(input.expectedCartVersion) && positive(input.shippingSelectionRevision)
+    && (input.payment === null || currency(input.payment.currency) && guid(input.payment.methodId))
+    && (input.protectedCouponReference === null || guid(input.protectedCouponReference));
+}
+
+export async function simulateCampaignCart(owner: CampaignCustomerOwner, request: (path: string, init: RequestInit) => Promise<Response>,
+  snapshot: CampaignContractSnapshot, cart: SimulatorCartInput): Promise<SimulatorResult> {
+  if (owner.kind === "seller" || !guid(snapshot.campaignId) || !guid(snapshot.revisionId) || !hash(snapshot.termsFingerprint)
+      || !positive(snapshot.campaignRevision) || !validSimulatorCart(cart)) throw new RangeError("invalid-simulator-input");
+  for (const choice of cart.giftSelections) selection(choice, snapshot);
+  const path = campaignCustomerTreePath({ campaignId: snapshot.campaignId, owner }).replace(/\/customer-targeting$/, "/simulate");
+  let response: Response;
+  try {
+    response = await request(path, { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "actual-cart", revisionId: snapshot.revisionId, campaignRevision: snapshot.campaignRevision,
+        termsFingerprint: snapshot.termsFingerprint, cart }) });
+  } catch { throw new CampaignCustomerApiError(0, "host-unreachable"); }
+  if (!response.ok) throw new CampaignCustomerApiError(response.status, "admin.http." + response.status);
+  const data = record(await response.json().catch(() => null));
+  if (data.mode !== "actual-cart" || data.campaignId !== snapshot.campaignId || data.revisionId !== snapshot.revisionId
+      || data.campaignRevision !== snapshot.campaignRevision || data.termsFingerprint !== snapshot.termsFingerprint
+      || !statuses.includes(data.status as SimulatorStatus) || "identity" in data || "proposalId" in data) return invalid();
+  if (data.status === "evaluated") economics(data.economics, snapshot);
+  else if (data.economics != null) return invalid();
+  if (data.status === "choice-required") {
+    if (!rows(data.giftChoices).length) return invalid();
+    for (const row of rows(data.giftChoices)) {
+      const c = record(row);
+      if (c.cartId !== cart.cartId.toLowerCase() || c.cartVersion !== cart.expectedCartVersion || c.currency !== snapshot.currency
+          || rows(c.options).length < 1 || rows(c.options).length > 20) return invalid();
+      for (const option of rows(c.options)) {
+        const o = record(option); selection(o.selection, snapshot);
+        if (!(o.rowKind === "offer" && guid(o.offerId) && o.bundleId == null && o.bundleRevision == null
+            || o.rowKind === "bundle" && o.offerId == null && guid(o.bundleId) && positive(o.bundleRevision))) return invalid();
+      }
+    }
+  } else if (data.giftChoices != null) return invalid();
+  return data as SimulatorResult;
+}

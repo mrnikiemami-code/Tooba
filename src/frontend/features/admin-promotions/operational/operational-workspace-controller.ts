@@ -1,3 +1,4 @@
+import { simulateCampaignCart, type SimulatorCartInput } from "../api/campaign-simulator-api.ts";
 import { adminCommercialCampaignOwner } from "../api/commercial-campaign-api.ts";
 import type { PromotionWorkspaceController, WorkspaceListStatus, WorkspaceOpenResult, WorkspaceOpenStatus } from "../approved/workspace-controller.ts";
 import type { PreviewCampaign, PreviewCampaignListRow } from "../approved/preview-model-campaign.ts";
@@ -196,6 +197,14 @@ export function createPromotionWorkspaceController(
         return result;
       } finally { state.confirming = false; notify?.(); }
     },
+    ...(runtime.owner.kind === "seller" ? {} : {
+      async simulateCampaign(campaignId: string, editToken: string, cart: SimulatorCartInput) {
+        const edit = openedEdits.get(editToken);
+        if (!edit || edit.campaignId !== campaignId.toLowerCase() || edit.runtime.owner.kind === "seller")
+          throw new RangeError("contract.stale");
+        return simulateCampaignCart(edit.runtime.owner, edit.runtime.request, edit.opened.contract, cart);
+      },
+    }),
     clearSaveError() {
       state.saveError = null;
       notify?.();
