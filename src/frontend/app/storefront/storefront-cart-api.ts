@@ -10,6 +10,10 @@ import { cartErrorText } from "./storefront-customer-error-text.ts";
 const CART_ID_KEY = "tooba.storefront.cartId";
 const GUEST_SECRET_KEY = "tooba.storefront.guestSecret";
 let cartSessionRevision = 0;
+let cartContentGeneration = 0;
+
+/** Monotonic browser generation of successful cart mutations, independent of ownership. */
+export function storefrontCartContentGeneration(): number { return cartContentGeneration; }
 
 export const CART_CHANGED_EVENT = "tooba-cart-changed";
 
@@ -34,6 +38,7 @@ export function notifyCartChanged(): void {
   if (typeof window === "undefined") {
     return;
   }
+  cartContentGeneration += 1;
   window.dispatchEvent(new Event(CART_CHANGED_EVENT));
 }
 

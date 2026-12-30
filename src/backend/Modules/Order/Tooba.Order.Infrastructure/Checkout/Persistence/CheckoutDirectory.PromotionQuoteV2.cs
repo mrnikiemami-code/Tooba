@@ -22,6 +22,8 @@ public sealed partial class CheckoutDirectory : IStorefrontPromotionQuoteDirecto
     public async Task<Result<StorefrontPromotionQuoteView>> QuotePromotionV2Async(Guid cartId,
         CartAccess access, StorefrontPromotionQuoteInput input, CancellationToken token)
     {
+        if (input is null || !input.HasValidSelections())
+            throw new ContractOperationException("checkout.rejected");
         await _guard.EnsureCanMutateAsync(token);
         var cart = await _carts.GetCartAsync(cartId, access, token)
             ?? throw new ContractOperationException("checkout.cart.missing");

@@ -10,6 +10,23 @@ public sealed record StorefrontPromotionQuoteInput(int ExpectedCartVersion, Guid
     Guid? ProtectedCouponReference = null)
 {
     public override string ToString() => nameof(StorefrontPromotionQuoteInput);
+
+    // Direct in-process rechecks and the public MediatR boundary use exactly the same shape rules.
+    public static bool ValidShippingRevision(string? value) => value is null ||
+        (long.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture,
+            out var revision) && revision > 0);
+
+    public static bool ValidGiftSelections(IReadOnlyList<CheckoutGiftSelection>? gifts) =>
+        gifts is null || (gifts.Count <= 40
+            && gifts.All(g => g is not null && g.CampaignId != Guid.Empty && g.RevisionId != Guid.Empty
+                && g.BenefitId != Guid.Empty && g.RowId != Guid.Empty && g.EffectiveCommitmentId != Guid.Empty
+                && !string.IsNullOrWhiteSpace(g.TermsFingerprint) && g.TermsFingerprint.Length <= 128
+                && (g.CompositionFingerprint == null || g.CompositionFingerprint.Length <= 128))
+            && gifts.Distinct().Count() == gifts.Count);
+
+    public bool HasValidSelections() => ExpectedCartVersion >= 0 && PaymentMethodId != Guid.Empty
+        && ProtectedCouponReference != Guid.Empty && ValidShippingRevision(ShippingSelectionRevision)
+        && ValidGiftSelections(GiftSelections);
 }
 
 /// <summary>Read-only customer projection, not a payable or an accepted plan. Minor units are lossless strings.</summary>

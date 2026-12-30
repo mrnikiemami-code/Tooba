@@ -3,6 +3,7 @@ import {
   captureCartResponseOwner,
   cartHeadersFromAccess,
   StorefrontCartApiError,
+  storefrontCartContentGeneration,
   type CartResponseOwner,
 } from "./storefront-cart-api.ts";
 import { customerAuthHeaders } from "../customer-panel/customer-api.ts";
@@ -292,7 +293,7 @@ async function fetchQuote(input: StorefrontPromotionQuoteInput, owner: CartRespo
 export function createStorefrontPromotionQuoteController() {
   let generation = 0;
   let pending: AbortController | null = null;
-  let coupon: { receipt: StorefrontProtectedCouponReceipt; owner: CartResponseOwner } | null = null;
+  let coupon: { receipt: StorefrontProtectedCouponReceipt; owner: CartResponseOwner; cartGeneration: number } | null = null;
   function invalidate() {
     generation++;
     pending?.abort();
@@ -308,6 +309,7 @@ export function createStorefrontPromotionQuoteController() {
   async function applyCoupon(cartId: string, cartVersion: number, code: string): Promise<StorefrontProtectedCouponReceipt> {
     removeCoupon();
     const currentGeneration = generation;
+    const cartGeneration = storefrontCartContentGeneration();
     const id = guid(cartId);
     int(cartVersion, 1, 2147483647);
     const owner = captureCartResponseOwner();
@@ -321,7 +323,8 @@ export function createStorefrontPromotionQuoteController() {
         body: JSON.stringify({ cartId: id, expectedCartVersion: cartVersion, code }),
       });
       const raw: unknown = await response.json().catch(() => null);
-      if (currentGeneration !== generation || controller.signal.aborted) return changed();
+      if (currentGeneration !== generation || controller.signal.aborted
+          || cartGeneration !== storefrontCartContentGeneration()) return changed();
       assertCartResponseOwner(owner);
       // Do not expose owner diagnostics or a server echo of the raw submitted code.
       if (!response.ok) throw new StorefrontCartApiError(response.status, "promotion.checkout_v2.unavailable");
@@ -331,7 +334,7 @@ export function createStorefrontPromotionQuoteController() {
         cartId: id, cartVersion,
       });
       if (Date.parse(receipt.validUntil) <= Date.now()) return changed();
-      coupon = { receipt, owner };
+      coupon = { receipt, owner, cartGeneration };
       return receipt;
     } finally {
       if (pending === controller) pending = null;
@@ -344,6 +347,7 @@ export function createStorefrontPromotionQuoteController() {
     if (reference == null) return;
     if (!coupon || coupon.receipt.reference !== reference || coupon.receipt.cartId !== input.cartId
         || coupon.receipt.cartVersion !== input.expectedCartVersion
+        || coupon.cartGeneration !== storefrontCartContentGeneration()
         || Date.parse(coupon.receipt.validUntil) <= Date.now()) {
       coupon = null;
       return changed();
@@ -355,6 +359,7 @@ export function createStorefrontPromotionQuoteController() {
   async function refresh(value: StorefrontPromotionQuoteInput): Promise<StorefrontPromotionQuoteSnapshot> {
     invalidate();
     const currentGeneration = generation;
+    const cartGeneration = storefrontCartContentGeneration();
     const input = freezeInput(value);
     // Dropping the reference is an explicit removal. Never resurrect an earlier admission.
     if (!input.protectedCouponReference) coupon = null;
@@ -364,7 +369,8 @@ export function createStorefrontPromotionQuoteController() {
     const controller = new AbortController();
     pending = controller;
     function assertCurrent() {
-      if (generation !== currentGeneration || controller.signal.aborted) return changed();
+      if (generation !== currentGeneration || controller.signal.aborted
+          || cartGeneration !== storefrontCartContentGeneration()) return changed();
       assertCartResponseOwner(owner);
       assertCoupon(input);
     }

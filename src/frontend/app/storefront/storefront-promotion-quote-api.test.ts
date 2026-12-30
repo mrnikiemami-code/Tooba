@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createStorefrontPromotionAcceptance, createStorefrontPromotionQuoteController,
   mapStorefrontPromotionQuote } from "./storefront-promotion-quote-api.ts";
-import { StorefrontCartApiError, writeCartSession } from "./storefront-cart-api.ts";
+import { StorefrontCartApiError, writeCartSession, notifyCartChanged } from "./storefront-cart-api.ts";
 import { invalidateStorefrontSession } from "./storefront-identity-api.ts";
 
 const cartId = "11111111-1111-4111-8111-111111111111";
@@ -40,6 +40,7 @@ test("quote controller binds explicit acceptance to the exact cart/selection and
       removeItem: (key: string) => storage.delete(key),
     },
     localStorage: { getItem: () => null },
+    dispatchEvent: () => true,
   } });
   try {
     writeCartSession(cartId, "guest-test");
@@ -79,6 +80,11 @@ test("quote controller binds explicit acceptance to the exact cart/selection and
     assert.throws(() => couponQuote.assertCurrent(), StorefrontCartApiError);
     await assert.rejects(controller.refresh({ ...input, protectedCouponReference: ref }), StorefrontCartApiError);
     assert.equal(calls.length, 2, "removed coupon reference must not be sent");
+
+    const mutationSnapshot = await controller.refresh(input);
+    const mutationAcceptance = createStorefrontPromotionAcceptance(mutationSnapshot);
+    notifyCartChanged(); // a successful quantity/add/remove response, even with the same cart pointer
+    assert.throws(() => mutationAcceptance.assertCurrent(), StorefrontCartApiError);
 
     const next = await controller.refresh(input);
     invalidateStorefrontSession();

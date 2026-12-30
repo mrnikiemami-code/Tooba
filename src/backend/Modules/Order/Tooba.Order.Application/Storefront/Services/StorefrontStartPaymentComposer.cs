@@ -402,7 +402,9 @@ public sealed class StorefrontStartPaymentComposer
             || string.IsNullOrWhiteSpace(accepted.ProposalId) || accepted.ProposalId.Length > 128
             || accepted.PayableFingerprint is not { Length: 64 } || !accepted.PayableFingerprint.All(Uri.IsHexDigit)
             || accepted.ProtectedCouponReference == Guid.Empty
-            || accepted.GiftSelections is { Count: > 40 }
+            || request.ExpectedCartVersion < 0 || request.ExpectedSelectionRevision is null
+            || !StorefrontPromotionQuoteInput.ValidShippingRevision(request.ExpectedSelectionRevision)
+            || !StorefrontPromotionQuoteInput.ValidGiftSelections(accepted.GiftSelections)
             || !string.IsNullOrWhiteSpace(request.CouponCode))
             return Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
         try
