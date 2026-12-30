@@ -17,7 +17,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed record PromotionClaimRecoveryResult(PromotionClaimReadResult? Value = null, string? ErrorCode = null);
 
-/// <summary>Authenticated read-only recovery. Claim lookup requires the exact durable original
+/// <summary>Authenticated buyer or exact scoped terminal-worker read-only recovery. Claim lookup requires the exact durable original
 /// Order intent; operation lookup additionally verifies the exact independent canonical command.
 /// Never returns a receipt from a request-supplied principal, customer, namespace or arbitrary ID.</summary>
 internal sealed class PromotionClaimRecoveryReader(DbContextOptions<PromotionDbContext> options,
@@ -35,8 +35,11 @@ internal sealed class PromotionClaimRecoveryReader(DbContextOptions<PromotionDbC
         try { PromotionCheckoutV2Validation.RequireRecovery(request); }
         catch (ContractOperationException) { return new(ErrorCode: PromotionErrorCodes.CheckoutV2Invalid); }
         var context = commerce.Current; var store = stores.Current; var actor = user.UserId;
+        var authenticated = user.IsAuthenticated;
         bool Current() => System.Transactions.Transaction.Current is null && context is not null && store is not null
-            && actor.HasValue && actor.Value != Guid.Empty && user.IsAuthenticated && user.UserId == actor
+            && user.IsAuthenticated == authenticated && user.UserId == actor
+            && (authenticated ? actor.HasValue && actor.Value != Guid.Empty
+                : actor is null && request.OperationId.HasValue && request.ClaimId is null)
             && ReferenceEquals(context, commerce.Current) && ReferenceEquals(store, stores.Current);
         if (!Current() || budget is null || request.GuestSecret is not null) return Unavailable();
         bool Routed(PromotionDbContext db) => Current() && db.Database.IsNpgsql()
@@ -44,7 +47,10 @@ internal sealed class PromotionClaimRecoveryReader(DbContextOptions<PromotionDbC
 
         try
         {
-            var fact = await owner.ReadRecoveryAsync(new(request.CheckoutId, request.CartId, request.ClaimId, request.OperationId), token);
+            // Never grant worker reserve/claim reads. Only independently authorized exact
+            // terminal operation recovery below can cross the unauthenticated service boundary.
+            var fact = authenticated ? await owner.ReadRecoveryAsync(
+                new(request.CheckoutId, request.CartId, request.ClaimId, request.OperationId), token) : null;
             if (!Current()) return Unavailable();
             if (fact is not null)
             {
@@ -113,7 +119,7 @@ internal sealed class PromotionClaimRecoveryReader(DbContextOptions<PromotionDbC
             if (request.OperationId is not Guid op) return Unavailable();
             var terminal = await terminalAuthority.ReadAsync(new(op, request.CheckoutId, null, null, request.CartId),
                 null, budget, token);
-            if (!Current() || terminal is null || terminal.Subject.ActorUserId != actor
+            if (!Current() || terminal is null || authenticated && terminal.Subject.ActorUserId != actor
                 || terminal.Proof.CartId != request.CartId) return Unavailable();
             await using var terminalDb = new PromotionDbContext(options);
             if (!Routed(terminalDb)) return Unavailable();

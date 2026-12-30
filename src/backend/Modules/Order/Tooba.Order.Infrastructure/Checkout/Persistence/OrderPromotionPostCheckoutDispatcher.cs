@@ -7,6 +7,7 @@ using Tooba.Order.Contracts.Storefront;
 using Tooba.Order.Infrastructure.Persistence;
 using Tooba.Persistence;
 using Tooba.Promotion.Contracts.Checkout.V2;
+using Tooba.Promotion.Contracts.Errors;
 using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Order.Infrastructure.Checkout.Persistence;
@@ -20,7 +21,7 @@ internal sealed class OrderPromotionPostCheckoutDispatcher(DbContextOptions<Orde
     ICurrentAuthenticatedUser user, OrderPromotionPostCheckoutDispatchLease lease, IEnumerable<IPromotionClaimsV2> providers,
     ILogger<OrderPromotionPostCheckoutDispatcher> logger)
 {
-    internal async Task<OrderPromotionPostCheckoutReceipt?> DispatchAsync(OrderPromotionReserveLookup key, Guid terminalOperationId, Guid orderEventId, CancellationToken token)
+    internal async Task<OrderPromotionPostCheckoutReceipt?> DispatchAsync(OrderPromotionReserveLookup key, Guid terminalOperationId, Guid orderEventId, CancellationToken token, Guid? compensationEventId = null)
     {
         token.ThrowIfCancellationRequested();
         var context = commerce.Current; var store = stores.Current; var actor = user.UserId; var authenticated = user.IsAuthenticated;
@@ -31,7 +32,7 @@ internal sealed class OrderPromotionPostCheckoutDispatcher(DbContextOptions<Orde
         bool Routed(OrderDbContext db) => Current() && db.Database.IsNpgsql() && db.Database.CurrentTransaction is null
             && string.Equals(db.Database.GetConnectionString(), ToobaNpgsql.ResolveForContext(commerce, database), StringComparison.Ordinal);
         if (!Current() || !OrderPromotionPostCheckoutQuery.Valid(key)
-            || terminalOperationId == Guid.Empty || orderEventId == Guid.Empty) return null;
+            || terminalOperationId == Guid.Empty || orderEventId == Guid.Empty || compensationEventId == Guid.Empty) return null;
         var selected = providers.Take(2).ToArray();
         if (selected.Length != 1) return null;
         async Task<OrderPromotionPostCheckoutFact?> ReadAsync()
@@ -43,6 +44,7 @@ internal sealed class OrderPromotionPostCheckoutDispatcher(DbContextOptions<Orde
             var row = await rows.SingleOrDefaultAsync(token);
             return Current() && row is not null && OrderPromotionPostCheckoutEvidence.Read(row) is { } found
                 && found.OperationId == terminalOperationId && found.EventId == orderEventId
+                && (!compensationEventId.HasValue || found.Compensation?.EventId == compensationEventId)
                 && OrderPromotionIntentScopeAuthority.Matches(found.Scope, context, store) ? found : null;
         }
         try
@@ -60,14 +62,14 @@ internal sealed class OrderPromotionPostCheckoutDispatcher(DbContextOptions<Orde
                     : await promotion.ReleaseAsync(new(fact.OperationId, key.ClaimId, key.CheckoutId, 1,
                         key.IntentId, fact.OrderId, fact.EventId, (PromotionClaimReleaseReason)fact.Material.Reason), token);
                 receipt = response.IsSuccess ? Project(fact, response.Value) : null;
-                if (receipt is null && authenticated && Current())
+                if (receipt is null && Current())
                 {
                     var recovered = await promotion.GetAsync(new(key.CheckoutId, key.CartId, OperationId: fact.OperationId), token);
                     receipt = recovered.IsSuccess ? Project(fact, recovered.Value.Receipt) : null;
                 }
             }
-            // Unauthenticated worker retries the same durable operation. Promotion's executor
-            // independently recovers the exact receipt; no fake buyer identity or new operation.
+            // Both interactive and exact scoped worker may recover this terminal operation;
+            // any stale rejection is retained only when the independent owner barrier binds it.
             if (!Current() || !fact.Matches(receipt)) return null;
             await using (var db = new OrderDbContext(options))
             {
@@ -96,17 +98,18 @@ internal sealed class OrderPromotionPostCheckoutDispatcher(DbContextOptions<Orde
 
     internal static OrderPromotionPostCheckoutReceipt? Project(OrderPromotionPostCheckoutFact fact, PromotionClaimReceipt? receipt)
     {
-        if (receipt is not { RejectionCode: null, EventId: Guid evt, Claim: { Version: 2 } claim }
+        if (receipt is not { EventId: Guid evt, Claim: { Version: 2 } claim }
             || claim.ClaimId != receipt.ClaimId) return null;
         var status = claim.Status switch
         {
             PromotionClaimStatus.Consumed => "Consumed",
             PromotionClaimStatus.Released => "Released",
+            PromotionClaimStatus.Expired => "Expired",
             _ => null
         };
         if (status is null) return null;
         var projected = new OrderPromotionPostCheckoutReceipt(receipt.OperationId, receipt.ClaimId, claim.CheckoutId,
-            claim.Version, claim.ExpiresAt, evt, status);
+            claim.Version, claim.ExpiresAt, evt, status, receipt.RejectionCode);
         return fact.Matches(projected) ? projected : null;
     }
 }

@@ -19,8 +19,9 @@ internal sealed partial class OrderPromotionTerminalAuthorityReader
         if (!Current() || key is null || key.OperationId == Guid.Empty || key.CheckoutId == Guid.Empty
             || key.ClaimId == Guid.Empty || key.IntentId == Guid.Empty || key.CartId == Guid.Empty) return null;
         if (!authenticated && (capability!.OperationId != key.OperationId || capability.Key.CheckoutId != key.CheckoutId
-            || capability.Key.ClaimId != key.ClaimId || capability.Key.IntentId != key.IntentId
-            || key.CartId.HasValue && capability.Key.CartId != key.CartId)) return null;
+            || key.ClaimId.HasValue && capability.Key.ClaimId != key.ClaimId
+            || key.IntentId.HasValue && capability.Key.IntentId != key.IntentId
+            || key.CartId != capability.Key.CartId && key.CartId.HasValue)) return null;
         try
         {
             await using var db = new OrderDbContext(options);
@@ -42,11 +43,13 @@ internal sealed partial class OrderPromotionTerminalAuthorityReader
             var observed = clock.UtcNow.ToUniversalTime();
             var now = new DateTimeOffset(observed.UtcTicks - observed.UtcTicks % 10, TimeSpan.Zero);
             var reference = FormattableString.Invariant($"order:promotion-terminal:{fact.Key.IntentId:N}:{fact.EventId:N}:{fact.DecidedAt.UtcTicks}");
-            // Never grant an expiry barrier for an actually created checkout. A late commit must
-            // remain unresolved until the owning workflow performs authorized compensation.
+            // Post-creation expiry needs the immutable real owner compensation event;
+            // the deferred primary constraint proves that all seller orders were cancelled.
+            var barrier = fact.Compensation is { } comp
+                ? FormattableString.Invariant($"order:promotion-post-compensation:{fact.Key.IntentId:N}:{comp.EventId:N}:{comp.At.UtcTicks}") : null;
             return Current() ? new(fact.Material.Operation, fact.Scope, fact.OperationId, fact.Key.ClaimId,
                 fact.Key.CheckoutId, fact.Key.IntentId, fact.Key.CartId, fact.ActorUserId, fact.CustomerId, 1,
-                fact.ClaimExpiresAt, fact.OrderId, fact.EventId, fact.Material.Reason, reference, null,
+                fact.ClaimExpiresAt, fact.OrderId, fact.EventId, fact.Material.Reason, reference, barrier,
                 now, now.AddSeconds(30), fact.Receipt is not null) : null;
         }
         catch (Exception) { token.ThrowIfCancellationRequested(); return null; }

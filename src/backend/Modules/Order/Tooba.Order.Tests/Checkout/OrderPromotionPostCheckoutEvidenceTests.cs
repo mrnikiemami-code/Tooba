@@ -2,6 +2,7 @@ using Tooba.Order.Application.Checkout.Process;
 using Tooba.Order.Contracts.Storefront;
 using Tooba.Order.Infrastructure.Checkout.Persistence;
 using Tooba.Promotion.Contracts.Checkout.V2;
+using Tooba.Promotion.Contracts.Errors;
 using Xunit;
 
 namespace Tooba.Order.Tests.Checkout;
@@ -40,5 +41,27 @@ public sealed class OrderPromotionPostCheckoutEvidenceTests
         Assert.Null(OrderPromotionPostCheckoutDispatcher.Project(fact, receipt with { Claim = receipt.Claim! with { Status = PromotionClaimStatus.Expired } }));
         Assert.Null(OrderPromotionPostCheckoutDispatcher.Project(fact, receipt with { Claim = receipt.Claim! with { Version = 1 } }));
         Assert.Null(OrderPromotionPostCheckoutDispatcher.Project(fact, receipt with { RejectionCode = "stale" }));
+    }
+
+    [Fact]
+    public void Late_commit_expired_rejection_requires_immutable_compensation_and_never_confirms_order()
+    {
+        var key = new OrderPromotionReserveLookup(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var now = DateTimeOffset.UnixEpoch.AddDays(1);
+        var fact = new OrderPromotionPostCheckoutFact(key, new("test", "Marketplace", null, Guid.NewGuid(), "IR"),
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), now, now.AddMinutes(1),
+            new(OrderPromotionTerminalOperation.Commit, OrderPromotionTerminalReason.Unspecified, "accepted", new string('A', 64)));
+        var expired = new PromotionClaimReceipt(fact.OperationId, key.ClaimId,
+            new(key.ClaimId, key.CheckoutId, PromotionClaimStatus.Expired, 2, fact.ClaimExpiresAt), Guid.NewGuid(),
+            PromotionErrorCodes.CheckoutV2Stale);
+        Assert.Null(OrderPromotionPostCheckoutDispatcher.Project(fact, expired));
+        var compensated = fact with { Compensation = new(Guid.NewGuid(), fact.ClaimExpiresAt, "TEST-real-owner-proof") };
+        var exact = Assert.IsType<OrderPromotionPostCheckoutReceipt>(OrderPromotionPostCheckoutDispatcher.Project(compensated, expired));
+        Assert.False((compensated with { Receipt = exact }).CanConfirmOrder);
+        Assert.Null(OrderPromotionPostCheckoutDispatcher.Project(compensated, expired with { RejectionCode = null }));
+        var consumed = expired with { Claim = expired.Claim! with { Status = PromotionClaimStatus.Consumed }, RejectionCode = null };
+        var originalSuccess = Assert.IsType<OrderPromotionPostCheckoutReceipt>(OrderPromotionPostCheckoutDispatcher.Project(fact, consumed));
+        Assert.True((fact with { Receipt = originalSuccess }).CanConfirmOrder);
+        Assert.False((compensated with { Receipt = originalSuccess }).CanConfirmOrder);
     }
 }

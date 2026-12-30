@@ -490,7 +490,9 @@ public sealed class OrderPromotionReservePostgresTests(OrderV09PostgresFixture f
         using (lease.Enter(decision))
         {
             Assert.NotNull(await Reader(new User(null)).ReadAsync(lookup, ct));
+            Assert.NotNull(await Reader(new User(null)).ReadAsync(lookup with { ClaimId = null, IntentId = null }, ct));
             Assert.Null(await Reader(new User(null)).ReadAsync(lookup with { ClaimId = Guid.NewGuid() }, ct));
+            Assert.Null(await Reader(new User(null)).ReadAsync(lookup with { ClaimId = null, IntentId = null, CartId = Guid.NewGuid() }, ct));
         }
         await using var fresh = fixture.CreateContext(marketplace);
         var evt = await fresh.OutboxMessages.AsNoTracking().SingleAsync(x => x.Id == decision.EventId, ct);

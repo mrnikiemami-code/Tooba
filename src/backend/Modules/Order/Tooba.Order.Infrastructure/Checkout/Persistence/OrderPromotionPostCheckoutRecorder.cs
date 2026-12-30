@@ -18,7 +18,7 @@ namespace Tooba.Order.Infrastructure.Checkout.Persistence;
 /// irreversible checkout-wide decision. The persisted decision IS the Order lifecycle event.
 /// Never call from legacy PaymentInbox/status observers or from a request DTO. A null result
 /// requires the owner to abort its transaction. No Promotion call here.</summary>
-internal sealed class OrderPromotionPostCheckoutRecorder(OrderDbContext db, IDatabaseConnectionResolver database,
+internal sealed partial class OrderPromotionPostCheckoutRecorder(OrderDbContext db, IDatabaseConnectionResolver database,
     ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores, IIntegrationEventSerializer events)
 {
     internal async Task<OrderPromotionPostCheckoutFact?> RecordAsync(OrderPromotionReserveLookup key,
@@ -90,23 +90,25 @@ internal sealed class OrderPromotionPostCheckoutRecorder(OrderDbContext db, IDat
 
     // Same primary Order transaction as the irreversible decision. The outbox event ID
     // is the exact Order decision event, not a generated delivery or payment inbox ID.
-    private async Task<bool> EnsureOutboxAsync(OrderPromotionPostCheckoutFact fact, CommerceContext context, CancellationToken token)
+    private async Task<bool> EnsureOutboxAsync(OrderPromotionPostCheckoutFact fact, CommerceContext context, CancellationToken token, bool compensation = false)
     {
-        var metadata = new EventMetadata(fact.EventId, fact.DecidedAt, OrderPromotionPostCheckoutIntegrationEvent.EventTypeName,
+        var eventId = compensation ? fact.Compensation!.EventId : fact.EventId;
+        var occurredAt = compensation ? fact.Compensation!.At : fact.DecidedAt;
+        var metadata = new EventMetadata(eventId, occurredAt, OrderPromotionPostCheckoutIntegrationEvent.EventTypeName,
             null, 1, fact.Scope.TenantId, fact.Scope.DeploymentId, context.Edition.Edition);
         var evt = new OrderPromotionPostCheckoutIntegrationEvent
         {
             Metadata = metadata, ReserveOperationId = fact.Key.OperationId, IntentId = fact.Key.IntentId,
             ClaimId = fact.Key.ClaimId, CheckoutId = fact.Key.CheckoutId, CartId = fact.Key.CartId,
-            TerminalOperationId = fact.OperationId
+            TerminalOperationId = fact.OperationId, OrderDecisionEventId = compensation ? fact.EventId : null
         };
         var payload = events.SerializePayload(evt);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO "order".outbox_messages (id,occurred_at,event_type,payload,version,tenant_id,deployment_id,edition,attempt_count)
-            VALUES ({fact.EventId},{fact.DecidedAt},{metadata.EventType},{payload},1,{fact.Scope.TenantId},
+            VALUES ({eventId},{occurredAt},{metadata.EventType},{payload},1,{fact.Scope.TenantId},
                 {fact.Scope.DeploymentId},{fact.Scope.Edition},0) ON CONFLICT (id) DO NOTHING
             """, token);
-        return await db.OutboxMessages.AsNoTracking().AnyAsync(x => x.Id == fact.EventId && x.EventType == metadata.EventType
+        return await db.OutboxMessages.AsNoTracking().AnyAsync(x => x.Id == eventId && x.EventType == metadata.EventType
             && x.Payload == payload && x.Version == 1 && x.TenantId == fact.Scope.TenantId
             && x.DeploymentId == fact.Scope.DeploymentId && x.Edition == fact.Scope.Edition, token);
     }

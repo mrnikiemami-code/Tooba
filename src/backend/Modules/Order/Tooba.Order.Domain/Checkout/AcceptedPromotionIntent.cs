@@ -44,6 +44,10 @@ public sealed class AcceptedPromotionIntent
     public string? PromotionPostCheckoutDecisionJson { get; private set; }
     public string? PromotionPostCheckoutReceiptJson { get; private set; }
 
+    public Guid? PromotionPostCheckoutCompensationEventId { get; private set; }
+    public DateTimeOffset? PromotionPostCheckoutCompensatedAt { get; private set; }
+    public string? PromotionPostCheckoutCompensationReference { get; private set; }
+
     public Guid? PromotionCancelOperationId { get; private set; }
     public Guid? PromotionCancelEventId { get; private set; }
     public DateTimeOffset? PromotionCancelledAt { get; private set; }

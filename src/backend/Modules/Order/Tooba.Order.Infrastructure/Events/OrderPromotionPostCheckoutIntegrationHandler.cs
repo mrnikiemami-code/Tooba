@@ -16,7 +16,8 @@ internal sealed class OrderPromotionPostCheckoutIntegrationHandler(OrderPromotio
             || integrationEvent.Metadata.Version != 1 || integrationEvent.Metadata.EventId == Guid.Empty
             || await dispatcher.DispatchAsync(new(integrationEvent.ReserveOperationId, integrationEvent.IntentId,
                 integrationEvent.ClaimId, integrationEvent.CheckoutId, integrationEvent.CartId), integrationEvent.TerminalOperationId,
-                integrationEvent.Metadata.EventId, cancellationToken) is null)
+                integrationEvent.OrderDecisionEventId ?? integrationEvent.Metadata.EventId, cancellationToken,
+                integrationEvent.OrderDecisionEventId.HasValue ? integrationEvent.Metadata.EventId : null) is null)
             throw new ContractOperationException("order.promotion_terminal.unresolved");
     }
 }

@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Tooba.Order.Application.Checkout.Process;
 using Tooba.Order.Contracts.Storefront;
 using Tooba.Order.Domain.Checkout;
+using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Order.Infrastructure.Checkout.Persistence;
 
@@ -13,19 +14,28 @@ internal sealed record OrderPromotionPostCheckoutMaterial(OrderPromotionTerminal
     OrderPromotionTerminalReason Reason, string AcceptedFingerprint, string SellerSetFingerprint);
 
 internal sealed record OrderPromotionPostCheckoutReceipt(Guid OperationId, Guid ClaimId, Guid CheckoutId,
-    long ClaimVersion, DateTimeOffset ExpiresAt, Guid EventId, string Status);
+    long ClaimVersion, DateTimeOffset ExpiresAt, Guid EventId, string Status, string? RejectionCode = null);
+
+internal sealed record OrderPromotionPostCheckoutCompensation(Guid EventId, DateTimeOffset At, string OwnerProofReference);
 
 internal sealed record OrderPromotionPostCheckoutFact(OrderPromotionReserveLookup Key, OrderPromotionIntentScope Scope,
     Guid ActorUserId, Guid CustomerId, Guid OperationId, Guid EventId, Guid? OrderId,
     DateTimeOffset DecidedAt, DateTimeOffset ClaimExpiresAt, OrderPromotionPostCheckoutMaterial Material,
-    OrderPromotionPostCheckoutReceipt? Receipt = null)
+    OrderPromotionPostCheckoutReceipt? Receipt = null, OrderPromotionPostCheckoutCompensation? Compensation = null)
 {
     internal string ExpectedStatus => Material.Operation == OrderPromotionTerminalOperation.Commit ? "Consumed" : "Released";
 
     internal bool Matches(OrderPromotionPostCheckoutReceipt? receipt) => receipt is not null
         && receipt.OperationId == OperationId && receipt.ClaimId == Key.ClaimId && receipt.CheckoutId == Key.CheckoutId
         && receipt.ClaimVersion == 2 && receipt.EventId != Guid.Empty && receipt.ExpiresAt == ClaimExpiresAt
-        && receipt.Status == ExpectedStatus;
+        && (receipt.Status == ExpectedStatus && receipt.RejectionCode is null
+            || Material.Operation == OrderPromotionTerminalOperation.Commit && Compensation is not null
+                && receipt.Status == "Expired" && receipt.RejectionCode == PromotionErrorCodes.CheckoutV2Stale);
+
+    // An original consumed receipt recovered after compensation requires S16 reversal,
+    // never renewed finality. A stale/Expired receipt is always a rejected Order outcome.
+    internal bool CanConfirmOrder => Material.Operation == OrderPromotionTerminalOperation.Commit
+        && Compensation is null && Receipt is { Status: "Consumed", RejectionCode: null };
 
     public override string ToString() => nameof(OrderPromotionPostCheckoutFact);
 }
@@ -77,6 +87,17 @@ internal static class OrderPromotionPostCheckoutEvidence
                 || decision.SellerSetFingerprint is not { Length: 64 } hash || hash.Any(c => !Uri.IsHexDigit(c) || char.IsLower(c))) return null;
             var fact = new OrderPromotionPostCheckoutFact(new(row.OperationId, row.IntentId, row.ClaimId, row.CheckoutId, row.CartId),
                 material.Scope, row.ActorUserId, row.CustomerId, operation, evt, row.PromotionPostCheckoutOrderId, at, expiry, decision);
+            if (row.PromotionPostCheckoutCompensationEventId is Guid compensationEvent)
+            {
+                if (decision.Operation != OrderPromotionTerminalOperation.Commit || compensationEvent == Guid.Empty
+                    || compensationEvent == evt || row.PromotionPostCheckoutCompensatedAt is not DateTimeOffset compensatedAt
+                    || compensatedAt < expiry || compensatedAt < at
+                    || row.PromotionPostCheckoutCompensationReference is not { Length: > 0 and <= 256 } proof
+                    || string.IsNullOrWhiteSpace(proof)) return null;
+                fact = fact with { Compensation = new(compensationEvent, compensatedAt, proof) };
+            }
+            else if (row.PromotionPostCheckoutCompensatedAt is not null || row.PromotionPostCheckoutCompensationReference is not null)
+                return null;
             if (row.PromotionPostCheckoutReceiptJson is null) return fact;
             if (row.PromotionPostCheckoutReceiptJson is not { Length: > 0 and <= 4096 } receiptJson) return null;
             var receipt = JsonSerializer.Deserialize<OrderPromotionPostCheckoutReceipt>(receiptJson, Json);
