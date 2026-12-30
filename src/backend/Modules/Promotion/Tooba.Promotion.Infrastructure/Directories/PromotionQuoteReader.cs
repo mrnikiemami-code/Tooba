@@ -23,7 +23,19 @@ internal sealed class PromotionQuoteReader(DbContextOptions<PromotionDbContext> 
     PromotionOwnerPolicyCatalog policies, PromotionFinancialSubjectAuthority subjects,
     CampaignAuthenticatedCartFence cartFence) : IPromotionQuoteReader
 {
-    public async Task<PromotionQuoteOutcome> QuoteAsync(CheckoutAssessmentRequest input, CancellationToken token)
+    public Task<PromotionQuoteOutcome> QuoteAsync(CheckoutAssessmentRequest input, CancellationToken token) =>
+        QuoteCoreAsync(input, null, token);
+
+    public async Task<PromotionQuoteReadResult> QuoteWithShadowAsync(CheckoutAssessmentRequest input, CancellationToken token)
+    {
+        var shadow = CampaignPromotionShadowPolicy.Unavailable(PromotionShadowReason.MissingVerifiedFacts);
+        var outcome = await QuoteCoreAsync(input, value => shadow = value, token);
+        return new(outcome, outcome.Status == PromotionQuoteStatus.ResourceLimit
+            ? CampaignPromotionShadowPolicy.Unavailable(PromotionShadowReason.ResourceLimit) : shadow);
+    }
+
+    private async Task<PromotionQuoteOutcome> QuoteCoreAsync(CheckoutAssessmentRequest input,
+        Action<PromotionShadowAssessment>? observeShadow, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var budget = new CampaignRewardWorkBudget(settings);
@@ -119,7 +131,13 @@ internal sealed class PromotionQuoteReader(DbContextOptions<PromotionDbContext> 
             if (calculated.Status == CampaignCompositionStatus.NoEligible) return PromotionQuoteOutcome.NoEligible(identity);
             var proposal = calculated.Selection is { } result
                 ? CampaignQuoteProjection.Project(identity, result, facts.Evidence, budget, token) : null;
-            return proposal is null ? PromotionQuoteOutcome.Incomplete() : PromotionQuoteOutcome.Quoted(proposal);
+            if (proposal is null) return PromotionQuoteOutcome.Incomplete();
+            // Diagnostic only, on the exact selected receipt and a separately purpose-bound
+            // captured legacy result from the same read. Never re-evaluate or alter the quote.
+            if (observeShadow is not null)
+                observeShadow(CampaignPromotionShadowPolicy.CompareProposal(capture.LegacyShadow, calculated,
+                    facts.Evidence, owner, budget, token));
+            return PromotionQuoteOutcome.Quoted(proposal);
         }
         catch (CampaignCompositionBudgetExceededException)
         {

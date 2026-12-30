@@ -20,10 +20,7 @@ internal static class CampaignPromotionShadowPolicy
             return Unavailable(PromotionShadowReason.MissingVerifiedFacts);
 
         var basis = evidence.Basis;
-        var selectedId = receipt.Winner.CandidateIds[0];
-        var stage = receipt.Winner.Calculation.Calculation.Calculation;
-        var shipping = stage.ShippingPhase;
-        var goods = shipping.GiftPhase.Merchandise;
+        var shipping = receipt.Winner.Calculation.Calculation.Calculation.ShippingPhase;
         if (legacy.Header != receipt.Header || legacy.EvaluatedAt != owner.EvaluatedAt
             || legacy.InvocationBaselineFingerprint != owner.InvocationBaselineFingerprint
             || legacy.InvocationBaselineFingerprint != receipt.Winner.InvocationBaselineFingerprint
@@ -32,17 +29,50 @@ internal static class CampaignPromotionShadowPolicy
             || basis.CartId != receipt.Header.CartId || basis.CartVersion != receipt.Header.CartVersion)
             return Unavailable(PromotionShadowReason.BaselineMismatch);
 
+        return CompareCore(legacy.Lines, legacy.OriginalShippingMinor, receipt.Winner, evidence,
+            owner.Publications, budget, token);
+    }
+
+    internal static PromotionShadowAssessment CompareProposal(CampaignLegacyQuoteShadowCapture? legacy,
+        CampaignQuoteCalculation calculated, CampaignSelectedCompositionEvidence evidence, CampaignQuoteOwnerEvidence owner,
+        ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (legacy?.Lines is null || calculated.Status != CampaignCompositionStatus.Evaluated
+            || calculated.Selection?.WinnerReceipt is not { CandidateIds: { Count: 1 }, HasGrant: true } winner
+            || evidence?.Basis is not { } basis || owner?.Window is not { } window)
+            return Unavailable(PromotionShadowReason.MissingVerifiedFacts);
+        var shipping = winner.Calculation.Calculation.Calculation.ShippingPhase;
+        if (legacy.Window != window || legacy.Subject != owner.Subject || legacy.RequestFingerprint != owner.RequestFingerprint
+            || legacy.EvaluatedAt != basis.EvaluatedAt || legacy.InvocationBaselineFingerprint != owner.InvocationBaselineFingerprint
+            || legacy.InvocationBaselineFingerprint != winner.InvocationBaselineFingerprint
+            || legacy.PaidMaterialFingerprint != basis.StableMaterialFingerprint
+            || legacy.OriginalShippingMinor != shipping.OriginalShippingMinor
+            || basis.Scope != window.Scope || basis.CartId != window.CartId || basis.CartVersion != window.CartVersion)
+            return Unavailable(PromotionShadowReason.BaselineMismatch);
+        return CompareCore(legacy.Lines, legacy.OriginalShippingMinor, winner, evidence, owner.Publications, budget, token);
+    }
+
+    private static PromotionShadowAssessment CompareCore(IReadOnlyList<CampaignLegacyShadowLine> lines, long originalShippingMinor,
+        CampaignSelectedPlanMaterialReceipt winner, CampaignSelectedCompositionEvidence evidence,
+        IReadOnlyList<CampaignAcceptedPublication> publications, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        var basis = evidence.Basis;
+        var selectedId = winner.CandidateIds[0];
+        var stage = winner.Calculation.Calculation.Calculation;
+        var shipping = stage.ShippingPhase;
+        var goods = shipping.GiftPhase.Merchandise;
         try
         {
-            budget.ChargeWork((long)legacy.Lines.Count + owner.Publications.Count + basis.Money.Groups.Count);
-            budget.ChargePayload(128L * legacy.Lines.Count);
-            var matched = owner.Publications.Where(p => p.Revision.CampaignId == selectedId.CampaignId
+            budget.ChargeWork((long)lines.Count + publications.Count + basis.Money.Groups.Count);
+            budget.ChargePayload(128L * lines.Count);
+            var matched = publications.Where(p => p.Revision.CampaignId == selectedId.CampaignId
                 && p.Revision.RevisionId == selectedId.RevisionId).Take(2).ToArray();
             if (matched.Length != 1 || matched[0].Revision.PromotionId == Guid.Empty)
                 return Unavailable(PromotionShadowReason.MissingVerifiedFacts);
             var promotion = matched[0].Revision.PromotionId;
             var legacyByLine = new Dictionary<Guid, CampaignLegacyShadowLine>();
-            foreach (var line in legacy.Lines)
+            foreach (var line in lines)
             {
                 token.ThrowIfCancellationRequested();
                 if (line is null || line.LineId == Guid.Empty || line.SellerId == Guid.Empty || line.PriceId == Guid.Empty
@@ -87,7 +117,7 @@ internal static class CampaignPromotionShadowPolicy
             if (legacyByLine.Count != 0 || count != goods.RemainingByLine.Count)
                 return Unavailable(PromotionShadowReason.BaselineMismatch);
             if (!legacyDecisions.SetEquals([promotion])) differences |= PromotionShadowDifferences.Decision;
-            if (checked(legacyNet + legacy.OriginalShippingMinor) != receipt.Winner.RemainingDirectPayableMinor)
+            if (checked(legacyNet + originalShippingMinor) != winner.RemainingDirectPayableMinor)
                 differences |= PromotionShadowDifferences.Amount;
             if (shipping.OriginalShippingMinor != shipping.RemainingShippingMinor
                 || shipping.GiftPhase.Gifts.Count != 0 || stage.Deferred.Count != 0)

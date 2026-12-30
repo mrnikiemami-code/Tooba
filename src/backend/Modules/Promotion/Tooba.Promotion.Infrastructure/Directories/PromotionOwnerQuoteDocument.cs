@@ -8,7 +8,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 // The actual authorized owner signs quote-facts using the existing verified mount.
 // No issuer, new signing secret, fallback to accepted-facts, or capture fabricated by Promotion.
 internal sealed record PromotionOwnerQuoteDocument(string Purpose, CampaignQuoteOwnerEvidence Owner,
-    CampaignOwnerSelectionCapture Selection)
+    CampaignOwnerSelectionCapture Selection, CampaignLegacyQuoteShadowCapture? LegacyShadow = null)
 {
     public override string ToString() => "[owner quote facts]";
 }

@@ -1,3 +1,4 @@
+using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Xunit;
@@ -73,4 +74,31 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     [InlineData(6)]
     public void S15_unknown_economic_channel_is_not_direct(int? channel) =>
         Assert.False(CampaignEconomicSalesChannel.IsKnown(channel));
+
+    [Fact]
+    public void S15_shadow_requires_identical_quote_subject_window_and_material_and_never_certifies_funding()
+    {
+        var f = SearchStage(secondBudget: 400000, secondRemaining: 249999, maximumStack: 1);
+        var (set, evidence, owner) = QuoteAcceptance(f, 1);
+        var result = CampaignAcceptedPlanPolicy.EvaluateProposal(set, f.First.Authority, f.Capacity, f.First.Policy,
+            evidence, owner, StageBudget(), default);
+        Assert.Equal(CampaignCompositionStatus.Evaluated, result.Status);
+        var shipping = result.Selection!.WinnerReceipt!.Calculation.Calculation.Calculation.ShippingPhase;
+        var lines = evidence.Basis.Money.Groups.SelectMany(g => g.Lines.Select(l =>
+            new CampaignLegacyShadowLine(l.LineId, g.Key.SellerId, g.Key.Price.PriceId, l.ScaledQuantity,
+                l.BaseMinor, 0, l.BaseMinor, [], false))).ToArray();
+        var capture = new CampaignLegacyQuoteShadowCapture(owner.Window, owner.Subject, owner.RequestFingerprint,
+            evidence.Basis.EvaluatedAt, owner.InvocationBaselineFingerprint, evidence.Basis.StableMaterialFingerprint,
+            shipping.OriginalShippingMinor, lines);
+        PromotionShadowAssessment Compare(CampaignLegacyQuoteShadowCapture? old) =>
+            CampaignPromotionShadowPolicy.CompareProposal(old, result, evidence, owner, StageBudget(), default);
+        var compared = Compare(capture);
+        Assert.Equal(PromotionShadowStatus.Compared, compared.Status);
+        Assert.True(compared.Differences.HasFlag(PromotionShadowDifferences.AdditionalRewardDimension));
+        Assert.False(compared.FundingParityProved);
+        Assert.Equal(PromotionShadowReason.MissingVerifiedFacts, Compare(null).Reason);
+        Assert.Equal(PromotionShadowReason.BaselineMismatch, Compare(capture with { RequestFingerprint = new string('f', 64) }).Reason);
+        Assert.Equal(PromotionShadowReason.BaselineMismatch, Compare(capture with { EvaluatedAt = At.AddSeconds(1) }).Reason);
+        Assert.Equal(PromotionShadowReason.BaselineMismatch, Compare(capture with { Subject = owner.Subject with { CustomerId = Id(99999) } }).Reason);
+    }
 }

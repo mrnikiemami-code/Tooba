@@ -27,9 +27,10 @@ public sealed record CampaignSimulatorEconomics(string Currency, int CurrencySca
     string MerchandiseOriginalMinor, string MerchandiseNetMinor, string ShippingOriginalMinor, string ShippingNetMinor,
     IReadOnlyList<CampaignSimulatorLine> Lines, IReadOnlyList<CampaignSimulatorShipping> ShippingGroups,
     IReadOnlyList<PromotionQuoteGift> Gifts, IReadOnlyList<CampaignSimulatorDeferred> DeferredAwards);
+public sealed record CampaignSimulatorShadow(string Status, string Reason, int Differences, bool FundingParityProved);
 public sealed record CampaignSimulatorResult(string Mode, string Status, Guid CampaignId, Guid RevisionId,
     long CampaignRevision, string TermsFingerprint, CampaignSimulatorEconomics? Economics = null,
-    IReadOnlyList<CheckoutGiftChoiceRequirement>? GiftChoices = null);
+    IReadOnlyList<CheckoutGiftChoiceRequirement>? GiftChoices = null, CampaignSimulatorShadow? Shadow = null);
 
 public sealed record SimulatePromotionCampaignQuery(CampaignCustomerEditScope Scope, CampaignSimulatorRequest Input)
     : IRequest<Result<CampaignSimulatorResult>>
@@ -77,9 +78,10 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
             var providers = readers.Take(2).ToArray();
             if (providers.Length != 1) return Empty("incomplete-facts");
 
-            PromotionQuoteOutcome quote;
-            try { quote = await providers[0].QuoteAsync(input.Cart, token); }
+            PromotionQuoteReadResult read;
+            try { read = await providers[0].QuoteWithShadowAsync(input.Cart, token); }
             catch (SemanticException) { return Empty("incomplete-facts"); }
+            var quote = read.Outcome;
             var current = await contracts.GetAsync(scope.Campaign, token, input.RevisionId);
             if (!ActorCurrent() || !Exact(current) || current.Lifecycle != snapshot.Lifecycle)
                 return Empty("reprice-required");
@@ -88,7 +90,9 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
                 if (p.CampaignId != snapshot.CampaignId || p.RevisionId != input.RevisionId) return Empty("not-selected");
                 if (p.CommercialRevision != input.CampaignRevision || p.TermsFingerprint != input.TermsFingerprint)
                     return Empty("reprice-required");
-                return Empty("evaluated") with { Economics = Project(p) };
+                return Empty("evaluated") with { Economics = Project(p), Shadow = new(
+                    read.Shadow.Status == PromotionShadowStatus.Compared ? "compared" : "not-comparable",
+                    read.Shadow.Reason.ToString(), (int)read.Shadow.Differences, read.Shadow.FundingParityProved) };
             }
             if (quote.Status == PromotionQuoteStatus.ChoiceRequired)
             {
