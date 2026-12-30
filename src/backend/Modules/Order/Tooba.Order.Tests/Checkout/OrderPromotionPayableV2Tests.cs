@@ -28,5 +28,14 @@ public sealed class OrderPromotionPayableV2Tests
             Identity = identity with { CartVersion = 4 }
         }, [a, b]);
         Assert.NotEqual(first.Fingerprint, updated.Fingerprint);
+        var selection = new CheckoutDirectory.PromotionPayableSelection(Guid.NewGuid(), [], Guid.NewGuid(),
+            Guid.NewGuid(), Guid.NewGuid(), null, null, []);
+        var selected = CheckoutDirectory.CreatePromotionPayableView(proposal, [a, b], selection);
+        var changedCoupon = CheckoutDirectory.CreatePromotionPayableView(proposal, [a, b],
+            selection with { ProtectedCouponReference = Guid.NewGuid() });
+        var changedDestination = CheckoutDirectory.CreatePromotionPayableView(proposal, [a, b],
+            selection with { CityId = Guid.NewGuid() });
+        Assert.NotEqual(selected.Fingerprint, changedCoupon.Fingerprint);
+        Assert.NotEqual(selected.Fingerprint, changedDestination.Fingerprint);
     }
 }

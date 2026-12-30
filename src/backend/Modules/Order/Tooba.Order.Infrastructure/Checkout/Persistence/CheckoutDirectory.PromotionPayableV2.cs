@@ -6,6 +6,7 @@ using Tooba.Cart.Contracts;
 using Tooba.Order.Application.Checkout.Contracts;
 using Tooba.Order.Application.Storefront.Services;
 using Tooba.Order.Domain;
+using Tooba.Order.Domain.Checkout;
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Tax.Contracts.Dtos;
 using Tooba.Tax.Contracts.Ports;
@@ -24,9 +25,10 @@ public sealed partial class CheckoutDirectory
         PromotionQuoteProposal proposal, QuantityRoundingMode rounding, DateTimeOffset now, CancellationToken token)
     {
         var identity = proposal.Identity;
-        // The existing saved selection binds a legacy coupon code. A protected V2 reference
-        // must not be silently treated as the same intent; a V2 selection capture is required.
-        if (input.ProtectedCouponReference is not null || identity.ShippingSelectionRevision is not long revision
+        // The stored shipping root is a selection of destination, method, rate and slot.
+        // Its legacy coupon must be absent; V2 protected admission is bound to the fresh proposal
+        // and payable, never translated to a legacy code.
+        if (identity.ShippingSelectionRevision is not long revision
             || identity.PaymentMethodId is not Guid method || method == Guid.Empty
             || FinancialRounder.MoneyPlaces(identity.Currency) != identity.CurrencyScale)
             return ("IncompleteFacts", null);
@@ -93,7 +95,13 @@ public sealed partial class CheckoutDirectory
             if (selectable.Count != 1 || selectable[0] != method || _clock.UtcNow >= identity.ValidUntil)
                 return ("RepriceRequired", null);
 
-            return ("Quoted", CreatePromotionPayableView(proposal, taxRows));
+            var selection = new PromotionPayableSelection(input.ProtectedCouponReference,
+                (input.GiftSelections ?? []).OrderBy(x => x.CampaignId).ThenBy(x => x.RevisionId)
+                    .ThenBy(x => x.BenefitId).ThenBy(x => x.RowId).ThenBy(x => x.EffectiveCommitmentId).ToArray(),
+                draft.DestinationCountryId, draft.DestinationAdministrativeAreaId, draft.DestinationCityId,
+                draft.DestinationServiceAreaId, draft.SavedAddressId,
+                shipping.Groups.OrderBy(x => x.ShippingGroupId).ToArray());
+            return ("Quoted", CreatePromotionPayableView(proposal, taxRows, selection));
         }
         catch (OverflowException) { return ("IncompleteFacts", null); }
         catch (ContractOperationException ex) when (ex.Code.StartsWith("storefront.captured_", StringComparison.Ordinal)
@@ -108,10 +116,33 @@ public sealed partial class CheckoutDirectory
 
     internal sealed record PromotionPayableTaxRow(Guid LineId, Guid RuleId, string Outcome, decimal Rate, long TaxMinor);
 
+    // A legacy captured echo is binding for a legacy submit. A V2 read is a fresh proposal
+    // with independently calculated goods; require a real selected echo but reprice the exact
+    // selected rate and slot with those facts. The core still compares every live rate/evidence
+    // field against the stored selection and rejects any price/slot/revision change.
+    private static void EnsureConfirmedGroupGoods(IReadOnlyList<CartShippingDraftGroup> groups,
+        CheckoutShippingGroupGoodsFactsResult facts, bool prospectiveV2)
+    {
+        var current = facts.Groups.ToDictionary(x => x.GroupKey, x => x.FinalGoodsAmountAfterDiscountAndTax,
+            StringComparer.Ordinal);
+        foreach (var group in groups)
+            if (!current.TryGetValue(group.ShippingGroupId.ToString("N"), out var goods)
+                || group.ConfirmedGoodsAmount is not decimal confirmed || confirmed < 0
+                || (!prospectiveV2 && confirmed != goods))
+                throw new ContractOperationException(CapturedConflict);
+    }
+
+    internal sealed record PromotionPayableSelection(Guid? ProtectedCouponReference,
+        IReadOnlyList<CheckoutGiftSelection> GiftSelections, Guid? CountryId, Guid? AreaId, Guid? CityId,
+        Guid? ServiceAreaId, Guid? SavedAddressId, IReadOnlyList<OrderShippingGroupPlan> ShippingGroups)
+    {
+        public override string ToString() => nameof(PromotionPayableSelection);
+    }
+
     /// <summary>Distinct Order price identity. Stable on equivalent material and insensitive to
     /// preview-only line IDs. Not a signature, accepted intent, authorization or reservation.</summary>
     internal static StorefrontPromotionPayableView CreatePromotionPayableView(PromotionQuoteProposal proposal,
-        IReadOnlyList<PromotionPayableTaxRow> taxRows)
+        IReadOnlyList<PromotionPayableTaxRow> taxRows, PromotionPayableSelection? selection = null)
     {
         var identity = proposal.Identity;
         var taxMinor = taxRows.Sum(x => x.TaxMinor);
@@ -124,6 +155,19 @@ public sealed partial class CheckoutDirectory
             identity.PolicyVersion, identity.PolicyFingerprint, identity.Generation,
             identity.ProposalId, identity.MaterialFingerprint, identity.ValidFrom, identity.ValidUntil,
             identity.ShippingSelectionRevision, identity.PaymentMethodId,
+            // Bind the independent Order owner selections as well as the independently
+            // generated Promotion material fingerprint. Never serialize these details to the client.
+            Selection = selection is null ? null : new
+            {
+                selection.ProtectedCouponReference, selection.GiftSelections, selection.CountryId,
+                selection.AreaId, selection.CityId, selection.ServiceAreaId, selection.SavedAddressId,
+                Groups = selection.ShippingGroups.OrderBy(x => x.ShippingGroupId).Select(x => new
+                {
+                    x.ShippingGroupId, x.SellerPartyId, x.MethodCode, x.ServiceCode, x.OptionCode, x.Currency,
+                    Charge = x.ShippingCharge.ToString("G29", CultureInfo.InvariantCulture),
+                    Members = x.CartLineIds.OrderBy(id => id).ToArray(), Evidence = x.AcceptedEvidence
+                }).ToArray()
+            },
             Lines = taxRows.OrderBy(x => x.LineId).Select(x => new
             {
                 x.LineId, x.RuleId, x.Outcome, Rate = x.Rate.ToString("G29", CultureInfo.InvariantCulture),

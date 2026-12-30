@@ -246,20 +246,7 @@ public sealed partial class CheckoutDirectory
         // TB-236: مبلغ تأییدشدهٔ کالای هر گروه باید همان چیزی باشد که همین submit با همان قصد کوپن
         // دوباره ساخت. تغییر نتیجهٔ Promotion/Tax با همان کد (یا نبودِ تأیید قدیمی) پیش از هر
         // رزرو/سفارش/تبدیل رد می‌شود؛ هیچ تخفیف/مبلغی بی‌تأیید عبور نمی‌کند و هیچ backfill حدسی نیست.
-        var currentGoodsByGroup = facts.Groups.ToDictionary(
-            group => group.GroupKey,
-            group => group.FinalGoodsAmountAfterDiscountAndTax,
-            StringComparer.Ordinal);
-        foreach (var group in groups)
-        {
-            var key = group.ShippingGroupId.ToString("N");
-            if (!currentGoodsByGroup.TryGetValue(key, out var currentGoods)
-                || group.ConfirmedGoodsAmount is not decimal confirmedGoods
-                || currentGoods != confirmedGoods)
-            {
-                throw new ContractOperationException(CapturedConflict);
-            }
-        }
+        EnsureConfirmedGroupGoods(groups, facts, prospectiveV2: promotionV2Lines is not null);
 
         var offerIds = cart.Lines.Select(line => line.OfferId).Distinct().ToArray();
         var assignments = await _offerAssignments!.GetAssignmentsAsync(offerIds, cancellationToken);
