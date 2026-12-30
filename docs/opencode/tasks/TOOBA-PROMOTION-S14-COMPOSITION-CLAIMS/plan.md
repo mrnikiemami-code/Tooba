@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 SOURCE_SCOPE_COMPLETE (A–T + independent audit) · PRODUCT_OWNER_PRODUCER_BLOCKED · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 SOURCE_SCOPE_COMPLETE (A–T + independent audit) · S14-12 IN_PROGRESS (independent source V13) · V13 NOT_RUN · PRODUCT_OWNER_PRODUCER_BLOCKED · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -471,3 +471,6 @@ assembler واقعی روی owner capture امضاشده و دقیق intent/subj
 
 ### S14-11 — ممیزی نهایی مستقل و بستن محدوده سورس
 کامیت ممیزی و اصلاح `16cc9f90deeb948c95b06577a4e46175603c140c` (Push و تأیید Remote): اتصال جبران دیرهنگام به شناسه رویداد واقعی مالک S16، مراجع مستقل جبران / عدم finality و fingerprint دقیق تصمیم و کل مجموعه فروشندگان؛ بدون تولید event مالک از حدس، حفظ سازگاری payload قدیمی Outbox و محدودیت بازیابی worker فقط Commit/Release. رسید دقیق شرط CanConfirmOrder است. قید تراکنشی همه فروشندگان و همان عملیات محفوظ؛ بدون migration جدید یا ترکیب چندکمپینی. **S14-11 SOURCE_SCOPE_COMPLETE** در شاخه معمار؛ صرفاً پذیرش واقعی V12، داده/مصوبه اقتصادی مالک، و اتصال producer واقعی Checkout V2 و جبران/برگشت S15/S16 خارج از محدوده مستقل با وضعیت BLOCKED باقی‌مانده است. Build/PG/V12/AQ/Graphify NOT_RUN و performance NOT_MEASURED؛ S14-12 شروع نشده. [مرجع دقیق و دستور ادامه](S14-11-CHECKPOINT.md).
+
+### S14-12 — شروع ممیزی مستقل V13 با دستور مالک
+S14-11 از نظر محدوده مستقل سورس بسته و اصلاح نهایی `c021824ba01005eb3fb63d4c20524e6cc8ce8a3e` روی ریموت تأیید شد. S14-12 **IN_PROGRESS / V13 NOT_RUN**؛ ممیزی migration، rollback بدون از دست دادن رسید و توقف پذیرش با حفظ بازیابی در [S14-12-CHECKPOINT.md](S14-12-CHECKPOINT.md). بدون فعال‌سازی، پذیرش اجرایی یا شروع S15.
