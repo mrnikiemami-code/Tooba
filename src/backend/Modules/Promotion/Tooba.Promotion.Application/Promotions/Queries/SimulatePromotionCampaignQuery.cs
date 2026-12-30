@@ -5,6 +5,7 @@ using Tooba.BuildingBlocks.Results;
 using Tooba.BuildingBlocks.Security;
 using Tooba.Promotion.Application.Composition;
 using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Application.Validation;
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.ValueObjects;
@@ -52,11 +53,7 @@ public sealed class SimulatePromotionCampaignQueryHandler(ICampaignContractStore
             var input = request.Input;
             var scope = request.Scope;
             if (input is null || scope is null || !user.IsAuthenticated || user.UserId != scope.ActorUserId
-                || scope.ActorUserId == Guid.Empty || input.RevisionId == Guid.Empty || input.CampaignRevision <= 0
-                || input.TermsFingerprint is not { Length: 64 } || !input.TermsFingerprint.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f')
-                || input.Mode is not ("actual-cart" or "hypothetical")
-                || (input.Mode == "actual-cart" ? input.Cart is null || input.Cart.GuestSecret is not null
-                    : input.Cart is not null))
+                || scope.ActorUserId == Guid.Empty || !SimulatePromotionCampaignQueryValidator.ValidInput(input))
                 throw new ContractOperationException(PromotionErrorCodes.CheckoutV2Invalid);
 
             var snapshot = await contracts.GetAsync(scope.Campaign, token, input.RevisionId);
