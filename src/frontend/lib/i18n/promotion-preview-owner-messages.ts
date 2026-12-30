@@ -2,6 +2,14 @@ import { resolvePromotionText } from "./promotion-resource-resolver.ts";
 /** Promotion authoring-only copy; culture is provided by the active registry.
  * Legacy selectors, conditions, and shell copy share this typed catalog. */
 const messages = {
+  simActualShadowCompared: {"fa":"مقایسه تشخیصی با نسخه قبلی","en":"Diagnostic comparison with legacy","ru":"Диагностическое сравнение с прежней версией"},
+  simActualShadowUnavailable: {"fa":"داده یکسان و معتبر برای مقایسه با نسخه قبلی موجود نیست.","en":"No identical verified legacy capture is available for comparison.","ru":"Нет идентичных проверенных данных прежней версии для сравнения."},
+  simActualShadowDecision: {"fa":"تفاوت در انتخاب کمپین","en":"Campaign decision differs","ru":"Отличается выбор кампании"},
+  simActualShadowAmount: {"fa":"تفاوت مبلغ","en":"Amount differs","ru":"Отличается сумма"},
+  simActualShadowAttribution: {"fa":"تفاوت تخصیص به خطوط","en":"Line allocation differs","ru":"Отличается распределение по строкам"},
+  simActualShadowRejection: {"fa":"رد در نسخه قبلی","en":"Legacy rejection","ru":"Отказ в прежней версии"},
+  simActualShadowExtra: {"fa":"بعد مزیت اضافی","en":"Additional benefit dimension","ru":"Дополнительный вид выгоды"},
+  simActualShadowFunding: {"fa":"برابری تأمین مالی اثبات نشده است.","en":"Funding parity is not established.","ru":"Эквивалентность финансирования не доказана."},
   simActualTitle: {"fa":"شبیه‌سازی سبد واقعی","en":"Actual cart simulation","ru":"Моделирование реальной корзины"},
   simActualNote: {"fa":"فقط سبد فعال متعلق به خودتان و نسخه ذخیره‌شده کمپین بررسی می‌شود؛ هیچ رزرو یا سفارشی ایجاد نمی‌شود. سناریوی فرضی هنوز در دسترس نیست.","en":"Uses only your active cart and the saved campaign revision; no reservation or order is created. Hypothetical scenarios are not yet available.","ru":"Используется только ваша активная корзина и сохранённая версия кампании; резерв и заказ не создаются. Гипотетические сценарии пока недоступны."},
   simActualCartId: {"fa":"شناسه سبد","en":"Cart ID","ru":"ID корзины"},

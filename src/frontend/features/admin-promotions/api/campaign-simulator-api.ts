@@ -11,7 +11,8 @@ type Deferred = { benefitId: string; creditMinor: string | null; loyaltyPoints: 
 type Choice = { cartId: string; cartVersion: number; currency: string; options: { selection: SimulatorGiftSelection; rowKind: string; offerId?: string | null; bundleId?: string | null; bundleRevision?: number | null }[] };
 export type SimulatorEconomics = { currency: string; currencyScale: number; merchandiseOriginalMinor: string; merchandiseNetMinor: string; shippingOriginalMinor: string; shippingNetMinor: string; lines: Line[]; shippingGroups: Shipping[]; gifts: Gift[]; deferredAwards: Deferred[] };
 export type SimulatorStatus = "evaluated" | "not-selected" | "no-eligible" | "choice-required" | "incomplete-facts" | "policy-blocked" | "resource-limit" | "reprice-required" | "scenario-unavailable";
-export type SimulatorResult = { mode: "actual-cart"; status: SimulatorStatus; campaignId: string; revisionId: string; campaignRevision: number; termsFingerprint: string; economics?: SimulatorEconomics | null; giftChoices?: Choice[] | null };
+export type SimulatorShadow = { status: "compared" | "not-comparable"; reason: string; differences: number; fundingParityProved: false };
+export type SimulatorResult = { mode: "actual-cart"; status: SimulatorStatus; campaignId: string; revisionId: string; campaignRevision: number; termsFingerprint: string; economics?: SimulatorEconomics | null; giftChoices?: Choice[] | null; shadow?: SimulatorShadow | null };
 
 const statuses: readonly SimulatorStatus[] = ["evaluated", "not-selected", "no-eligible", "choice-required", "incomplete-facts", "policy-blocked", "resource-limit", "reprice-required", "scenario-unavailable"];
 const guid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) && v !== "00000000-0000-0000-0000-000000000000";
@@ -85,8 +86,15 @@ export async function simulateCampaignCart(owner: CampaignCustomerOwner, request
   if (data.mode !== "actual-cart" || data.campaignId !== snapshot.campaignId || data.revisionId !== snapshot.revisionId
       || data.campaignRevision !== snapshot.campaignRevision || data.termsFingerprint !== snapshot.termsFingerprint
       || !statuses.includes(data.status as SimulatorStatus) || "identity" in data || "proposalId" in data) return invalid();
-  if (data.status === "evaluated") economics(data.economics, snapshot);
-  else if (data.economics != null) return invalid();
+  if (data.status === "evaluated") {
+    economics(data.economics, snapshot);
+    const shadow = record(data.shadow);
+    if (shadow.fundingParityProved !== false || typeof shadow.differences !== "number" || !Number.isInteger(shadow.differences)
+        || shadow.differences < 0 || shadow.differences > 31
+        || !(shadow.status === "compared" && shadow.reason === "None"
+          || shadow.status === "not-comparable" && shadow.differences === 0
+            && ["MissingVerifiedFacts", "BaselineMismatch", "InvalidCapture", "ResourceLimit"].includes(String(shadow.reason)))) return invalid();
+  } else if (data.economics != null || data.shadow != null) return invalid();
   if (data.status === "choice-required") {
     if (!rows(data.giftChoices).length) return invalid();
     for (const row of rows(data.giftChoices)) {

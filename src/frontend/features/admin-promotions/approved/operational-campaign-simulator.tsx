@@ -5,6 +5,7 @@ import { Button, Card, Field, Input } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { validSimulatorCart, type SimulatorCartInput, type SimulatorGiftSelection, type SimulatorResult, type SimulatorStatus } from "../api/campaign-simulator-api.ts";
+import { parsePreviewTierInteger } from "./preview-numeric-input.ts";
 import type { PromotionWorkspaceController } from "./workspace-controller.ts";
 
 const statusKeys = {
@@ -44,7 +45,7 @@ export function OperationalCampaignSimulator({ campaignId, editToken, controller
   useEffect(() => () => { generation.current += 1; }, []);
   const invalidate = () => { generation.current += 1; setResult(null); setFailed(false); setBusy(false); setGifts([]); };
   const cart: SimulatorCartInput = {
-    cartId: cartId.trim(), expectedCartVersion: Number(version), shippingSelectionRevision: Number(shippingRevision),
+    cartId: cartId.trim(), expectedCartVersion: parsePreviewTierInteger(version) ?? 0, shippingSelectionRevision: parsePreviewTierInteger(shippingRevision) ?? 0,
     payment: paymentId.trim() ? { currency: currency ?? "", methodId: paymentId.trim() } : null,
     protectedCouponReference: couponRef.trim() || null, giftSelections: gifts,
   };
@@ -107,6 +108,9 @@ export function OperationalCampaignSimulator({ campaignId, editToken, controller
       </table></div> : null}
       {economics.gifts.length ? <div className="mt-3"><p className="text-xs font-medium">{t("simActualGifts")}</p><ul className="space-y-1 text-sm">{economics.gifts.map(g => <li key={g.selection.effectiveCommitmentId}><span dir="ltr">{g.bundleId ?? g.referenceOfferId}</span> · {new Intl.NumberFormat(locale.culture).format(g.quantity)}</li>)}</ul></div> : null}
       {economics.deferredAwards.length ? <div className="mt-3"><p className="text-xs font-medium">{t("simActualDeferred")}</p><ul className="space-y-1 text-sm">{economics.deferredAwards.map((a, i) => <li key={a.benefitId + i}>{a.creditMinor != null ? price(a.creditMinor) : new Intl.NumberFormat(locale.culture).format(BigInt(a.loyaltyPoints!)) + " " + t("simActualPoints")}</li>)}</ul></div> : null}
+    </Card> : null}
+    {result?.shadow ? <Card className="!p-3"><p className="text-sm font-medium">{t(result.shadow.status === "compared" ? "simActualShadowCompared" : "simActualShadowUnavailable")}</p>
+      {result.shadow.status === "compared" ? <><ul className="mt-1 list-disc ps-5 text-xs text-muted">{([[1, "simActualShadowDecision"], [2, "simActualShadowAmount"], [4, "simActualShadowAttribution"], [8, "simActualShadowRejection"], [16, "simActualShadowExtra"]] as const).filter(([flag]) => (result.shadow!.differences & flag) !== 0).map(([, key]) => <li key={key}>{t(key)}</li>)}</ul><p className="mt-1 text-xs text-muted">{t("simActualShadowFunding")}</p></> : null}
     </Card> : null}
   </div>;
 }
