@@ -137,6 +137,11 @@ internal sealed class PromotionQuoteReader(DbContextOptions<PromotionDbContext> 
             if (observeShadow is not null)
                 observeShadow(CampaignPromotionShadowPolicy.CompareProposal(capture.LegacyShadow, calculated,
                     facts.Evidence, owner, budget, token));
+            // Projection/shadow work consumes the same bounded invocation. Expiry or
+            // a changed commerce/actor during that work cannot emit a usable proposal.
+            var completedAt = clock.UtcNow;
+            if (!Current() || completedAt < owner.Window.ValidFrom || completedAt >= owner.Window.ValidUntil
+                || !policy.IsCurrent(policy.Identity, scope, completedAt)) return PromotionQuoteOutcome.Reprice();
             return PromotionQuoteOutcome.Quoted(proposal);
         }
         catch (CampaignCompositionBudgetExceededException)
