@@ -514,6 +514,8 @@ public sealed class OrderDbContext : DbContext
         {
             entity.ToTable("accepted_promotion_intents", table =>
             {
+                table.HasCheckConstraint("ck_order_promotion_cancel_decision",
+                    "(promotion_cancel_operation_id IS NULL AND promotion_cancel_event_id IS NULL AND promotion_cancelled_at IS NULL) OR (promotion_cancel_operation_id IS NOT NULL AND promotion_cancel_event_id IS NOT NULL AND promotion_cancelled_at IS NOT NULL AND promotion_cancel_operation_id <> operation_id AND promotion_cancel_operation_id <> '00000000-0000-0000-0000-000000000000' AND promotion_cancel_event_id <> '00000000-0000-0000-0000-000000000000' AND status IN ('CompensationPending','Released') AND promotion_expiry_barrier_at IS NULL AND promotion_checkout_created_at IS NULL AND promotion_lifecycle_fenced_at IS NOT NULL)");
                 table.HasCheckConstraint("ck_order_promotion_intents_versions",
                     "cart_version > 0 AND intent_schema_version > 0 AND policy_version > 0");
                 table.HasCheckConstraint("ck_order_promotion_intents_ids",
@@ -537,6 +539,10 @@ public sealed class OrderDbContext : DbContext
             entity.Property(x => x.PromotionReleaseReceiptJson).HasColumnType("jsonb");
             entity.Property(x => x.LastFailureCode).HasMaxLength(128);
             entity.Property(x => x.PromotionLifecycleFencedAt).HasDefaultValueSql("clock_timestamp()");
+            entity.HasIndex(x => x.PromotionCancelOperationId).IsUnique().HasDatabaseName("ux_order_promotion_cancel_operation")
+                .HasFilter("promotion_cancel_operation_id IS NOT NULL");
+            entity.HasIndex(x => x.PromotionCancelEventId).IsUnique().HasDatabaseName("ux_order_promotion_cancel_event")
+                .HasFilter("promotion_cancel_event_id IS NOT NULL");
             entity.HasIndex(x => x.OperationId).IsUnique();
             entity.HasIndex(x => x.ClaimId).IsUnique();
             entity.HasIndex(x => x.CheckoutId).IsUnique();

@@ -35,6 +35,10 @@ public sealed class AcceptedPromotionIntent
     public DateTimeOffset? PromotionExpiryBarrierAt { get; private set; }
     public DateTimeOffset? PromotionLifecycleFencedAt { get; private set; }
     public DateTimeOffset? PromotionCheckoutCreatedAt { get; private set; }
+    /// <summary>Immutable Order-owned explicit pre-checkout cancellation decision.</summary>
+    public Guid? PromotionCancelOperationId { get; private set; }
+    public Guid? PromotionCancelEventId { get; private set; }
+    public DateTimeOffset? PromotionCancelledAt { get; private set; }
 
     public static AcceptedPromotionIntent Create(Guid intentId, Guid operationId, Guid claimId,
         Guid checkoutId, Guid cartId, int cartVersion, int intentSchemaVersion,

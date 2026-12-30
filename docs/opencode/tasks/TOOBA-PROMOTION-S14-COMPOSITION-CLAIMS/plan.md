@@ -6,7 +6,7 @@
 | Parent | TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md / S14 |
 | Branch | architect/s11-f04-f09-parallel |
 | Expected-Base / مبنای ممیزی | 0dfc1ae20513327cff819863f616e67a75b04910 |
-| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B/C/D/E/F/G/H/I/J/K/L/M) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
+| وضعیت | IN_PROGRESS · S14-08 SOURCE_COMPLETE · S14-09 SOURCE_COMPLETE · S14-10 SOURCE_COMPLETE_FOR_INDEPENDENT_PROTECTED_COUPON_AND_ATOMIC_M2 · S14-11 IN_PROGRESS (A/B/C/D/E/F/G/H/I/J/K/L/M/N) · V12 NOT_RUN · V11 NOT_RUN · OWNER_FACTS/ACTIVATION_BLOCKED · V08/V09/V10 NOT_RUN · ECONOMIC_EXECUTION_BLOCKED |
 | دامنه | Backend ماژول Promotion، قرارداد Checkout/V2، persistence محلی و تست‌های مرتبط |
 | ریسک | بحرانی مالی، تراکنش هم‌زمان، محرمانگی کوپن و جداسازی فروشندگان |
 
@@ -422,3 +422,7 @@
 مسیر واقعی reaper با capability محدود به همان کاندید primary و reader واقعی Order، تطبیق receipt اولیه، DB clock و قفل ردیف یکتای intent، سپس ثبت barrier غیرقابل برگشت. trigger ساخت Checkout روی همان ردیف serialize می‌کند و شاهد ساخت را دائمی نگه می‌دارد؛ intent تاریخی فاقد fence و Checkout ایجادشده deny. بدون scheduler جدید یا فعال‌سازی اقتصادی. فقط Expire در سطح سورس پیاده شده؛ Commit/Release event حقیقی، assembler/capture و access/admin approval کوپن همچنان باز. V11/V12/build/PG/benchmark NOT_RUN. [Checkpoint](S14-11-CHECKPOINT.md).
 
 **مرجع دقیق ادامه (K–M):** `1ab358ae1e0af3040694c58416aed74d195d46b7` / `d06a11e4b98238a0913b52f646f1a9906c2a8e61` / `ae299ee29a0b93fbbd4a9b2ce39e6da2a8716047`. سه مانع واقعی سورس همچنان در بخش Handoff سند checkpoint به تفکیک مسئول/قرارداد ثبت‌اند؛ S14-11 باز است و نباید به‌عنوان پایان کدنویسی یا آمادهٔ deploy گزارش شود.
+
+### S14-11 — تحویل N: Release قبل از ساخت Checkout
+
+لغو صریح خریدار روی intent واقعی/receipt اولیه به شکل event+operation ماندگار و veto اتمیک ثبت می‌شود؛ reader مستقل Order و gateway واقعی Promotion به Release و بازیابی رسید وصل‌اند. رسید Released v2 دقیق شرط پایان است، پاسخ نامشخص همان operation را حفظ می‌کند. trigger ایجاد Checkout رزرو منقضی (حتی قبل از reaper) را هم منع می‌کند. تاریخی/فاقد fence/دارای Checkout/expiry veto رد؛ بدون تغییر مسیر عمومی یا فعال‌سازی. Commit و لغو پس از ایجاد سفارش، assembler واقعی و owner approval کوپن همچنان باز. [Checkpoint](S14-11-CHECKPOINT.md).

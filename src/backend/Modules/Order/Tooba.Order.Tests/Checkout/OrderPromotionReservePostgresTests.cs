@@ -332,4 +332,85 @@ public sealed class OrderPromotionReservePostgresTests(OrderV09PostgresFixture f
                 UPDATE "order".accepted_promotion_intents SET promotion_expiry_barrier_at=NULL WHERE intent_id={k.IntentId}
                 """, ct));
     }
+
+    private sealed class CancelGateway : IOrderPromotionCancellationGateway
+    {
+        internal readonly List<OrderPromotionCancellationDecision> Decisions = [];
+        internal OrderPromotionReleasedReceipt? Receipt;
+        public Task<OrderPromotionReleasedReceipt?> ReleaseAsync(OrderPromotionCancellationDecision decision, CancellationToken token)
+        {
+            Decisions.Add(decision);
+            return Task.FromResult(Receipt);
+        }
+    }
+
+    [SkippableTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Explicit_precheckout_cancellation_persists_veto_before_release_and_recovers_exact_receipt(bool marketplace)
+    {
+        RequireContainer();
+        var f = new Scenario(fixture, marketplace);
+        var row = f.Accepted();
+        row.MarkReservePending(f.Now);
+        row.RecordReservedReceipt(OrderPromotionReserveReceiptCodec.Encode(f.Receipt), f.Now);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var ct = deadline.Token;
+        await using (var db = fixture.CreateContext(marketplace))
+        {
+            db.AcceptedPromotionIntents.Add(row);
+            await db.SaveChangesAsync(ct);
+        }
+        var options = new DbContextOptionsBuilder<OrderDbContext>();
+        Tooba.Persistence.ToobaNpgsql.ConfigureModuleContext(options, fixture.Connection(marketplace), OrderDbContext.Schema, typeof(OrderDbContext));
+        OrderPromotionCancellationStore StoreFor(User actor) => new(options.Options, f.Database, f.CommerceAccessor, f.StoreAccessor, actor);
+        OrderPromotionTerminalAuthorityReader Reader(User actor) =>
+            new(options.Options, f.Database, f.CommerceAccessor, f.StoreAccessor, actor, new FixedClock(f.Now), []);
+        var key = f.Input.Key;
+        Assert.Null(await StoreFor(new User(Guid.NewGuid())).BeginAsync(key, ct));
+        // Reserve alone never supplies terminal authority.
+        Assert.Null(await Reader(f.Actor).ReadAsync(new(key.OperationId, key.CheckoutId, key.ClaimId, key.IntentId, key.CartId), ct));
+        var store = StoreFor(f.Actor);
+        var gateway = new CancelGateway();
+        var coordinator = new OrderPromotionCancellationCoordinator([store], [gateway], f.Actor, f.CommerceAccessor,
+            NullLogger<OrderPromotionCancellationCoordinator>.Instance);
+        Assert.Equal(OrderPromotionCancellationOutcome.UnknownOutcome, (await coordinator.CancelBeforeCheckoutAsync(key, ct)).Outcome);
+        var pending = Assert.Single(gateway.Decisions);
+        Assert.NotEqual(key.OperationId, pending.ReleaseOperationId);
+        var lookup = new OrderPromotionTerminalLookup(pending.ReleaseOperationId, key.CheckoutId, null, null, key.CartId);
+        var fact = Assert.IsType<OrderPromotionTerminalAuthority>(await Reader(f.Actor).ReadAsync(lookup, ct));
+        Assert.Equal(OrderPromotionTerminalOperation.Release, fact.Operation);
+        Assert.Equal(OrderPromotionTerminalReason.CheckoutCancelled, fact.Reason);
+        Assert.Equal(pending.CancellationEventId, fact.OrderEventId);
+        Assert.Null(fact.OrderId);
+        Assert.False(fact.ReplayOnly);
+        Assert.Null(await Reader(new User(Guid.NewGuid())).ReadAsync(lookup, ct));
+        Assert.Null(await Reader(f.Actor).ReadAsync(lookup with { CartId = Guid.NewGuid() }, ct));
+        Assert.Null(await StoreFor(new User(null)).BeginAsync(key, ct));
+        Assert.Equal(pending, await store.BeginAsync(key, ct));
+
+        var exact = new OrderPromotionReleasedReceipt(pending.ReleaseOperationId, key.ClaimId, key.CheckoutId, 2,
+            pending.ClaimExpiresAt, Guid.NewGuid());
+        gateway.Receipt = exact with { OperationId = Guid.NewGuid() };
+        Assert.Equal(OrderPromotionCancellationOutcome.UnknownOutcome, (await coordinator.CancelBeforeCheckoutAsync(key, ct)).Outcome);
+        Assert.Null(await store.CompleteAsync(pending, exact with { ClaimVersion = 1 }, ct));
+        gateway.Receipt = exact;
+        var released = await coordinator.CancelBeforeCheckoutAsync(key, ct);
+        Assert.Equal(OrderPromotionCancellationOutcome.Released, released.Outcome);
+        Assert.Equal(exact, released.Receipt);
+        Assert.All(gateway.Decisions, d => Assert.Equal(pending, d));
+        Assert.Equal(released, await coordinator.CancelBeforeCheckoutAsync(key, ct));
+        Assert.Equal(3, gateway.Decisions.Count); // durable Order replay does not redispatch
+        Assert.True((await Reader(f.Actor).ReadAsync(lookup, ct))!.ReplayOnly);
+        await using var fresh = fixture.CreateContext(marketplace);
+        var persisted = await fresh.AcceptedPromotionIntents.AsNoTracking().SingleAsync(x => x.IntentId == key.IntentId, ct);
+        Assert.Equal("Released", persisted.Status);
+        Assert.Equal(pending.CancellationEventId, persisted.PromotionCancelEventId);
+        Assert.NotNull(persisted.PromotionReleaseReceiptJson);
+        Assert.Null(persisted.PromotionCheckoutCreatedAt);
+        await Assert.ThrowsAsync<PostgresException>(async () =>
+            await fresh.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE "order".accepted_promotion_intents SET promotion_cancelled_at=NULL WHERE intent_id={key.IntentId}
+                """, ct));
+    }
 }

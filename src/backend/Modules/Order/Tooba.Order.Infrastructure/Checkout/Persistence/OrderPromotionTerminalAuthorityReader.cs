@@ -10,10 +10,9 @@ using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Order.Infrastructure.Checkout.Persistence;
 
-/// <summary>Order-owned terminal authority for the durable expiry barrier. No final-order
-/// or cancellation evidence is inferred from a reserve receipt. Commit/Release remain
-/// denied until their actual checkout/payment lifecycle producers are integrated.</summary>
-internal sealed class OrderPromotionTerminalAuthorityReader(DbContextOptions<OrderDbContext> options,
+/// <summary>Order-owned terminal authority for the durable expiry barrier and an explicit
+/// pre-checkout cancellation. No final-order or post-creation release is inferred.</summary>
+internal sealed partial class OrderPromotionTerminalAuthorityReader(DbContextOptions<OrderDbContext> options,
     IDatabaseConnectionResolver database, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext stores,
     ICurrentAuthenticatedUser user, IClock clock, IEnumerable<IOrderPromotionExpiryWorkerAuthority> workers)
     : IOrderPromotionTerminalAuthorityReader
@@ -21,6 +20,7 @@ internal sealed class OrderPromotionTerminalAuthorityReader(DbContextOptions<Ord
     public async Task<OrderPromotionTerminalAuthority?> ReadAsync(OrderPromotionTerminalLookup key, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (user.IsAuthenticated) return await ReadCancellationAsync(key, token);
         var context = commerce.Current; var store = stores.Current;
         var readers = workers.Take(2).ToArray();
         if (readers.Length != 1 || key is null || key.OperationId == Guid.Empty

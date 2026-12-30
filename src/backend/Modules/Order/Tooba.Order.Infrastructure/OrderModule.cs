@@ -107,6 +107,9 @@ public sealed class OrderModule : IToobaModule
         services.AddScoped<IAcceptedPromotionIntentStore, AcceptedPromotionIntentStore>();
         services.AddScoped<IOrderPromotionReserveGateway, OrderPromotionReserveGateway>();
         services.AddScoped<OrderPromotionReserveCoordinator>();
+        services.AddScoped<IOrderPromotionCancellationStore, OrderPromotionCancellationStore>();
+        services.AddScoped<IOrderPromotionCancellationGateway, OrderPromotionCancellationGateway>();
+        services.AddScoped<OrderPromotionCancellationCoordinator>();
         services.AddScoped<OrderPromotionReserveIntentReader>();
         services.AddScoped<Tooba.Order.Contracts.Storefront.IOrderPromotionTerminalAuthorityReader, OrderPromotionTerminalAuthorityReader>();
         services.AddScoped<Tooba.Order.Contracts.Storefront.IOrderPromotionReserveIntentReader>(sp => sp.GetRequiredService<OrderPromotionReserveIntentReader>());
