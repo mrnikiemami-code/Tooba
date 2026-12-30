@@ -370,13 +370,13 @@ export function toCustomerCartMessage(error: unknown, locale: Locale = "fa"): st
   return cartErrorText("cart.failed", locale);
 }
 
-type CartResponseOwner = Readonly<{
+export type CartResponseOwner = Readonly<{
   identity: number;
   revision: number;
   access: ReturnType<typeof readCartSession>;
 }>;
 
-function captureCartResponseOwner(): CartResponseOwner {
+export function captureCartResponseOwner(): CartResponseOwner {
   return { identity: storefrontSessionGeneration(), revision: cartSessionRevision, access: readCartSession() };
 }
 
@@ -387,7 +387,7 @@ function assertIdentityGeneration(identity: number): void {
 }
 
 /** A completed request cannot restore an earlier actor or overwrite a different active cart. */
-function assertCartResponseOwner(owner: CartResponseOwner, returned?: StorefrontCartPage): void {
+export function assertCartResponseOwner(owner: CartResponseOwner, returned?: StorefrontCartPage): void {
   assertIdentityGeneration(owner.identity);
   const current = readCartSession();
   if (owner.revision === cartSessionRevision

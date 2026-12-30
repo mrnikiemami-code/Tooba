@@ -1,5 +1,8 @@
 import {
   cartHeaders,
+  assertCartResponseOwner,
+  captureCartResponseOwner,
+  cartHeadersFromAccess,
   clearCartSession,
   COMMITTED_PROOF_STORE_KEY,
   readCartSession,
@@ -21,6 +24,7 @@ import {
   type StorefrontPaymentMethodId,
 } from "./storefront-payment-api.ts";
 import { type Locale } from "../../lib/i18n/locale.ts";
+import type { StorefrontPromotionAcceptance } from "./storefront-promotion-quote-api.ts";
 
 /**
  * «کلیک نهایی پرداخت» با آدرس سبد (Order 028) — مسیر واحد پول‌محور بدون commit زودهنگام ارسال.
@@ -100,9 +104,10 @@ function readProblemCheckoutId(record: Record<string, unknown> | null): string |
  * دوبارهٔ React همان کلید را می‌فرستد و کلیک دوم همان سفارش/پرداخت را replay می‌کند. تغییر روش پرداخت
  * (یا سبد) یک قصد/تلاش متمایز است و کلید خودش را دارد.
  */
-function finalClickIdempotencyKey(cartId: string, providerCode: string): string {
+function finalClickIdempotencyKey(cartId: string, providerCode: string, acceptance?: StorefrontPromotionAcceptance): string {
   const provider = providerCode.trim().toLowerCase() || "gateway";
-  const scoped = `${FINAL_CLICK_IDEMPOTENCY_KEY}.${cartId}.${provider}`;
+  const scope = `${FINAL_CLICK_IDEMPOTENCY_KEY}.${cartId}.${provider}`;
+  const scoped = acceptance ? `${scope}.v2.${acceptance.cartVersion}.${acceptance.body.payableFingerprint}` : scope;
   if (typeof window === "undefined") return crypto.randomUUID();
   const existing = window.sessionStorage.getItem(scoped);
   if (existing) return existing;
@@ -145,6 +150,8 @@ export interface StorefrontFinalClickInput {
    * پیش‌نویس پرداخت سرور. `null` یعنی مسیر قدیمی/بدون انتخاب capture‌شده.
    */
   expectedSelectionRevision?: string | null;
+  /** Explicit confirmation of a current V2 proposal; never inferred from legacy cart/coupon state. */
+  promotionAcceptance?: StorefrontPromotionAcceptance;
 }
 
 /** قصد کوپن: `undefined` = قصد ذخیره‌شدهٔ جاری، `null`/تهی = صریحاً بدون کوپن. */
@@ -164,27 +171,42 @@ export async function startFinalClickPayment(
   input: StorefrontFinalClickInput,
 ): Promise<StorefrontPaymentInitiation> {
   const providerCode = providerCodeFor(input.method, input.providerCode);
-  const coupon = resolveCouponIntent(input.couponCode);
+  const acceptance = input.promotionAcceptance;
+  const owner = acceptance === undefined ? null : captureCartResponseOwner();
+  if (acceptance !== undefined) {
+    if (!acceptance || acceptance.cartId !== input.cartId.toLowerCase()
+        || acceptance.cartVersion !== input.expectedCartVersion
+        || acceptance.shippingSelectionRevision !== input.expectedSelectionRevision
+        || input.couponCode?.trim() || owner?.access.cartId?.toLowerCase() !== acceptance.cartId) {
+      throw new StorefrontCartApiError(409, "checkout.price.changed");
+    }
+    acceptance.assertCurrent();
+  }
+  // Never forward or read the raw legacy coupon intent for an explicit V2 request.
+  const coupon = acceptance ? null : resolveCouponIntent(input.couponCode);
+  const v2 = acceptance ? { promotionQuoteVersion: 2, promotionAcceptance: acceptance.body } : {};
   const response = await fetch(`/v1/storefront/cart/${encodeURIComponent(input.cartId)}/start-payment`, {
     method: "POST",
     cache: "no-store",
     headers: {
       "content-type": "application/json",
-      ...cartHeaders(),
+      ...(owner ? cartHeadersFromAccess(owner.access) : cartHeaders()),
       ...customerAuthHeaders(),
     },
     body: JSON.stringify({
       expectedCartVersion: input.expectedCartVersion,
-      idempotencyKey: finalClickIdempotencyKey(input.cartId, providerCode),
+      idempotencyKey: finalClickIdempotencyKey(input.cartId, providerCode, acceptance),
       useWallet: input.method === "wallet",
       providerCode,
       couponCode: coupon || null,
       // TB-237-R1: بازتاب دقیق نسخهٔ انتخابِ همان نمای پرداخت — متن، بدون تبدیل عددی. نبود آن
       // یعنی مسیر قدیمی؛ هیچ «0» ساختگی ساخته نمی‌شود.
       expectedSelectionRevision: input.expectedSelectionRevision ?? null,
+      ...v2,
     }),
   });
   const payload: unknown = await response.json().catch(() => null);
+  if (owner) assertCartResponseOwner(owner);
   if (!response.ok) {
     const problemCheckoutId = readProblemCheckoutId(asRecord(payload));
     if (problemCheckoutId) {
