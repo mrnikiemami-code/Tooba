@@ -120,7 +120,9 @@ internal sealed class PromotionClaimRecoveryReader(DbContextOptions<PromotionDbC
             var terminal = await terminalAuthority.ReadAsync(new(op, request.CheckoutId, null, null, request.CartId),
                 null, budget, token);
             if (!Current() || terminal is null || authenticated && terminal.Subject.ActorUserId != actor
-                || terminal.Proof.CartId != request.CartId) return Unavailable();
+                || terminal.Proof.CartId != request.CartId
+                || !authenticated && terminal.Command.Operation is not (PromotionClaimOperation.Commit or PromotionClaimOperation.Release))
+                return Unavailable();
             await using var terminalDb = new PromotionDbContext(options);
             if (!Routed(terminalDb)) return Unavailable();
             var terminalReceipts = new PromotionTerminalReceiptStore(terminalDb, commerce, stores, user, clock);

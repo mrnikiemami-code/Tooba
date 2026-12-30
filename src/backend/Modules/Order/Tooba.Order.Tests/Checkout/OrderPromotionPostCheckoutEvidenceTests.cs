@@ -55,13 +55,22 @@ public sealed class OrderPromotionPostCheckoutEvidenceTests
             new(key.ClaimId, key.CheckoutId, PromotionClaimStatus.Expired, 2, fact.ClaimExpiresAt), Guid.NewGuid(),
             PromotionErrorCodes.CheckoutV2Stale);
         Assert.Null(OrderPromotionPostCheckoutDispatcher.Project(fact, expired));
-        var compensated = fact with { Compensation = new(Guid.NewGuid(), fact.ClaimExpiresAt, "TEST-real-owner-proof") };
+        var proof = new OrderPromotionPostCheckoutCompensationProof(Guid.NewGuid(), fact.OperationId, fact.EventId,
+            fact.Material.AcceptedFingerprint, fact.Material.SellerSetFingerprint, "TEST-compensation-proof", "TEST-no-finality-proof");
+        var binding = Assert.IsType<string>(OrderPromotionPostCheckoutEvidence.BindCompensation(fact, proof));
+        Assert.Null(OrderPromotionPostCheckoutEvidence.BindCompensation(fact, proof with { OriginalOperationId = Guid.NewGuid() }));
+        Assert.Null(OrderPromotionPostCheckoutEvidence.BindCompensation(fact, proof with { SellerSetFingerprint = new string('B', 64) }));
+        Assert.Null(OrderPromotionPostCheckoutEvidence.BindCompensation(fact, proof with { NoFinalityReference = "" }));
+        Assert.Null(OrderPromotionPostCheckoutEvidence.BindCompensation(fact, proof with { CompensationEventId = fact.EventId }));
+        Assert.NotEqual(binding, OrderPromotionPostCheckoutEvidence.BindCompensation(fact, proof with { NoFinalityReference = "TEST-other" }));
+        var compensated = fact with { Compensation = new(proof.CompensationEventId, fact.ClaimExpiresAt, binding) };
         var exact = Assert.IsType<OrderPromotionPostCheckoutReceipt>(OrderPromotionPostCheckoutDispatcher.Project(compensated, expired));
         Assert.False((compensated with { Receipt = exact }).CanConfirmOrder);
         Assert.Null(OrderPromotionPostCheckoutDispatcher.Project(compensated, expired with { RejectionCode = null }));
         var consumed = expired with { Claim = expired.Claim! with { Status = PromotionClaimStatus.Consumed }, RejectionCode = null };
         var originalSuccess = Assert.IsType<OrderPromotionPostCheckoutReceipt>(OrderPromotionPostCheckoutDispatcher.Project(fact, consumed));
         Assert.True((fact with { Receipt = originalSuccess }).CanConfirmOrder);
+        Assert.False((fact with { Receipt = originalSuccess with { OperationId = Guid.NewGuid() } }).CanConfirmOrder);
         Assert.False((compensated with { Receipt = originalSuccess }).CanConfirmOrder);
     }
 }

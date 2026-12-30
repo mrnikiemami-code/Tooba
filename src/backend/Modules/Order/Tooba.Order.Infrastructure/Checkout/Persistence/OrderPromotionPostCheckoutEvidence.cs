@@ -18,6 +18,15 @@ internal sealed record OrderPromotionPostCheckoutReceipt(Guid OperationId, Guid 
 
 internal sealed record OrderPromotionPostCheckoutCompensation(Guid EventId, DateTimeOffset At, string OwnerProofReference);
 
+// Internal owner-supplied, previously verified evidence. The real S16 compensation owner must
+// allocate this exact durable event and verify both references; no status/clock inference.
+internal sealed record OrderPromotionPostCheckoutCompensationProof(Guid CompensationEventId,
+    Guid OriginalOperationId, Guid OriginalDecisionEventId, string AcceptedFingerprint,
+    string SellerSetFingerprint, string CompensationReference, string NoFinalityReference)
+{
+    public override string ToString() => nameof(OrderPromotionPostCheckoutCompensationProof);
+}
+
 internal sealed record OrderPromotionPostCheckoutFact(OrderPromotionReserveLookup Key, OrderPromotionIntentScope Scope,
     Guid ActorUserId, Guid CustomerId, Guid OperationId, Guid EventId, Guid? OrderId,
     DateTimeOffset DecidedAt, DateTimeOffset ClaimExpiresAt, OrderPromotionPostCheckoutMaterial Material,
@@ -35,7 +44,7 @@ internal sealed record OrderPromotionPostCheckoutFact(OrderPromotionReserveLooku
     // An original consumed receipt recovered after compensation requires S16 reversal,
     // never renewed finality. A stale/Expired receipt is always a rejected Order outcome.
     internal bool CanConfirmOrder => Material.Operation == OrderPromotionTerminalOperation.Commit
-        && Compensation is null && Receipt is { Status: "Consumed", RejectionCode: null };
+        && Compensation is null && Receipt is { Status: "Consumed", RejectionCode: null } && Matches(Receipt);
 
     public override string ToString() => nameof(OrderPromotionPostCheckoutFact);
 }
@@ -66,6 +75,23 @@ internal static class OrderPromotionPostCheckoutEvidence
             && (reason != OrderPromotionTerminalReason.Compensation || orderId.HasValue));
 
     internal static string Encode<T>(T value) => JsonSerializer.Serialize(value, Json);
+
+    // Bind the independently verified references to the exact prior immutable decision.
+    // The bounded digest is retained, not raw external economic references; the owner event
+    // remains the auditable lookup identity. Never create a proof in this module.
+    internal static string? BindCompensation(OrderPromotionPostCheckoutFact decision,
+        OrderPromotionPostCheckoutCompensationProof? proof)
+    {
+        if (decision.Material.Operation != OrderPromotionTerminalOperation.Commit || proof is null
+            || proof.CompensationEventId == Guid.Empty || proof.CompensationEventId == decision.EventId
+            || proof.CompensationEventId == decision.OperationId || proof.CompensationEventId == decision.Key.OperationId
+            || proof.OriginalOperationId != decision.OperationId || proof.OriginalDecisionEventId != decision.EventId
+            || proof.AcceptedFingerprint != decision.Material.AcceptedFingerprint || proof.SellerSetFingerprint != decision.Material.SellerSetFingerprint
+            || !ValidReference(proof.CompensationReference) || !ValidReference(proof.NoFinalityReference)) return null;
+        return "owner-compensation-v1:" + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(proof, Json)));
+    }
+
+    private static bool ValidReference(string? value) => value is { Length: > 0 and <= 256 } && !string.IsNullOrWhiteSpace(value);
 
     internal static OrderPromotionPostCheckoutFact? Read(AcceptedPromotionIntent row)
     {

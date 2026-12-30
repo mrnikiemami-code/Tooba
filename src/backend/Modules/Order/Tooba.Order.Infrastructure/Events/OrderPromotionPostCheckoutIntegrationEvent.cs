@@ -18,5 +18,6 @@ public sealed class OrderPromotionPostCheckoutIntegrationEvent : IIntegrationEve
     public Guid CartId { get; init; }
     public Guid TerminalOperationId { get; init; }
     // Null on original decision. Compensation re-notifies the same command with its own event ID.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? OrderDecisionEventId { get; init; }
 }
