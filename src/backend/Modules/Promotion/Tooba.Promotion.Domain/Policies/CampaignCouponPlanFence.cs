@@ -38,17 +38,23 @@ internal static class CampaignCouponPlanFence
     }
 
     internal static bool MatchesAcceptance(CampaignAcceptedOwnerEvidence owner, CampaignSelectedCompositionEvidence evidence,
+        CampaignCompositionAuthorityFacts authority, CampaignCompositionPolicySnapshot policy) =>
+        MatchesProposal(owner.ProtectedCouponReference, owner.Header.Subject,
+            CampaignEconomicReadWindow.FromAccepted(owner.Header), evidence, authority, policy);
+
+    internal static bool MatchesProposal(Guid? protectedCouponReference, CampaignPlanSubject subject,
+        CampaignEconomicReadWindow window, CampaignSelectedCompositionEvidence evidence,
         CampaignCompositionAuthorityFacts authority, CampaignCompositionPolicySnapshot policy)
     {
         if (evidence is null || evidence.Sources is null) return false;
-        if (owner.ProtectedCouponReference is null)
+        if (protectedCouponReference is null)
             return evidence.Sources.All(s => s is not null && s.Coupon is null && s.Terms?.Document is not null
                 && !s.Terms.HasCoupon && s.Terms.Document.Limits?.ClaimPolicy != "code");
         // Exclusive coupon lane, approved only by both gates. Best/First in the
         // normal lane is unaffected. Do not compare/fall back to unrelated auto campaigns.
         if (evidence.Sources.Count != 1 || evidence.Sources[0] is not { Coupon: { } binding } source
-            || binding.Reference != owner.ProtectedCouponReference || binding.Subject != owner.Header.Subject
-            || binding.ValidFrom > owner.Header.AcceptedFrom || binding.ValidUntil < owner.Header.AcceptedUntil)
+            || binding.Reference != protectedCouponReference || binding.Subject != subject
+            || binding.ValidFrom > window.ValidFrom || binding.ValidUntil < window.ValidUntil)
             return false;
         return Matches(source, authority, policy);
     }
