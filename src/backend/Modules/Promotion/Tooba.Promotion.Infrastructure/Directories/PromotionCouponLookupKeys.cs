@@ -30,10 +30,19 @@ internal static class PromotionCouponLookupKeys
     private static readonly UTF8Encoding Utf8 = new(false, true);
     private static ReadOnlySpan<byte> Domain => "tooba.promotion.coupon.lookup.v1"u8;
 
+    // Secret mount mistakes must not turn an empty/zero-filled key into an effective default.
+    internal static bool HasKeyMaterial(ReadOnlySpan<byte> key)
+    {
+        if (key.Length is < 32 or > 64) return false;
+        byte any = 0;
+        foreach (var value in key) any |= value;
+        return any != 0;
+    }
+
     internal static PromotionCouponLookupAlias? Create(string scopeHash, string? raw, int keyVersion,
         ReadOnlySpan<byte> key)
     {
-        if (keyVersion <= 0 || key.Length < 32 || !CampaignCanonicalWriter.IsFingerprint(scopeHash)
+        if (keyVersion <= 0 || !HasKeyMaterial(key) || !CampaignCanonicalWriter.IsFingerprint(scopeHash)
             || !TryCanonical(raw, out var canonical)) return null;
 
         // Domain (fixed), big-endian version, 32-byte scope hash, big-endian

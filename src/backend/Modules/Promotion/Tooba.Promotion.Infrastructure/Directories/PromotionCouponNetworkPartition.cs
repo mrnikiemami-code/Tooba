@@ -56,7 +56,8 @@ internal sealed class PromotionCouponNetworkPartition(IEnumerable<IPlatformVerif
     internal static string? Bind(string scopeFingerprint, string keyFingerprint, IPAddress address, ReadOnlySpan<byte> key)
     {
         if (!CampaignCanonicalWriter.IsFingerprint(scopeFingerprint)
-            || !CampaignCanonicalWriter.IsFingerprint(keyFingerprint) || address is null || key.Length != 32) return null;
+            || !CampaignCanonicalWriter.IsFingerprint(keyFingerprint) || address is null || key.Length != 32
+            || !PromotionCouponLookupKeys.HasKeyMaterial(key)) return null;
         Span<byte> digest = stackalloc byte[32];
         Span<byte> material = stackalloc byte[64]; // domain + exact scope + address family + IPv6
         try

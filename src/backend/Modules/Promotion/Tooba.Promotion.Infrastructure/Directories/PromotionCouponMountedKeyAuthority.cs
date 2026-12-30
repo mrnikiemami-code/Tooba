@@ -41,26 +41,31 @@ internal sealed class PromotionCouponMountedKeyAuthority(IConfiguration configur
         var directory = configuration[MountDirectorySetting];
         if (string.IsNullOrWhiteSpace(directory) || !Path.IsPathFullyQualified(directory)) return null;
         var buffer = new byte[MaximumEnvelopeSize + 1];
+        PromotionCouponKeyLease? lease = null;
         try
         {
             var ns = CampaignEconomicPublicationPolicy.ScopeHash(scope, new CampaignRewardWorkBudget(settings), ct);
             var file = Path.Combine(directory, ns + ".keyring");
             // One opened descriptor survives atomic replacement of the mount entry.
             // No directory enumeration, writes, legacy probing, cached secret or fallback.
-            await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read,
-                FileShare.Read | FileShare.Delete, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            if (stream.Length is < HeaderSize + MinKeySize + ChecksumSize or > MaximumEnvelopeSize || !Current()) return null;
             int count = 0;
-            while (count < buffer.Length)
+            await using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read,
+                FileShare.Read | FileShare.Delete, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan))
             {
-                int read = await stream.ReadAsync(buffer.AsMemory(count), ct);
-                if (read == 0) break;
-                count += read;
+                if (stream.Length is < HeaderSize + MinKeySize + ChecksumSize or > MaximumEnvelopeSize || !Current()) return null;
+                while (count < buffer.Length)
+                {
+                    int read = await stream.ReadAsync(buffer.AsMemory(count), ct);
+                    if (read == 0) break;
+                    count += read;
+                }
             }
             if (!Current() || count > MaximumEnvelopeSize) return null;
-            var lease = Parse(buffer, count, ns);
-            if (!Current()) { lease?.Dispose(); return null; }
-            return lease; // caller owns/disposes the copied key arrays
+            lease = Parse(buffer, count, ns);
+            if (!Current()) return null;
+            var owned = lease;
+            lease = null; // only the returned lease transfers ownership
+            return owned;
         }
         catch (Exception ex)
         {
@@ -70,6 +75,7 @@ internal sealed class PromotionCouponMountedKeyAuthority(IConfiguration configur
         }
         finally
         {
+            lease?.Dispose();
             CryptographicOperations.ZeroMemory(buffer);
         }
     }
@@ -112,6 +118,11 @@ internal sealed class PromotionCouponMountedKeyAuthority(IConfiguration configur
             if (CryptographicOperations.FixedTimeEquals(envelope.Slice(HeaderSize, currentLength),
                     envelope.Slice(HeaderSize + currentLength, previousLength))) return null;
         }
+        if (!PromotionCouponLookupKeys.HasKeyMaterial(envelope.Slice(HeaderSize, currentLength))
+            || (previousVersion != 0
+                && !PromotionCouponLookupKeys.HasKeyMaterial(envelope.Slice(HeaderSize + currentLength, previousLength))))
+            return null;
+
         // Copy only after all structural, scope and integrity checks succeed.
         var current = envelope.Slice(HeaderSize, currentLength).ToArray();
         var previous = envelope.Slice(HeaderSize + currentLength, previousLength).ToArray();

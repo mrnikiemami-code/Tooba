@@ -78,18 +78,36 @@ internal sealed class PromotionCouponKeyLease(long generation, int currentVersio
     internal int CurrentVersion { get; } = currentVersion;
     internal int? PreviousVersion { get; } = previousVersion;
     internal DateTimeOffset? PreviousUntil { get; } = previousUntil;
-    internal bool HasUsableKeys(DateTimeOffset now) => Generation > 0 && CurrentVersion > 0 && current.Length >= 32
+    private readonly object keySync = new();
+    private bool disposed;
+
+    private bool Valid(DateTimeOffset now) => !disposed && Generation > 0 && CurrentVersion > 0
+        && PromotionCouponLookupKeys.HasKeyMaterial(current)
         && PreviousVersion.HasValue == PreviousUntil.HasValue
         && (PreviousVersion is null ? previous.Length == 0
-            : PreviousVersion > 0 && PreviousVersion < CurrentVersion && (now >= PreviousUntil || previous.Length >= 32));
-    internal IReadOnlyList<PromotionCouponLookupAlias>? Aliases(string ns, string? raw, DateTimeOffset now) =>
-        Generation > 0 ? PromotionCouponLookupKeys.Lookup(ns, raw, CurrentVersion, current,
-            PreviousVersion, previous, PreviousUntil, now) : null;
+            : PreviousVersion > 0 && PreviousVersion < CurrentVersion
+                && (now >= PreviousUntil || PromotionCouponLookupKeys.HasKeyMaterial(previous)));
+    internal bool HasUsableKeys(DateTimeOffset now)
+    {
+        lock (keySync) return Valid(now);
+    }
+    internal IReadOnlyList<PromotionCouponLookupAlias>? Aliases(string ns, string? raw, DateTimeOffset now)
+    {
+        // No caller can derive an alias with already-cleared or concurrently cleared key bytes.
+        lock (keySync)
+            return Valid(now) ? PromotionCouponLookupKeys.Lookup(ns, raw, CurrentVersion, current,
+                PreviousVersion, previous, PreviousUntil, now) : null;
+    }
 
     public void Dispose()
     {
-        CryptographicOperations.ZeroMemory(current);
-        CryptographicOperations.ZeroMemory(previous);
+        lock (keySync)
+        {
+            if (disposed) return;
+            disposed = true;
+            CryptographicOperations.ZeroMemory(current);
+            CryptographicOperations.ZeroMemory(previous);
+        }
     }
     public override string ToString() => "[protected coupon key lease]";
 }

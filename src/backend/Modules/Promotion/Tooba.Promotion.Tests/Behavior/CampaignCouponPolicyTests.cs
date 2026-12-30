@@ -40,6 +40,7 @@ public sealed class CampaignCouponPolicyTests
         Assert.NotNull(PromotionCouponLookupKeys.Create(hash, new string('A', 64), 2, Key(1)));
         Assert.Null(PromotionCouponLookupKeys.Create(hash, "TEST-CODE", 0, Key(1)));
         Assert.Null(PromotionCouponLookupKeys.Create(hash, "TEST-CODE", 1, new byte[31]));
+        Assert.Null(PromotionCouponLookupKeys.Create(hash, "TEST-CODE", 1, new byte[32]));
         Assert.Null(PromotionCouponLookupKeys.Create("bad", "TEST-CODE", 1, Key(1)));
     }
 

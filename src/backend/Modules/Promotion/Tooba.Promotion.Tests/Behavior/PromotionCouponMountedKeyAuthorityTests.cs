@@ -50,6 +50,29 @@ public sealed class PromotionCouponMountedKeyAuthorityTests
     }
 
     [Fact]
+    public void Cleared_or_disposed_keys_can_never_derive_coupon_aliases()
+    {
+        var data = Envelope();
+        var current = data.AsSpan(68, 32).ToArray();
+        var previous = data.AsSpan(100, 32).ToArray();
+        using var lease = new PromotionCouponKeyLease(2, 2, current, 1, previous, Grace);
+        Assert.NotNull(lease.Aliases(Scope, "TEST-ONLY", Grace.AddSeconds(-1)));
+        lease.Dispose();
+        Assert.False(lease.HasUsableKeys(Grace.AddSeconds(-1)));
+        Assert.Null(lease.Aliases(Scope, "TEST-ONLY", Grace.AddSeconds(-1)));
+        Assert.All(current, b => Assert.Equal((byte)0, b));
+        Assert.All(previous, b => Assert.Equal((byte)0, b));
+
+        data.AsSpan(68, 32).Clear();
+        Seal(data);
+        Assert.Null(PromotionCouponMountedKeyAuthority.Parse(data, data.Length, Scope));
+        data = Envelope();
+        data.AsSpan(100, 32).Clear();
+        Seal(data);
+        Assert.Null(PromotionCouponMountedKeyAuthority.Parse(data, data.Length, Scope));
+    }
+
+    [Fact]
     public void Foreign_truncated_torn_or_ambiguous_mount_never_yields_a_key_lease()
     {
         var data = Envelope();

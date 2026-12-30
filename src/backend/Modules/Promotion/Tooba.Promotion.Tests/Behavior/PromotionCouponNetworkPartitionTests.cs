@@ -24,6 +24,9 @@ public sealed class PromotionCouponNetworkPartitionTests
         Assert.NotEqual(first, PromotionCouponNetworkPartition.Bind(new string('b', 64), key, ip, secret));
         Assert.Null(PromotionCouponNetworkPartition.Bind(scope, new string('c', 64), ip, secret));
         Assert.Null(PromotionCouponNetworkPartition.Bind(scope, key, IPAddress.Any, secret));
+        var emptyKey = new byte[32];
+        var emptyFingerprint = Convert.ToHexString(SHA256.HashData(emptyKey)).ToLowerInvariant();
+        Assert.Null(PromotionCouponNetworkPartition.Bind(scope, emptyFingerprint, ip, emptyKey));
     }
 
     [Fact]
