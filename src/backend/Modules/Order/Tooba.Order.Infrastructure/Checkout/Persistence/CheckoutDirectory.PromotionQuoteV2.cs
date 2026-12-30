@@ -131,6 +131,8 @@ public sealed partial class CheckoutDirectory : IStorefrontPromotionQuoteDirecto
         var payable = outcome.Proposal is { } priceProposal
             ? await ProjectPromotionPayableV2Async(cart, access, input, priceProposal, rounding, now, token)
             : (Status: "IncompleteFacts", Payable: (StorefrontPromotionPayableView?)null);
+        var giftPresentations = await ReadPromotionGiftPresentationsAsync(outcome, token);
+        if (giftPresentations is null) return Result.Success(State(PromotionQuoteStatus.IncompleteFacts));
         // Recheck the real cart and selection versions after independent owner evaluation (and tax/ship).
         var current = await _carts.GetCartAsync(cartId, access, token);
         if (current is null || current.Status != CartStatus.Active || current.Version != cart.Version)
@@ -150,6 +152,6 @@ public sealed partial class CheckoutDirectory : IStorefrontPromotionQuoteDirecto
                 (proposal.MerchandiseOriginalMinor - proposal.MerchandiseNetMinor).ToString(CultureInfo.InvariantCulture) : null,
             outcome.Proposal is { } quoted ?
                 (quoted.ShippingOriginalMinor - quoted.ShippingNetMinor).ToString(CultureInfo.InvariantCulture) : null,
-            outcome.GiftChoices, outcome.Proposal?.Gifts, payable.Status, payable.Payable));
+            outcome.GiftChoices, outcome.Proposal?.Gifts, payable.Status, payable.Payable, giftPresentations));
     }
 }

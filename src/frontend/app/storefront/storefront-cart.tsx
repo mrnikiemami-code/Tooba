@@ -40,6 +40,8 @@ import { StorefrontProductCardView } from "./storefront-product-card.tsx";
 import type { StorefrontProductCard } from "./storefront-model.ts";
 import { pickCartRecommendations } from "./storefront-cart-recommendations.ts";
 import { acceptCartSnapshot, isSameCartRevision, noteCartOwnerRead } from "./storefront-cart-read-ownership.ts";
+import { useStorefrontPromotionContext } from "./use-storefront-promotion-checkout.ts";
+import { StorefrontPromotionCartPanel } from "./storefront-promotion-cart-panel.tsx";
 import { StorefrontCartSellerSections } from "./storefront-cart-seller-sections.tsx";
 
 /**
@@ -73,6 +75,8 @@ export function StorefrontShopeivaCart() {
     setCouponMessage(null);
   }, []);
   const locale = useLocale();
+  const promotion = useStorefrontPromotionContext(cart?.lines.length ? cart.cartId : null, cart?.version);
+  const [promotionBusy, setPromotionBusy] = useState(false);
   const [checkoutHref, setCheckoutHref] = useState("/shipping");
   const applyPendingItems = useCallback((items: StorefrontPendingPaymentItem[]) => {
     setPendingItems(items.filter((item) => !removedPendingIds.current.has(item.checkoutId)));
@@ -213,7 +217,7 @@ export function StorefrontShopeivaCart() {
   }, [loading]);
 
   async function applyCoupon() {
-    if (!cart || refreshInFlight.current || mutationInFlight.current) return;
+    if (!cart || promotion.context?.mode !== "Legacy" || refreshInFlight.current || mutationInFlight.current) return;
     const mine = ++couponGeneration.current;
     const revision = cartGeneration.current;
     const isCurrent = () => mine === couponGeneration.current && revision === cartGeneration.current;
@@ -289,7 +293,7 @@ export function StorefrontShopeivaCart() {
   const subtotal = goodsAvailable ? (cart!.subtotalExclusiveOfTax as number) : null;
   const goodsLabel =
     subtotal != null ? formatOfferAmount(subtotal, currency) : locale === "en" ? "Unavailable" : "نامشخص";
-  const discountPercent =
+  const discountPercent = promotion.context?.mode !== "Legacy" ? null :
     couponDiscount != null && couponDiscount > 0 && subtotal != null && subtotal > 0
       ? Math.min(100, Math.round((couponDiscount / subtotal) * 100))
       : 0;
@@ -297,7 +301,8 @@ export function StorefrontShopeivaCart() {
   const recommendationCards = recommendations
     .filter((card) => card.inStock && card.primaryOfferId && !cartProductIds.has(card.productId))
     .slice(0, 8);
-  const checkoutBlocked = !goodsAvailable || busy || refreshing || couponBusy;
+  const checkoutBlocked = !goodsAvailable || busy || refreshing || couponBusy || promotionBusy
+    || !promotion.context || promotion.context.mode === "Unavailable";
 
   return (
     <div className="pb-10 bg-section-surface" data-testid="cart-page" data-storefront-surface-role="section">
@@ -411,7 +416,7 @@ export function StorefrontShopeivaCart() {
                   </div>
                 </div>
 
-                <div className="bg-surface rounded-2xl border border-gray-200 p-4 md:p-5 shadow-sm" data-storefront-surface-role="card" data-testid="cart-coupon">
+                {promotion.context?.mode === "Legacy" ? <div className="bg-surface rounded-2xl border border-gray-200 p-4 md:p-5 shadow-sm" data-storefront-surface-role="card" data-testid="cart-coupon">
                   <h4 className="text-xs md:text-sm font-bold text-gray-900 flex items-center gap-2 mb-3">
                     <Tag className="w-4 h-4 text-primary" />
                     کد تخفیف
@@ -443,7 +448,18 @@ export function StorefrontShopeivaCart() {
                       {couponMessage}
                     </p>
                   ) : null}
-                </div>
+                </div> : promotion.context?.mode === "V2" ? (
+                  <StorefrontPromotionCartPanel key={promotion.context.cartId} context={promotion.context}
+                    disabled={busy || refreshing} onBusy={setPromotionBusy} />
+                ) : (
+                  <div className="bg-surface rounded-2xl border border-gray-200 p-4 text-sm" role="status">
+                    {promotion.failed || promotion.context?.mode === "Unavailable"
+                      ? <button type="button" className="text-primary font-bold" onClick={promotion.retry}>
+                          {locale === "en" ? "Retry checkout" : "بررسی دوباره تسویه"}
+                        </button>
+                      : locale === "en" ? "Checking checkout…" : "در حال بررسی تسویه…"}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -477,7 +493,7 @@ function CartHero({
 }: {
   itemCount: number;
   subtotalLabel: string;
-  discountPercent: number;
+  discountPercent: number | null;
 }) {
   return (
     <section className="w-full bg-section-accent rounded-2xl md:rounded-3xl" data-testid="cart-hero" data-storefront-surface-role="accent">
@@ -511,7 +527,7 @@ function CartHero({
         />
         <MetricCard
           icon={<Percent className="w-3 h-3 md:w-5 md:h-5 text-amber-500" />}
-          value={`٪${discountPercent.toLocaleString("fa-IR")}`}
+          value={discountPercent === null ? "—" : `٪${discountPercent.toLocaleString("fa-IR")}`}
           label="تخفیف"
           tone="amber"
         />

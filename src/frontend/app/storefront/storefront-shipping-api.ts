@@ -1,3 +1,4 @@
+import { loadStorefrontPromotionCheckoutContext } from "./storefront-promotion-checkout-context.ts";
 import { parseGroupLineMethods } from "./storefront-shipping-line-method-contract.ts";
 import { cartHeaders, persistCommittedCheckoutAndDetachActiveCart, readCartSession, StorefrontCartApiError, toCustomerCartMessage } from "./storefront-cart-api.ts";
 import { customerAuthHeaders } from "../customer-panel/customer-api.ts";
@@ -580,6 +581,9 @@ export async function loadShippingProjection(input: {
   /** TB-237: همان قصد کوپنِ همین context؛ فاصله/تهی یعنی «بدون کوپن» (نه مقدار ذخیره‌شده). */
   couponCode?: string | null;
 }): Promise<StorefrontShippingProjection> {
+  const context = await loadStorefrontPromotionCheckoutContext(input.cartId);
+  if (context.mode === "Unavailable") throw new StorefrontCartApiError(409, "checkout.price.changed");
+  context.assertCurrent();
   const response = await fetch("/v1/storefront/shipping/projection", {
     method: "POST",
     cache: "no-store",
@@ -600,14 +604,16 @@ export async function loadShippingProjection(input: {
           }
         : null,
       methodCode: input.methodCode || null,
-      couponCode: input.couponCode?.trim() ? input.couponCode.trim() : null,
+      couponCode: context.mode === "Legacy" && input.couponCode?.trim() ? input.couponCode.trim() : null,
       language: "fa",
     }),
   });
   if (!response.ok) {
     await throwShippingError(response);
   }
-  return mapShippingProjection(await response.json());
+  const projection = mapShippingProjection(await response.json());
+  context.assertCurrent();
+  return projection;
 }
 
 export async function saveShippingSelection(
@@ -615,6 +621,10 @@ export async function saveShippingSelection(
   expectedCartVersion: number,
   selection: StorefrontShippingSelectionInput,
 ): Promise<StorefrontShippingDraft> {
+  const context = await loadStorefrontPromotionCheckoutContext(cartId, expectedCartVersion);
+  if (context.mode === "Unavailable" || (context.mode === "V2" && !selection.capturedGroups?.length))
+    throw new StorefrontCartApiError(409, "checkout.price.changed");
+  context.assertCurrent();
   const response = await fetch("/v1/storefront/shipping/selection", {
     method: "PUT",
     cache: "no-store",
@@ -673,13 +683,14 @@ export async function saveShippingSelection(
           }))
         : null,
       expectedSelectionRevision: selection.expectedSelectionRevision ?? null,
-      couponCode: selection.couponCode?.trim() ? selection.couponCode.trim() : null,
+      couponCode: context.mode === "Legacy" && selection.couponCode?.trim() ? selection.couponCode.trim() : null,
     }),
   });
   if (!response.ok) {
     await throwShippingError(response);
   }
   const draft = mapDraft(await response.json());
+  context.assertCurrent();
   if (!draft) throw new StorefrontCartApiError(500, "پاسخ ذخیرهٔ ارسال نامعتبر است.");
   return draft;
 }

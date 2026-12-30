@@ -67,6 +67,7 @@ export interface StorefrontPromotionQuote {
   readonly shippingDiscountMinor: string | null;
   readonly giftChoices: readonly StorefrontGiftChoice[];
   readonly gifts: readonly StorefrontProposedGift[];
+  readonly giftPresentations: readonly { selection: StorefrontGiftSelection; title: string }[];
   readonly payableStatus: "IncompleteFacts" | "RepriceRequired" | "Quoted" | null;
   readonly payable: StorefrontPromotionPayable | null;
 }
@@ -236,6 +237,11 @@ export function mapStorefrontPromotionQuote(raw: unknown): StorefrontPromotionQu
     shippingDiscountMinor: optional(field(r, "shippingDiscountMinor"), minor),
     giftChoices: list(field(r, "giftChoices"), choice),
     gifts: list(field(r, "gifts"), gift),
+    giftPresentations: list(field(r, "giftPresentations"), raw => {
+      const presentation = record(raw);
+      return Object.freeze({ selection: giftSelection(field(presentation, "selection")),
+        title: str(field(presentation, "title"), 4096) });
+    }),
     payableStatus, payable: optional(field(r, "payable"), payable),
   };
   const complete = status === "Quoted" || status === "NoEligible";

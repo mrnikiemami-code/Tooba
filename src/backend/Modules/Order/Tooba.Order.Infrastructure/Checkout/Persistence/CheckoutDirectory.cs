@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Tooba.BuildingBlocks;
 using Tooba.Cart.Contracts;
 using Tooba.Catalog.Contracts.Checkout;
+using Tooba.Catalog.Contracts;
 using Tooba.Inventory.Contracts.Availability;
 using Tooba.Inventory.Contracts.Checkout;
 using Tooba.Inventory.Contracts.Errors;
@@ -58,6 +59,8 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
     private readonly ICurrencyReferenceReader? _quoteCurrencies;
     private readonly IPromotionPaymentMethodSelectionReader? _quotePaymentMethods;
     private readonly StorefrontPromotionCheckoutOptions _promotionCheckoutMode;
+    private readonly ICatalogCartPresentationLookup? _giftPresentationCatalog;
+    private readonly IOfferBundleLookup? _giftPresentationBundles;
     internal readonly ICatalogCheckoutLookup _catalog;
     internal readonly ISellerOrderCancelFulfillmentGate _cancelFulfillmentGate;
     internal readonly IReturnPolicyResolver _returnPolicies;
@@ -128,7 +131,8 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
         IEnumerable<IPromotionQuoteV2>? promotionQuotesV2 = null,
         ICurrencyReferenceReader? quoteCurrencies = null,
         IPromotionPaymentMethodSelectionReader? quotePaymentMethods = null,
-        Microsoft.Extensions.Options.IOptions<StorefrontPromotionCheckoutOptions>? promotionCheckoutMode = null)
+        Microsoft.Extensions.Options.IOptions<StorefrontPromotionCheckoutOptions>? promotionCheckoutMode = null,
+        ICatalogCartPresentationLookup? giftPresentationCatalog = null, IOfferBundleLookup? giftPresentationBundles = null)
     {
         _db = db;
         _guard = guard;
@@ -142,6 +146,8 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
         _quoteCurrencies = quoteCurrencies;
         _quotePaymentMethods = quotePaymentMethods;
         _promotionCheckoutMode = promotionCheckoutMode?.Value ?? new();
+        _giftPresentationCatalog = giftPresentationCatalog;
+        _giftPresentationBundles = giftPresentationBundles;
         _catalog = catalog;
         _cancelFulfillmentGate = cancelFulfillmentGate;
         _clock = clock;

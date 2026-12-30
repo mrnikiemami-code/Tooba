@@ -36,7 +36,10 @@ public sealed record StorefrontPromotionQuoteView(Guid CartId, int CartVersion, 
     string? MerchandiseDiscountMinor = null, string? ShippingDiscountMinor = null,
     IReadOnlyList<CheckoutGiftChoiceRequirement>? GiftChoices = null,
     IReadOnlyList<PromotionQuoteGift>? Gifts = null,
-    string? PayableStatus = null, StorefrontPromotionPayableView? Payable = null);
+    string? PayableStatus = null, StorefrontPromotionPayableView? Payable = null,
+    IReadOnlyList<StorefrontPromotionGiftPresentation>? GiftPresentations = null);
+
+public sealed record StorefrontPromotionGiftPresentation(CheckoutGiftSelection Selection, string Title);
 
 /// <summary>Server-calculated proposal, never a durable acceptance or payment permission.</summary>
 public sealed record StorefrontPromotionPayableView(string Fingerprint, DateTimeOffset ValidUntil,
