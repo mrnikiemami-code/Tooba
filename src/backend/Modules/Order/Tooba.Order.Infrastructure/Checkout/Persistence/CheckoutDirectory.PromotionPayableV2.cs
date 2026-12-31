@@ -22,8 +22,9 @@ public sealed partial class CheckoutDirectory
     /// A tax-exclusive proposal is not a final price until this whole pass succeeds.
     /// </summary>
     private async Task<(string Status, StorefrontPromotionPayableView? Payable)> ProjectPromotionPayableV2Async(
-        CartSnapshot cart, CartAccess access, StorefrontPromotionQuoteInput input,
-        PromotionPayableBasis basis, QuantityRoundingMode rounding, DateTimeOffset now, CancellationToken token)
+        CartSnapshot cart, CartAccess access, StorefrontPromotionQuoteInput input, OrderQuoteOwnerCapture owner,
+        PromotionPayableBasis basis, QuantityRoundingMode rounding, DateTimeOffset now, CancellationToken token,
+        Action<StorefrontPromotionAcceptanceQuoteCapture>? onAcceptanceCapture = null)
     {
         var identity = basis.Identity;
         // The stored shipping root is a selection of destination, method, rate and slot.
@@ -79,7 +80,17 @@ public sealed partial class CheckoutDirectory
                 draft.DestinationCountryId, draft.DestinationAdministrativeAreaId, draft.DestinationCityId,
                 draft.DestinationServiceAreaId, draft.SavedAddressId,
                 shipping.Groups.OrderBy(x => x.ShippingGroupId).ToArray());
-            return ("Quoted", CreatePromotionPayableView(basis, taxRows, selection));
+            var payable = CreatePromotionPayableView(basis, taxRows, selection);
+            if (onAcceptanceCapture is not null && access.UserId is Guid actor)
+            {
+                var delivery = new StorefrontPromotionCapturedDelivery(draft.SavedAddressId, draft.DestinationCountryId,
+                    draft.DestinationAdministrativeAreaId, draft.DestinationCityId, draft.DestinationServiceAreaId,
+                    draft.RecipientName, draft.FirstName, draft.LastName, draft.ContactMobile, draft.ProvinceName,
+                    draft.CityName, draft.PostalAddress, draft.PostalCode, draft.CustomerNote);
+                var capture = CreateAcceptanceQuoteCapture(cart, actor, owner, basis, taxRows, selection, delivery, payable);
+                if (capture is not null) onAcceptanceCapture(capture);
+            }
+            return ("Quoted", payable);
         }
         catch (OverflowException) { return ("IncompleteFacts", null); }
         catch (ContractOperationException ex) when (ex.Code.StartsWith("storefront.captured_", StringComparison.Ordinal)

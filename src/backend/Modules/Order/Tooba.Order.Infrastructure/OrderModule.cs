@@ -101,6 +101,9 @@ public sealed class OrderModule : IToobaModule
             (IStorefrontPromotionCheckoutContextDirectory)sp.GetRequiredService<ICheckoutDirectory>());
         services.AddScoped<IStorefrontPromotionQuoteDirectory>(sp =>
             (IStorefrontPromotionQuoteDirectory)sp.GetRequiredService<ICheckoutDirectory>());
+        // S16 internal read-only source facts; no durable checkout continuation is registered here.
+        services.AddScoped<IStorefrontPromotionAcceptanceQuoteCaptureReader>(sp =>
+            (IStorefrontPromotionAcceptanceQuoteCaptureReader)sp.GetRequiredService<ICheckoutDirectory>());
 
         // TB-SHIPPING-GROUP-GOODS-QUOTE-FACTS-217: همان نمونهٔ scoped دایرکتوری، درز فقط-خواندنی
         // فکت مالی گروه ارسال را هم می‌دهد؛ DbContext/نمونهٔ دوم ساخته نمی‌شود.

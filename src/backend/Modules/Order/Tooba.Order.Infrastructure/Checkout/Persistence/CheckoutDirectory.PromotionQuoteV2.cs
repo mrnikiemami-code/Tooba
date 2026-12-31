@@ -26,7 +26,8 @@ public sealed partial class CheckoutDirectory : IStorefrontPromotionQuoteDirecto
 
     private async Task<Result<StorefrontPromotionQuoteView>> QuotePromotionV2CoreAsync(Guid cartId,
         CartAccess access, StorefrontPromotionQuoteInput input, CancellationToken token,
-        Action<PromotionPayableBasis, QuantityRoundingMode>? onShippingBasis = null)
+        Action<PromotionPayableBasis, QuantityRoundingMode>? onShippingBasis = null,
+        Action<StorefrontPromotionAcceptanceQuoteCapture>? onAcceptanceCapture = null)
     {
         if (input is null || !input.HasValidSelections())
             throw new ContractOperationException("checkout.rejected");
@@ -161,6 +162,9 @@ public sealed partial class CheckoutDirectory : IStorefrontPromotionQuoteDirecto
         var outcome = result.Value;
         var payable = (Status: "IncompleteFacts", Payable: (StorefrontPromotionPayableView?)null);
         PromotionPayableBasis? basis;
+        StorefrontPromotionAcceptanceQuoteCapture? acceptanceCapture = null;
+        Action<StorefrontPromotionAcceptanceQuoteCapture>? collectCapture = onAcceptanceCapture is null
+            ? null : value => acceptanceCapture = value;
         try
         {
             basis = outcome.Proposal is { } priceProposal
@@ -171,7 +175,8 @@ public sealed partial class CheckoutDirectory : IStorefrontPromotionQuoteDirecto
                     ? PromotionPayableBasis.FromVerifiedNegative(negative, owner, rounding)
                     : null;
             if (basis is not null && onShippingBasis is null)
-                payable = await ProjectPromotionPayableV2Async(cart, access, input, basis, rounding, now, token);
+                payable = await ProjectPromotionPayableV2Async(cart, access, input, owner, basis, rounding, now, token,
+                    collectCapture);
         }
         catch (OverflowException) { return Result.Success(State(PromotionQuoteStatus.IncompleteFacts)); }
         var giftPresentations = onShippingBasis is null
@@ -192,6 +197,12 @@ public sealed partial class CheckoutDirectory : IStorefrontPromotionQuoteDirecto
             return Result.Success(State(PromotionQuoteStatus.RepriceRequired));
         if (onShippingBasis is not null && basis is not null)
             onShippingBasis(basis, rounding);
+        // Do not publish any internal capture on a stale quote, including a changed authenticated cart owner.
+        // The public S15 quote shape and fingerprint remain unchanged.
+        if (acceptanceCapture is { } exact && payable.Status == "Quoted" && payable.Payable == exact.Payable
+            && current.AccessKind == CartAccessKind.Authenticated && current.OwnerUserId == exact.ActorUserId
+            && access.UserId == exact.ActorUserId && System.Transactions.Transaction.Current is null)
+            onAcceptanceCapture?.Invoke(exact);
         return Result.Success(new StorefrontPromotionQuoteView(cartId, cart.Version, outcome.Status.ToString(),
             currency, scale, outcome.Identity?.ProposalId, outcome.Identity?.MaterialFingerprint,
             outcome.Identity?.ValidUntil,
