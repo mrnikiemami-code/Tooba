@@ -39,7 +39,7 @@ public sealed record StorefrontPromotionAcceptanceQuoteCapture(int SchemaVersion
     IReadOnlyList<StorefrontPromotionCapturedPaidLine> PaidLines,
     IReadOnlyList<StorefrontPromotionCapturedShippingGroup> ShippingGroups, IReadOnlyList<Guid> NonShippablePaidLineIds,
     StorefrontPromotionCapturedDelivery Delivery, IReadOnlyList<CheckoutGiftSelection> GiftSelections,
-    Guid? ProtectedCouponReference)
+    Guid? ProtectedCouponReference, PromotionQuoteProposal? OriginalProposal = null)
 {
     /// <inheritdoc />
     public override string ToString() => nameof(StorefrontPromotionAcceptanceQuoteCapture);

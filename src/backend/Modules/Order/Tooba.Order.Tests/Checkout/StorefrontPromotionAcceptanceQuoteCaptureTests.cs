@@ -62,7 +62,7 @@ public sealed class StorefrontPromotionAcceptanceQuoteCaptureTests
         var f = Fixture(extendedEvidence: true);
         var capture = CheckoutDirectory.CreateAcceptanceQuoteCapture(f.Cart, f.Actor, f.Owner, f.Basis,
             f.Taxes, f.Selection, f.Delivery, f.Payable)!;
-        var envelope = new OrderPromotionCheckoutCaptureEnvelope(1, Binding(capture), capture,
+        var envelope = new OrderPromotionCheckoutCaptureEnvelope(OrderPromotionCheckoutCaptureCodec.SchemaVersion, Binding(capture), capture,
             capture.Identity.ValidFrom.AddSeconds(1));
         var encoded = OrderPromotionCheckoutCaptureCodec.Encode(envelope, 64 * 1024);
         Assert.NotNull(encoded);
@@ -90,7 +90,7 @@ public sealed class StorefrontPromotionAcceptanceQuoteCaptureTests
         var f = Fixture();
         var capture = CheckoutDirectory.CreateAcceptanceQuoteCapture(f.Cart, f.Actor, f.Owner, f.Basis,
             f.Taxes, f.Selection, f.Delivery, f.Payable)!;
-        var envelope = new OrderPromotionCheckoutCaptureEnvelope(1, Binding(capture), capture,
+        var envelope = new OrderPromotionCheckoutCaptureEnvelope(OrderPromotionCheckoutCaptureCodec.SchemaVersion, Binding(capture), capture,
             capture.Identity.ValidFrom.AddSeconds(1));
         var encoded = OrderPromotionCheckoutCaptureCodec.Encode(envelope, 64 * 1024)!;
         var tampered = encoded.Payload.Replace("\"RecipientName\":\"fixture\"", "\"RecipientName\":\"changed\"");
@@ -115,7 +115,7 @@ public sealed class StorefrontPromotionAcceptanceQuoteCaptureTests
         var capture = CheckoutDirectory.CreateAcceptanceQuoteCapture(f.Cart, f.Actor, f.Owner, f.Basis,
             f.Taxes, f.Selection, f.Delivery, f.Payable)!;
         var binding = Binding(capture);
-        var envelope = new OrderPromotionCheckoutCaptureEnvelope(1, binding, capture,
+        var envelope = new OrderPromotionCheckoutCaptureEnvelope(OrderPromotionCheckoutCaptureCodec.SchemaVersion, binding, capture,
             capture.Identity.ValidFrom.AddSeconds(1));
         var encoded = OrderPromotionCheckoutCaptureCodec.Encode(envelope, 64 * 1024)!;
         var original = new OriginalOrderPromotionCheckoutCapture(envelope, encoded.Fingerprint);
@@ -130,6 +130,37 @@ public sealed class StorefrontPromotionAcceptanceQuoteCaptureTests
             capture with { Delivery = capture.Delivery with { RecipientName = "changed" } }, 64 * 1024);
         Assert.Equal(OrderPromotionCheckoutCaptureOutcome.Conflict, changedDelivery.Outcome);
         Assert.Null(changedDelivery.Original);
+    }
+
+    [Fact]
+    public void H0_v2_retains_original_benefit_and_gift_proposal_not_just_net_amount()
+    {
+        var f = Fixture();
+        var original = f.Basis.OriginalProposal!;
+        var gift = new PromotionQuoteGift(new(original.CampaignId, original.RevisionId, original.TermsFingerprint,
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()), Guid.NewGuid(), null, null, 2m, 0);
+        // Automatic gift is not present in the explicit selections. It must still survive H0.
+        var basis = CheckoutDirectory.PromotionPayableBasis.FromQuoted(original with { Gifts = [gift] });
+        var capture = CheckoutDirectory.CreateAcceptanceQuoteCapture(f.Cart, f.Actor, f.Owner, basis,
+            f.Taxes, f.Selection, f.Delivery, f.Payable)!;
+        var proposal = capture.OriginalProposal!;
+        Assert.NotNull(proposal);
+        var envelope = new OrderPromotionCheckoutCaptureEnvelope(OrderPromotionCheckoutCaptureCodec.SchemaVersion,
+            Binding(capture), capture, capture.Identity.ValidFrom.AddSeconds(1));
+        var encoded = OrderPromotionCheckoutCaptureCodec.Encode(envelope, 64 * 1024)!;
+        var recovered = OrderPromotionCheckoutCaptureCodec.Decode(encoded.Payload, encoded.Fingerprint, 64 * 1024)!;
+        Assert.Equal(proposal.CampaignId, recovered.Capture.OriginalProposal!.CampaignId);
+        Assert.Equal(proposal.Lines[0].Awards[0], recovered.Capture.OriginalProposal.Lines[0].Awards[0]);
+        Assert.Empty(recovered.Capture.GiftSelections);
+        Assert.Equal(gift, Assert.Single(recovered.Capture.OriginalProposal.Gifts));
+        Assert.Null(OrderPromotionCheckoutCaptureCodec.Encode(envelope with
+        { Capture = capture with { OriginalProposal = null } }, 64 * 1024));
+        Assert.Null(OrderPromotionCheckoutCaptureCodec.Encode(envelope with
+        {
+            Capture = capture with { OriginalProposal = proposal with
+            { Lines = [proposal.Lines[0] with { RemainingMinor = proposal.Lines[0].RemainingMinor + 1 }] } }
+        }, 64 * 1024));
+        Assert.Null(OrderPromotionCheckoutCaptureCodec.Encode(envelope with { SchemaVersion = 1 }, 64 * 1024));
     }
 
     private static OrderPromotionCheckoutAcceptanceBinding Binding(StorefrontPromotionAcceptanceQuoteCapture c) =>

@@ -13,7 +13,7 @@ internal static class OrderPromotionCheckoutCaptureMapping
                 table.HasCheckConstraint("ck_order_promotion_checkout_capture_ids",
                     "operation_id <> '00000000-0000-0000-0000-000000000000' AND intent_id <> '00000000-0000-0000-0000-000000000000' AND claim_id <> '00000000-0000-0000-0000-000000000000' AND checkout_id <> '00000000-0000-0000-0000-000000000000' AND cart_id <> '00000000-0000-0000-0000-000000000000' AND actor_user_id <> '00000000-0000-0000-0000-000000000000' AND store_id <> '00000000-0000-0000-0000-000000000000'");
                 table.HasCheckConstraint("ck_order_promotion_checkout_capture_versions",
-                    "cart_version >= 0 AND schema_version = 1 AND captured_at_utc_ticks > 0");
+                    "cart_version >= 0 AND schema_version IN (1, 2) AND captured_at_utc_ticks > 0");
                 table.HasCheckConstraint("ck_order_promotion_checkout_capture_fingerprints",
                     "acceptance_reference ~ '^s15:[0-9a-f]{64}$' AND payable_fingerprint ~ '^[0-9a-f]{64}$' AND payload_fingerprint ~ '^[0-9a-f]{64}$' AND octet_length(payload) > 0");
             });

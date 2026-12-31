@@ -9,7 +9,7 @@ using Tooba.Order.Contracts.Storefront;
 
 namespace Tooba.Order.Infrastructure.Checkout.Persistence;
 
-/// <summary>Schema-1 accepted capture envelope, only for the owning explicit command and primary store.
+/// <summary>Schema-2 accepted capture envelope, only for the owning explicit command and primary store.
 /// CapturedAt comes from the trusted owner clock before any reserve. This is not an accepted-plan signature,
 /// reservation, checkout, payment, or authority to execute on its own.</summary>
 internal sealed record OrderPromotionCheckoutCaptureEnvelope(int SchemaVersion,
@@ -33,7 +33,7 @@ internal sealed record EncodedOrderPromotionCheckoutCapture(string Payload, stri
 /// </summary>
 internal static class OrderPromotionCheckoutCaptureCodec
 {
-    internal const int SchemaVersion = 1;
+    internal const int SchemaVersion = 2;
     private static readonly JsonSerializerOptions Json = new()
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -69,7 +69,7 @@ internal static class OrderPromotionCheckoutCaptureCodec
             if (Digest(bytes) != originalFingerprint) return null;
             var envelope = JsonSerializer.Deserialize<OrderPromotionCheckoutCaptureEnvelope>(bytes, Json);
             if (envelope is null || !Valid(envelope)) return null;
-            // Original writer always emits all fields in one schema-1 format. Re-encoding only for
+            // Original writer always emits all fields in one schema-2 format. Re-encoding only for
             // equality (not storing a new hash) detects duplicate/missing/unmapped/noncanonical fields,
             // including a private Shipping value that failed to restore byte-exactly.
             return JsonSerializer.SerializeToUtf8Bytes(envelope, Json).AsSpan().SequenceEqual(bytes) ? envelope : null;
@@ -157,7 +157,7 @@ internal static class OrderPromotionCheckoutCaptureCodec
         }
         foreach (var lineId in capture.NonShippablePaidLineIds)
             if (!assigned.Add(lineId) || !sourceLines.ContainsKey(lineId)) return false;
-        if (assigned.Count != sourceLines.Count) return false;
+        if (assigned.Count != sourceLines.Count || !OrderPromotionOriginalProposalIntegrity.Matches(capture)) return false;
 
         var basis = new CheckoutDirectory.PromotionPayableBasis(identity, capture.IsNoEligible,
             capture.PaidLines.Select(l => new CheckoutDirectory.PromotionPayableLine(l.CartLineId, l.PriceId,

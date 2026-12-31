@@ -222,7 +222,8 @@ public sealed partial class CheckoutDirectory
     internal sealed record PromotionPayableGroup(Guid GroupId, Guid SellerId, IReadOnlyList<Guid> PaidLineIds,
         long OriginalMinor, long RemainingMinor);
     internal sealed record PromotionPayableBasis(PromotionQuoteIdentity Identity, bool IsNoEligible,
-        IReadOnlyList<PromotionPayableLine> Lines, IReadOnlyList<PromotionPayableGroup> ShippingGroups)
+        IReadOnlyList<PromotionPayableLine> Lines, IReadOnlyList<PromotionPayableGroup> ShippingGroups,
+        PromotionQuoteProposal? OriginalProposal = null)
     {
         public long MerchandiseNetMinor => Lines.Sum(x => x.RemainingMinor);
         public long ShippingNetMinor => ShippingGroups.Sum(x => x.RemainingMinor);
@@ -231,7 +232,7 @@ public sealed partial class CheckoutDirectory
             new(proposal.Identity, false,
                 proposal.Lines.Select(l => new PromotionPayableLine(l.LineId, l.PriceId, l.OriginalMinor, l.RemainingMinor)).ToArray(),
                 proposal.ShippingGroups.Select(g => new PromotionPayableGroup(g.GroupId, g.SellerId, g.PaidLineIds,
-                    g.OriginalMinor, g.RemainingMinor)).ToArray());
+                    g.OriginalMinor, g.RemainingMinor)).ToArray(), proposal);
 
         public static PromotionPayableBasis FromVerifiedNegative(PromotionQuoteIdentity identity,
             OrderQuoteOwnerCapture capture, QuantityRoundingMode rounding)

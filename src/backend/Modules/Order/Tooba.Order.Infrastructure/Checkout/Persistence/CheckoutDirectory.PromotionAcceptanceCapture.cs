@@ -133,9 +133,14 @@ public sealed partial class CheckoutDirectory : IStorefrontPromotionAcceptanceQu
             if (payable.MerchandiseNetMinor != Number(net) || payable.MerchandiseTaxMinor != Number(taxTotal)
                 || payable.ShippingNetMinor != Number(shippingNet) || payable.FinalPayableMinor != Number(final))
                 return null;
-            return new(1, actor, cart.Market, cart.Channel, cart.ExpiresAt, identity, basis.IsNoEligible, rounding, payable, final,
+            var capture = new StorefrontPromotionAcceptanceQuoteCapture(OrderPromotionCheckoutCaptureCodec.SchemaVersion,
+                actor, cart.Market, cart.Channel, cart.ExpiresAt, identity, basis.IsNoEligible, rounding, payable, final,
                 lines.OrderBy(x => x.CartLineId).ToArray(), groups.OrderBy(x => x.Plan.ShippingGroupId).ToArray(),
-                owner.NonShippablePaidLineIds.Order().ToArray(), delivery, selection.GiftSelections.ToArray(), selection.ProtectedCouponReference);
+                owner.NonShippablePaidLineIds.Order().ToArray(), delivery, selection.GiftSelections.ToArray(), selection.ProtectedCouponReference,
+                basis.OriginalProposal);
+            return OrderPromotionOriginalProposalIntegrity.Matches(capture)
+                ? capture with { OriginalProposal = OrderPromotionOriginalProposalIntegrity.Freeze(capture.OriginalProposal) }
+                : null;
         }
         catch (OverflowException) { return null; }
     }
