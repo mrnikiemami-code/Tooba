@@ -117,6 +117,8 @@ public sealed class OrderDbContext : DbContext
     /// <summary>قصد پذیرفته‌شده و قابل‌بازیابی رزرو Promotion تحت مالکیت Order.</summary>
     public DbSet<AcceptedPromotionIntent> AcceptedPromotionIntents => Set<AcceptedPromotionIntent>();
 
+    internal DbSet<OrderPromotionCheckoutCaptureRow> PromotionCheckoutCaptures => Set<OrderPromotionCheckoutCaptureRow>();
+
     /// <summary>رویداد تغییرناپذیر شروع رزرو Cycle #1.</summary>
     public DbSet<CheckoutReservationCommit> CheckoutReservationCommits => Set<CheckoutReservationCommit>();
 
@@ -563,6 +565,8 @@ public sealed class OrderDbContext : DbContext
             entity.HasIndex(x => x.CheckoutId).IsUnique();
             entity.HasIndex(x => new { x.CustomerId, x.StoreId, x.AcceptedAt });
         });
+        OrderPromotionCheckoutCaptureMapping.Map(modelBuilder);
+
         OutboxMessageMapping.Map(modelBuilder, Schema);
     }
 

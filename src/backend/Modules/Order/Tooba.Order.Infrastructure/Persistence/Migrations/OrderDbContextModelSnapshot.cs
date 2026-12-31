@@ -385,6 +385,681 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations
                     b.ToTable("payment_inbox", "order");
                 });
 
+            modelBuilder.Entity("Tooba.Order.Infrastructure.Persistence.OrderPromotionCheckoutCaptureRow", b =>
+                {
+                    b.Property<Guid>("OperationId")
+                        .ValueGeneratedNever()
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<Guid>("IntentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("intent_id");
+
+                    b.Property<Guid>("ClaimId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claim_id");
+
+                    b.Property<Guid>("CheckoutId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("checkout_id");
+
+                    b.Property<Guid>("CartId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cart_id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<int>("CartVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("cart_version");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("schema_version");
+
+                    b.Property<string>("AcceptanceReference")
+                        .IsRequired()
+                        .HasMaxLength(68)
+                        .HasColumnType("character varying(68)")
+                        .HasColumnName("acceptance_reference");
+
+                    b.Property<string>("PayableFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("payable_fingerprint");
+
+                    b.Property<string>("PayloadFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("payload_fingerprint");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("payload");
+
+                    b.Property<long>("CapturedAtUtcTicks")
+                        .HasColumnType("bigint")
+                        .HasColumnName("captured_at_utc_ticks");
+
+                    b.HasKey("OperationId").HasName("pk_promotion_checkout_captures");
+
+                    b.HasIndex("IntentId").IsUnique().HasDatabaseName("ux_promotion_checkout_capture_intent");
+                    b.HasIndex("ClaimId").IsUnique().HasDatabaseName("ux_promotion_checkout_capture_claim");
+                    b.HasIndex("CheckoutId").IsUnique().HasDatabaseName("ux_promotion_checkout_capture_checkout");
+                    b.HasIndex("StoreId", "ActorUserId", "CartId").IsUnique().HasDatabaseName("ux_promotion_checkout_capture_scope_cart");
+
+                    b.ToTable("promotion_checkout_captures", "order", t =>
+                    {
+                        t.HasCheckConstraint("ck_order_promotion_checkout_capture_ids",
+                            "operation_id <> '00000000-0000-0000-0000-000000000000' AND intent_id <> '00000000-0000-0000-0000-000000000000' AND claim_id <> '00000000-0000-0000-0000-000000000000' AND checkout_id <> '00000000-0000-0000-0000-000000000000' AND cart_id <> '00000000-0000-0000-0000-000000000000' AND actor_user_id <> '00000000-0000-0000-0000-000000000000' AND store_id <> '00000000-0000-0000-0000-000000000000'");
+                        t.HasCheckConstraint("ck_order_promotion_checkout_capture_versions",
+                            "cart_version >= 0 AND schema_version = 1 AND captured_at_utc_ticks > 0");
+                        t.HasCheckConstraint("ck_order_promotion_checkout_capture_fingerprints",
+                            "acceptance_reference ~ '^s15:[0-9a-f]{64}
+                {
+                    b.Property<Guid>("IntentId").HasColumnType("uuid").HasColumnName("intent_id");
+                    b.Property<Guid>("OperationId").HasColumnType("uuid").HasColumnName("operation_id");
+                    b.Property<Guid>("ClaimId").HasColumnType("uuid").HasColumnName("claim_id");
+                    b.Property<Guid>("CheckoutId").HasColumnType("uuid").HasColumnName("checkout_id");
+                    b.Property<Guid>("CartId").HasColumnType("uuid").HasColumnName("cart_id");
+                    b.Property<int>("CartVersion").HasColumnType("integer").HasColumnName("cart_version");
+                    b.Property<int>("IntentSchemaVersion").HasColumnType("integer").HasColumnName("intent_schema_version");
+                    b.Property<Guid>("CustomerId").HasColumnType("uuid").HasColumnName("customer_id");
+                    b.Property<Guid>("ActorUserId").HasColumnType("uuid").HasColumnName("actor_user_id");
+                    b.Property<Guid>("StoreId").HasColumnType("uuid").HasColumnName("store_id");
+                    b.Property<string>("CommerceScope").IsRequired().HasMaxLength(256)
+                        .HasColumnType("character varying(256)").HasColumnName("commerce_scope");
+                    b.Property<string>("AcceptedPlanFingerprint").IsRequired().HasMaxLength(256)
+                        .HasColumnType("character varying(256)").HasColumnName("accepted_plan_fingerprint");
+                    b.Property<long>("PolicyVersion").HasColumnType("bigint").HasColumnName("policy_version");
+                    b.Property<string>("AcceptedSelectionsJson").IsRequired()
+                        .HasColumnType("jsonb").HasColumnName("accepted_selections_json");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32)
+                        .HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<string>("PromotionReserveReceiptJson")
+                        .HasColumnType("jsonb").HasColumnName("promotion_reserve_receipt_json");
+                    b.Property<string>("PromotionReleaseReceiptJson")
+                        .HasColumnType("jsonb").HasColumnName("promotion_release_receipt_json");
+                    b.Property<string>("LastFailureCode").HasMaxLength(128)
+                        .HasColumnType("character varying(128)").HasColumnName("last_failure_code");
+                    b.Property<DateTimeOffset>("AcceptedAt").HasColumnType("timestamp with time zone").HasColumnName("accepted_at");
+                    b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+                    b.Property<DateTimeOffset?>("PromotionExpiryBarrierAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_expiry_barrier_at");
+                    b.Property<DateTimeOffset?>("PromotionLifecycleFencedAt").ValueGeneratedOnAdd().HasColumnType("timestamp with time zone").HasColumnName("promotion_lifecycle_fenced_at").HasDefaultValueSql("clock_timestamp()");
+                    b.Property<DateTimeOffset?>("PromotionCheckoutCreatedAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_checkout_created_at");
+                    b.Property<Guid?>("PromotionPostCheckoutCompensationEventId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_compensation_event_id");
+                    b.Property<DateTimeOffset?>("PromotionPostCheckoutCompensatedAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_post_checkout_compensated_at");
+                    b.Property<string>("PromotionPostCheckoutCompensationReference").HasMaxLength(256).HasColumnType("character varying(256)").HasColumnName("promotion_post_checkout_compensation_reference");
+                    b.Property<Guid?>("PromotionPostCheckoutOperationId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_operation_id");
+                    b.Property<Guid?>("PromotionPostCheckoutEventId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_event_id");
+                    b.Property<Guid?>("PromotionPostCheckoutOrderId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_order_id");
+                    b.Property<DateTimeOffset?>("PromotionPostCheckoutAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_post_checkout_at");
+                    b.Property<string>("PromotionPostCheckoutDecisionJson").HasColumnType("jsonb").HasColumnName("promotion_post_checkout_decision_json");
+                    b.Property<string>("PromotionPostCheckoutReceiptJson").HasColumnType("jsonb").HasColumnName("promotion_post_checkout_receipt_json");
+                    b.Property<Guid?>("PromotionCancelOperationId").HasColumnType("uuid").HasColumnName("promotion_cancel_operation_id");
+                    b.Property<Guid?>("PromotionCancelEventId").HasColumnType("uuid").HasColumnName("promotion_cancel_event_id");
+                    b.Property<DateTimeOffset?>("PromotionCancelledAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_cancelled_at");
+
+                    b.HasKey("IntentId").HasName("pk_accepted_promotion_intents");
+                    b.HasIndex("PromotionPostCheckoutCompensationEventId").IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_compensation")
+                        .HasFilter("promotion_post_checkout_compensation_event_id IS NOT NULL");
+                    b.HasIndex("PromotionPostCheckoutOperationId").IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_operation")
+                        .HasFilter("promotion_post_checkout_operation_id IS NOT NULL");
+                    b.HasIndex("PromotionPostCheckoutEventId").IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_event")
+                        .HasFilter("promotion_post_checkout_event_id IS NOT NULL");
+                    b.HasIndex("PromotionCancelOperationId").IsUnique().HasDatabaseName("ux_order_promotion_cancel_operation")
+                        .HasFilter("promotion_cancel_operation_id IS NOT NULL");
+                    b.HasIndex("PromotionCancelEventId").IsUnique().HasDatabaseName("ux_order_promotion_cancel_event")
+                        .HasFilter("promotion_cancel_event_id IS NOT NULL");
+                    b.HasIndex("OperationId").IsUnique().HasDatabaseName("ux_accepted_promotion_intents_operation");
+                    b.HasIndex("ClaimId").IsUnique().HasDatabaseName("ux_accepted_promotion_intents_claim");
+                    b.HasIndex("CheckoutId").IsUnique().HasDatabaseName("ux_accepted_promotion_intents_checkout");
+                    b.HasIndex("CustomerId", "StoreId", "AcceptedAt")
+                        .HasDatabaseName("ix_accepted_promotion_intents_customer_store_time");
+                    b.ToTable("accepted_promotion_intents", "order", t =>
+                    {
+                        t.HasCheckConstraint("ck_order_promotion_compensation_binding",
+                            "promotion_post_checkout_compensation_event_id IS NULL OR COALESCE(promotion_post_checkout_compensation_event_id <> promotion_post_checkout_operation_id AND promotion_post_checkout_compensation_event_id <> operation_id AND length(promotion_post_checkout_compensation_reference) = 86 AND promotion_post_checkout_compensation_reference ~ '^owner-compensation-v1:[0-9A-F]{64}$', false)");
+                        t.HasCheckConstraint("ck_order_promotion_post_checkout_compensation",
+                            "(promotion_post_checkout_compensation_event_id IS NULL AND promotion_post_checkout_compensated_at IS NULL AND promotion_post_checkout_compensation_reference IS NULL) OR (promotion_post_checkout_compensation_event_id IS NOT NULL AND promotion_post_checkout_compensated_at IS NOT NULL AND promotion_post_checkout_compensation_reference IS NOT NULL AND promotion_post_checkout_operation_id IS NOT NULL AND promotion_post_checkout_decision_json->>'operation' = '1' AND promotion_post_checkout_compensation_event_id <> promotion_post_checkout_event_id AND promotion_post_checkout_compensation_event_id <> '00000000-0000-0000-0000-000000000000' AND length(promotion_post_checkout_compensation_reference) BETWEEN 1 AND 256)");
+                        t.HasCheckConstraint("ck_order_promotion_post_checkout",
+                            "(promotion_post_checkout_operation_id IS NULL AND promotion_post_checkout_event_id IS NULL AND promotion_post_checkout_order_id IS NULL AND promotion_post_checkout_at IS NULL AND promotion_post_checkout_decision_json IS NULL AND promotion_post_checkout_receipt_json IS NULL) OR (promotion_post_checkout_operation_id IS NOT NULL AND promotion_post_checkout_event_id IS NOT NULL AND promotion_post_checkout_at IS NOT NULL AND promotion_post_checkout_decision_json IS NOT NULL AND promotion_post_checkout_operation_id <> operation_id AND promotion_post_checkout_operation_id <> '00000000-0000-0000-0000-000000000000' AND promotion_post_checkout_event_id <> '00000000-0000-0000-0000-000000000000' AND (promotion_post_checkout_order_id IS NULL OR promotion_post_checkout_order_id <> '00000000-0000-0000-0000-000000000000') AND status = 'Reserved' AND promotion_lifecycle_fenced_at IS NOT NULL AND promotion_checkout_created_at IS NOT NULL AND promotion_expiry_barrier_at IS NULL AND promotion_cancelled_at IS NULL)");
+                        t.HasCheckConstraint("ck_order_promotion_cancel_decision",
+                            "(promotion_cancel_operation_id IS NULL AND promotion_cancel_event_id IS NULL AND promotion_cancelled_at IS NULL) OR (promotion_cancel_operation_id IS NOT NULL AND promotion_cancel_event_id IS NOT NULL AND promotion_cancelled_at IS NOT NULL AND promotion_cancel_operation_id <> operation_id AND promotion_cancel_operation_id <> '00000000-0000-0000-0000-000000000000' AND promotion_cancel_event_id <> '00000000-0000-0000-0000-000000000000' AND status IN ('CompensationPending','Released') AND promotion_expiry_barrier_at IS NULL AND promotion_checkout_created_at IS NULL AND promotion_lifecycle_fenced_at IS NOT NULL)");
+                        t.HasCheckConstraint("ck_order_promotion_intents_versions",
+                            "cart_version > 0 AND intent_schema_version > 0 AND policy_version > 0");
+                        t.HasCheckConstraint("ck_order_promotion_intents_ids",
+                            "operation_id <> '00000000-0000-0000-0000-000000000000' AND claim_id <> '00000000-0000-0000-0000-000000000000' AND checkout_id <> '00000000-0000-0000-0000-000000000000' AND customer_id <> '00000000-0000-0000-0000-000000000000' AND actor_user_id <> '00000000-0000-0000-0000-000000000000' AND store_id <> '00000000-0000-0000-0000-000000000000'");
+                        t.HasCheckConstraint("ck_order_promotion_intents_status",
+                            "status IN ('Accepted','ReservePending','Reserved','CompensationPending','Released','Rejected')");
+                        t.HasCheckConstraint("ck_order_promotion_intents_reserve_outcome",
+                            "((status IN ('Accepted','ReservePending') AND promotion_reserve_receipt_json IS NULL) OR (status IN ('Reserved','CompensationPending','Released','Rejected') AND promotion_reserve_receipt_json IS NOT NULL)) AND (status <> 'Rejected' OR (last_failure_code IS NOT NULL AND length(last_failure_code) > 0))");
+                    });
+                });
+
+            modelBuilder.Entity("Tooba.Persistence.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset?>("DeadLetteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dead_lettered_at");
+
+                    b.Property<string>("DeploymentId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("deployment_id");
+
+                    b.Property<string>("Edition")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("edition");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("event_type");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("payload");
+
+                    b.Property<DateTimeOffset?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_at");
+
+                    b.Property<string>("TenantId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_outbox_messages");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("ix_outbox_messages_pending")
+                        .HasFilter("processed_at IS NULL AND dead_lettered_at IS NULL");
+
+                    b.ToTable("outbox_messages", "order");
+                });
+
+            modelBuilder.Entity("Tooba.Order.Domain.OrderLine", b =>
+                {
+                    b.HasOne("Tooba.Order.Domain.SellerOrder", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("SellerOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_lines_seller_orders_seller_order_id");
+                });
+
+            modelBuilder.Entity("Tooba.Order.Domain.SellerOrder", b =>
+                {
+                    b.HasOne("Tooba.Order.Domain.CheckoutGroup", null)
+                        .WithMany("SellerOrders")
+                        .HasForeignKey("CheckoutId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_seller_orders_checkouts_checkout_id");
+                });
+
+            modelBuilder.Entity("Tooba.Order.Domain.CheckoutGroup", b =>
+                {
+                    b.Navigation("SellerOrders");
+                });
+
+            modelBuilder.Entity("Tooba.Order.Domain.SellerOrder", b =>
+                {
+                    b.Navigation("Lines");
+                });
+#pragma warning restore 612, 618
+        }
+    }
+}
+ AND payable_fingerprint ~ '^[0-9a-f]{64}
+                {
+                    b.Property<Guid>("IntentId").HasColumnType("uuid").HasColumnName("intent_id");
+                    b.Property<Guid>("OperationId").HasColumnType("uuid").HasColumnName("operation_id");
+                    b.Property<Guid>("ClaimId").HasColumnType("uuid").HasColumnName("claim_id");
+                    b.Property<Guid>("CheckoutId").HasColumnType("uuid").HasColumnName("checkout_id");
+                    b.Property<Guid>("CartId").HasColumnType("uuid").HasColumnName("cart_id");
+                    b.Property<int>("CartVersion").HasColumnType("integer").HasColumnName("cart_version");
+                    b.Property<int>("IntentSchemaVersion").HasColumnType("integer").HasColumnName("intent_schema_version");
+                    b.Property<Guid>("CustomerId").HasColumnType("uuid").HasColumnName("customer_id");
+                    b.Property<Guid>("ActorUserId").HasColumnType("uuid").HasColumnName("actor_user_id");
+                    b.Property<Guid>("StoreId").HasColumnType("uuid").HasColumnName("store_id");
+                    b.Property<string>("CommerceScope").IsRequired().HasMaxLength(256)
+                        .HasColumnType("character varying(256)").HasColumnName("commerce_scope");
+                    b.Property<string>("AcceptedPlanFingerprint").IsRequired().HasMaxLength(256)
+                        .HasColumnType("character varying(256)").HasColumnName("accepted_plan_fingerprint");
+                    b.Property<long>("PolicyVersion").HasColumnType("bigint").HasColumnName("policy_version");
+                    b.Property<string>("AcceptedSelectionsJson").IsRequired()
+                        .HasColumnType("jsonb").HasColumnName("accepted_selections_json");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32)
+                        .HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<string>("PromotionReserveReceiptJson")
+                        .HasColumnType("jsonb").HasColumnName("promotion_reserve_receipt_json");
+                    b.Property<string>("PromotionReleaseReceiptJson")
+                        .HasColumnType("jsonb").HasColumnName("promotion_release_receipt_json");
+                    b.Property<string>("LastFailureCode").HasMaxLength(128)
+                        .HasColumnType("character varying(128)").HasColumnName("last_failure_code");
+                    b.Property<DateTimeOffset>("AcceptedAt").HasColumnType("timestamp with time zone").HasColumnName("accepted_at");
+                    b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+                    b.Property<DateTimeOffset?>("PromotionExpiryBarrierAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_expiry_barrier_at");
+                    b.Property<DateTimeOffset?>("PromotionLifecycleFencedAt").ValueGeneratedOnAdd().HasColumnType("timestamp with time zone").HasColumnName("promotion_lifecycle_fenced_at").HasDefaultValueSql("clock_timestamp()");
+                    b.Property<DateTimeOffset?>("PromotionCheckoutCreatedAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_checkout_created_at");
+                    b.Property<Guid?>("PromotionPostCheckoutCompensationEventId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_compensation_event_id");
+                    b.Property<DateTimeOffset?>("PromotionPostCheckoutCompensatedAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_post_checkout_compensated_at");
+                    b.Property<string>("PromotionPostCheckoutCompensationReference").HasMaxLength(256).HasColumnType("character varying(256)").HasColumnName("promotion_post_checkout_compensation_reference");
+                    b.Property<Guid?>("PromotionPostCheckoutOperationId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_operation_id");
+                    b.Property<Guid?>("PromotionPostCheckoutEventId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_event_id");
+                    b.Property<Guid?>("PromotionPostCheckoutOrderId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_order_id");
+                    b.Property<DateTimeOffset?>("PromotionPostCheckoutAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_post_checkout_at");
+                    b.Property<string>("PromotionPostCheckoutDecisionJson").HasColumnType("jsonb").HasColumnName("promotion_post_checkout_decision_json");
+                    b.Property<string>("PromotionPostCheckoutReceiptJson").HasColumnType("jsonb").HasColumnName("promotion_post_checkout_receipt_json");
+                    b.Property<Guid?>("PromotionCancelOperationId").HasColumnType("uuid").HasColumnName("promotion_cancel_operation_id");
+                    b.Property<Guid?>("PromotionCancelEventId").HasColumnType("uuid").HasColumnName("promotion_cancel_event_id");
+                    b.Property<DateTimeOffset?>("PromotionCancelledAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_cancelled_at");
+
+                    b.HasKey("IntentId").HasName("pk_accepted_promotion_intents");
+                    b.HasIndex("PromotionPostCheckoutCompensationEventId").IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_compensation")
+                        .HasFilter("promotion_post_checkout_compensation_event_id IS NOT NULL");
+                    b.HasIndex("PromotionPostCheckoutOperationId").IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_operation")
+                        .HasFilter("promotion_post_checkout_operation_id IS NOT NULL");
+                    b.HasIndex("PromotionPostCheckoutEventId").IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_event")
+                        .HasFilter("promotion_post_checkout_event_id IS NOT NULL");
+                    b.HasIndex("PromotionCancelOperationId").IsUnique().HasDatabaseName("ux_order_promotion_cancel_operation")
+                        .HasFilter("promotion_cancel_operation_id IS NOT NULL");
+                    b.HasIndex("PromotionCancelEventId").IsUnique().HasDatabaseName("ux_order_promotion_cancel_event")
+                        .HasFilter("promotion_cancel_event_id IS NOT NULL");
+                    b.HasIndex("OperationId").IsUnique().HasDatabaseName("ux_accepted_promotion_intents_operation");
+                    b.HasIndex("ClaimId").IsUnique().HasDatabaseName("ux_accepted_promotion_intents_claim");
+                    b.HasIndex("CheckoutId").IsUnique().HasDatabaseName("ux_accepted_promotion_intents_checkout");
+                    b.HasIndex("CustomerId", "StoreId", "AcceptedAt")
+                        .HasDatabaseName("ix_accepted_promotion_intents_customer_store_time");
+                    b.ToTable("accepted_promotion_intents", "order", t =>
+                    {
+                        t.HasCheckConstraint("ck_order_promotion_compensation_binding",
+                            "promotion_post_checkout_compensation_event_id IS NULL OR COALESCE(promotion_post_checkout_compensation_event_id <> promotion_post_checkout_operation_id AND promotion_post_checkout_compensation_event_id <> operation_id AND length(promotion_post_checkout_compensation_reference) = 86 AND promotion_post_checkout_compensation_reference ~ '^owner-compensation-v1:[0-9A-F]{64}$', false)");
+                        t.HasCheckConstraint("ck_order_promotion_post_checkout_compensation",
+                            "(promotion_post_checkout_compensation_event_id IS NULL AND promotion_post_checkout_compensated_at IS NULL AND promotion_post_checkout_compensation_reference IS NULL) OR (promotion_post_checkout_compensation_event_id IS NOT NULL AND promotion_post_checkout_compensated_at IS NOT NULL AND promotion_post_checkout_compensation_reference IS NOT NULL AND promotion_post_checkout_operation_id IS NOT NULL AND promotion_post_checkout_decision_json->>'operation' = '1' AND promotion_post_checkout_compensation_event_id <> promotion_post_checkout_event_id AND promotion_post_checkout_compensation_event_id <> '00000000-0000-0000-0000-000000000000' AND length(promotion_post_checkout_compensation_reference) BETWEEN 1 AND 256)");
+                        t.HasCheckConstraint("ck_order_promotion_post_checkout",
+                            "(promotion_post_checkout_operation_id IS NULL AND promotion_post_checkout_event_id IS NULL AND promotion_post_checkout_order_id IS NULL AND promotion_post_checkout_at IS NULL AND promotion_post_checkout_decision_json IS NULL AND promotion_post_checkout_receipt_json IS NULL) OR (promotion_post_checkout_operation_id IS NOT NULL AND promotion_post_checkout_event_id IS NOT NULL AND promotion_post_checkout_at IS NOT NULL AND promotion_post_checkout_decision_json IS NOT NULL AND promotion_post_checkout_operation_id <> operation_id AND promotion_post_checkout_operation_id <> '00000000-0000-0000-0000-000000000000' AND promotion_post_checkout_event_id <> '00000000-0000-0000-0000-000000000000' AND (promotion_post_checkout_order_id IS NULL OR promotion_post_checkout_order_id <> '00000000-0000-0000-0000-000000000000') AND status = 'Reserved' AND promotion_lifecycle_fenced_at IS NOT NULL AND promotion_checkout_created_at IS NOT NULL AND promotion_expiry_barrier_at IS NULL AND promotion_cancelled_at IS NULL)");
+                        t.HasCheckConstraint("ck_order_promotion_cancel_decision",
+                            "(promotion_cancel_operation_id IS NULL AND promotion_cancel_event_id IS NULL AND promotion_cancelled_at IS NULL) OR (promotion_cancel_operation_id IS NOT NULL AND promotion_cancel_event_id IS NOT NULL AND promotion_cancelled_at IS NOT NULL AND promotion_cancel_operation_id <> operation_id AND promotion_cancel_operation_id <> '00000000-0000-0000-0000-000000000000' AND promotion_cancel_event_id <> '00000000-0000-0000-0000-000000000000' AND status IN ('CompensationPending','Released') AND promotion_expiry_barrier_at IS NULL AND promotion_checkout_created_at IS NULL AND promotion_lifecycle_fenced_at IS NOT NULL)");
+                        t.HasCheckConstraint("ck_order_promotion_intents_versions",
+                            "cart_version > 0 AND intent_schema_version > 0 AND policy_version > 0");
+                        t.HasCheckConstraint("ck_order_promotion_intents_ids",
+                            "operation_id <> '00000000-0000-0000-0000-000000000000' AND claim_id <> '00000000-0000-0000-0000-000000000000' AND checkout_id <> '00000000-0000-0000-0000-000000000000' AND customer_id <> '00000000-0000-0000-0000-000000000000' AND actor_user_id <> '00000000-0000-0000-0000-000000000000' AND store_id <> '00000000-0000-0000-0000-000000000000'");
+                        t.HasCheckConstraint("ck_order_promotion_intents_status",
+                            "status IN ('Accepted','ReservePending','Reserved','CompensationPending','Released','Rejected')");
+                        t.HasCheckConstraint("ck_order_promotion_intents_reserve_outcome",
+                            "((status IN ('Accepted','ReservePending') AND promotion_reserve_receipt_json IS NULL) OR (status IN ('Reserved','CompensationPending','Released','Rejected') AND promotion_reserve_receipt_json IS NOT NULL)) AND (status <> 'Rejected' OR (last_failure_code IS NOT NULL AND length(last_failure_code) > 0))");
+                    });
+                });
+
+            modelBuilder.Entity("Tooba.Persistence.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset?>("DeadLetteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dead_lettered_at");
+
+                    b.Property<string>("DeploymentId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("deployment_id");
+
+                    b.Property<string>("Edition")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("edition");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("event_type");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("payload");
+
+                    b.Property<DateTimeOffset?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_at");
+
+                    b.Property<string>("TenantId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_outbox_messages");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("ix_outbox_messages_pending")
+                        .HasFilter("processed_at IS NULL AND dead_lettered_at IS NULL");
+
+                    b.ToTable("outbox_messages", "order");
+                });
+
+            modelBuilder.Entity("Tooba.Order.Domain.OrderLine", b =>
+                {
+                    b.HasOne("Tooba.Order.Domain.SellerOrder", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("SellerOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_lines_seller_orders_seller_order_id");
+                });
+
+            modelBuilder.Entity("Tooba.Order.Domain.SellerOrder", b =>
+                {
+                    b.HasOne("Tooba.Order.Domain.CheckoutGroup", null)
+                        .WithMany("SellerOrders")
+                        .HasForeignKey("CheckoutId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_seller_orders_checkouts_checkout_id");
+                });
+
+            modelBuilder.Entity("Tooba.Order.Domain.CheckoutGroup", b =>
+                {
+                    b.Navigation("SellerOrders");
+                });
+
+            modelBuilder.Entity("Tooba.Order.Domain.SellerOrder", b =>
+                {
+                    b.Navigation("Lines");
+                });
+#pragma warning restore 612, 618
+        }
+    }
+}
+ AND payload_fingerprint ~ '^[0-9a-f]{64}
+                {
+                    b.Property<Guid>("IntentId").HasColumnType("uuid").HasColumnName("intent_id");
+                    b.Property<Guid>("OperationId").HasColumnType("uuid").HasColumnName("operation_id");
+                    b.Property<Guid>("ClaimId").HasColumnType("uuid").HasColumnName("claim_id");
+                    b.Property<Guid>("CheckoutId").HasColumnType("uuid").HasColumnName("checkout_id");
+                    b.Property<Guid>("CartId").HasColumnType("uuid").HasColumnName("cart_id");
+                    b.Property<int>("CartVersion").HasColumnType("integer").HasColumnName("cart_version");
+                    b.Property<int>("IntentSchemaVersion").HasColumnType("integer").HasColumnName("intent_schema_version");
+                    b.Property<Guid>("CustomerId").HasColumnType("uuid").HasColumnName("customer_id");
+                    b.Property<Guid>("ActorUserId").HasColumnType("uuid").HasColumnName("actor_user_id");
+                    b.Property<Guid>("StoreId").HasColumnType("uuid").HasColumnName("store_id");
+                    b.Property<string>("CommerceScope").IsRequired().HasMaxLength(256)
+                        .HasColumnType("character varying(256)").HasColumnName("commerce_scope");
+                    b.Property<string>("AcceptedPlanFingerprint").IsRequired().HasMaxLength(256)
+                        .HasColumnType("character varying(256)").HasColumnName("accepted_plan_fingerprint");
+                    b.Property<long>("PolicyVersion").HasColumnType("bigint").HasColumnName("policy_version");
+                    b.Property<string>("AcceptedSelectionsJson").IsRequired()
+                        .HasColumnType("jsonb").HasColumnName("accepted_selections_json");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(32)
+                        .HasColumnType("character varying(32)").HasColumnName("status");
+                    b.Property<string>("PromotionReserveReceiptJson")
+                        .HasColumnType("jsonb").HasColumnName("promotion_reserve_receipt_json");
+                    b.Property<string>("PromotionReleaseReceiptJson")
+                        .HasColumnType("jsonb").HasColumnName("promotion_release_receipt_json");
+                    b.Property<string>("LastFailureCode").HasMaxLength(128)
+                        .HasColumnType("character varying(128)").HasColumnName("last_failure_code");
+                    b.Property<DateTimeOffset>("AcceptedAt").HasColumnType("timestamp with time zone").HasColumnName("accepted_at");
+                    b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+                    b.Property<DateTimeOffset?>("PromotionExpiryBarrierAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_expiry_barrier_at");
+                    b.Property<DateTimeOffset?>("PromotionLifecycleFencedAt").ValueGeneratedOnAdd().HasColumnType("timestamp with time zone").HasColumnName("promotion_lifecycle_fenced_at").HasDefaultValueSql("clock_timestamp()");
+                    b.Property<DateTimeOffset?>("PromotionCheckoutCreatedAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_checkout_created_at");
+                    b.Property<Guid?>("PromotionPostCheckoutCompensationEventId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_compensation_event_id");
+                    b.Property<DateTimeOffset?>("PromotionPostCheckoutCompensatedAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_post_checkout_compensated_at");
+                    b.Property<string>("PromotionPostCheckoutCompensationReference").HasMaxLength(256).HasColumnType("character varying(256)").HasColumnName("promotion_post_checkout_compensation_reference");
+                    b.Property<Guid?>("PromotionPostCheckoutOperationId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_operation_id");
+                    b.Property<Guid?>("PromotionPostCheckoutEventId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_event_id");
+                    b.Property<Guid?>("PromotionPostCheckoutOrderId").HasColumnType("uuid").HasColumnName("promotion_post_checkout_order_id");
+                    b.Property<DateTimeOffset?>("PromotionPostCheckoutAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_post_checkout_at");
+                    b.Property<string>("PromotionPostCheckoutDecisionJson").HasColumnType("jsonb").HasColumnName("promotion_post_checkout_decision_json");
+                    b.Property<string>("PromotionPostCheckoutReceiptJson").HasColumnType("jsonb").HasColumnName("promotion_post_checkout_receipt_json");
+                    b.Property<Guid?>("PromotionCancelOperationId").HasColumnType("uuid").HasColumnName("promotion_cancel_operation_id");
+                    b.Property<Guid?>("PromotionCancelEventId").HasColumnType("uuid").HasColumnName("promotion_cancel_event_id");
+                    b.Property<DateTimeOffset?>("PromotionCancelledAt").HasColumnType("timestamp with time zone").HasColumnName("promotion_cancelled_at");
+
+                    b.HasKey("IntentId").HasName("pk_accepted_promotion_intents");
+                    b.HasIndex("PromotionPostCheckoutCompensationEventId").IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_compensation")
+                        .HasFilter("promotion_post_checkout_compensation_event_id IS NOT NULL");
+                    b.HasIndex("PromotionPostCheckoutOperationId").IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_operation")
+                        .HasFilter("promotion_post_checkout_operation_id IS NOT NULL");
+                    b.HasIndex("PromotionPostCheckoutEventId").IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_event")
+                        .HasFilter("promotion_post_checkout_event_id IS NOT NULL");
+                    b.HasIndex("PromotionCancelOperationId").IsUnique().HasDatabaseName("ux_order_promotion_cancel_operation")
+                        .HasFilter("promotion_cancel_operation_id IS NOT NULL");
+                    b.HasIndex("PromotionCancelEventId").IsUnique().HasDatabaseName("ux_order_promotion_cancel_event")
+                        .HasFilter("promotion_cancel_event_id IS NOT NULL");
+                    b.HasIndex("OperationId").IsUnique().HasDatabaseName("ux_accepted_promotion_intents_operation");
+                    b.HasIndex("ClaimId").IsUnique().HasDatabaseName("ux_accepted_promotion_intents_claim");
+                    b.HasIndex("CheckoutId").IsUnique().HasDatabaseName("ux_accepted_promotion_intents_checkout");
+                    b.HasIndex("CustomerId", "StoreId", "AcceptedAt")
+                        .HasDatabaseName("ix_accepted_promotion_intents_customer_store_time");
+                    b.ToTable("accepted_promotion_intents", "order", t =>
+                    {
+                        t.HasCheckConstraint("ck_order_promotion_compensation_binding",
+                            "promotion_post_checkout_compensation_event_id IS NULL OR COALESCE(promotion_post_checkout_compensation_event_id <> promotion_post_checkout_operation_id AND promotion_post_checkout_compensation_event_id <> operation_id AND length(promotion_post_checkout_compensation_reference) = 86 AND promotion_post_checkout_compensation_reference ~ '^owner-compensation-v1:[0-9A-F]{64}$', false)");
+                        t.HasCheckConstraint("ck_order_promotion_post_checkout_compensation",
+                            "(promotion_post_checkout_compensation_event_id IS NULL AND promotion_post_checkout_compensated_at IS NULL AND promotion_post_checkout_compensation_reference IS NULL) OR (promotion_post_checkout_compensation_event_id IS NOT NULL AND promotion_post_checkout_compensated_at IS NOT NULL AND promotion_post_checkout_compensation_reference IS NOT NULL AND promotion_post_checkout_operation_id IS NOT NULL AND promotion_post_checkout_decision_json->>'operation' = '1' AND promotion_post_checkout_compensation_event_id <> promotion_post_checkout_event_id AND promotion_post_checkout_compensation_event_id <> '00000000-0000-0000-0000-000000000000' AND length(promotion_post_checkout_compensation_reference) BETWEEN 1 AND 256)");
+                        t.HasCheckConstraint("ck_order_promotion_post_checkout",
+                            "(promotion_post_checkout_operation_id IS NULL AND promotion_post_checkout_event_id IS NULL AND promotion_post_checkout_order_id IS NULL AND promotion_post_checkout_at IS NULL AND promotion_post_checkout_decision_json IS NULL AND promotion_post_checkout_receipt_json IS NULL) OR (promotion_post_checkout_operation_id IS NOT NULL AND promotion_post_checkout_event_id IS NOT NULL AND promotion_post_checkout_at IS NOT NULL AND promotion_post_checkout_decision_json IS NOT NULL AND promotion_post_checkout_operation_id <> operation_id AND promotion_post_checkout_operation_id <> '00000000-0000-0000-0000-000000000000' AND promotion_post_checkout_event_id <> '00000000-0000-0000-0000-000000000000' AND (promotion_post_checkout_order_id IS NULL OR promotion_post_checkout_order_id <> '00000000-0000-0000-0000-000000000000') AND status = 'Reserved' AND promotion_lifecycle_fenced_at IS NOT NULL AND promotion_checkout_created_at IS NOT NULL AND promotion_expiry_barrier_at IS NULL AND promotion_cancelled_at IS NULL)");
+                        t.HasCheckConstraint("ck_order_promotion_cancel_decision",
+                            "(promotion_cancel_operation_id IS NULL AND promotion_cancel_event_id IS NULL AND promotion_cancelled_at IS NULL) OR (promotion_cancel_operation_id IS NOT NULL AND promotion_cancel_event_id IS NOT NULL AND promotion_cancelled_at IS NOT NULL AND promotion_cancel_operation_id <> operation_id AND promotion_cancel_operation_id <> '00000000-0000-0000-0000-000000000000' AND promotion_cancel_event_id <> '00000000-0000-0000-0000-000000000000' AND status IN ('CompensationPending','Released') AND promotion_expiry_barrier_at IS NULL AND promotion_checkout_created_at IS NULL AND promotion_lifecycle_fenced_at IS NOT NULL)");
+                        t.HasCheckConstraint("ck_order_promotion_intents_versions",
+                            "cart_version > 0 AND intent_schema_version > 0 AND policy_version > 0");
+                        t.HasCheckConstraint("ck_order_promotion_intents_ids",
+                            "operation_id <> '00000000-0000-0000-0000-000000000000' AND claim_id <> '00000000-0000-0000-0000-000000000000' AND checkout_id <> '00000000-0000-0000-0000-000000000000' AND customer_id <> '00000000-0000-0000-0000-000000000000' AND actor_user_id <> '00000000-0000-0000-0000-000000000000' AND store_id <> '00000000-0000-0000-0000-000000000000'");
+                        t.HasCheckConstraint("ck_order_promotion_intents_status",
+                            "status IN ('Accepted','ReservePending','Reserved','CompensationPending','Released','Rejected')");
+                        t.HasCheckConstraint("ck_order_promotion_intents_reserve_outcome",
+                            "((status IN ('Accepted','ReservePending') AND promotion_reserve_receipt_json IS NULL) OR (status IN ('Reserved','CompensationPending','Released','Rejected') AND promotion_reserve_receipt_json IS NOT NULL)) AND (status <> 'Rejected' OR (last_failure_code IS NOT NULL AND length(last_failure_code) > 0))");
+                    });
+                });
+
+            modelBuilder.Entity("Tooba.Persistence.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset?>("DeadLetteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dead_lettered_at");
+
+                    b.Property<string>("DeploymentId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("deployment_id");
+
+                    b.Property<string>("Edition")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("edition");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("event_type");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("payload");
+
+                    b.Property<DateTimeOffset?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_at");
+
+                    b.Property<string>("TenantId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_outbox_messages");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("ix_outbox_messages_pending")
+                        .HasFilter("processed_at IS NULL AND dead_lettered_at IS NULL");
+
+                    b.ToTable("outbox_messages", "order");
+                });
+
+            modelBuilder.Entity("Tooba.Order.Domain.OrderLine", b =>
+                {
+                    b.HasOne("Tooba.Order.Domain.SellerOrder", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("SellerOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_lines_seller_orders_seller_order_id");
+                });
+
+            modelBuilder.Entity("Tooba.Order.Domain.SellerOrder", b =>
+                {
+                    b.HasOne("Tooba.Order.Domain.CheckoutGroup", null)
+                        .WithMany("SellerOrders")
+                        .HasForeignKey("CheckoutId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_seller_orders_checkouts_checkout_id");
+                });
+
+            modelBuilder.Entity("Tooba.Order.Domain.CheckoutGroup", b =>
+                {
+                    b.Navigation("SellerOrders");
+                });
+
+            modelBuilder.Entity("Tooba.Order.Domain.SellerOrder", b =>
+                {
+                    b.Navigation("Lines");
+                });
+#pragma warning restore 612, 618
+        }
+    }
+}
+ AND octet_length(payload) > 0");
+                    });
+                });
+
             modelBuilder.Entity("Tooba.Order.Domain.Checkout.AcceptedPromotionIntent", b =>
                 {
                     b.Property<Guid>("IntentId").HasColumnType("uuid").HasColumnName("intent_id");

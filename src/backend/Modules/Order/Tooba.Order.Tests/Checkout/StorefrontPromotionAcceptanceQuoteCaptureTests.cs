@@ -108,6 +108,30 @@ public sealed class StorefrontPromotionAcceptanceQuoteCaptureTests
         }, 64 * 1024));
     }
 
+    [Fact]
+    public void H0_original_store_replays_exact_material_but_rejects_changed_binding_or_delivery()
+    {
+        var f = Fixture();
+        var capture = CheckoutDirectory.CreateAcceptanceQuoteCapture(f.Cart, f.Actor, f.Owner, f.Basis,
+            f.Taxes, f.Selection, f.Delivery, f.Payable)!;
+        var binding = Binding(capture);
+        var envelope = new OrderPromotionCheckoutCaptureEnvelope(1, binding, capture,
+            capture.Identity.ValidFrom.AddSeconds(1));
+        var encoded = OrderPromotionCheckoutCaptureCodec.Encode(envelope, 64 * 1024)!;
+        var original = new OriginalOrderPromotionCheckoutCapture(envelope, encoded.Fingerprint);
+        var replay = OrderPromotionCheckoutCaptureStore.CompareOriginal(original, binding, capture, 64 * 1024);
+        Assert.Equal(OrderPromotionCheckoutCaptureOutcome.Replayed, replay.Outcome);
+        Assert.Same(original, replay.Original);
+        var changedBinding = OrderPromotionCheckoutCaptureStore.CompareOriginal(original,
+            binding with { IdempotencyKey = "changed" }, capture, 64 * 1024);
+        Assert.Equal(OrderPromotionCheckoutCaptureOutcome.Conflict, changedBinding.Outcome);
+        Assert.Null(changedBinding.Original);
+        var changedDelivery = OrderPromotionCheckoutCaptureStore.CompareOriginal(original, binding,
+            capture with { Delivery = capture.Delivery with { RecipientName = "changed" } }, 64 * 1024);
+        Assert.Equal(OrderPromotionCheckoutCaptureOutcome.Conflict, changedDelivery.Outcome);
+        Assert.Null(changedDelivery.Original);
+    }
+
     private static OrderPromotionCheckoutAcceptanceBinding Binding(StorefrontPromotionAcceptanceQuoteCapture c) =>
         new(new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), c.Identity.CartId),
             new("deployment", "Marketplace", null, Guid.NewGuid(), c.Market), c.ActorUserId, c.Identity.CartVersion,
