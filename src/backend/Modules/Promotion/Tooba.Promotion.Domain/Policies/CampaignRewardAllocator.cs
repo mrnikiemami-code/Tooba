@@ -3,8 +3,11 @@ using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
 
+/// <summary>ورودی تخصیص با هویت پایدار، سقف ظرفیت و وزن دقیق.</summary>
 public readonly record struct CampaignRewardAllocationInput(Guid Id, long CapacityMinor, CampaignRewardFraction Weight);
+/// <summary>سهم پولی تخصیص‌یافته به هویت مشخص.</summary>
 public readonly record struct CampaignRewardAllocation(Guid Id, long Minor);
+/// <summary>سهم تأمین مالی به واحد basis point و ترتیب تخصیص.</summary>
 public readonly record struct CampaignRewardFundingShare(Guid AllocationId, int AllocationOrder, int ShareBps);
 
 /// <summary>Pure monetary apportionment. One capped, exact weighted policy, with canonical
@@ -14,6 +17,7 @@ public static class CampaignRewardAllocator
     private const int MaxWeightBits = 4096;
     private sealed record Row(Guid Id, long Capacity, BigInteger Weight);
 
+    /// <summary>مبلغ محدود را به نسبت وزن و ظرفیت با هویت پایدار تخصیص می‌دهد.</summary>
     public static bool TryAllocate(long amount, IReadOnlyList<CampaignRewardAllocationInput> inputs,
         out IReadOnlyList<CampaignRewardAllocation> allocations)
     {

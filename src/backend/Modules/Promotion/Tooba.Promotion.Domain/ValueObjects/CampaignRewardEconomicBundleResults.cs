@@ -11,6 +11,7 @@ public sealed record CampaignRewardEconomicBundleProof(ScopedBundleKey Key, Guid
     IReadOnlyList<CampaignRewardEconomicBundleComponent> Components,
     IReadOnlyDictionary<Guid, decimal>? FullPaidOfferDemand);
 
+/// <summary>مقدار مصرف، مبنای دقیق و تخفیف یک مؤلفه بسته اقتصادی.</summary>
 public sealed record CampaignRewardEconomicBundleConsumption(Guid OfferId, Guid PriceId, int QuantityPrecision,
     long RequiredQuantityScaled, long ConsumedQuantityScaled, CampaignRewardFraction RawBaseMinor,
     long DiscountMinor);
@@ -24,8 +25,10 @@ public sealed record CampaignRewardEconomicBundleCalculation(ScopedBundleKey Key
     long DiscountMinor, long PostBenefitMinor, long? CountCap, long? MoneyCapMinor,
     IReadOnlyList<CampaignRewardEconomicBundleConsumption> Components, IReadOnlyList<CampaignRewardGoodsLine> Lines);
 
+/// <summary>پیشنهاد مستقل مزیت بسته اقتصادی با وضعیت و گیت‌های لازم.</summary>
 public sealed record CampaignRewardEconomicBundleProposal(Guid BenefitId, CampaignRewardGoodsStatus Status,
     string Reason, CampaignRewardEconomicBundleCalculation? Calculation, IReadOnlyList<string> ExecutionGates)
 {
+    /// <summary>نتیجه نیازمند ترکیب نهایی مزایا است.</summary>
     public bool RequiresComposition => true;
 }

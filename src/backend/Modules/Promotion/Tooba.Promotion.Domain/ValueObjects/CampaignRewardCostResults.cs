@@ -5,6 +5,7 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 public sealed record CampaignRewardCostVector(long? MerchandiseMinor, long? ShippingMinor,
     long? GiftCostMinor, long? DeferredCreditMinor, long? LoyaltyPoints)
 {
+    /// <summary>نشان می‌دهد ارزش پولی حداقل یک بعد هنوز احراز نشده است.</summary>
     public bool MonetaryValuationUnproved => MerchandiseMinor is null || ShippingMinor is null
         || GiftCostMinor is null || DeferredCreditMinor is null || LoyaltyPoints is null or > 0;
 }
@@ -17,7 +18,16 @@ public sealed record CampaignRewardCostPortion(CampaignRewardCostDimension Dimen
     Guid? ComponentId = null, CampaignRewardShippingCharge? Shipping = null,
     CampaignRewardGiftAwardRow? Gift = null);
 
-public enum CampaignRewardFundingStatus { Blocked, NotRequiredForZeroAward, Provisional }
+/// <summary>وضعیت تأمین مالی پیشنهادی.</summary>
+public enum CampaignRewardFundingStatus
+{
+    /// <summary>شواهد لازم برای تأمین مالی کافی نیست.</summary>
+    Blocked,
+    /// <summary>مزیت صفر نیازمند تأمین مالی نیست.</summary>
+    NotRequiredForZeroAward,
+    /// <summary>تأمین مالی محاسبه شده اما هنوز نهایی نیست.</summary>
+    Provisional
+}
 
 /// <summary>Platform is the edition-specific role (null party ID by canonical contract),
 /// not an inferred gift supplier. Seller and partner require actual nonempty party IDs.
@@ -28,6 +38,7 @@ public sealed record CampaignRewardProvisionalFundingShare(CampaignRewardCostDim
     Guid AttributedSellerPartyId, long Minor, CampaignRewardFunderLimitMatch Limit,
     Guid? GiftRowId = null, Guid? EffectiveCommitmentId = null, Guid? FrozenShareId = null);
 
+/// <summary>نتیجه تأمین مالی موقت همراه با سهم‌ها و گیت‌های لازم.</summary>
 public sealed record CampaignRewardProvisionalFunding(CampaignRewardFundingStatus Status, string Reason,
     Guid? PlanId, bool Marketplace, IReadOnlyList<CampaignRewardProvisionalFundingShare> Shares,
     IReadOnlyList<string> ExecutionGates);
@@ -38,5 +49,6 @@ public sealed record CampaignRewardCostProposal(CampaignRewardScopeStamp Scope, 
     CampaignRewardDeferredStatus Status, string Reason, CampaignRewardCostVector Vector,
     IReadOnlyList<CampaignRewardCostPortion> Portions, CampaignRewardProvisionalFunding Funding)
 {
+    /// <summary>پیشنهاد مستقل نیازمند ترکیب و احراز نهایی است.</summary>
     public bool RequiresComposition => true;
 }

@@ -55,11 +55,11 @@ public static partial class CampaignRewardCostPolicy
                     budget.ChargeWork((long)calc.Lines.Count + calc.ComponentLines.Count + calc.Tier.ReachedTiers.Count);
                     foreach (var reached in calc.Tier.ReachedTiers) budget.ChargeWork(reached.Components.Count);
                     CampaignCompositionInputFreeze.ChargeSort(calc.ComponentLines.Count, budget);
-                    var portions = Tier(calc, scopePaid);
+                    var tierPortions = Tier(calc, scopePaid);
                     var lineDiscounts = calc.Lines.ToDictionary(l => l.LineId, l => l.DiscountMinor);
-                    if (money.Amount != portions.Amount || portions.Status is not (CampaignRewardDeferredStatus.Calculated or CampaignRewardDeferredStatus.NoAward)
+                    if (money.Amount != tierPortions.Amount || tierPortions.Status is not (CampaignRewardDeferredStatus.Calculated or CampaignRewardDeferredStatus.NoAward)
                         || step.Lines.Any(l => l.DiscountMinor != lineDiscounts.GetValueOrDefault(l.LineId))) return null;
-                    money = portions;
+                    money = tierPortions;
                 }
             }
             if (CampaignRewardGiftPolicy.Supports(b) || CampaignRewardGiftPolicy.SupportsChoice(b))

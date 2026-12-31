@@ -8,13 +8,17 @@ namespace Tooba.Promotion.Domain.Policies;
 /// This value checks shape only; it never looks up or substitutes currencies.</summary>
 public readonly record struct CampaignRewardCurrency
 {
+    /// <summary>کد سه‌حرفی ارز.</summary>
     public string? Code { get; }
+    /// <summary>تعداد رقم‌های اعشاری واحد خرد ارز.</summary>
     public int Scale { get; }
+    /// <summary>اعتبار شکل کد و دقت ارز.</summary>
     public bool IsValid => Code is { Length: 3 } && Scale is >= 0 and <= 4
         && Code.All(c => c is >= 'A' and <= 'Z');
 
     private CampaignRewardCurrency(string code, int scale) { Code = code; Scale = scale; }
 
+    /// <summary>ارز با کد و دقت معتبر را می‌سازد.</summary>
     public static bool TryCreate(string? code, int scale, out CampaignRewardCurrency currency)
     {
         currency = default;
@@ -28,11 +32,15 @@ public readonly record struct CampaignRewardCurrency
 /// <summary>Nonnegative, bounded minor amount. Default has no valid currency.</summary>
 public readonly record struct CampaignRewardMoney
 {
+    /// <summary>هویت و دقت ارز مبلغ.</summary>
     public CampaignRewardCurrency Currency { get; }
+    /// <summary>مبلغ صحیح بر حسب واحد خرد.</summary>
     public long Minor { get; }
+    /// <summary>اعتبار ارز و دامنه مبلغ.</summary>
     public bool IsValid => Currency.IsValid && CampaignRewardMath.IsMinor(Minor);
     private CampaignRewardMoney(CampaignRewardCurrency currency, long minor) { Currency = currency; Minor = minor; }
 
+    /// <summary>مبلغ غیرمنفی و محدود را می‌سازد.</summary>
     public static bool TryCreate(CampaignRewardCurrency currency, long minor, out CampaignRewardMoney money)
     {
         money = default;
@@ -41,6 +49,7 @@ public readonly record struct CampaignRewardMoney
         return true;
     }
 
+    /// <summary>مبلغ واحد اصلی را به واحد خرد دقیق تبدیل می‌کند.</summary>
     public static bool TryFromMajor(CampaignRewardCurrency currency, decimal major, out CampaignRewardMoney money)
     {
         money = default;
@@ -48,6 +57,7 @@ public readonly record struct CampaignRewardMoney
             && TryCreate(currency, minor, out money);
     }
 
+    /// <summary>دو مبلغ هم‌ارز را با کنترل دامنه جمع می‌کند.</summary>
     public bool TryAdd(CampaignRewardMoney other, out CampaignRewardMoney money)
     {
         money = default;
@@ -56,6 +66,7 @@ public readonly record struct CampaignRewardMoney
             && TryCreate(Currency, total, out money);
     }
 
+    /// <summary>دو مبلغ هم‌ارز را بدون نتیجه منفی تفریق می‌کند.</summary>
     public bool TrySubtract(CampaignRewardMoney other, out CampaignRewardMoney money)
     {
         money = default;
@@ -68,9 +79,12 @@ public readonly record struct CampaignRewardMoney
 /// <summary>Pure reward arithmetic. Invalid and absent values never become a zero award.</summary>
 public static class CampaignRewardMath
 {
+    /// <summary>حد بالای ایمن مبلغ در واحد خرد.</summary>
     public const long MaximumMinor = CampaignScopedPriceMatrix.MaximumSafeMinor;
+    /// <summary>بررسی دامنه مجاز مقدار واحد خرد.</summary>
     public static bool IsMinor(long value) => value is >= 0 and <= MaximumMinor;
 
+    /// <summary>جمع دو مبلغ محدود، بدون سرریز.</summary>
     public static bool TryAddMinor(long left, long right, out long total)
     {
         total = 0;
@@ -79,6 +93,7 @@ public static class CampaignRewardMath
         return true;
     }
 
+    /// <summary>تفریق دو مبلغ محدود، بدون نتیجه منفی.</summary>
     public static bool TrySubtractMinor(long left, long right, out long difference)
     {
         difference = 0;
@@ -87,6 +102,7 @@ public static class CampaignRewardMath
         return true;
     }
 
+    /// <summary>جمع مقادیر واحد خرد با کنترل دامنه.</summary>
     public static bool TrySumMinor(IEnumerable<long> values, out long total)
     {
         total = 0;
@@ -114,6 +130,7 @@ public static class CampaignRewardMath
         return true;
     }
 
+    /// <summary>ضریب مقیاس تعداد را از دقت معتبر محاسبه می‌کند.</summary>
     public static bool TryQuantityFactor(int precision, out long factor)
     {
         factor = 0;
