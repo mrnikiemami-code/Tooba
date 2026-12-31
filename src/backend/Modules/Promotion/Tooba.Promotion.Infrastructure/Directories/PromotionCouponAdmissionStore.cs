@@ -41,9 +41,9 @@ internal sealed class PromotionCouponAdmissionStore(PromotionDbContext db)
     {
         // A lookup uses one metadata row; a writer locks the generation before
         // resolving BOTH active aliases and before inserting only the current alias.
-        FormattableString query = exclusive ? $"""
+        FormattableString query = exclusive ? (FormattableString)$"""
             SELECT * FROM promotion.promotion_coupon_rotation WHERE scope_fingerprint={ns} FOR UPDATE
-            """ : $"""
+            """ : (FormattableString)$"""
             SELECT * FROM promotion.promotion_coupon_rotation WHERE scope_fingerprint={ns} FOR SHARE
             """;
         var row = await db.Set<PromotionCouponRotationRow>().FromSqlInterpolated(query).AsNoTracking().SingleOrDefaultAsync(ct);

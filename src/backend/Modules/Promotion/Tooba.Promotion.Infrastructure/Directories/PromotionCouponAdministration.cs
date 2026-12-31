@@ -50,9 +50,9 @@ internal sealed partial class PromotionCouponAdministration(DbContextOptions<Pro
 
     private static async Task<bool> GenerationAsync(PromotionDbContext db, bool exclusive, CancellationToken ct)
     {
-        FormattableString query = exclusive ? $"""
+        FormattableString query = exclusive ? (FormattableString)$"""
             SELECT version AS "Value" FROM promotion.promotion_generation WHERE id=1 AND NOT pg_is_in_recovery() FOR UPDATE
-            """ : $"""
+            """ : (FormattableString)$"""
             SELECT version AS "Value" FROM promotion.promotion_generation WHERE id=1 AND NOT pg_is_in_recovery() FOR SHARE
             """;
         return (await db.Database.SqlQuery<long>(query).ToArrayAsync(ct)) is [> 0];

@@ -73,12 +73,12 @@ internal sealed class PromotionTerminalClaimStore(PromotionDbContext db, ICurren
         if (states.Length != 1 || states[0] != campaign || !Current()) return null;
         // Reaper may skip only the claim row after receipt/generation/state locks. A skipped
         // claim is a technical no-effect exit, NOT a finalized conflict or an expiry result.
-        FormattableString claimQuery = skipLocked ? $"""
+        FormattableString claimQuery = skipLocked ? (FormattableString)$"""
             SELECT * FROM promotion.promotion_claims WHERE claim_id={cmd.ClaimId}
               AND scope_fingerprint={key.Namespace} AND checkout_id={cmd.CheckoutId} AND order_intent_id={cmd.OrderIntentId}
               AND cart_id={key.CartId} AND actor_user_id={key.Subject.ActorUserId} AND customer_id={key.Subject.CustomerId}
               AND guest_binding IS NULL FOR UPDATE SKIP LOCKED
-            """ : $"""
+            """ : (FormattableString)$"""
             SELECT * FROM promotion.promotion_claims WHERE claim_id={cmd.ClaimId}
               AND scope_fingerprint={key.Namespace} AND checkout_id={cmd.CheckoutId} AND order_intent_id={cmd.OrderIntentId}
               AND cart_id={key.CartId} AND actor_user_id={key.Subject.ActorUserId} AND customer_id={key.Subject.CustomerId}

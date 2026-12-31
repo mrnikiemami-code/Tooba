@@ -62,7 +62,7 @@ internal sealed class PromotionExpiryScanner(DbContextOptions<PromotionDbContext
             if (primary.Length != 1 || !primary[0] || !Current()) return null;
             // statement_timestamp() is stable for the index range; authoritative expiry time
             // is rechecked with clock_timestamp() under the terminal writer's locks.
-            FormattableString query = after is null ? $"""
+            FormattableString query = after is null ? (FormattableString)$"""
                 SELECT claim_id AS "ClaimId", checkout_id AS "CheckoutId", order_intent_id AS "OrderIntentId",
                     cart_id AS "CartId", actor_user_id AS "ActorUserId", customer_id AS "CustomerId",
                     version AS "Version", expires_at AS "ExpiresAt", statement_timestamp() AS "ScannedAt"
@@ -70,7 +70,7 @@ internal sealed class PromotionExpiryScanner(DbContextOptions<PromotionDbContext
                     AND version=1 AND guest_binding IS NULL AND actor_user_id IS NOT NULL AND customer_id IS NOT NULL
                     AND expires_at <= statement_timestamp() AND NOT pg_is_in_recovery()
                 ORDER BY expires_at,claim_id LIMIT {limit}
-                """ : $"""
+                """ : (FormattableString)$"""
                 SELECT claim_id AS "ClaimId", checkout_id AS "CheckoutId", order_intent_id AS "OrderIntentId",
                     cart_id AS "CartId", actor_user_id AS "ActorUserId", customer_id AS "CustomerId",
                     version AS "Version", expires_at AS "ExpiresAt", statement_timestamp() AS "ScannedAt"

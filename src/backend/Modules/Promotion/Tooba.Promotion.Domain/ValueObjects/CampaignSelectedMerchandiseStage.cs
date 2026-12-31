@@ -1,3 +1,5 @@
+using Tooba.Promotion.Domain.Policies;
+
 namespace Tooba.Promotion.Domain.ValueObjects;
 
 /// <summary>Exact server-side frozen terms and owner price proofs for one already verified candidate.

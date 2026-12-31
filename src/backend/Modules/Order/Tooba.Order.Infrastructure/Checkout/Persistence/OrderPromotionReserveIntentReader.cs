@@ -46,11 +46,11 @@ internal sealed class OrderPromotionReserveIntentReader(OrderDbContext db, ICurr
         if (!Current()) return null;
         // Each branch is an indexed one-row lookup; checkout, cart, store and actor predicates are
         // always applied in SQL before any material is decoded. No fallback lookup on checkout alone.
-        FormattableString query = operation.HasValue ? $"""
+        FormattableString query = operation.HasValue ? (FormattableString)$"""
             SELECT * FROM "order".accepted_promotion_intents
             WHERE operation_id={operation.Value} AND store_id={store!.MerchandisingStoreId}
                 AND checkout_id={checkout} AND cart_id={cart} AND actor_user_id={actor!.Value} AND NOT pg_is_in_recovery()
-            """ : $"""
+            """ : (FormattableString)$"""
             SELECT * FROM "order".accepted_promotion_intents
             WHERE claim_id={claim!.Value} AND store_id={store!.MerchandisingStoreId}
                 AND checkout_id={checkout} AND cart_id={cart} AND actor_user_id={actor!.Value} AND NOT pg_is_in_recovery()

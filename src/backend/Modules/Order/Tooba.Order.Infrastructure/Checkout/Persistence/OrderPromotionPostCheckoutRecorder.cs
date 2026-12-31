@@ -121,11 +121,11 @@ internal static class OrderPromotionPostCheckoutQuery
 
     internal static IQueryable<AcceptedPromotionIntent> ByKey(OrderDbContext db, OrderPromotionReserveLookup key, Guid? storeId, bool forUpdate)
     {
-        FormattableString sql = forUpdate ? $"""
+        FormattableString sql = forUpdate ? (FormattableString)$"""
             SELECT * FROM "order".accepted_promotion_intents WHERE intent_id={key.IntentId} AND operation_id={key.OperationId}
                 AND claim_id={key.ClaimId} AND checkout_id={key.CheckoutId} AND cart_id={key.CartId}
                 AND store_id={storeId} AND NOT pg_is_in_recovery() FOR UPDATE
-            """ : $"""
+            """ : (FormattableString)$"""
             SELECT * FROM "order".accepted_promotion_intents WHERE intent_id={key.IntentId} AND operation_id={key.OperationId}
                 AND claim_id={key.ClaimId} AND checkout_id={key.CheckoutId} AND cart_id={key.CartId}
                 AND store_id={storeId} AND NOT pg_is_in_recovery()
