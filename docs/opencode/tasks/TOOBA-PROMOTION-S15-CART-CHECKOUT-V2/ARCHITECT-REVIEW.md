@@ -53,3 +53,20 @@
 مرجع معیوب BuildingBlocks در `src/backend/Modules/Order/Tooba.Order.Contracts/Tooba.Order.Contracts.csproj:11` همچنان وجود دارد (قدیمی، خارج از diff S15): مسیر واقعی در `src/backend/BuildingBlocks/` است، نه `src/backend/Modules/BuildingBlocks/`. این نقص مبنا باید در محیط اجرای مالک کنترل شود و نباید نتیجهٔ build به‌صورت فرضی PASS ثبت شود.
 
 **تصمیم معمار: SOURCE_SCOPE_INCOMPLETE — پایان کدنویسی S15 تأیید نمی‌شود.** اصلاح قطعی R05 و رفع ریسک harness لازم است؛ هیچ وضعیت اجرا/rollout یا پذیرش S16 تغییر نمی‌کند. Build، هشت گیت AQ، ماتریس runtime، Graphify و شواهد دو Edition در این بازبینی اجرا نشدند؛ در GitHub برای SHA سورس هیچ status check یا push workflow run مشاهده نشد. وابستگی امضای مستقل مالک و S16 continuation نیز به قوت خود باقی است. این کامیت فقط گزارش ممیزی را به‌روز می‌کند و کد تولید را تغییر نمی‌دهد.
+
+## اجرای اصلاحات و تصمیم نهایی این ممیزی — 2026-12-31
+
+شاخه معمار: `architect/s11-f04-f09-parallel`، سورس اصلاح‌شده `bcf442584754b5c84d874c6be103f979212548ab`. شاخه Claude در `9d58fe880f3bc555514961b61f7b99db95386d81` بدون تغییر. اجرا در محیط مستقل ممیزی از GitHub، بدون دسترسی به ماشین مالک. کامیت‌های اصلاحی `a7e22e90`، `3260cbea`، `051764d1`، `2635b331`، `0daa5dfc` و `bcf44258` با حفظ تغییرات همزمان شاخه ثبت شدند.
+
+- R01: مستندات اعضای عمومی و خطاهای کامپایل وابستگی‌های آشکار اصلاح شد؛ مرجع BuildingBlocks در Order.Contracts، نوع صریح FormattableString برای SQL پارامتری، namespaceهای لازم، نام متغیر متداخل و harness تست اصلاح شدند. تنظیمات compiler، گارد و دسترسی داخلی تغییر نکرد. Order و Promotion.Domain کامپایل شدند؛ Promotion.Infrastructure همچنان FAIL.
+- R02: خواندن دسته‌ای Offer/Price و آزمون‌های OrderPromotionQuoteReader/PayableV2 در مجموعه متمرکز موفق؛ مالکیت قیمت/ارز حفظ گردید.
+- R03/R04/R05: import تکراری حذف و انتظار mount پنل async اصلاح شد؛ typecheck، تست mount و build موفق.
+- فرانت‌اند: typecheck PASS؛ 70/70 تست متمرکز، 11/11 mount/money، 16/16 i18n، production build PASS (133 صفحه؛ BUILD_ID `LBaw-dL0gS2jweaCdCaG7`).
+- Backend: Pricing 8/8؛ Order 23/23 و 40/40 در دو اجرای متمرکز شامل Reserve، QuoteReader، PayableV2، IntentScopeAuthority و گاردهای منتخب Storefront/Boundary/StartPaymentComposer؛ بدون تست DB/HTTP متصل. Domain پروموشن صفر خطای کامپایل.
+- معماری FE: 8/11 PASS؛ FE-FOLDER-001، FE-FOLDER-002 و FE-SIZE FAIL. مسیرهای خطادار و baseline با مبنای S15 (`6afe720c`) مقایسه شدند: بدهی پیشین است؛ تغییر 2+ / 2- shipping طول را افزایش نداده و سایر مسیرهای شکست و guard/baseline بدون تغییرند. هیچ baseline یا گارد ضعیف نشده است. این نتایج معادل PASS هر هشت AQ نیستند.
+- Graphify offline code extraction/update PASS؛ به‌روزرسانی نهایی شامل فایل‌های اصلاح‌شده: 74,615 nodes / 304,849 edges / 1,041 communities. خروجی محلی ابزار، بدون درج artifact حجیم در repo.
+
+### مانع قطعی باقی‌مانده: وابستگی S14
+آخرین اجرای build پروموشن پیش از اصلاح namespace کوپن، 74 خطای CS0122 در Promotion.Infrastructure و 2 خطای CS0246 داشت. namespace رفع شد، اما CS0122 مربوط به استفاده مستقیم Infrastructure از انواع internal دامنه مانند CampaignAcceptedOwnerEvidence، CampaignAcceptedProof، CampaignAcceptedPlanReceipt و CampaignClaimDomainState است. Domain.csproj دسترسی internals را فقط به تست‌های خود داده است؛ گسترش عمومی دسترسی یا friend assembly به Infrastructure برای حذف خطا انجام نشد. اصلاح معماری لازم: مرز محدود و معتبر مالک Domain برای عملیات اثبات، رسید، claim و capacity بدون افشای اختیار ساخت proof؛ سپس بیلد و تست Promotion و گاردهای مربوط. این اصلاح، بازطراحی وابستگی S14 است و در این ممیزی انجام نشده است.
+
+**تصمیم معمار: SOURCE_SCOPE_INCOMPLETE / ARCHITECTURE_REPAIR_REQUIRED.** اصلاحات مکانیکی و frontend/Order انجام شده و push شده‌اند، اما پایان کدنویسی کل S15 و پذیرش هشت AQ تأیید نمی‌شود. ماتریس runtime، DI یکپارچه، DB/HTTP دو Edition و پذیرش مستقل مالک NOT_RUN؛ هیچ rollout، تغییر مجوز، ادغام شاخه Claude یا تأیید S16 صورت نگرفته است.
