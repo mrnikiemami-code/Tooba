@@ -105,10 +105,12 @@ public static class CampaignCouponTokenPolicy
 
     // Reserve consumes one version now, leaves one for every held redemption (including
     // the new hold), and leaves one for the only permitted revocation of an active token.
-    internal static bool HasReserveHeadroom(long version, long reserved) =>
+    /// <summary>Check version headroom for a new hold and all terminal movements.</summary>
+    public static bool HasReserveHeadroom(long version, long reserved) =>
         version > 0 && reserved >= 0 && (Int128)version + reserved + 3 <= long.MaxValue;
 
-    internal static bool HasRevocationHeadroom(long version, long reserved) =>
+    /// <summary>Check version headroom for revocation and outstanding terminal movements.</summary>
+    public static bool HasRevocationHeadroom(long version, long reserved) =>
         version > 0 && reserved >= 0 && (Int128)version + reserved + 1 <= long.MaxValue;
 
     /// <summary>All mismatch/exhaustion/expiry cases are one public denial upstream.
@@ -118,6 +120,22 @@ public static class CampaignCouponTokenPolicy
         Guid reference, DateTimeOffset databaseNow) =>
         selected is { Selected: true } ? Reserve(token, binding, plan, selected.CampaignId,
             selected.RevisionId, selected.CommercialRevision, reference, databaseNow) : null;
+
+    /// <summary>Evaluate a coupon hold against the exact Domain-issued revalidated winner and locked publication.
+    /// The primitive counter operation remains private to the owning Domain.</summary>
+    public static CampaignCouponCounterDelta? ReserveAccepted(CampaignCouponTokenFacts? token,
+        CampaignCouponBinding? binding, CampaignAcceptedPlanReceipt? receipt,
+        CampaignAcceptedLocalPublication? lockedPublication, DateTimeOffset databaseNow)
+    {
+        if (receipt is not { Revalidated: true, Coupon: not null } || lockedPublication is null
+            || receipt.Coupon != binding || receipt.Winner.CandidateIds is not { Count: 1 }
+            || receipt.Winner.CandidateIds[0].CampaignId != lockedPublication.CampaignId
+            || receipt.Winner.CandidateIds[0].RevisionId != lockedPublication.RevisionId
+            || !receipt.LocalFence.Publications.Contains(lockedPublication))
+            return null;
+        return Reserve(token, binding, receipt.Header, lockedPublication.CampaignId,
+            lockedPublication.RevisionId, lockedPublication.CommercialRevision, receipt.Coupon.Reference, databaseNow);
+    }
 
     internal static CampaignCouponCounterDelta? Reserve(CampaignCouponTokenFacts? token,
         CampaignCouponBinding? binding, CampaignPlanHeader? plan, Guid campaignId, Guid revisionId,

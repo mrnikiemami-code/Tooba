@@ -36,7 +36,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
             marketplace ? null : "v11-tenant", Guid.NewGuid(), "IR");
         var subject = new CampaignPlanSubject(Guid.NewGuid(), Guid.NewGuid(), null);
         var code = (TokenId: Guid.NewGuid(), ReferenceId: Guid.NewGuid());
-        var plan = PrepareV09Fence(scope, subject, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, At,
+        var plan = PrepareV09Fence(scope, subject, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, At,
             V09Identity.Create(), coupon: code);
         Assert.True(plan.Receipt.Revalidated);
         Assert.Equal(code.TokenId, plan.Receipt.Coupon!.TokenId);

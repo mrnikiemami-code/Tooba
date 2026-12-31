@@ -2,7 +2,8 @@ using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
 
-internal static partial class CampaignAcceptedPlanPolicy
+/// <summary>Pure acceptance and revalidation boundary for the owning Promotion module.</summary>
+public static partial class CampaignAcceptedPlanPolicy
 {
     // The digest already commits these facts. Freeze only the material needed by the actual
     // selected claim after the accepted-plan verification, not once per candidate/alternative.

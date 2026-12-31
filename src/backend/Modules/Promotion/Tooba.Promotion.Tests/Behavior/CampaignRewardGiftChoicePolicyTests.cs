@@ -289,7 +289,7 @@ public sealed class CampaignRewardGiftChoicePolicyTests
         var changed = Calc(terms, f, Select(terms, choices[1].Selection with { CompositionFingerprint = new string('c', 64) }));
         Assert.Equal(CampaignRewardGiftChoiceStatus.GiftUnavailable, changed.Status);
         Assert.Empty(changed.Options);
-        var absent = Calc(terms, f, Select(terms, new(Id(13), terms.Gifts[3].CommitmentId)));
+        var absent = Calc(terms, f, Select(terms, new CampaignRewardGiftChoiceSelection(Id(13), terms.Gifts[3].CommitmentId)));
         Assert.Equal(CampaignRewardGiftChoiceStatus.GiftUnavailable, absent.Status);
     }
 

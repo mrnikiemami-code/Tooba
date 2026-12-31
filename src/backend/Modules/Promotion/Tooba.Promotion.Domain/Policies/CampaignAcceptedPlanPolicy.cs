@@ -5,7 +5,7 @@ namespace Tooba.Promotion.Domain.Policies;
 
 /// <summary>Final pure acceptance and reserve-read fence. The only entry calculates the real complete
 /// selected search. No public preview/caller receipt, substitution, persistence or financial activation.</summary>
-internal static partial class CampaignAcceptedPlanPolicy
+public static partial class CampaignAcceptedPlanPolicy
 {
     internal static CampaignAcceptedPlanResult Evaluate(CampaignCompositionCandidateSet? set,
         CampaignCompositionAuthorityFacts? authority, CampaignCompositionCapacitySnapshot? capacity,
@@ -82,7 +82,7 @@ internal static partial class CampaignAcceptedPlanPolicy
 
     /// <summary>Fresh read of the same use case and accepted window; caller uses the durable intent's expected hashes.
     /// On mismatch no replacement receipt or new prices are returned. Technical exhaustion is distinct from stale facts.</summary>
-    internal static CampaignAcceptedPlanResult Revalidate(CampaignPlanHeader accepted, CampaignPlanHashes expected,
+    public static CampaignAcceptedPlanResult Revalidate(CampaignPlanHeader accepted, CampaignPlanHashes expected,
         CampaignCompositionCandidateSet? set, CampaignCompositionAuthorityFacts? authority,
         CampaignCompositionCapacitySnapshot? capacity, CampaignCompositionPolicySnapshot? policy,
         CampaignSelectedCompositionEvidence? evidence, CampaignAcceptedOwnerEvidence? owner,
@@ -103,7 +103,7 @@ internal static partial class CampaignAcceptedPlanPolicy
     /// <summary>Inside the future local transaction, after deterministic locks and authoritative DB time.
     /// Read versions/limits and remaining from locked rows, never a second external request.
     /// This pure predicate does not itself acquire locks, reserve stock, or establish owner leases.</summary>
-    internal static bool MatchesLockedVersions(CampaignAcceptedPlanReceipt receipt,
+    public static bool MatchesLockedVersions(CampaignAcceptedPlanReceipt receipt,
         CampaignAcceptedLocalVersions? actual, DateTimeOffset databaseNow,
         ICampaignCompositionWorkBudget budget, CancellationToken token)
     {

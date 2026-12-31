@@ -53,7 +53,8 @@ public static class CampaignPlanFingerprint
         };
     }
 
-    internal static void WriteSubject(CampaignCanonicalWriter w, CampaignPlanSubject subject)
+    /// <summary>Append the canonical owner subject binding to a module-owned fingerprint.</summary>
+    public static void WriteSubject(CampaignCanonicalWriter w, CampaignPlanSubject subject)
     {
         if (subject is null || subject.ActorUserId.HasValue == subject.GuestBinding.HasValue) CampaignCanonicalWriter.Invalid();
         w.Id(subject.ActorUserId);

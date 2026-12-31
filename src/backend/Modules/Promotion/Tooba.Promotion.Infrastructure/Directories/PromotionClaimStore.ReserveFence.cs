@@ -41,7 +41,7 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
     }
 
     private static ReserveFence Rejected(CampaignClaimDomainOutcome outcome) =>
-        new(new(outcome), default, [], []);
+        new(CampaignClaimDomainResult.Rejected(outcome), default, [], []);
 
     // All rows (including nonwinning and unlimited buckets) are locked in a fixed order and
     // compared against the exact freshly revalidated local fence. A missing row requires
@@ -251,7 +251,7 @@ internal sealed partial class PromotionClaimStore(PromotionDbContext db, ICurren
         CampaignCouponCounterDelta? couponDelta = null;
         if (coupon is not null && receipt.Coupon is { } expectedCoupon)
         {
-            couponDelta = PromotionCouponClaimLedger.ReserveDelta(coupon, expectedCoupon, h, selected, now);
+            couponDelta = PromotionCouponClaimLedger.ReserveDelta(coupon, expectedCoupon, receipt, selected, now);
             if (couponDelta is null) return null; // same external denial for all coupon failures
         }
         var actualBuckets = new List<CampaignAcceptedLocalBucket>(rows.Length);

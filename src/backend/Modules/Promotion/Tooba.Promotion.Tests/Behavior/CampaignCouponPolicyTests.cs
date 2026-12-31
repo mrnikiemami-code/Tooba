@@ -174,6 +174,35 @@ public sealed class CampaignCouponPolicyTests
             CampaignCouponTokenPolicy.Terminal(revoked, CampaignCouponReuse.RestoreOnReleaseOrExpiry, CampaignCouponTerminal.Commit));
     }
 
+    [Fact]
+    public void Accepted_coupon_hold_requires_the_revalidated_winner_and_exact_publication()
+    {
+        var scope = Scope(ToobaEdition.SingleStore);
+        var header = Plan(scope);
+        var selected = Selected();
+        var binding = Binding(scope);
+        var publication = new CampaignAcceptedLocalPublication(selected.CampaignId, selected.RevisionId,
+            selected.CommercialRevision, selected.TermsFingerprint, selected.PayloadHash,
+            selected.PublicationVersion, selected.Epoch);
+        // Test assembly may construct synthetic Domain-issued material; production adapters cannot.
+        Assert.True(CampaignRewardCurrency.TryCreate(header.Currency, header.CurrencyScale, out var currency));
+        var winner = new CampaignSelectedPlanMaterialReceipt("commitment", "evidence", "baseline", Policy,
+            currency, [new(selected.CampaignId, selected.RevisionId)], 0, true, null!);
+        var receipt = new CampaignAcceptedPlanReceipt(header, new("plan", "fingerprint"), winner,
+            new(scope, header.Generation, Policy, [publication], [], []), Revalidated: true, Coupon: binding);
+        var facts = Facts(scope);
+
+        Assert.Equal(CampaignCouponTokenPolicy.Reserve(facts, binding, header, selected, Reference, Now),
+            CampaignCouponTokenPolicy.ReserveAccepted(facts, binding, receipt, publication, Now));
+        Assert.NotNull(CampaignCouponTokenPolicy.ReserveAccepted(facts, binding, receipt, publication, Now));
+        Assert.Null(CampaignCouponTokenPolicy.ReserveAccepted(facts, binding,
+            receipt with { Revalidated = false }, publication, Now));
+        Assert.Null(CampaignCouponTokenPolicy.ReserveAccepted(facts, binding, receipt,
+            publication with { CommercialRevision = publication.CommercialRevision + 1 }, Now));
+        Assert.Null(CampaignCouponTokenPolicy.ReserveAccepted(facts, binding with { Reference = Guid.NewGuid() },
+            receipt, publication, Now));
+    }
+
     private static CampaignPolicyScope Scope(ToobaEdition edition) =>
         new("test-deployment", edition, edition == ToobaEdition.SingleStore ? "test-tenant" : null, Guid.NewGuid(), "IR");
     private static string ScopeHash(CampaignPolicyScope scope) =>

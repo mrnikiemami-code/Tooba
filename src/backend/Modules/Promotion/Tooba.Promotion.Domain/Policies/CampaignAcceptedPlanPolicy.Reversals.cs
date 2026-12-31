@@ -2,7 +2,8 @@ using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
 
-internal static partial class CampaignAcceptedPlanPolicy
+/// <summary>Pure acceptance and revalidation boundary for the owning Promotion module.</summary>
+public static partial class CampaignAcceptedPlanPolicy
 {
     private sealed record ReversalKey(Guid RevisionId, Guid PlanId, Guid AllocationId, int Dimension,
         int Role, Guid? ProviderId, Guid AttributedSellerId);

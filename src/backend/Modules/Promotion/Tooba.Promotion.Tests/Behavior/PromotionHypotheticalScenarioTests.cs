@@ -3,6 +3,7 @@ using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Application.Promotions.Queries;
 using Tooba.Promotion.Application.Validation;
 using Tooba.Promotion.Contracts.Checkout.V2;
+using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Directories;
 using Xunit;

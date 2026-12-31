@@ -6,11 +6,12 @@ namespace Tooba.Promotion.Domain.Policies;
 /// <summary>Canonical stable local bucket tuple. No revision, cap, policy version or amount in the key.
 /// The DB/owner namespace is external; campaign ID is included so an alias cannot cross campaigns.
 /// Exact length-prefixed components distinguish null from empty and preserve the complete tuple.</summary>
-internal static class CampaignCapacityBucketKey
+public static class CampaignCapacityBucketKey
 {
     private static bool Currency(string? value) => value is { Length: 3 } && value.All(c => c is >= 'A' and <= 'Z');
 
-    internal static string? Create(CampaignSelectedMovementIdentity? k)
+    /// <summary>Encode the validated semantic bucket identity.</summary>
+    public static string? Create(CampaignSelectedMovementIdentity? k)
     {
         if (k is null || k.CampaignId == Guid.Empty) return null;
         var baseKey = new CampaignSelectedMovementIdentity(k.Kind, k.CampaignId);
@@ -38,7 +39,8 @@ internal static class CampaignCapacityBucketKey
         });
     }
 
-    internal static bool Matches(CampaignSelectedMovementIdentity? identity, string? key, int scale)
+    /// <summary>Validate the exact canonical bucket key and quantity scale.</summary>
+    public static bool Matches(CampaignSelectedMovementIdentity? identity, string? key, int scale)
     {
         if (key is null || key.Length > 256 || scale is < 0 or > 4
             || identity is null || (identity.Kind is CampaignSelectedMovementKind.OrderCount or CampaignSelectedMovementKind.CustomerCount) && scale != 0)

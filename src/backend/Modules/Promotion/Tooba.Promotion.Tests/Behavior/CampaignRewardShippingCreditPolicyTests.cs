@@ -170,7 +170,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         {
             RewardFacts = new(Id(1), new(Id(703), 0, null, QuantityRoundingMode.Nearest),
                 new(Id(100), Id(101), Seller, true, false, null), null,
-                new(Id(200), "Base", "v1", at ?? At, null, "IRR", null, null, false))
+                new(Id(200), "Base", "v1", At, null, "IRR", null, null, false))
         };
         Assert.True(CampaignRewardCurrency.TryCreate("IRR", 0, out var currency));
         Assert.True(CampaignRewardPaidBasisCompiler.TryCompile(currency, QuantityRoundingMode.Nearest,

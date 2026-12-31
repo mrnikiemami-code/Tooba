@@ -2,7 +2,8 @@ using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
 
-internal static partial class CampaignAcceptedPlanPolicy
+/// <summary>Pure acceptance and revalidation boundary for the owning Promotion module.</summary>
+public static partial class CampaignAcceptedPlanPolicy
 {
     // CandidateSources versions cover all eligibility/negative partition, catalog/matrix/economic bundle inputs
     // and immutable payload. The authoritative producer must rotate versions for ANY outcome-relevant change,

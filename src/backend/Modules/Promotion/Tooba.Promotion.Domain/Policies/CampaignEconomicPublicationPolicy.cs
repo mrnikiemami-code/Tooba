@@ -4,9 +4,10 @@ namespace Tooba.Promotion.Domain.Policies;
 
 /// <summary>Pure economic admission seal. Real owner verifiers must produce evidence separately;
 /// this validates exact scope, frozen material, definition and every applicable gate, never authorizes from a hash.</summary>
-internal static class CampaignEconomicPublicationPolicy
+public static class CampaignEconomicPublicationPolicy
 {
-    internal static CampaignEconomicPublicationSeal? Seal(CampaignEconomicPublicationApproval? approval,
+    /// <summary>Validate approval facts and issue the exact economic publication seal.</summary>
+    public static CampaignEconomicPublicationSeal? Seal(CampaignEconomicPublicationApproval? approval,
         CampaignRewardSnapshotTerms terms, string payloadHash, IReadOnlyList<string> requiredGates,
         DateTimeOffset now, DateTimeOffset? campaignUntil, ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
@@ -74,14 +75,16 @@ internal static class CampaignEconomicPublicationPolicy
         return new(scopeHash, definitionHash, w.Complete(), until);
     }
 
-    internal static string ScopeHash(CampaignPolicyScope scope, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    /// <summary>Hash the canonical economic scope.</summary>
+    public static string ScopeHash(CampaignPolicyScope scope, ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
         using var writer = new CampaignCanonicalWriter("tooba.promotion.economic-scope", budget, token);
         writer.Scope(scope);
         return writer.Complete();
     }
 
-    internal static string DefinitionHash(CampaignCapacityDefinition definition, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    /// <summary>Hash the canonical capacity definition.</summary>
+    public static string DefinitionHash(CampaignCapacityDefinition definition, ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
         if (!CampaignCapacityWindowPolicy.ValidDefinition(definition)) CampaignCanonicalWriter.Invalid();
         using var w = new CampaignCanonicalWriter("tooba.promotion.capacity-definition.v1", budget, token);

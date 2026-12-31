@@ -24,7 +24,7 @@ internal sealed class PromotionReserveExecutor(DbContextOptions<PromotionDbConte
 {
     private const int MaxAttempts = 3;
 
-    internal async Task<PromotionReserveWriteResult> ReserveAsync(CampaignPolicyScope scope,
+    internal Task<PromotionReserveWriteResult> ReserveAsync(CampaignPolicyScope scope,
         CampaignPlanSubject subject, ReservePromotionClaimRequest input, CampaignCompositionPolicySnapshot policy,
         Func<PromotionDbContext, ReservePromotionClaimRequest, CampaignRewardWorkBudget, CancellationToken,
             Task<CampaignAcceptedPlanReceipt?>> revalidate, CampaignRewardWorkBudget budget, CancellationToken token) =>

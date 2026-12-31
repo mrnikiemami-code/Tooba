@@ -38,7 +38,7 @@ public static class CampaignCompositionPolicy
 
     /// <summary>Server-only real selected arithmetic path. The diagnostic winner is bound to
     /// the exact material receipt retained by the search, never recomputed after choosing.</summary>
-    internal static CampaignSelectedCompositionEvaluation EvaluateSelected(CampaignCompositionCandidateSet? set,
+    public static CampaignSelectedCompositionEvaluation EvaluateSelected(CampaignCompositionCandidateSet? set,
         CampaignCompositionAuthorityFacts? authority, CampaignCompositionCapacitySnapshot? capacity,
         CampaignCompositionPolicySnapshot? policy, CampaignSelectedCompositionEvidence? evidence,
         ICampaignCompositionWorkBudget budget, CancellationToken token)
