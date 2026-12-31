@@ -35,3 +35,21 @@
 | AQ-08 | بررسی جزئی سورس. در diff S15 فایل تولیدی Host، گارد مشترک یا OpenSpec تغییر نکرده است. ثبت‌های Quote و handoff در DI ماژول‌های Promotion و Order قرار دارند. |
 
 `ACCEPTANCE-MATRIX-DRAFT.json` همچنان پیش‌نویس است. موارد آن به‌عنوان نتیجهٔ تست ثبت نشدند. شواهد HTTP دو Edition، RTL/LTR و اجرای مالی در این ممیزی ارزیابی نشدند. مسیر واقعی اجرای مالی به تأیید مستقل مالک و continuation مقرر در S16 وابسته است.
+
+
+## بازبینی مجدد معمار — 2026-12-31
+
+- HEAD سورس ممیزی‌شده: `74e35b8bb94868c037f0a036f7a6d624a4b65943`؛ نسبت به مبنای S15، ۵۸ کامیت و ۱۴۷ فایل تغییرکرده. HEAD شاخه Claude: `9d58fe880f3bc555514961b61f7b99db95386d81`؛ دو شاخه واگرا هستند. هیچ merge یا تغییر شاخه Claude انجام نشد.
+- این بازبینی مستقل، اصلاحات چهار یافتهٔ پیشین را در diff آخر و مسیرهای مرتبط بررسی کرد؛ ممیزی سورس است، نه اجرای بیلد یا گواهی کل ۱۴۷ فایل.
+
+| یافته | وضعیت پس از اصلاحات |
+|---|---|
+| R01 | مستندات XML موارد مشخص‌شده افزوده شده؛ صحت بیلد همچنان NOT_RUN. |
+| R02 | حلقهٔ خواندن تک‌موردی Offer/Price به خواندن دسته‌ای مالک تبدیل شده؛ مسیر جداگانهٔ تشخیص overlap و آزمون آن افزوده شده؛ اجرا و شمارش واقعی فراخوانی‌ها NOT_RUN. |
+| R03 | پیام‌های پرداخت به کاتالوگ مشترک منتقل شده و locale جاری به shipping projection متصل شده؛ **ایراد قطعی جدید R05 مانع typecheck است.** |
+| R04 | Router context و سناریوی mount V2 برای coupon/gift/requote اضافه شده‌اند؛ اجرای mount NOT_RUN. تست جدید در خط 340 پیش از انتظار برای ظاهر شدن پنل async از `q()` استفاده می‌کند؛ ترتیب انتظار باید ایمن و تست اجرا شود. |
+| R05 (P1؛ جدید) | `src/frontend/app/storefront/storefront-shipping-api.ts:1,8`: نام `Locale` دو بار از همان ماژول import شده است؛ duplicate identifier در TypeScript. import تکراری حذف شود و typecheck معتبر انجام گیرد. |
+
+مرجع معیوب BuildingBlocks در `src/backend/Modules/Order/Tooba.Order.Contracts/Tooba.Order.Contracts.csproj:11` همچنان وجود دارد (قدیمی، خارج از diff S15): مسیر واقعی در `src/backend/BuildingBlocks/` است، نه `src/backend/Modules/BuildingBlocks/`. این نقص مبنا باید در محیط اجرای مالک کنترل شود و نباید نتیجهٔ build به‌صورت فرضی PASS ثبت شود.
+
+**تصمیم معمار: SOURCE_SCOPE_INCOMPLETE — پایان کدنویسی S15 تأیید نمی‌شود.** اصلاح قطعی R05 و رفع ریسک harness لازم است؛ هیچ وضعیت اجرا/rollout یا پذیرش S16 تغییر نمی‌کند. Build، هشت گیت AQ، ماتریس runtime، Graphify و شواهد دو Edition در این بازبینی اجرا نشدند؛ در GitHub برای SHA سورس هیچ status check یا push workflow run مشاهده نشد. وابستگی امضای مستقل مالک و S16 continuation نیز به قوت خود باقی است. این کامیت فقط گزارش ممیزی را به‌روز می‌کند و کد تولید را تغییر نمی‌دهد.
