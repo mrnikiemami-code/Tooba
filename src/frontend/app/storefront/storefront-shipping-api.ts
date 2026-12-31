@@ -5,7 +5,6 @@ import { cartHeaders, persistCommittedCheckoutAndDetachActiveCart, readCartSessi
 import { customerAuthHeaders } from "../customer-panel/customer-api.ts";
 import { readStoredCouponCode, toCustomerCheckoutMessage } from "./storefront-checkout-api.ts";
 import type { StorefrontCheckoutPage } from "./storefront-checkout-api.ts";
-import { type Locale } from "../../lib/i18n/locale.ts";
 import { isDisplayableServerDetail } from "../../lib/i18n/displayable-server-detail.ts";
 
 const SHIPPING_IDEMPOTENCY_KEY = "tooba.storefront.shippingCommitIdempotency";

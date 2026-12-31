@@ -337,6 +337,7 @@ test("mount Cart V2: admit coupon, select the exact gift, re-quote and invalidat
   try {
     tree = await mountCart();
     const container = tree.container;
+    await waitFor(() => !!container.querySelector('[data-testid="cart-promotion-v2"]'));
     const panel = q(container, '[data-testid="cart-promotion-v2"]');
     const input = q(panel, "input");
     await waitFor(() => input instanceof HTMLInputElement && !input.disabled);
