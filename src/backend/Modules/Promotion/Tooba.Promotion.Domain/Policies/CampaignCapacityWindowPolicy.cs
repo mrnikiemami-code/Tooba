@@ -6,7 +6,7 @@ namespace Tooba.Promotion.Domain.Policies;
 /// <summary>Pure owner-approved half-open local calendar window. No clock, locale, I/O or zone lookup.
 /// Ordinary DST yields 23/25-hour days. Unrepresentable or ambiguous local boundaries fail closed
 /// rather than guessing an offset; a new explicit calendar contract is needed for those cases.</summary>
-internal static class CampaignCapacityWindowPolicy
+public static class CampaignCapacityWindowPolicy
 {
     internal static bool Matches(CampaignSelectedCapacityBinding b, CampaignCompositionAuthorityFacts a,
         CampaignCompositionPolicySnapshot p, ICampaignCompositionWorkBudget budget)
@@ -24,7 +24,8 @@ internal static class CampaignCapacityWindowPolicy
             && b.Identity.WindowStart == start && b.WindowEnd == end;
     }
 
-    internal static bool TryResolve(CampaignCapacityCalendarApproval? approval, DateTimeOffset now,
+    /// <summary>Resolve the approved capacity calendar window without guessing its definition.</summary>
+    public static bool TryResolve(CampaignCapacityCalendarApproval? approval, DateTimeOffset now,
         out DateTimeOffset start, out DateTimeOffset? end)
     {
         start = default; end = null;
@@ -83,10 +84,11 @@ internal static class CampaignCapacityWindowPolicy
     /// <summary>Publication must not replace a namespace or time definition in place.
     /// Cap changes are deliberately excluded; incompatible changes require a separate approved
     /// reconciliation/migration and cannot use this predicate as an adoption shortcut.</summary>
-    internal static bool SameDefinition(CampaignCapacityDefinition? persisted, CampaignCapacityDefinition? proposed) =>
+    public static bool SameDefinition(CampaignCapacityDefinition? persisted, CampaignCapacityDefinition? proposed) =>
         persisted is not null && proposed is not null && ValidDefinition(persisted) && persisted == proposed;
 
-    internal static bool ValidDefinition(CampaignCapacityDefinition d)
+    /// <summary>Validate the configured immutable capacity definition.</summary>
+    public static bool ValidDefinition(CampaignCapacityDefinition d)
     {
         if (d.CampaignId == Guid.Empty || d.Currency is not { Length: 3 }
             || !d.Currency.All(c => c is >= 'A' and <= 'Z') || d.CurrencyScale is < 0 or > 4) return false;

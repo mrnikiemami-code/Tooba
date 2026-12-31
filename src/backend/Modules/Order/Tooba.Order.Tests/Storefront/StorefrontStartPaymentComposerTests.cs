@@ -762,9 +762,9 @@ public sealed class StorefrontStartPaymentComposerTests
                 GuaranteedUntilUtc: deadline,
                 CycleNumber: 1,
                 CycleExpiresAtUtc: deadline,
-                outcome is OrderPaymentHoldPreparationOutcome.HoldUnavailable
-                    ? [UnavailableReservationId]
-                    : []));
+                outcome == OrderPaymentHoldPreparationOutcome.HoldUnavailable
+                    ? new[] { UnavailableReservationId }
+                    : Array.Empty<Guid>()));
         }
     }
 

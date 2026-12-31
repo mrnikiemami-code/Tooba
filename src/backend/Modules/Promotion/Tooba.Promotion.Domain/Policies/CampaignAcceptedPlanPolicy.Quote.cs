@@ -3,12 +3,14 @@ using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
 
-internal static partial class CampaignAcceptedPlanPolicy
+/// <summary>Pure acceptance and revalidation boundary for the owning Promotion module.</summary>
+public static partial class CampaignAcceptedPlanPolicy
 {
     // A proposal has its own canonical purpose and stable validity window.
     // Reuse exactly the accepted economic proof writers and selected evaluator,
     // but never create an accepted-plan header/receipt or a claim.
-    internal static CampaignQuoteCalculation EvaluateProposal(CampaignCompositionCandidateSet set,
+    /// <summary>Evaluate a quote proposal using verified owner data, without creating an accepted plan.</summary>
+    public static CampaignQuoteCalculation EvaluateProposal(CampaignCompositionCandidateSet set,
         CampaignCompositionAuthorityFacts authority, CampaignCompositionCapacitySnapshot capacity,
         CampaignCompositionPolicySnapshot policy, CampaignSelectedCompositionEvidence evidence,
         CampaignQuoteOwnerEvidence owner, ICampaignCompositionWorkBudget budget, CancellationToken token)

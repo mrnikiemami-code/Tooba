@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Tooba.Cart.Contracts.Checkout;
+using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
 using Tooba.Persistence;
 using Tooba.Promotion.Application.Promotions.Ports;
@@ -176,7 +177,7 @@ public sealed partial class PromotionReserveReceiptPostgresTests
         // The read-only reference route uses genuine persisted binding/token/publication
         // and the existing owner/gate fixtures, without re-reading a code or creating a binding.
         var referenceOwner = new V11Access(a, calls);
-        var references = new PromotionCouponReferenceReader(opts, resolver, a.CommerceAccessor, a.StoreAccessor, a.Actor,
+        var references = new PromotionCouponReferenceReader(opts, resolver, a.CommerceAccessor, a.StoreAccessor, a.Actor, new FixedClock(a.Now),
             [referenceOwner], gates, cartFence, NullLogger<PromotionCouponReferenceReader>.Instance);
         var actor = a.Subject.ActorUserId!.Value;
         calls.Clear();
@@ -190,15 +191,15 @@ public sealed partial class PromotionReserveReceiptPostgresTests
         Assert.Null(await references.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion + 1, admitted.Reference, Budget(), ct));
         Assert.Null(await references.ReadAsync(Guid.NewGuid(), a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
         var withoutOwner = new PromotionCouponReferenceReader(opts, resolver, a.CommerceAccessor, a.StoreAccessor,
-            a.Actor, [], gates, cartFence, NullLogger<PromotionCouponReferenceReader>.Instance);
+            a.Actor, new FixedClock(a.Now), [], gates, cartFence, NullLogger<PromotionCouponReferenceReader>.Instance);
         var duplicate = new PromotionCouponReferenceReader(opts, resolver, a.CommerceAccessor, a.StoreAccessor,
-            a.Actor, [referenceOwner, referenceOwner], gates, cartFence, NullLogger<PromotionCouponReferenceReader>.Instance);
+            a.Actor, new FixedClock(a.Now), [referenceOwner, referenceOwner], gates, cartFence, NullLogger<PromotionCouponReferenceReader>.Instance);
         calls.Clear();
         Assert.Null(await withoutOwner.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
         Assert.Null(await duplicate.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
         Assert.Empty(calls);
         var duplicateCart = new PromotionCouponReferenceReader(opts, resolver, a.CommerceAccessor, a.StoreAccessor,
-            a.Actor, [referenceOwner], gates, new CampaignAuthenticatedCartFence([cartOwner, cartOwner]), NullLogger<PromotionCouponReferenceReader>.Instance);
+            a.Actor, new FixedClock(a.Now), [referenceOwner], gates, new CampaignAuthenticatedCartFence([cartOwner, cartOwner]), NullLogger<PromotionCouponReferenceReader>.Instance);
         Assert.Null(await duplicateCart.ReadAsync(actor, a.Request.CartId, a.Request.CartVersion, admitted.Reference, Budget(), ct));
         Assert.Equal(new[] { "owner" }, calls);
         await using (var db = TerminalFixture.CreateContext(marketplace))

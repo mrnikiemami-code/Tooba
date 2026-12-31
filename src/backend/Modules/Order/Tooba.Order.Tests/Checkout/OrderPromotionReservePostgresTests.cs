@@ -88,11 +88,11 @@ public sealed class OrderPromotionReservePostgresTests(OrderV09PostgresFixture f
 
         internal OrderPromotionReserveIntentReader Reader(OrderDbContext db, DateTimeOffset? now = null,
             Commerce? commerce = null, User? actor = null, Store? store = null, Resolver? database = null) =>
-            new(db, commerce ?? CommerceAccessor, actor ?? Actor, new FixedClock(now ?? Now),
+            new(db, commerce ?? CommerceAccessor, actor ?? Actor, new Tooba.BuildingBlocks.FixedClock(now ?? Now),
                 database ?? Database, store ?? StoreAccessor);
 
         internal OrderPromotionReserveCoordinator Coordinator(OrderDbContext db, IOrderPromotionReserveGateway gateway) =>
-            new([StoreFor(db)], [Reader(db)], [gateway], Actor, CommerceAccessor, new FixedClock(Now),
+            new([StoreFor(db)], [Reader(db)], [gateway], Actor, CommerceAccessor, new Tooba.BuildingBlocks.FixedClock(Now),
                 NullLogger<OrderPromotionReserveCoordinator>.Instance);
     }
 
@@ -328,7 +328,7 @@ public sealed class OrderPromotionReservePostgresTests(OrderV09PostgresFixture f
         Tooba.Persistence.ToobaNpgsql.ConfigureModuleContext(options, fixture.Connection(marketplace), OrderDbContext.Schema, typeof(OrderDbContext));
         var worker = new ExpiryWorker(proof);
         OrderPromotionTerminalAuthorityReader Reader(User actor, params IOrderPromotionExpiryWorkerAuthority[] readers) =>
-            new(options.Options, f.Database, f.CommerceAccessor, f.StoreAccessor, actor, new FixedClock(f.Now), readers, new());
+            new(options.Options, f.Database, f.CommerceAccessor, f.StoreAccessor, actor, new Tooba.BuildingBlocks.FixedClock(f.Now), readers, new());
         Assert.Null(await Reader(new User(null)).ReadAsync(lookup, ct));
         Assert.Null(await Reader(f.Actor, worker).ReadAsync(lookup, ct));
         Assert.Null(await Reader(new User(null), worker, worker).ReadAsync(lookup, ct));
@@ -381,7 +381,7 @@ public sealed class OrderPromotionReservePostgresTests(OrderV09PostgresFixture f
         Tooba.Persistence.ToobaNpgsql.ConfigureModuleContext(options, fixture.Connection(marketplace), OrderDbContext.Schema, typeof(OrderDbContext));
         OrderPromotionCancellationStore StoreFor(User actor) => new(options.Options, f.Database, f.CommerceAccessor, f.StoreAccessor, actor);
         OrderPromotionTerminalAuthorityReader Reader(User actor) =>
-            new(options.Options, f.Database, f.CommerceAccessor, f.StoreAccessor, actor, new FixedClock(f.Now), [], new());
+            new(options.Options, f.Database, f.CommerceAccessor, f.StoreAccessor, actor, new Tooba.BuildingBlocks.FixedClock(f.Now), [], new());
         var key = f.Input.Key;
         Assert.Null(await StoreFor(new User(Guid.NewGuid())).BeginAsync(key, ct));
         // Reserve alone never supplies terminal authority.
@@ -490,7 +490,7 @@ public sealed class OrderPromotionReservePostgresTests(OrderV09PostgresFixture f
         ToobaNpgsql.ConfigureModuleContext(options, fixture.Connection(marketplace), OrderDbContext.Schema, typeof(OrderDbContext));
         var lease = new OrderPromotionPostCheckoutDispatchLease();
         OrderPromotionTerminalAuthorityReader Reader(User actor) => new(options.Options, f.Database, f.CommerceAccessor,
-            f.StoreAccessor, actor, new FixedClock(f.Now), [], lease);
+            f.StoreAccessor, actor, new Tooba.BuildingBlocks.FixedClock(f.Now), [], lease);
         var lookup = new OrderPromotionTerminalLookup(decision.OperationId, key.CheckoutId, key.ClaimId, key.IntentId, key.CartId);
         var authority = Assert.IsType<OrderPromotionTerminalAuthority>(await Reader(f.Actor).ReadAsync(lookup, ct));
         Assert.Equal(decision.EventId, authority.OrderEventId);

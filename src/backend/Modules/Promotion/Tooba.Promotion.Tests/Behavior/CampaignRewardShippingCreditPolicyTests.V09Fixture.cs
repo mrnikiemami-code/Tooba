@@ -36,7 +36,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
             marketplace ? null : "v11-tenant", Guid.NewGuid(), "IR");
         var subject = new CampaignPlanSubject(Guid.NewGuid(), Guid.NewGuid(), null);
         var code = (TokenId: Guid.NewGuid(), ReferenceId: Guid.NewGuid());
-        var plan = PrepareV09Fence(scope, subject, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, At,
+        var plan = PrepareV09Fence(scope, subject, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, At,
             V09Identity.Create(), coupon: code);
         Assert.True(plan.Receipt.Revalidated);
         Assert.Equal(code.TokenId, plan.Receipt.Coupon!.TokenId);
@@ -89,11 +89,13 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         var c = f.Source.Candidate;
         var t = f.Source.Terms;
         var id = c.Id.CampaignId;
+        var fundingRole = scope.Edition == ToobaEdition.Marketplace ? "seller" : "platform";
+        Guid? fundingProvider = scope.Edition == ToobaEdition.Marketplace ? Seller : null;
         var bindings = new[]
         {
             Bucket(f, new(CampaignSelectedMovementKind.LifetimeBudget, id, "IRR"), "v09-budget", null),
             Bucket(f, new(CampaignSelectedMovementKind.OrderCount, id), "v09-order", lastUnit ? 1 : null),
-            Bucket(f, new(CampaignSelectedMovementKind.FunderCost, id, "IRR", "seller", Seller), "v09-funder", null)
+            Bucket(f, new(CampaignSelectedMovementKind.FunderCost, id, "IRR", fundingRole, fundingProvider), "v09-funder", null)
         };
         var header = new CampaignPlanHeader(scope, subject, cartId, a.CartVersion, checkoutId, orderIntentId,
             a.Currency.Code, a.Currency.Scale, f.Policy.Identity, generation, at, at.AddSeconds(acceptedWindowSeconds));
@@ -123,7 +125,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         var fp = Assert.Single(t.Document.FundingPlans);
         var allocation = Assert.Single(fp.Allocations);
         var reversal = new CampaignAcceptedReversal(c.Id.RevisionId, fp.PlanId, allocation.AllocationId,
-            CampaignRewardCostDimension.Shipping, "seller", Seller, Seller, "TEST-ONLY-REVERSAL", "1", at, at.AddHours(1));
+            CampaignRewardCostDimension.Shipping, fundingRole, fundingProvider, Seller, "TEST-ONLY-REVERSAL", "1", at, at.AddHours(1));
         var evidence = new CampaignSelectedCompositionEvidence(f.Basis, [f.Source], [], s, [], [funding],
             CapacityOwner(f, bindings, subject.CustomerId));
         var owner = new CampaignAcceptedOwnerEvidence(true, header, a.BaselineFingerprint, at,

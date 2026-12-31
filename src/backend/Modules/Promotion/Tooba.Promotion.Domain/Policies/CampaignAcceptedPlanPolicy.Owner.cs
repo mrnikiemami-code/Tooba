@@ -5,7 +5,8 @@ using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
 
-internal static partial class CampaignAcceptedPlanPolicy
+/// <summary>Pure acceptance and revalidation boundary for the owning Promotion module.</summary>
+public static partial class CampaignAcceptedPlanPolicy
 {
     private static void Need([DoesNotReturnIf(false)] bool valid)
     {

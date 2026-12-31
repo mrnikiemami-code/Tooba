@@ -31,7 +31,7 @@ internal static class PromotionV09PublishedFixture
             Assert.Equal("code", terms.Document.Limits!.ClaimPolicy);
             Assert.Null(terms.Document.Limits.MaxCampaignOrders);
         }
-        else Assert.Equal(1L, terms!.Document.Limits!.MaxCampaignOrders);
+        else Assert.Equal<int?>(1, terms!.Document.Limits!.MaxCampaignOrders);
         var seller = terms.SellerPartyId;
         Assert.NotNull(seller);
         var at = h.AcceptedFrom;

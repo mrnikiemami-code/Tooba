@@ -31,7 +31,8 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         }
         var (first, firstProof) = Fund(stage);
         var b = secondBenefit ?? Shipping("percentage");
-        b = b with { BenefitId = Id(810) };
+        // Preserve the cap-to-benefit identity when constructing the distinct second candidate.
+        b = b with { BenefitId = Id(810), Caps = b.Caps.Select(cap => cap with { BenefitId = Id(810) }).ToArray() };
         var id = new CampaignCompositionCandidateId(Id(910), Id(911));
         var c = first.Source.Candidate;
         var gates = CampaignExecutionGatePolicy.Evaluate(new(id.CampaignId, id.RevisionId, 1, first.Basis.Scope,

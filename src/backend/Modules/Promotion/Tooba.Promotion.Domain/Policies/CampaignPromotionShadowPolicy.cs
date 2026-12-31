@@ -5,12 +5,14 @@ namespace Tooba.Promotion.Domain.Policies;
 
 /// <summary>Compares only existing selected arithmetic and actual schema0 capture. No evaluator, I/O,
 /// financial grant or fallback. Linear in the paid lines, publications and selected awards.</summary>
-internal static class CampaignPromotionShadowPolicy
+public static class CampaignPromotionShadowPolicy
 {
-    internal static PromotionShadowAssessment Unavailable(PromotionShadowReason reason) =>
+    /// <summary>Return a typed unavailable shadow comparison.</summary>
+    public static PromotionShadowAssessment Unavailable(PromotionShadowReason reason) =>
         new(PromotionShadowStatus.NotComparable, reason);
 
-    internal static PromotionShadowAssessment Compare(CampaignLegacyShadowCapture? legacy,
+    /// <summary>Compare the accepted plan with the captured legacy results.</summary>
+    public static PromotionShadowAssessment Compare(CampaignLegacyShadowCapture? legacy,
         CampaignAcceptedPlanReceipt receipt, CampaignSelectedCompositionEvidence evidence,
         CampaignAcceptedOwnerEvidence owner, ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
@@ -33,7 +35,8 @@ internal static class CampaignPromotionShadowPolicy
             owner.Publications, budget, token);
     }
 
-    internal static PromotionShadowAssessment CompareProposal(CampaignLegacyQuoteShadowCapture? legacy,
+    /// <summary>Compare the calculated proposal with captured legacy quote results.</summary>
+    public static PromotionShadowAssessment CompareProposal(CampaignLegacyQuoteShadowCapture? legacy,
         CampaignQuoteCalculation calculated, CampaignSelectedCompositionEvidence evidence, CampaignQuoteOwnerEvidence owner,
         ICampaignCompositionWorkBudget budget, CancellationToken token)
     {

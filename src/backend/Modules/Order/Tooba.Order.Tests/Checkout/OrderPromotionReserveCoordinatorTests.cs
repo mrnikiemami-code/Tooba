@@ -139,7 +139,7 @@ public sealed class OrderPromotionReserveCoordinatorTests
             return new(Enumerable.Repeat<IAcceptedPromotionIntentStore>(Store, storeCount),
                 Enumerable.Repeat<IOrderPromotionReserveIntentReader>(Store, ownerCount),
                 Enumerable.Repeat<IOrderPromotionReserveGateway>(Gateway, gatewayCount), new User(Actor), new Commerce(context),
-                new FixedClock(Now), NullLogger<OrderPromotionReserveCoordinator>.Instance);
+                new Tooba.BuildingBlocks.FixedClock(Now), NullLogger<OrderPromotionReserveCoordinator>.Instance);
         }
 
         internal Fixture()

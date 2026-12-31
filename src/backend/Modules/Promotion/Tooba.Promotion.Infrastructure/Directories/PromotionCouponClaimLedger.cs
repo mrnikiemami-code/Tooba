@@ -59,10 +59,12 @@ internal sealed class PromotionCouponClaimLedger(PromotionDbContext db)
     }
 
     internal static CampaignCouponCounterDelta? ReserveDelta(Hold hold, CampaignCouponBinding expected,
-        CampaignPlanHeader h, CampaignAcceptedLocalPublication pub, DateTimeOffset now)
+        CampaignAcceptedPlanReceipt receipt, CampaignAcceptedLocalPublication pub, DateTimeOffset now)
     {
-        return CampaignCouponTokenPolicy.Reserve(Facts(hold.Token, h.Scope), Binding(hold.Token, hold.Binding, h.Scope),
-            h, pub.CampaignId, pub.RevisionId, pub.CommercialRevision, expected.Reference, now);
+        if (receipt.Coupon != expected) return null;
+        var scope = receipt.Header.Scope;
+        return CampaignCouponTokenPolicy.ReserveAccepted(Facts(hold.Token, scope),
+            Binding(hold.Token, hold.Binding, scope), receipt, pub, now);
     }
 
     internal async Task<TerminalRead> LockTerminalAsync(string ns, CampaignPolicyScope scope,

@@ -53,3 +53,31 @@
 مرجع معیوب BuildingBlocks در `src/backend/Modules/Order/Tooba.Order.Contracts/Tooba.Order.Contracts.csproj:11` همچنان وجود دارد (قدیمی، خارج از diff S15): مسیر واقعی در `src/backend/BuildingBlocks/` است، نه `src/backend/Modules/BuildingBlocks/`. این نقص مبنا باید در محیط اجرای مالک کنترل شود و نباید نتیجهٔ build به‌صورت فرضی PASS ثبت شود.
 
 **تصمیم معمار: SOURCE_SCOPE_INCOMPLETE — پایان کدنویسی S15 تأیید نمی‌شود.** اصلاح قطعی R05 و رفع ریسک harness لازم است؛ هیچ وضعیت اجرا/rollout یا پذیرش S16 تغییر نمی‌کند. Build، هشت گیت AQ، ماتریس runtime، Graphify و شواهد دو Edition در این بازبینی اجرا نشدند؛ در GitHub برای SHA سورس هیچ status check یا push workflow run مشاهده نشد. وابستگی امضای مستقل مالک و S16 continuation نیز به قوت خود باقی است. این کامیت فقط گزارش ممیزی را به‌روز می‌کند و کد تولید را تغییر نمی‌دهد.
+
+## اجرای اصلاحات و تصمیم نهایی این ممیزی — 2026-12-31
+
+شاخه معمار: `architect/s11-f04-f09-parallel`، سورس اصلاح‌شده `bcf442584754b5c84d874c6be103f979212548ab`. شاخه Claude در `9d58fe880f3bc555514961b61f7b99db95386d81` بدون تغییر. اجرا در محیط مستقل ممیزی از GitHub، بدون دسترسی به ماشین مالک. کامیت‌های اصلاحی `a7e22e90`، `3260cbea`، `051764d1`، `2635b331`، `0daa5dfc` و `bcf44258` با حفظ تغییرات همزمان شاخه ثبت شدند.
+
+- R01: مستندات اعضای عمومی و خطاهای کامپایل وابستگی‌های آشکار اصلاح شد؛ مرجع BuildingBlocks در Order.Contracts، نوع صریح FormattableString برای SQL پارامتری، namespaceهای لازم، نام متغیر متداخل و harness تست اصلاح شدند. تنظیمات compiler، گارد و دسترسی داخلی تغییر نکرد. Order و Promotion.Domain کامپایل شدند؛ Promotion.Infrastructure همچنان FAIL.
+- R02: خواندن دسته‌ای Offer/Price و آزمون‌های OrderPromotionQuoteReader/PayableV2 در مجموعه متمرکز موفق؛ مالکیت قیمت/ارز حفظ گردید.
+- R03/R04/R05: import تکراری حذف و انتظار mount پنل async اصلاح شد؛ typecheck، تست mount و build موفق.
+- فرانت‌اند: typecheck PASS؛ 70/70 تست متمرکز، 11/11 mount/money، 16/16 i18n، production build PASS (133 صفحه؛ BUILD_ID `LBaw-dL0gS2jweaCdCaG7`).
+- Backend: Pricing 8/8؛ Order 23/23 و 40/40 در دو اجرای متمرکز شامل Reserve، QuoteReader، PayableV2، IntentScopeAuthority و گاردهای منتخب Storefront/Boundary/StartPaymentComposer؛ بدون تست DB/HTTP متصل. Domain پروموشن صفر خطای کامپایل.
+- معماری FE: 8/11 PASS؛ FE-FOLDER-001، FE-FOLDER-002 و FE-SIZE FAIL. مسیرهای خطادار و baseline با مبنای S15 (`6afe720c`) مقایسه شدند: بدهی پیشین است؛ تغییر 2+ / 2- shipping طول را افزایش نداده و سایر مسیرهای شکست و guard/baseline بدون تغییرند. هیچ baseline یا گارد ضعیف نشده است. این نتایج معادل PASS هر هشت AQ نیستند.
+- Graphify offline code extraction/update PASS؛ به‌روزرسانی نهایی شامل فایل‌های اصلاح‌شده: 74,615 nodes / 304,849 edges / 1,041 communities. خروجی محلی ابزار، بدون درج artifact حجیم در repo.
+
+### مانع قطعی باقی‌مانده: وابستگی S14
+آخرین اجرای build پروموشن پیش از اصلاح namespace کوپن، 74 خطای CS0122 در Promotion.Infrastructure و 2 خطای CS0246 داشت. namespace رفع شد، اما CS0122 مربوط به استفاده مستقیم Infrastructure از انواع internal دامنه مانند CampaignAcceptedOwnerEvidence، CampaignAcceptedProof، CampaignAcceptedPlanReceipt و CampaignClaimDomainState است. Domain.csproj دسترسی internals را فقط به تست‌های خود داده است؛ گسترش عمومی دسترسی یا friend assembly به Infrastructure برای حذف خطا انجام نشد. اصلاح معماری لازم: مرز محدود و معتبر مالک Domain برای عملیات اثبات، رسید، claim و capacity بدون افشای اختیار ساخت proof؛ سپس بیلد و تست Promotion و گاردهای مربوط. این اصلاح، بازطراحی وابستگی S14 است و در این ممیزی انجام نشده است.
+
+**تصمیم معمار: SOURCE_SCOPE_INCOMPLETE / ARCHITECTURE_REPAIR_REQUIRED.** اصلاحات مکانیکی و frontend/Order انجام شده و push شده‌اند، اما پایان کدنویسی کل S15 و پذیرش هشت AQ تأیید نمی‌شود. ماتریس runtime، DI یکپارچه، DB/HTTP دو Edition و پذیرش مستقل مالک NOT_RUN؛ هیچ rollout، تغییر مجوز، ادغام شاخه Claude یا تأیید S16 صورت نگرفته است.
+
+## رفع مانع معماری S14 — 2026-12-31
+
+- کد اصلاحی شاخه معمار: `c11fc71d37dcad9005ac9862aeb5ff4e5a2c3a7a`. مبنای گزارش قبل `19dcd61b`؛ کامیت‌های همزمان S16 `af148e22` و `84dbddaf` حفظ شدند. Claude بدون تغییر.
+- مرز مالک Promotion: داده‌های ورودی و نماهای نتیجه‌ای که واقعاً بین Domain و Infrastructure همین ماژول مصرف می‌شوند دارای سطح دسترسی صریح هستند. سازنده و init رسید پذیرش، مهر اقتصادی، نتیجه claim و محاسبات منتخب در Domain باقی ماند. فقط عملیات مشخص موردنیاز Infrastructure در API دامنه قرار گرفت؛ هیچ friend assembly، project reference، HTTP contract، مجوز، Host یا guard/baseline تغییر نکرد. عملیات کوپن مسیر `ReserveAccepted` را با receipt واقعاً revalidated، winner و publication دقیق کنترل می‌کند؛ overload خام داخلی باقی ماند. نتیجه رد persistence نمی‌تواند Prepared یا ExpiredInsteadOfCommit جعل کند.
+- بیلد واقعی Promotion.Infrastructure: از 74 خطای CS0122 به صفر خطا؛ 17 خطای پنهان بعد از رفع دسترسی نیز (namespace، async، عملیات محدود مالک) اصلاح شدند. پروژه تست نیز کامپایل شد. مستندات XML فعال ماند.
+- اجرای متمرکز نهایی 116/116 PASS، شامل 4/4 گارد موجود Promotion، 17/17 گروه مرز/کوپن/گارد، انتخاب و acceptance/revalidate، quote و claim در هر دو Edition. چهار شکست اجرای اول ناشی از fixture بود: SingleStore باید platform funding داشته باشد، نه seller؛ cap مزیت دوم باید همان BenefitId را bind کند. اصلاح فقط داده و زمان fixture (سه فایل تست)؛ assertion و policy حذف یا تضعیف نشد. هیچ تأیید ساختگی مالک یا داده DB زنده ایجاد نشد.
+- Graphify offline روی کد push‌شده `c11fc71d`: 74,915 nodes / 305,072 edges / 1,022 communities؛ refresh پس از تغییرات نهایی fixture نیز آغاز شد. هیچ artifact حجیم graph در repo ثبت نشد.
+- AQ-02/06/07/08 برای همین اصلاح محدود: build، صورت diff، مالکیت مسیرها/namespace، نبود تغییر project references و چهار گارد Promotion PASS. AQ-04 مسیر CQRS و transport/DI موجود بدون تغییر؛ عملیات domain همچنان خالص و دریافت facts/persistence داخل Infrastructure؛ آزمون‌های واقعی مرز و claim/quote موفق. AQ-01/03/05 برای این تغییر backend-only بدون UI یا متن/locale جدید N/A. این حکم فقط scope اصلاح S14 است و جایگزین گیت‌های مستقل تمام S15 نیست.
+
+**تصمیم معمار: S14_DEPENDENCY_REPAIR_COMPLETE — مانع کدنویسی و کامپایل S14 در S15 رفع شد.** بیلد و تست متمرکز پاس شده‌اند؛ پذیرش یکپارچه S15، ماتریس runtime/DB/HTTP دو Edition، DI یکپارچه و سه گارد FE بدهکار مبنا از گزارش قبلی هنوز به‌عنوان PASS اعلام نمی‌شوند. S16 rollout یا پذیرش مالک انجام نشد.

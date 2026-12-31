@@ -5,6 +5,7 @@ using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
 using Tooba.Order.Contracts.Storefront;
 using Tooba.Persistence;
+using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Policies;

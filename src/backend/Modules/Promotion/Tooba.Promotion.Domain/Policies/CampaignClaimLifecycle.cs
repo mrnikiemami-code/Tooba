@@ -7,11 +7,12 @@ namespace Tooba.Promotion.Domain.Policies;
 /// <summary>Pure exact capacity/state transitions. Only immutable positive demands move balances.
 /// A returned change set is atomic intent, not a write. Persistence, event proofs, idempotent receipt,
 /// uniqueness, deterministic locking and current DB time are still required by the application handler.</summary>
-internal static class CampaignClaimLifecycle
+public static class CampaignClaimLifecycle
 {
     private static readonly BigInteger Maximum = BigInteger.Pow(10, 38) - 1;
 
-    internal static bool TryAvailable(CampaignClaimBucketBalance b, out long? available)
+    /// <summary>Validate the observed bucket and calculate its available capacity.</summary>
+    public static bool TryAvailable(CampaignClaimBucketBalance b, out long? available)
     {
         available = null;
         if (b is null || !CampaignCapacityBucketKey.Matches(b.Identity, b.BucketKey, b.Scale)
@@ -32,7 +33,8 @@ internal static class CampaignClaimLifecycle
         && b.Reserved + b.Consumed + demand <= Maximum
         && (BigInteger)b.Version + 2 + BigInteger.Min(b.Reserved, b.Version - 1) <= long.MaxValue;
 
-    internal static CampaignClaimDomainResult Reserve(Guid claimId, CampaignAcceptedPlanReceipt receipt,
+    /// <summary>Calculate the atomic reserve result for a Domain-issued revalidated plan.</summary>
+    public static CampaignClaimDomainResult Reserve(Guid claimId, CampaignAcceptedPlanReceipt receipt,
         CampaignAcceptedLocalVersions lockedVersions, IReadOnlyList<CampaignClaimBucketBalance> lockedBalances,
         DateTimeOffset now, ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
@@ -82,7 +84,8 @@ internal static class CampaignClaimLifecycle
         }
     }
 
-    internal static CampaignClaimDomainResult Transition(CampaignClaimDomainState claim, CampaignClaimTerminalAuthority proof,
+    /// <summary>Calculate a terminal transition using the exact persisted claim state and owner authority.</summary>
+    public static CampaignClaimDomainResult Transition(CampaignClaimDomainState claim, CampaignClaimTerminalAuthority proof,
         IReadOnlyList<CampaignClaimBucketBalance> lockedBalances, DateTimeOffset now,
         ICampaignCompositionWorkBudget budget, CancellationToken token)
     {

@@ -25,7 +25,7 @@ public class CampaignCompositionBudgetExceededException : Exception { }
 /// <summary>Canonical v1 typed UTF-8 token encoding. Field order is defined by each domain-specific writer.
 /// Strings use a byte-length prefix. Null, empty, zero, and each token type have distinct encodings.
 /// No ambient culture, current clock, serializers, runtime object types or delimiter escaping.</summary>
-internal sealed class CampaignCanonicalWriter : IDisposable
+public sealed class CampaignCanonicalWriter : IDisposable
 {
     private static readonly UTF8Encoding Utf8 = new(false, true);
     private readonly IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -33,7 +33,8 @@ internal sealed class CampaignCanonicalWriter : IDisposable
     private readonly CancellationToken token;
     private bool completed;
 
-    internal CampaignCanonicalWriter(string domain, ICampaignCompositionWorkBudget budget, CancellationToken token)
+    /// <summary>Start a bounded canonical fingerprint with a domain separator.</summary>
+    public CampaignCanonicalWriter(string domain, ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
         this.budget = budget ?? throw new ArgumentNullException(nameof(budget));
         this.token = token;
@@ -45,7 +46,8 @@ internal sealed class CampaignCanonicalWriter : IDisposable
         catch { hash.Dispose(); throw; }
     }
 
-    internal void Text(string? value)
+    /// <summary>Append canonical nullable text.</summary>
+    public void Text(string? value)
     {
         token.ThrowIfCancellationRequested();
         if (value is null) { Bytes("N\n"); return; }
@@ -56,18 +58,22 @@ internal sealed class CampaignCanonicalWriter : IDisposable
         Bytes("\n");
     }
 
-    internal void Number(long? value) =>
+    /// <summary>Append a canonical nullable integer.</summary>
+    public void Number(long? value) =>
         Bytes(value is null ? "N\n" : "I" + value.Value.ToString(CultureInfo.InvariantCulture) + "\n");
 
-    internal void Flag(bool value) => Bytes(value ? "B1\n" : "B0\n");
+    /// <summary>Append a canonical boolean.</summary>
+    public void Flag(bool value) => Bytes(value ? "B1\n" : "B0\n");
 
-    internal void Id(Guid? value)
+    /// <summary>The bound selected benefit identity.</summary>
+    public void Id(Guid? value)
     {
         if (value == Guid.Empty) Invalid();
         Bytes(value is null ? "N\n" : "G" + value.Value.ToString("N") + "\n");
     }
 
-    internal void Time(DateTimeOffset? value)
+    /// <summary>Append a canonical UTC timestamp.</summary>
+    public void Time(DateTimeOffset? value)
     {
         // PostgreSQL timestamp precision is one microsecond. Require the material to
         // already use that precision; never silently round an accepted expiry.
@@ -82,7 +88,8 @@ internal sealed class CampaignCanonicalWriter : IDisposable
         Number(scaled);
     }
 
-    internal void Scope(CampaignPolicyScope scope)
+    /// <summary>Append a canonical economic scope.</summary>
+    public void Scope(CampaignPolicyScope scope)
     {
         if (scope is null || !scope.IsValid) Invalid();
         Text(scope.DeploymentId);
@@ -92,7 +99,8 @@ internal sealed class CampaignCanonicalWriter : IDisposable
         Text(scope.Market);
     }
 
-    internal T[] SortedUnique<T, TKey>(IReadOnlyList<T> rows, Func<T, TKey> key, IComparer<TKey> comparer)
+    /// <summary>Order and validate a unique set of canonical rows.</summary>
+    public T[] SortedUnique<T, TKey>(IReadOnlyList<T> rows, Func<T, TKey> key, IComparer<TKey> comparer)
         where TKey : notnull
     {
         if (rows is null) Invalid();
@@ -115,7 +123,8 @@ internal sealed class CampaignCanonicalWriter : IDisposable
         return sorted;
     }
 
-    internal void ChargeRows(int left, int right)
+    /// <summary>Charge the bounded work budget for row traversal.</summary>
+    public void ChargeRows(int left, int right)
     {
         token.ThrowIfCancellationRequested();
         budget.ChargeWork((long)left + right);
@@ -134,7 +143,8 @@ internal sealed class CampaignCanonicalWriter : IDisposable
         Number(count);
     }
 
-    internal string Complete()
+    /// <summary>Complete the canonical fingerprint.</summary>
+    public string Complete()
     {
         token.ThrowIfCancellationRequested();
         if (completed) throw new InvalidOperationException("promotion.canonical_writer_completed");
@@ -169,7 +179,8 @@ internal sealed class CampaignCanonicalWriter : IDisposable
         finally { ArrayPool<byte>.Shared.Return(rented, clearArray: true); }
     }
 
-    internal static bool IsFingerprint(string? value) => value is { Length: 64 }
+    /// <summary>Check the exact canonical fingerprint format.</summary>
+    public static bool IsFingerprint(string? value) => value is { Length: 64 }
         && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     [System.Diagnostics.CodeAnalysis.DoesNotReturn]

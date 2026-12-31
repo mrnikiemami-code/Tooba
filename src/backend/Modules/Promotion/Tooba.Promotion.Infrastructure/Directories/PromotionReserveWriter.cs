@@ -26,7 +26,7 @@ internal sealed record PromotionReserveWriteResult(PromotionClaimReceipt? Receip
 internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentCommerceContext commerce,
     ICurrentStoreCommerceContext storeCommerce, ICurrentAuthenticatedUser user, IClock clock, IIntegrationEventSerializer events)
 {
-    internal async Task<PromotionReserveWriteResult> ReserveAsync(CampaignPolicyScope scope,
+    internal Task<PromotionReserveWriteResult> ReserveAsync(CampaignPolicyScope scope,
         PromotionClaimAuthorization proof, CampaignPlanSubject subject, ReservePromotionClaimRequest request,
         CampaignCompositionPolicySnapshot policy, Func<CancellationToken, Task<CampaignAcceptedPlanReceipt?>> revalidate,
         CampaignRewardWorkBudget budget, CancellationToken token) =>

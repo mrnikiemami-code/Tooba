@@ -4,7 +4,7 @@ namespace Tooba.Promotion.Domain.Policies;
 
 /// <summary>Explicit policy selection, independent of quantity ownership and mutual combinability.
 /// First/priority are single-winner modes; an unapproved priority order for sets cannot be inferred.</summary>
-internal static class CampaignCompositionSelectionPolicy
+public static class CampaignCompositionSelectionPolicy
 {
     internal static bool Valid(CampaignCompositionRules rules) => rules.Objective switch
     {
@@ -19,7 +19,8 @@ internal static class CampaignCompositionSelectionPolicy
     // Owner release lock: preserve the existing diagnostic/composition implementation, but
     // never authorize economic execution of anything except a single Best or First.
     // No runtime configuration switch: reopening requires an explicit owner-approved code change.
-    internal static bool AllowsEconomicExecution(CampaignCompositionRules rules) =>
+    /// <summary>Check whether the approved selection rules allow economic execution.</summary>
+    public static bool AllowsEconomicExecution(CampaignCompositionRules rules) =>
         rules.MaximumStack == 1 && (rules.Objective, rules.Priority) is
             (CampaignCompositionObjective.MaximizeDirectPayableReduction, CampaignCompositionPriority.NoPriority)
             or (CampaignCompositionObjective.FirstEligibleByApprovedOrder, CampaignCompositionPriority.ExplicitOwnerOrder);

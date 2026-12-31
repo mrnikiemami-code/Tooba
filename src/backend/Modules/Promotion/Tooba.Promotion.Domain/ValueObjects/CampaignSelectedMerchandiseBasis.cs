@@ -53,7 +53,7 @@ public sealed class CampaignSelectedMerchandiseBasis
     /// <summary>اثر انگشت مبنای کالایی.</summary>
     public string MerchandiseFingerprint { get; }
     /// <summary>Canonical paid price/quantity material without evaluation time. Acceptance must still bind owner validity.</summary>
-    internal string StableMaterialFingerprint { get; }
+    public string StableMaterialFingerprint { get; }
 }
 
 /// <summary>Prepared تنها وضعیت دارای مبنای مالی کالاست؛ نبود داده به‌معنای صفر نیست.</summary>

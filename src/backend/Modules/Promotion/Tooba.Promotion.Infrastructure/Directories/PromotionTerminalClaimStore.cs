@@ -25,7 +25,7 @@ internal sealed class PromotionTerminalClaimStore(PromotionDbContext db, ICurren
     }
 
     private static TerminalFence TerminalConflict() =>
-        new(new(CampaignClaimDomainOutcome.Conflict), null, null, default, []);
+        new(CampaignClaimDomainResult.Rejected(CampaignClaimDomainOutcome.Conflict), null, null, default, []);
 
     // Only a transaction-local receipt lease from the terminal protocol may enter this
     // path. No current-price evaluation, owner calls or new hold/capacity initialization.

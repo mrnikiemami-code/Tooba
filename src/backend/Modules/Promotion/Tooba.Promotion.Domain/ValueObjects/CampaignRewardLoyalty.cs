@@ -4,7 +4,9 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 /// must not enter the monetary budget as either a converted amount or a zero-cost award.</summary>
 public enum CampaignRewardLoyaltyFundingStatus
 {
+    /// <summary>ارزش پولی امتیاز مثبت توسط مالک احراز نشده است.</summary>
     OwnerValuationUnproved,
+    /// <summary>برای امتیاز صفر اثبات ارزش لازم نیست.</summary>
     NotRequiredForZeroAward
 }
 
@@ -14,6 +16,7 @@ public sealed record CampaignRewardLoyaltyCalculation(CampaignRewardNetMerchandi
     long AwardPoints, long? CompletedIncrements, long? PointsCap,
     CampaignRewardLoyaltyFundingStatus FundingStatus);
 
+/// <summary>پیشنهاد مستقل امتیاز وفاداری با وضعیت و گیت‌های اجرا.</summary>
 public sealed record CampaignRewardLoyaltyProposal(CampaignRewardScopeStamp Scope, Guid BenefitId,
     CampaignRewardDeferredStatus Status, string Reason, CampaignRewardLoyaltyCalculation? Calculation,
     IReadOnlyList<string> ExecutionGates);
