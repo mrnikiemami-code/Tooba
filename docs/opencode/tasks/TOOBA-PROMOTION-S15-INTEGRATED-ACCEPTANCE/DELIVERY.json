@@ -1,0 +1,601 @@
+{
+  "protocol": "TOOBA-DELIVERY-001",
+  "taskId": "TOOBA-PROMOTION-S15-INTEGRATED-ACCEPTANCE",
+  "baseSha": "e3b28faa15c58304e42d1fb922b41a599b8b39e3",
+  "codeSha": "e3b28faa15c58304e42d1fb922b41a599b8b39e3",
+  "architecturePlan": "ARCHITECTURE-PLAN.md",
+  "waves": [
+    {
+      "id": "W01",
+      "dependsOn": [],
+      "requirementIds": [
+        "REQ-01"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "id": "W02",
+      "dependsOn": [
+        "W01"
+      ],
+      "requirementIds": [
+        "REQ-02"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "id": "W03",
+      "dependsOn": [
+        "W02"
+      ],
+      "requirementIds": [
+        "REQ-03"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "id": "W04",
+      "dependsOn": [
+        "W03"
+      ],
+      "requirementIds": [
+        "REQ-04"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "id": "W05",
+      "dependsOn": [
+        "W04"
+      ],
+      "requirementIds": [
+        "REQ-05"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "id": "W06",
+      "dependsOn": [
+        "W05"
+      ],
+      "requirementIds": [
+        "REQ-06"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "id": "W07",
+      "dependsOn": [
+        "W06"
+      ],
+      "requirementIds": [
+        "REQ-07"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "id": "W08",
+      "dependsOn": [
+        "W07"
+      ],
+      "requirementIds": [
+        "REQ-08"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "id": "W09",
+      "dependsOn": [
+        "W08"
+      ],
+      "requirementIds": [
+        "REQ-09"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "id": "W10",
+      "dependsOn": [
+        "W09"
+      ],
+      "requirementIds": [
+        "REQ-10"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "id": "W11",
+      "dependsOn": [
+        "W10"
+      ],
+      "requirementIds": [
+        "REQ-11"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "id": "W12",
+      "dependsOn": [
+        "W11"
+      ],
+      "requirementIds": [
+        "REQ-12"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "id": "W13",
+      "dependsOn": [
+        "W12"
+      ],
+      "requirementIds": [
+        "REQ-13"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "id": "W14",
+      "dependsOn": [
+        "W13"
+      ],
+      "requirementIds": [
+        "REQ-14"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "id": "W15",
+      "dependsOn": [
+        "W14"
+      ],
+      "requirementIds": [
+        "REQ-15"
+      ],
+      "status": "PLANNED"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "REQ-01",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-PRECHECK-BASE",
+          "kind": "source",
+          "steps": "شاخه Claude post-merge e3b28faa، یک مجری، هر دو DEV موجود → fetch و بررسی ancestry/contract/path ownership/Graphify و identity runner → مبنا و هویت واقعی، حفظ S13/S14/S15 و عدم ورود S16",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-PRECHECK-GATE",
+          "kind": "connected HTTP/provider as applicable",
+          "steps": "S14 gate یا owner approval/facts واقعی غایب → preflight اجرای اقتصادی → رد اجرای اقتصادی و ادامه مستقل؛ DEV migration فقط طبق standing authority با backup معتبر",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S14-V01",
+          "kind": "provider+independent read",
+          "steps": "پیش‌نیاز S12/S13، StoreId/timezone/FX، سه migration، S13 T01–T09/AO → preflight و read مستقل DbContext جدید → identity/preconditions واقعی یا BLOCKED؛ no fake evidence",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-02",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-V2-STATUS",
+          "kind": "backend integration",
+          "steps": "سبد معتبر و facts کامل یا status تشخیصی موجود → فراخوان quote/assessment از port مالک → typed discriminated result، assessment پول ندارد، quote دقیق فقط حالت مجاز",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-V2-INVALID",
+          "kind": "connected HTTP",
+          "steps": "cart خارجی، input malformed، empty GUID یا invalid version → quote request → typed validation/denial؛ عدم افشای campaign/amount",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S14-V02",
+          "kind": "HTTP+PG",
+          "steps": "دو Edition و A/B ID مشابه داده متفاوت، tenant/actor/seller/checkout/guest/replay غیرمجاز → request معتبر/نامعتبر V2 واقعی → typed validity/denial، no data leak/write/stub V1",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-03",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-SINGLE-WINNER",
+          "kind": "backend integration",
+          "steps": "دو کمپین واجد و یک کمپین با چند مزیت سازگار، rank/policy واقعی → evaluate whole cart → فقط یک winner با exact benefit/line/group allocations",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-STACK-REJECT",
+          "kind": "backend integration",
+          "steps": "policy MaximumStack>1 یا Best با priority نامعتبر → evaluate/publish selection validation → fail closed؛ هیچ accepted plan multi-campaign",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-LIMIT-UNKNOWN",
+          "kind": "backend integration",
+          "steps": "نامزد نامعلوم یا resource cap + یک candidate مثبت → evaluate full batch → IncompleteFacts/ResourceLimit؛ نه best guessed",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S14-V04",
+          "kind": "backend+provider",
+          "steps": "false/unknown، candidate حذف/duplicate، targeted ناقص، stock/fingerprint drift، currency A/B و absence proof → batch + owner count → فقط full facts، no auto/partial winner/N+1",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S14-V05",
+          "kind": "backend integration",
+          "steps": "Best/First، overlapping، tie/order، shuffle، seller/stock/budget؛ MaximumStack>1 → singleton oracle و reject policy نامعتبر → یک winner یا typed denial؛ multi-campaign DEFERRED، diagnostic موجود حفظ",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-04",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-QUOTE-DETERMINISTIC",
+          "kind": "backend integration",
+          "steps": "same scope/cart/version/prices/gates/selection & same effective input → دو quote با clock/facts کنترل‌شده → canonical plan material/hash ماهوی برابر و line/group totals دقیق",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-QUOTE-FENCE",
+          "kind": "backend integration",
+          "steps": "policy/generation/terms/gift-stock/window عوض یا proof missing/expired → repeat evaluator + proposed accept → stale/blocked؛ هیچ acceptance status قطعی",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-SHADOW-PARITY",
+          "kind": "backend integration",
+          "steps": "یک schema0 قابل مقایسه و یک case فاقد facts → CompareAsync same facts → differences یا NotComparable صریح؛ funding parity نامعلوم محفوظ",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S14-V03",
+          "kind": "backend integration",
+          "steps": "16 ID، gate محلی/unknown، policy قدیمی/منقضی، shuffle و qty/price/seller/consent/share تغییرکرده → hash/TTL/replay → shuffle ثابت، drift متفاوت، stale reject؛ retry پایدار",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-05",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-GIFT-SELECTION",
+          "kind": "connected HTTP",
+          "steps": "GiftChoice با دو گزینه authorized و stock proof → انتخاب option exact benefit/rev/terms سپس quote → فقط انتخاب صریح، همان identity، nonpaid gift",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-GIFT-REJECT",
+          "kind": "backend integration",
+          "steps": "foreign/revoked/old gift, pack wrong revision یا unavailable stock → select and evaluate → choice invalid/reprice/blocked",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-COUPON-APPLY",
+          "kind": "connected HTTP + provider",
+          "steps": "کد و authenticated actor/currency/cart/policy معتبر در DEV مجاز → explicit Apply POST سپس quote by opaque ref → scope/version-bound ref و discount only if eligible؛ remove no effect",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-COUPON-REJECT",
+          "kind": "backend integration/provider",
+          "steps": "invalid/revoked/cross actor/cart/version و limited repeated attempts → Apply/replay quote ref → generic denial/no target leakage؛ rate enforced",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S14-V11",
+          "kind": "HTTP+PG",
+          "steps": "one-use concurrent two checkout، revoked/expired/foreign/collision/rotation/rate، gate/key absent → owner command M2 token+capacity/redaction → generic denial، quota/binding و atomic rollback؛ no raw secret",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-06",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-SIM-PARITY",
+          "kind": "connected HTTP",
+          "steps": "admin مجاز، همان persisted revision و همان facts/time → simulate and storefront evaluate → برابری engine material allocations up to role-appropriate projection",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-SIM-DENY",
+          "kind": "connected HTTP",
+          "steps": "admin/seller بدون scope یا scenario بمب resource → simulate → denied/bounded؛ عدم نشت private campaign/funding",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-07",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-SIM-MOUNT",
+          "kind": "mounted + connected",
+          "steps": "operational existing workspace tab، real typed client/authorized API → load/run scenario; API error or slow earlier request → actual simulator result/status; preserved tab + latest wins",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-08",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-CART-REQUOTE",
+          "kind": "connected HTTP",
+          "steps": "authenticated cart with eligible threshold → add/increase/decrease/remove، merge یا actor change → new correct version/quote، invalidate previous immediately, correct threshold",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-CART-CURRENCY",
+          "kind": "backend integration",
+          "steps": "decimal quantities, two currency partitions and mixed-cart checkout → recompute then checkout → partition outputs no cross-currency sum; existing mixed-cart checkout gate",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-09",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-SHIP-REQUOTE",
+          "kind": "connected HTTP",
+          "steps": "same cart under 2 valid shipping groups with different rates → save/change confirmed method/dest/revision → actual group/rate-based quote and shipping benefit only exact group",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-SHIP-REJECT",
+          "kind": "connected HTTP",
+          "steps": "stored capture expired/revision wrong or absent canonical group → quote/final accept → reprice/blocked; no zero-cost guess",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-PAYMENT-REQUOTE",
+          "kind": "connected HTTP",
+          "steps": "two selectable canonical methods and P30 rule → change payment choice → requote binds actual method id and changes payable if rule applies",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-PAYMENT-REJECT",
+          "kind": "connected HTTP",
+          "steps": "unavailable/unknown method or wrong currency → quote/accept/final-click → blocked/reprice no charge",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-10",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-ALLOCATED-PAYABLE",
+          "kind": "connected backend",
+          "steps": "multiple sellers and whole-cart campaign with goods/shipping adjustments and real Tax policy → quote payment draft → sum line/group allocations and amounts match authoritative payable/minor units; one V2 evaluation",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-TAX-FAIL-CLOSED",
+          "kind": "backend integration",
+          "steps": "Tax missing rule/fact or invalid amount/currency → quote → typed blocked/no final payable",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S14-V06",
+          "kind": "backend/provider",
+          "steps": "1000→800→720 مجاز؛ overlap بدون مجوز، cap100 در برابر60+20+30، gift غیرپولی، fixed protected، BPS/line/qty → محاسبه/totals → exact totals، cap recompute، overlap reject؛ no fake cash",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-11",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-ACCEPT-CURRENT",
+          "kind": "backend integration/provider",
+          "steps": "authoritative current quote and exact explicit ack → validate at final click (DEV gate as applicable) → same plan/payable identity and accepted material bound",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-ACCEPT-STALE",
+          "kind": "connected HTTP/provider",
+          "steps": "price/cart/gift/ship/pay/coupon/policy changed but same total or stale expiry → submit prior fingerprint → fresh reprice/ack needed; zero transitions to reserve/pay/order",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-12",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-STOREFRONT-RACE",
+          "kind": "mounted",
+          "steps": "late response cart A or prior payment method, newer cart B/version exists → change/auth/merge/route back while loading → no stale visible price/selection; state clear, action disabled until current result",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-STOREFRONT-FLOW",
+          "kind": "connected browser",
+          "steps": "approved UI actual routes with registered languages/direction → Cart → coupon/gift → Shipping → payment-draft → explicit accept → server price shown and clear localized blocked/reprice feedback, pending/error keeps intent",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-13",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-RESERVE-REPLAY",
+          "kind": "PostgreSQL integration",
+          "steps": "valid exact accepted server plan, authorized DEV, known result → two concurrent identical keys/material or lost response retry → single durable accepted intent/receipt and outcome/recovery; existing coordinator outside ambient tx",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-RESERVE-CONFLICT",
+          "kind": "PostgreSQL integration",
+          "steps": "same key changed cart/payment/quote/gift or different key for same business identity → attempt submit against prior intent → typed conflict/no duplicate writes",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-RESERVE-UNKNOWN",
+          "kind": "PostgreSQL/provider",
+          "steps": "unknown outcome/transport interruption, exact key persisted → recover through primary → no fallback/no speculative compensation; exact retry or pending state",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S14-V07",
+          "kind": "PG",
+          "steps": "limited null/zero/unlimited، guest، DST/week/month، revision بدون reset، multi-benefit once، seller override، cap کمتر،100/60/30، overflow → canonical bucket/window/cap → count یکبار و isolation؛ no reset/overflow",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S14-V09",
+          "kind": "PG concurrency+SQL",
+          "steps": "دو connection آخرین ظرفیت، identical/same-key changed/different-key same checkout، buckets A/B، fault after each write و lost response → CAS/receipt/journal/primary recovery → یک اثر، exact conflict و atomic rollback/recovery",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S14-V10",
+          "kind": "PG+worker",
+          "steps": "commit/release/expire race، expiry boundary، terminal replay، crash/two reapers، duplicate/reordered event/backlog → terminal barrier/outbox/reconciliation → valid transition یکبار، no speculative compensation؛ S16 dependent BLOCKED",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-14",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-LEGACY-COMPAT",
+          "kind": "connected HTTP",
+          "steps": "schema0 existing order/checkout recovery, old authorized entry → legacy flow and replay → same semantics, no lost identity; V1 only authorized legacy mode",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-V2-FINAL-BYPASS",
+          "kind": "connected HTTP",
+          "steps": "V2 cart missing accepted quote or stale and request via legacy submit/shipping commit/start-payment → call each actual entry directly → same authority or typed denial before effects; same for no-permission",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "REQ-15",
+      "status": "OPEN",
+      "scenarios": [
+        {
+          "id": "S15-COMBINED-END-TO-END",
+          "kind": "connected + architecture",
+          "steps": "SingleStore & Marketplace controlled DEV, same tested SHA → real browser+HTTP path with scenarios above + direct GET/SQL where applicable → all applicable matrix results on actual candidate, CQRS/guard/DS/RTL proof and no side effect without approval",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-ARCH-BOUNDARY",
+          "kind": "architecture",
+          "steps": "merged candidate has potential foreign imports/oversized growth/guard changes or a missing required result → run existing applicable guard and pre-acceptance check → fails on violations or missing case; no ignored failures/baseline weakening",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S15-BATCH-COUNTS",
+          "kind": "provider performance",
+          "steps": "representative 1/40-card and growing cart/multi-seller sets → evaluate cold/warm on controlled runner → query and resource counts recorded, no per-line V2 call/N+1; p95 reported as measured or not measured",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S14-V08",
+          "kind": "dual DEV PG",
+          "steps": "دو DEV، migration/replay، publish/edit race، freeze/outbox failure، inactive/late consent/exclusion/generation → MigrationRunner و publication fence → zero pending applicable، model parity، no stale reserve",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S14-V12",
+          "kind": "HTTP/provider+performance",
+          "steps": "MediatR/DI/owner producer واقعی، schema0، simulation، stale/outage/cancellation، 40-card و FD14 1000 sellers/500k products/500k targets → connected path و query/lock/memory → no simulation writes، reprice، actual proof/measurement یا NOT_MEASURED",
+          "status": "NOT_RUN",
+          "evidence": []
+        },
+        {
+          "id": "S14-V13",
+          "kind": "dual PG+architecture",
+          "steps": "دو Edition schema، admission stop/recovery فعال، pending receipt و guard → model/migration parity، forward-only fence، safe recovery → no new reserve/destructive Down؛ recovery intact، guards",
+          "status": "NOT_RUN",
+          "evidence": []
+        }
+      ]
+    }
+  ],
+  "architecturePlanSha256": null,
+  "planCommit": null
+}
