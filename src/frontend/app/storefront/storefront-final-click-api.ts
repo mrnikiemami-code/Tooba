@@ -1,5 +1,8 @@
 import {
   cartHeaders,
+  assertCartResponseOwner,
+  captureCartResponseOwner,
+  cartHeadersFromAccess,
   clearCartSession,
   COMMITTED_PROOF_STORE_KEY,
   readCartSession,
@@ -21,6 +24,8 @@ import {
   type StorefrontPaymentMethodId,
 } from "./storefront-payment-api.ts";
 import { type Locale } from "../../lib/i18n/locale.ts";
+import { storefrontPromotionMessagesFor } from "../../lib/i18n/storefront-promotion-messages.ts";
+import type { StorefrontPromotionAcceptance } from "./storefront-promotion-quote-api.ts";
 
 /**
  * «کلیک نهایی پرداخت» با آدرس سبد (Order 028) — مسیر واحد پول‌محور بدون commit زودهنگام ارسال.
@@ -100,9 +105,10 @@ function readProblemCheckoutId(record: Record<string, unknown> | null): string |
  * دوبارهٔ React همان کلید را می‌فرستد و کلیک دوم همان سفارش/پرداخت را replay می‌کند. تغییر روش پرداخت
  * (یا سبد) یک قصد/تلاش متمایز است و کلید خودش را دارد.
  */
-function finalClickIdempotencyKey(cartId: string, providerCode: string): string {
+function finalClickIdempotencyKey(cartId: string, providerCode: string, acceptance?: StorefrontPromotionAcceptance): string {
   const provider = providerCode.trim().toLowerCase() || "gateway";
-  const scoped = `${FINAL_CLICK_IDEMPOTENCY_KEY}.${cartId}.${provider}`;
+  const scope = `${FINAL_CLICK_IDEMPOTENCY_KEY}.${cartId}.${provider}`;
+  const scoped = acceptance ? `${scope}.v2.${acceptance.cartVersion}.${acceptance.body.payableFingerprint}` : scope;
   if (typeof window === "undefined") return crypto.randomUUID();
   const existing = window.sessionStorage.getItem(scoped);
   if (existing) return existing;
@@ -130,6 +136,16 @@ function normalizeInitiationPayload(payload: unknown): unknown {
   };
 }
 
+/** Only an already-dispatched V2 request may offer recovery. The closure retains its exact
+ * key/body and captured owner in memory, not a new quote or a persisted coupon credential. */
+export class StorefrontPromotionPaymentUnknownError extends Error {
+  readonly recover: () => Promise<StorefrontPaymentInitiation>;
+  constructor(recover: () => Promise<StorefrontPaymentInitiation>) {
+    super("PromotionPaymentOutcomeUnknown");
+    this.recover = recover;
+  }
+}
+
 export interface StorefrontFinalClickInput {
   cartId: string;
   expectedCartVersion: number;
@@ -145,6 +161,8 @@ export interface StorefrontFinalClickInput {
    * پیش‌نویس پرداخت سرور. `null` یعنی مسیر قدیمی/بدون انتخاب capture‌شده.
    */
   expectedSelectionRevision?: string | null;
+  /** Explicit confirmation of a current V2 proposal; never inferred from legacy cart/coupon state. */
+  promotionAcceptance?: StorefrontPromotionAcceptance;
 }
 
 /** قصد کوپن: `undefined` = قصد ذخیره‌شدهٔ جاری، `null`/تهی = صریحاً بدون کوپن. */
@@ -163,51 +181,84 @@ function resolveCouponIntent(couponCode: string | null | undefined): string | nu
 export async function startFinalClickPayment(
   input: StorefrontFinalClickInput,
 ): Promise<StorefrontPaymentInitiation> {
+  // Retain this dispatched intent, not mutable caller state, for an exact recovery.
+  input = Object.freeze({ ...input });
   const providerCode = providerCodeFor(input.method, input.providerCode);
-  const coupon = resolveCouponIntent(input.couponCode);
-  const response = await fetch(`/v1/storefront/cart/${encodeURIComponent(input.cartId)}/start-payment`, {
-    method: "POST",
-    cache: "no-store",
-    headers: {
-      "content-type": "application/json",
-      ...cartHeaders(),
-      ...customerAuthHeaders(),
-    },
-    body: JSON.stringify({
-      expectedCartVersion: input.expectedCartVersion,
-      idempotencyKey: finalClickIdempotencyKey(input.cartId, providerCode),
-      useWallet: input.method === "wallet",
-      providerCode,
-      couponCode: coupon || null,
-      // TB-237-R1: بازتاب دقیق نسخهٔ انتخابِ همان نمای پرداخت — متن، بدون تبدیل عددی. نبود آن
-      // یعنی مسیر قدیمی؛ هیچ «0» ساختگی ساخته نمی‌شود.
-      expectedSelectionRevision: input.expectedSelectionRevision ?? null,
-    }),
-  });
-  const payload: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const problemCheckoutId = readProblemCheckoutId(asRecord(payload));
-    if (problemCheckoutId) {
-      // شکست پس از commit: سفارش پایدار است. اثبات همان سفارش نگه داشته می‌شود تا UI بتواند روی همان
-      // سفارش بازیابی کند؛ اشاره‌گر سبد دست‌نخورده می‌ماند تا مسیر «بازگشت به سبد» هم ممکن بماند.
-      persistCommittedProof(problemCheckoutId, input.cartId);
+  const acceptance = input.promotionAcceptance;
+  const owner = acceptance === undefined ? null : captureCartResponseOwner();
+  if (acceptance !== undefined) {
+    if (!acceptance || acceptance.cartId !== input.cartId.toLowerCase()
+        || acceptance.cartVersion !== input.expectedCartVersion
+        || acceptance.shippingSelectionRevision !== input.expectedSelectionRevision
+        || input.couponCode?.trim() || owner?.access.cartId?.toLowerCase() !== acceptance.cartId) {
+      throw new StorefrontCartApiError(409, "checkout.price.changed");
     }
-    const record = asRecord(payload);
-    throw new StorefrontCartApiError(
-      response.status,
-      record ? asString(readProp(record, "errorCode", "ErrorCode")) || null : null,
-      record ? asString(readProp(record, "detail", "Detail")) || null : null,
-      { checkoutId: problemCheckoutId },
-    );
+    acceptance.assertCurrent();
   }
-  const initiation = mapStorefrontPaymentInitiation(normalizeInitiationPayload(payload));
-  if (!initiation) {
-    throw new StorefrontCartApiError(500, "payment.rejected", "پاسخ شروع پرداخت نامعتبر بود.");
+  // Never forward or read the raw legacy coupon intent for an explicit V2 request.
+  const coupon = acceptance ? null : resolveCouponIntent(input.couponCode);
+  const idempotencyKey = finalClickIdempotencyKey(input.cartId, providerCode, acceptance);
+  const recover = () => send(true);
+
+  async function send(recoveryOnly: boolean): Promise<StorefrontPaymentInitiation> {
+    if (owner) assertCartResponseOwner(owner);
+    if (recoveryOnly && (!owner || !acceptance)) throw new StorefrontCartApiError(409, "checkout.rejected");
+    const v2 = acceptance ? { promotionQuoteVersion: 2, promotionAcceptance: acceptance.body,
+      ...(recoveryOnly ? { promotionRecoveryOnly: true } : {}) } : {};
+    const headers = {
+      "content-type": "application/json",
+      ...(owner ? cartHeadersFromAccess(owner.access) : cartHeaders()),
+      ...customerAuthHeaders(),
+    };
+    let response: Response;
+    try {
+      response = await fetch(`/v1/storefront/cart/${encodeURIComponent(input.cartId)}/start-payment`, {
+        method: "POST",
+        cache: "no-store",
+        headers,
+        body: JSON.stringify({
+          expectedCartVersion: input.expectedCartVersion,
+          idempotencyKey,
+          useWallet: input.method === "wallet",
+          providerCode,
+          couponCode: coupon || null,
+          expectedSelectionRevision: input.expectedSelectionRevision ?? null,
+          ...v2,
+        }),
+      });
+    } catch (cause) {
+      if (owner) {
+        assertCartResponseOwner(owner);
+        throw new StorefrontPromotionPaymentUnknownError(recover);
+      }
+      throw cause;
+    }
+    const payload: unknown = await response.json().catch(() => null);
+    if (owner) assertCartResponseOwner(owner);
+    if (!response.ok) {
+      const problemCheckoutId = readProblemCheckoutId(asRecord(payload));
+      if (problemCheckoutId) persistCommittedProof(problemCheckoutId, input.cartId);
+      const record = asRecord(payload);
+      const code = record ? asString(readProp(record, "errorCode", "ErrorCode")) || null : null;
+      // Only an authoritative, conclusive rejection can release the customer to reprice.
+      // An ambiguous response or recovery rejection must never trigger a fresh submission.
+      if (owner && !problemCheckoutId && (recoveryOnly || response.status >= 500
+          || response.status === 408 || !code || code === "checkout.rejected"))
+        throw new StorefrontPromotionPaymentUnknownError(recover);
+      throw new StorefrontCartApiError(response.status, code,
+        record ? asString(readProp(record, "detail", "Detail")) || null : null,
+        { checkoutId: problemCheckoutId });
+    }
+    const initiation = mapStorefrontPaymentInitiation(normalizeInitiationPayload(payload));
+    if (!initiation || (owner && !initiation.checkoutId)) {
+      if (owner) throw new StorefrontPromotionPaymentUnknownError(recover);
+      throw new StorefrontCartApiError(500, "payment.rejected", "پاسخ شروع پرداخت نامعتبر بود.");
+    }
+    if (initiation.checkoutId) persistFinalClickSuccess(initiation, input.cartId);
+    return initiation;
   }
-  if (initiation.checkoutId) {
-    persistFinalClickSuccess(initiation, input.cartId);
-  }
-  return initiation;
+
+  return send(false);
 }
 
 /** اثبات سفارش متعهد را برای بازیابی همان سفارش می‌نویسد (بدون دست‌زدن به اشاره‌گر سبد). */
@@ -297,4 +348,25 @@ export function toCustomerFinalClickMessage(error: unknown, locale: Locale = "fa
     }
   }
   return toCustomerPaymentMessage(error);
+}
+
+/** V2 never surfaces transport details/codes or legacy Persian fallbacks on an English route. */
+export function toCustomerPromotionPaymentMessage(error: unknown, locale: Locale): string {
+  const messages = storefrontPromotionMessagesFor(locale);
+  if (!(error instanceof StorefrontCartApiError)) return messages.paymentUnavailable;
+  switch (error.errorCode) {
+    case "checkout.price.changed":
+    case "checkout.version.conflict":
+    case "cart.version.conflict":
+    case "shipping.selection.required": return messages.paymentPriceChanged;
+    case "checkout.access.denied":
+    case "payment.access.denied": return messages.paymentAccessDenied;
+    case "payment.method.unavailable": return messages.paymentMethodUnavailable;
+    case "checkout.cart.missing":
+    case "checkout.cart.expired":
+    case "checkout.cart.empty":
+    case "cart.expired":
+    case "checkout.inventory.unavailable": return messages.paymentCartUnavailable;
+    default: return messages.paymentUnavailable;
+  }
 }

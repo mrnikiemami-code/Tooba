@@ -240,6 +240,7 @@ builder.Services.AddScoped(sp =>
         sp.GetRequiredService<Tooba.Catalog.Contracts.Checkout.ICatalogCheckoutIdentityPolicyLookup>(),
         sp.GetRequiredService<CurrentAuthenticatedSession>()));
 builder.Services.AddScoped<Tooba.BuildingBlocks.Security.ICurrentAuthenticatedUser, HostCurrentAuthenticatedUser>();
+builder.Services.AddScoped<Tooba.BuildingBlocks.Security.IPlatformVerifiedRequestNetworkReader, HostVerifiedRequestNetworkReader>();
 builder.Services.AddScoped<Tooba.BuildingBlocks.Security.IAdminPanelAccess, Tooba.Host.Admin.Access.HostAdminPanelAccess>();
 builder.Services.AddScoped<Tooba.BuildingBlocks.Security.ISellerPanelAccess, Tooba.Host.Security.Seller.HostSellerPanelAccess>();
 builder.Services.AddScoped<Tooba.BuildingBlocks.Security.IPlatformEffectiveAccessReader, Tooba.AccessControl.Infrastructure.Adapters.Security.PlatformEffectiveAccessReader>();

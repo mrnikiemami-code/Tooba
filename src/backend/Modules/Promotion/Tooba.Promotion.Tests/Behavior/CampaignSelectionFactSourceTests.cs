@@ -2,6 +2,7 @@ using Tooba.BuildingBlocks;
 using Tooba.Order.Contracts.Shipping;
 using Tooba.Payment.Contracts.Ports;
 using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Directories;
@@ -56,6 +57,58 @@ public sealed class CampaignSelectionFactSourceTests
     }
 
     [Fact]
+    public async Task Complete_selection_is_loaded_once_and_rechecked_even_without_rule_stamps()
+    {
+        var owner = new Owners();
+        var ship = owner.Request("shipping_method");
+        var pay = owner.Request("payment_method");
+        var selected = new CampaignSelectedPaymentMethod(ship.CartId!.Value, ship.CartVersion!.Value, ship.Currency, owner.Method);
+        var proof = await CampaignCompositionSelectionReader.ReadAsync(selected.CartId, selected.CartVersion,
+            ship.CartSelection!.Lines, selected, 7, owner, owner, new(new(100, 4096)), () => { }, default);
+        Assert.NotNull(proof);
+        Assert.Equal(1, owner.ShippingCalls);
+        Assert.Equal(1, owner.PaymentCalls);
+        var results = await owner.Selections.ReadAsync([
+            ship with { CartSelection = ship.CartSelection with { Composition = proof } },
+            pay with { CartSelection = pay.CartSelection! with { Composition = proof } }
+        ], default);
+        Assert.Equal("7", Assert.Single(results[ship.Key].Versions!).Version);
+        Assert.Equal(owner.Method, results[pay.Key].PaymentMethod);
+        Assert.Equal(1, owner.ShippingCalls);
+        Assert.Equal(1, owner.PaymentCalls);
+        Assert.True(await CampaignCompositionSelectionReader.VerifyAsync(proof!.Evidence, owner, owner, () => { }, default));
+        Assert.Equal(1, owner.RevisionCalls);
+        Assert.Equal(2, owner.PaymentCalls);
+        owner.Selectable = false;
+        Assert.False(await CampaignCompositionSelectionReader.VerifyAsync(proof.Evidence, owner, owner, () => { }, default));
+        owner.Selection = owner.Selection with { SelectionRevision = 8 };
+        Assert.False(await CampaignCompositionSelectionReader.VerifyAsync(proof.Evidence, owner, owner, () => { }, default));
+    }
+
+    [Fact]
+    public async Task Complete_selection_never_defaults_to_saved_shipping_and_rejects_partial_or_stale_groups()
+    {
+        var owner = new Owners();
+        var ship = owner.Request("shipping_method");
+        var proof = await CampaignCompositionSelectionReader.ReadAsync(ship.CartId!.Value, ship.CartVersion!.Value,
+            ship.CartSelection!.Lines, null, null, owner, owner, new(new(100, 4096)), () => { }, default);
+        Assert.NotNull(proof);
+        Assert.Empty(await owner.Selections.ReadAsync([ship with { CartSelection = ship.CartSelection with { Composition = proof } }], default));
+        Assert.Equal(0, owner.ShippingCalls);
+        var saved = owner.Selection;
+        owner.Selection = saved with { Groups = [saved.Groups[0]] };
+        async Task<CampaignCompositionSelections?> Read(long revision) =>
+            await CampaignCompositionSelectionReader.ReadAsync(ship.CartId.Value, ship.CartVersion.Value,
+                ship.CartSelection.Lines, null, revision, owner, owner, new(new(100, 4096)), () => { }, default);
+        Assert.Null(await Read(7));
+        owner.Selection = saved with { Key = saved.Key with { CartVersion = 2 } };
+        Assert.Null(await Read(7));
+        owner.Selection = saved with { SelectionRevision = 8 };
+        await Assert.ThrowsAsync<SemanticException>(() => Read(7));
+        Assert.False(CampaignCompositionSelectionReader.ExactPayment([owner.Method, owner.Method], owner.Method));
+    }
+
+    [Fact]
     public async Task Local_time_uses_the_same_instant_for_cart_and_card_and_missing_zone_is_unknown()
     {
         var owner = new Owners();
@@ -81,7 +134,7 @@ public sealed class CampaignSelectionFactSourceTests
         private Guid LineA { get; } = Guid.NewGuid();
         private Guid LineB { get; } = Guid.NewGuid();
         public bool Selectable { get; set; } = true;
-        public int ShippingCalls, PaymentCalls;
+        public int ShippingCalls, PaymentCalls, RevisionCalls;
         public PromotionShippingSelection Selection { get; set; }
         public CommerceContext? Current { get; } = new(new EditionContext(ToobaEdition.Marketplace, "test-market"),
             null, new ConnectionReference("market"), "test");
@@ -124,8 +177,11 @@ public sealed class CampaignSelectionFactSourceTests
             return Task.FromResult<IReadOnlyList<PromotionShippingSelection>>([Selection]);
         }
 
-        public Task<long?> ReadRevisionAsync(PromotionShippingSelectionKey key, CancellationToken token) =>
-            Task.FromResult<long?>(Selection.SelectionRevision);
+        public Task<long?> ReadRevisionAsync(PromotionShippingSelectionKey key, CancellationToken token)
+        {
+            RevisionCalls++;
+            return Task.FromResult<long?>(Selection.SelectionRevision);
+        }
 
         public Task<IReadOnlyList<Guid>> ResolveSelectableAsync(IReadOnlyList<Guid> ids, CancellationToken token)
         {

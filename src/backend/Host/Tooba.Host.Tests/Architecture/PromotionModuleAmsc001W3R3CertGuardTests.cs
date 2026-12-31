@@ -136,8 +136,7 @@ public sealed class PromotionModuleAmsc001W3R3CertGuardTests
             m => m.GetProperty("module").GetString() == "Promotion");
 
         // Own schema and exact historical/authoring migrations plus the approved S01–S08-A
-        // customer selection, session, receipt, tree and market-scope migrations, plus S11/S12/S13.
-        // Preserve every prior migration and enumerate the exact approved additions. No wildcard allowance.
+        // customer selection, session, receipt, tree and market-scope migrations. No wildcard allowance.
         var dbContext = File.ReadAllText(Path.Combine(
             root, ModuleRoot, "Tooba.Promotion.Infrastructure", "Persistence", "PromotionDbContext.cs"));
         Assert.Contains("public const string Schema = \"promotion\"", dbContext, StringComparison.Ordinal);
@@ -187,7 +186,20 @@ public sealed class PromotionModuleAmsc001W3R3CertGuardTests
              "20261226030000_PromotionSellerGiftReplacement.cs",
              "20261227090000_CampaignEligibilitySnapshots.cs",
              "20261227103000_EligibilityCandidateRouting.cs",
-             "20261227110000_CampaignRewardSnapshots.cs"],
+             "20261227110000_CampaignRewardSnapshots.cs",
+             "20261229120000_PromotionEconomicLedger.cs",
+             "20261229121000_PromotionEconomicPublicationRouting.cs",
+             "20261229122000_PromotionEconomicAdmissionProofs.cs",
+             "20261229123000_PromotionEconomicPolicyRevocations.cs",
+             "20261229124000_PromotionSingleCampaignClaim.cs",
+             "20261229125000_PromotionAtomicReceiptFinalization.cs",
+             "20261229130000_PromotionScopedClaimExpiry.cs",
+             "20261229131000_PromotionReconciliationAdmissionStop.cs",
+             "20261229132000_PromotionScopedClaimNotifications.cs",
+             "20261229133000_PromotionProtectedCouponLedger.cs",
+             "20261229134000_PromotionCouponReconciliationIndex.cs",
+             "20261230100000_PromotionCouponSharedRateBoundary.cs",
+             "20261230210000_PromotionCouponNetworkKeyContinuity.cs"],
             migrations);
 
         // Preserved global Host checkpoint and Host route-authority ZERO.

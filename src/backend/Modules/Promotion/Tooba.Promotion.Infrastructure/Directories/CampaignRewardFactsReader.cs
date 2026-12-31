@@ -8,7 +8,9 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed record RewardFactRead(IReadOnlyDictionary<Guid, CampaignRewardCandidateFacts> Candidates, RewardGiftRead? GiftRead = null,
     RewardPartnerRead? PartnerRead = null, RewardSupplyRead? Supply = null,
-    IReadOnlyDictionary<Guid, IReadOnlyList<CampaignRewardTierProposal>>? Tiers = null);
+    IReadOnlyDictionary<Guid, IReadOnlyList<CampaignRewardTierProposal>>? Tiers = null,
+    IReadOnlyDictionary<string, int>? CurrencyScales = null,
+    QuantityRoundingMode? OwnerRoundingMode = null);
 
 // Owner facts are request-local and intentionally not part of the immutable snapshot cache.
 internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currencies, ICatalogCheckoutLookup catalog,
@@ -18,7 +20,8 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
     internal async Task<RewardFactRead> ReadAsync(
         PreparedCartEligibility prepared, IReadOnlyDictionary<Guid, RewardSnapshotRead> snapshots,
         CampaignRewardWorkBudget budget, CancellationToken token, Action? verifyScope = null,
-        CampaignRewardGiftChoiceRequest? target = null)
+        CampaignRewardGiftChoiceRequest? target = null, CampaignFullGiftChoices? fullChoices = null,
+        bool prepareEmptyQuoteBasis = false)
     {
         void Check()
         {
@@ -26,7 +29,7 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             verifyScope?.Invoke();
         }
         Check();
-        if (snapshots.Count == 0) return new(new Dictionary<Guid, CampaignRewardCandidateFacts>());
+        if (snapshots.Count == 0 && !prepareEmptyQuoteBasis) return new(new Dictionary<Guid, CampaignRewardCandidateFacts>());
         var candidates = prepared.Batches.SelectMany(b => b.Decisions.Where(d => d.Eligible == true
             && snapshots.ContainsKey(d.RevisionId))).ToArray();
         ChargeWorkBudget(candidates, snapshots, budget);
@@ -45,11 +48,14 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
         catch (ContractOperationException) when (!token.IsCancellationRequested) { rounding = null; }
         catch (TimeoutException) when (!token.IsCancellationRequested) { rounding = null; }
         Check();
+        if (fullChoices is not null) budget.ChargeWork(current.Count);
         var scales = current.GroupBy(c => c.Code, StringComparer.Ordinal)
             .Where(g => g.Count() == 1 && g.Single().DecimalPlaces is >= 0 and <= 4)
             .ToDictionary(g => g.Key, g => g.Single().DecimalPlaces, StringComparer.Ordinal);
 
         Check();
+        if (snapshots.Count == 0)
+            return new(new Dictionary<Guid, CampaignRewardCandidateFacts>(), CurrencyScales: scales, OwnerRoundingMode: rounding);
         var result = new Dictionary<Guid, CampaignRewardCandidateFacts>(candidates.Length);
         foreach (var candidate in candidates)
         {
@@ -131,8 +137,20 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             var mandatory = target is null ? CampaignRewardGiftPolicy.RequiredMandatoryCommitments(terms, owner.PaidMoneyBasis, candidate.Lines, tiers)
                 : new HashSet<Guid>();
             mandatoryIds.Add(candidate.RevisionId, mandatory);
-            var choiceIds = CampaignRewardGiftPolicy.RequiredChoiceCommitments(terms, target);
-            requestedIds.Add(candidate.RevisionId, mandatory.Concat(choiceIds).ToHashSet());
+            var choiceIds = fullChoices is null
+                ? CampaignRewardGiftPolicy.RequiredChoiceCommitments(terms, target)
+                : CampaignRewardGiftPolicy.RequiredFullChoiceCommitments(terms, fullChoices.ForRevision(candidate.RevisionId));
+            // A lower tier can become reached when the selected S14 scope is repriced.
+            // Read its actual immutable binding/supply now in the same bounded owner pass;
+            // keep mandatory gates for the independent diagnostic unchanged.
+            if (fullChoices is not null)
+            {
+                budget.ChargeWork(terms.Gifts.Count);
+                var possible = CampaignRewardGiftPolicy.RequiredCompositionMandatoryCommitments(
+                    terms, mandatory);
+                requestedIds.Add(candidate.RevisionId, possible.Concat(choiceIds).ToHashSet());
+            }
+            else requestedIds.Add(candidate.RevisionId, mandatory.Concat(choiceIds).ToHashSet());
         }
         var giftRead = await giftTerms.ReadAsync(prepared, snapshots, budget, token, requestedIds);
         Check();
@@ -142,6 +160,16 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
             ? giftRead with { Gifts = giftRead.Gifts.ToDictionary(p => p.Key,
                 p => (IReadOnlyList<CampaignRewardEffectiveGift>)p.Value.Where(g =>
                     g.Effective.CommitmentId == chosen.EffectiveCommitmentId).ToArray()) } : giftRead;
+        if (fullChoices is not null)
+            demandGiftRead = giftRead with { Gifts = giftRead.Gifts.ToDictionary(p => p.Key,
+                p =>
+                {
+                    var selections = fullChoices.ForRevision(p.Key);
+                    return (IReadOnlyList<CampaignRewardEffectiveGift>)p.Value.Where(g =>
+                        !selections.TryGetValue(g.Original.BenefitId, out var selection)
+                        || (g.Original.GiftItemId == selection.Selections[0].RowId
+                            && g.Effective.CommitmentId == selection.Selections[0].EffectiveCommitmentId)).ToArray();
+                }) };
         var supply = await supplyReader.ReadAsync(prepared, demandGiftRead, rounding, budget, token, requiresPaidDemand);
         Check();
         var partnerRead = await partners.ReadAsync(snapshots, budget, token, target?.BenefitId);
@@ -166,7 +194,8 @@ internal sealed class CampaignRewardFactsReader(ICurrencyReferenceReader currenc
                 ExecutionGates = executionGates.Order(StringComparer.Ordinal).ToArray(), EligiblePartnerIds = eligiblePartners };
         }
         Check();
-        return new(result, giftRead, partnerRead, supply, tierProposals);
+        return new(result, giftRead, partnerRead, supply, tierProposals,
+            fullChoices is not null ? scales : null, fullChoices is not null ? rounding : null);
     }
 
     // Optional alternatives are independently filtered by the choice policy. Their

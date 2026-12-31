@@ -4466,6 +4466,450 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.HasOne("Tooba.Promotion.Infrastructure.Persistence.EligibilityHeader", null).WithMany().HasForeignKey("RevisionId")
                         .OnDelete(DeleteBehavior.Cascade).IsRequired().HasConstraintName("fk_eligibility_members_revision");
                 });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicGenerationRow", b =>
+                {
+                    b.Property<int>("Id").HasColumnType("integer").HasColumnName("id").ValueGeneratedNever();
+                    b.Property<long>("Version").HasColumnType("bigint").HasColumnName("version").IsConcurrencyToken();
+                    b.Property<string>("LastMutationXid").HasColumnType("text").HasColumnName("last_mutation_xid");
+                    b.HasKey("Id").HasName("pk_promotion_generation");
+
+
+                    b.ToTable("promotion_generation", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_pgen_one", "id = 1 AND version > 0");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignCapacityDefinitionRow", b =>
+                {
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id").ValueGeneratedNever();
+                    b.Property<string>("Currency").HasColumnType("text").HasColumnName("currency").IsRequired();
+                    b.Property<int>("CurrencyScale").HasColumnType("integer").HasColumnName("currency_scale");
+                    b.Property<string>("CustomerPeriod").HasColumnType("text").HasColumnName("customer_period");
+                    b.Property<int>("Calendar").HasColumnType("integer").HasColumnName("calendar");
+                    b.Property<string>("ZoneId").HasColumnType("text").HasColumnName("zone_id");
+                    b.Property<string>("ZoneRulesVersion").HasColumnType("text").HasColumnName("zone_rules_version");
+                    b.Property<int?>("WeekStart").HasColumnType("integer").HasColumnName("week_start");
+                    b.Property<DateTimeOffset?>("CampaignStart").HasColumnType("timestamp with time zone").HasColumnName("campaign_start");
+                    b.Property<long>("DefinitionVersion").HasColumnType("bigint").HasColumnName("definition_version");
+                    b.Property<string>("ProofReference").HasColumnType("text").HasColumnName("proof_reference").IsRequired();
+                    b.Property<string>("DefinitionHash").HasColumnType("text").HasColumnName("definition_hash").IsRequired();
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                    b.HasKey("CampaignId").HasName("pk_campaign_capacity_definitions");
+
+
+                    b.ToTable("campaign_capacity_definitions", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_pcdef_currency", "currency ~ '^[A-Z]{3}$' AND currency_scale BETWEEN 0 AND 4");
+                        t.HasCheckConstraint("ck_pcdef_version", "definition_version > 0 AND char_length(proof_reference) > 0 AND definition_hash ~ '^[0-9a-f]{64}$'");
+                        t.HasCheckConstraint("ck_pcdef_calendar", "((customer_period IS NULL OR customer_period = 'campaign') AND calendar = 0 AND zone_id IS NULL AND zone_rules_version IS NULL AND week_start IS NULL AND ((customer_period IS NULL AND campaign_start IS NULL) OR (customer_period IS NOT NULL AND customer_period = 'campaign' AND campaign_start IS NOT NULL))) OR (customer_period IS NOT NULL AND customer_period IN ('day','week','month') AND calendar IN (1,2) AND zone_id IS NOT NULL AND char_length(zone_id)>0 AND zone_rules_version IS NOT NULL AND char_length(zone_rules_version)>0 AND campaign_start IS NULL AND ((customer_period = 'week' AND week_start BETWEEN 0 AND 6 AND week_start IS NOT NULL) OR (customer_period <> 'week' AND week_start IS NULL)))");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicPublicationRow", b =>
+                {
+                    b.Property<Guid>("RevisionId").HasColumnType("uuid").HasColumnName("revision_id").ValueGeneratedNever();
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id");
+                    b.Property<long>("PublicationVersion").HasColumnType("bigint").HasColumnName("publication_version");
+                    b.Property<long>("PublishedCommercialRevision").HasColumnType("bigint").HasColumnName("published_commercial_revision");
+                    b.Property<Guid>("PromotionId").HasColumnType("uuid").HasColumnName("promotion_id");
+                    b.Property<Guid>("PromotionVersionId").HasColumnType("uuid").HasColumnName("promotion_version_id");
+                    b.Property<int>("RuleVersion").HasColumnType("integer").HasColumnName("rule_version");
+                    b.Property<string>("TermsFingerprint").HasColumnType("text").HasColumnName("terms_fingerprint").IsRequired();
+                    b.Property<string>("PayloadHash").HasColumnType("text").HasColumnName("payload_hash").IsRequired();
+                    b.Property<string>("ScopeFingerprint").HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired();
+                    b.Property<string>("DeploymentId").HasColumnType("text").HasColumnName("deployment_id");
+                    b.Property<string>("Edition").HasColumnType("text").HasColumnName("edition");
+                    b.Property<string>("TenantId").HasColumnType("text").HasColumnName("tenant_id");
+                    b.Property<Guid?>("StoreId").HasColumnType("uuid").HasColumnName("store_id");
+                    b.Property<string>("Market").HasColumnType("text").HasColumnName("market");
+                    b.Property<long>("PolicyVersion").HasColumnType("bigint").HasColumnName("policy_version");
+                    b.Property<string>("PolicyFingerprint").HasColumnType("text").HasColumnName("policy_fingerprint").IsRequired();
+                    b.Property<string>("CapacityDefinitionHash").HasColumnType("text").HasColumnName("capacity_definition_hash").IsRequired();
+                    b.Property<string>("AdmissionEvidenceHash").HasColumnType("text").HasColumnName("admission_evidence_hash").IsRequired();
+                    b.Property<bool>("Combinable").HasColumnType("boolean").HasColumnName("combinable");
+                    b.Property<string>("Currency").HasColumnType("text").HasColumnName("currency").IsRequired();
+                    b.Property<int>("CurrencyScale").HasColumnType("integer").HasColumnName("currency_scale");
+                    b.Property<Guid>("ActorId").HasColumnType("uuid").HasColumnName("actor_id");
+                    b.Property<DateTimeOffset>("PublishedAt").HasColumnType("timestamp with time zone").HasColumnName("published_at");
+                    b.HasKey("RevisionId").HasName("pk_campaign_publications");
+                    b.HasAlternateKey("CampaignId", "RevisionId").HasName("ak_cpub_campaign_revision");
+                    b.HasIndex("ScopeFingerprint", "PolicyVersion", "PolicyFingerprint").HasDatabaseName("ix_cpub_policy_scope");
+                    b.HasIndex("ScopeFingerprint", "CampaignId").HasDatabaseName("ix_cpub_scope_campaign");
+
+                    b.ToTable("campaign_publications", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_cpub_owner_route", "(deployment_id IS NULL AND edition IS NULL AND tenant_id IS NULL AND store_id IS NULL AND market IS NULL) OR (deployment_id IS NOT NULL AND char_length(btrim(deployment_id)) BETWEEN 1 AND 128 AND char_length(deployment_id) <= 128 AND edition IS NOT NULL AND store_id IS NOT NULL AND store_id <> '00000000-0000-0000-0000-000000000000'::uuid AND market IS NOT NULL AND char_length(btrim(market)) > 0 AND ((edition = 'Marketplace' AND tenant_id IS NULL) OR (edition = 'SingleStore' AND tenant_id IS NOT NULL AND char_length(btrim(tenant_id)) BETWEEN 1 AND 128 AND char_length(tenant_id) <= 128)))");
+                        t.HasCheckConstraint("ck_cpub_versions", "publication_version > 0 AND published_commercial_revision > 0 AND rule_version > 0 AND policy_version > 0");
+                        t.HasCheckConstraint("ck_cpub_hashes", "terms_fingerprint ~ '^[0-9a-f]{64}$' AND payload_hash ~ '^[0-9a-f]{64}$' AND scope_fingerprint ~ '^[0-9a-f]{64}$' AND policy_fingerprint ~ '^[0-9a-f]{64}$' AND capacity_definition_hash ~ '^[0-9a-f]{64}$' AND admission_evidence_hash ~ '^[0-9a-f]{64}$'");
+                        t.HasCheckConstraint("ck_cpub_currency", "currency ~ '^[A-Z]{3}$' AND currency_scale BETWEEN 0 AND 4");
+                        t.HasCheckConstraint("ck_cpub_ids", "revision_id <> '00000000-0000-0000-0000-000000000000'::uuid AND campaign_id <> '00000000-0000-0000-0000-000000000000'::uuid AND promotion_id <> '00000000-0000-0000-0000-000000000000'::uuid AND promotion_version_id <> '00000000-0000-0000-0000-000000000000'::uuid AND actor_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicAdmissionProofRow", b =>
+                {
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id");
+                    b.Property<long>("Epoch").HasColumnType("bigint").HasColumnName("epoch");
+                    b.Property<Guid>("RevisionId").HasColumnType("uuid").HasColumnName("revision_id");
+                    b.Property<long>("CommercialRevision").HasColumnType("bigint").HasColumnName("commercial_revision");
+                    b.Property<string>("EvidenceHash").HasColumnType("text").HasColumnName("evidence_hash").IsRequired();
+                    b.Property<DateTimeOffset>("ValidUntil").HasColumnType("timestamp with time zone").HasColumnName("valid_until");
+                    b.Property<DateTimeOffset>("RecordedAt").HasColumnType("timestamp with time zone").HasColumnName("recorded_at");
+                    b.Property<string>("ProofPayload").HasColumnType("jsonb").HasColumnName("proof_payload").IsRequired();
+                    b.HasKey("CampaignId", "Epoch").HasName("pk_economic_admission_proofs");
+                    b.HasIndex("CampaignId", "RevisionId").HasDatabaseName("ix_economic_proofs_publication");
+                    b.ToTable("campaign_economic_admission_proofs", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_economic_proof_version", "epoch > 0 AND commercial_revision > 0 AND valid_until > recorded_at");
+                        t.HasCheckConstraint("ck_economic_proof_payload", "evidence_hash ~ '^[0-9a-f]{64}$' AND jsonb_typeof(proof_payload) = 'object'");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicPolicyRevocationRow", b =>
+                {
+                    b.Property<string>("ScopeFingerprint").HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired();
+                    b.Property<long>("PolicyVersion").HasColumnType("bigint").HasColumnName("policy_version");
+                    b.Property<string>("PolicyFingerprint").HasColumnType("text").HasColumnName("policy_fingerprint").IsRequired();
+                    b.Property<string>("ProofReference").HasColumnType("text").HasColumnName("proof_reference").IsRequired();
+                    b.Property<DateTimeOffset>("RevokedAt").HasColumnType("timestamp with time zone").HasColumnName("revoked_at");
+                    b.HasKey("ScopeFingerprint", "PolicyVersion", "PolicyFingerprint").HasName("pk_economic_policy_revocations");
+                    b.ToTable("campaign_economic_policy_revocations", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_economic_revocation_identity", "scope_fingerprint ~ '^[0-9a-f]{64}$' AND policy_version > 0 AND policy_fingerprint ~ '^[0-9a-f]{64}$' AND char_length(btrim(proof_reference)) > 0");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicStateRow", b =>
+                {
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id").ValueGeneratedNever();
+                    b.Property<Guid?>("CurrentRevisionId").HasColumnType("uuid").HasColumnName("current_revision_id");
+                    b.Property<bool>("AdmissionOpen").HasColumnType("boolean").HasColumnName("admission_open");
+                    b.Property<string>("AdmissionEvidenceHash").HasColumnType("text").HasColumnName("admission_evidence_hash");
+                    b.Property<DateTimeOffset?>("AdmissionValidUntil").HasColumnType("timestamp with time zone").HasColumnName("admission_valid_until");
+                    b.Property<long>("Epoch").HasColumnType("bigint").HasColumnName("epoch").IsConcurrencyToken();
+                    b.Property<long>("CommercialRevision").HasColumnType("bigint").HasColumnName("commercial_revision");
+                    b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+                    b.HasKey("CampaignId").HasName("pk_campaign_execution_state");
+
+                    b.HasIndex("CampaignId", "CurrentRevisionId").HasDatabaseName("ix_cstate_publication");
+                    b.HasIndex("AdmissionOpen", "CampaignId").HasFilter("admission_open").HasDatabaseName("ix_cstate_open");
+                    b.ToTable("campaign_execution_state", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_cstate_version", "epoch > 0 AND commercial_revision > 0");
+                        t.HasCheckConstraint("ck_cstate_open", "(NOT admission_open AND admission_evidence_hash IS NULL AND admission_valid_until IS NULL) OR (admission_open AND current_revision_id IS NOT NULL AND admission_evidence_hash IS NOT NULL AND admission_evidence_hash ~ '^[0-9a-f]{64}$' AND admission_valid_until IS NOT NULL AND admission_valid_until > updated_at)");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimRow", b =>
+                {
+                    b.Property<Guid>("ClaimId").HasColumnType("uuid").HasColumnName("claim_id").ValueGeneratedNever();
+                    b.Property<string>("ScopeFingerprint").HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired();
+                    b.Property<Guid?>("ActorUserId").HasColumnType("uuid").HasColumnName("actor_user_id");
+                    b.Property<Guid?>("CustomerId").HasColumnType("uuid").HasColumnName("customer_id");
+                    b.Property<Guid?>("GuestBinding").HasColumnType("uuid").HasColumnName("guest_binding");
+                    b.Property<Guid>("CartId").HasColumnType("uuid").HasColumnName("cart_id");
+                    b.Property<int>("CartVersion").HasColumnType("integer").HasColumnName("cart_version");
+                    b.Property<Guid>("CheckoutId").HasColumnType("uuid").HasColumnName("checkout_id");
+                    b.Property<Guid>("OrderIntentId").HasColumnType("uuid").HasColumnName("order_intent_id");
+                    b.Property<string>("PlanId").HasColumnType("text").HasColumnName("plan_id").IsRequired();
+                    b.Property<string>("AcceptedFingerprint").HasColumnType("text").HasColumnName("accepted_fingerprint").IsRequired();
+                    b.Property<long>("PolicyVersion").HasColumnType("bigint").HasColumnName("policy_version");
+                    b.Property<string>("PolicyFingerprint").HasColumnType("text").HasColumnName("policy_fingerprint").IsRequired();
+                    b.Property<long>("Generation").HasColumnType("bigint").HasColumnName("generation");
+                    b.Property<string>("Currency").HasColumnType("text").HasColumnName("currency").IsRequired();
+                    b.Property<int>("CurrencyScale").HasColumnType("integer").HasColumnName("currency_scale");
+                    b.Property<string>("Status").HasColumnType("text").HasColumnName("status").IsRequired();
+                    b.Property<long>("Version").HasColumnType("bigint").HasColumnName("version").IsConcurrencyToken();
+                    b.Property<DateTimeOffset>("AcceptedFrom").HasColumnType("timestamp with time zone").HasColumnName("accepted_from");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                    b.Property<DateTimeOffset>("ExpiresAt").HasColumnType("timestamp with time zone").HasColumnName("expires_at");
+                    b.Property<Guid?>("ConsumedOrderId").HasColumnType("uuid").HasColumnName("consumed_order_id");
+                    b.Property<DateTimeOffset?>("TerminalAt").HasColumnType("timestamp with time zone").HasColumnName("terminal_at");
+                    b.Property<string>("TerminalReason").HasColumnType("text").HasColumnName("terminal_reason");
+                    b.HasKey("ClaimId").HasName("pk_promotion_claims");
+
+                    b.HasIndex("CheckoutId").IsUnique().HasFilter("status IN ('reserved','consumed')").HasDatabaseName("ux_pclaim_checkout");
+                    b.HasIndex("OrderIntentId").IsUnique().HasFilter("status IN ('reserved','consumed')").HasDatabaseName("ux_pclaim_intent");
+                    b.HasIndex("ConsumedOrderId").IsUnique().HasFilter("consumed_order_id IS NOT NULL").HasDatabaseName("ux_pclaim_order");
+                    b.HasIndex("ExpiresAt", "ClaimId").HasFilter("status = 'reserved'").HasDatabaseName("ix_pclaim_expiry");
+                    b.HasIndex("ScopeFingerprint", "ClaimId").HasDatabaseName("ix_pclaim_scope_claim");
+                    b.HasIndex("ScopeFingerprint", "ExpiresAt", "ClaimId").HasFilter("status = 'reserved' AND version = 1 AND guest_binding IS NULL AND actor_user_id IS NOT NULL AND customer_id IS NOT NULL").HasDatabaseName("ix_pclaim_scope_expiry");
+                    b.ToTable("promotion_claims", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_pclaim_identity", "scope_fingerprint ~ '^[0-9a-f]{64}$' AND plan_id ~ '^[0-9a-f]{64}$' AND accepted_fingerprint ~ '^[0-9a-f]{64}$' AND policy_fingerprint ~ '^[0-9a-f]{64}$' AND cart_version > 0 AND policy_version > 0 AND generation > 0 AND (claim_id <> '00000000-0000-0000-0000-000000000000'::uuid AND cart_id <> '00000000-0000-0000-0000-000000000000'::uuid AND checkout_id <> '00000000-0000-0000-0000-000000000000'::uuid AND order_intent_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
+                        t.HasCheckConstraint("ck_pclaim_subject", "(actor_user_id IS NULL) <> (guest_binding IS NULL) AND (actor_user_id IS NULL OR actor_user_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (guest_binding IS NULL OR guest_binding <> '00000000-0000-0000-0000-000000000000'::uuid) AND (customer_id IS NULL OR customer_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
+                        t.HasCheckConstraint("ck_pclaim_currency", "currency ~ '^[A-Z]{3}$' AND currency_scale BETWEEN 0 AND 4");
+                        t.HasCheckConstraint("ck_pclaim_time", "accepted_from <= created_at AND created_at < expires_at AND (terminal_at IS NULL OR terminal_at >= created_at)");
+                        t.HasCheckConstraint("ck_pclaim_state", "(status = 'reserved' AND version = 1 AND consumed_order_id IS NULL AND terminal_at IS NULL AND terminal_reason IS NULL) OR (status = 'consumed' AND version = 2 AND consumed_order_id IS NOT NULL AND consumed_order_id <> '00000000-0000-0000-0000-000000000000'::uuid AND terminal_at IS NOT NULL AND terminal_at < expires_at AND terminal_reason IS NULL) OR (status IN ('released','expired') AND version = 2 AND consumed_order_id IS NULL AND terminal_at IS NOT NULL AND terminal_reason IS NOT NULL AND char_length(terminal_reason)>0 AND (status <> 'expired' OR terminal_at >= expires_at))");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimCampaignRow", b =>
+                {
+                    b.Property<Guid>("ClaimId").HasColumnType("uuid").HasColumnName("claim_id").ValueGeneratedNever();
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id").ValueGeneratedNever();
+                    b.Property<Guid>("RevisionId").HasColumnType("uuid").HasColumnName("revision_id");
+                    b.Property<long>("CommercialRevision").HasColumnType("bigint").HasColumnName("commercial_revision");
+                    b.Property<long>("PublicationVersion").HasColumnType("bigint").HasColumnName("publication_version");
+                    b.Property<long>("Epoch").HasColumnType("bigint").HasColumnName("epoch");
+                    b.Property<string>("TermsFingerprint").HasColumnType("text").HasColumnName("terms_fingerprint").IsRequired();
+                    b.Property<string>("PayloadHash").HasColumnType("text").HasColumnName("payload_hash").IsRequired();
+                    b.Property<long>("PolicyVersion").HasColumnType("bigint").HasColumnName("policy_version");
+                    b.Property<string>("PolicyFingerprint").HasColumnType("text").HasColumnName("policy_fingerprint").IsRequired();
+                    b.Property<string>("EvidenceHash").HasColumnType("text").HasColumnName("evidence_hash").IsRequired();
+                    b.Property<DateTimeOffset>("WindowFrom").HasColumnType("timestamp with time zone").HasColumnName("window_from");
+                    b.Property<DateTimeOffset?>("WindowUntil").HasColumnType("timestamp with time zone").HasColumnName("window_until");
+                    b.Property<Guid?>("OrderId").HasColumnType("uuid").HasColumnName("order_id");
+                    b.HasKey("ClaimId", "CampaignId").HasName("pk_promotion_claim_campaigns");
+                    b.HasIndex("ClaimId").IsUnique().HasDatabaseName("ux_pcc_single_campaign");
+
+                    b.HasIndex("CampaignId", "RevisionId").HasDatabaseName("ix_pcc_publication");
+                    b.HasIndex("CampaignId", "OrderId").IsUnique().HasFilter("order_id IS NOT NULL").HasDatabaseName("ux_pcc_order");
+                    b.ToTable("promotion_claim_campaigns", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_pcc_version", "commercial_revision > 0 AND publication_version > 0 AND epoch > 0 AND policy_version > 0");
+                        t.HasCheckConstraint("ck_pcc_hashes", "terms_fingerprint ~ '^[0-9a-f]{64}$' AND payload_hash ~ '^[0-9a-f]{64}$' AND policy_fingerprint ~ '^[0-9a-f]{64}$' AND evidence_hash ~ '^[0-9a-f]{64}$'");
+                        t.HasCheckConstraint("ck_pcc_window", "window_until IS NULL OR window_until > window_from");
+                        t.HasCheckConstraint("ck_pcc_order", "order_id IS NULL OR order_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimAllocationRow", b =>
+                {
+                    b.Property<Guid>("ClaimId").HasColumnType("uuid").HasColumnName("claim_id").ValueGeneratedNever();
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id").ValueGeneratedNever();
+                    b.Property<int>("Ordinal").HasColumnType("integer").HasColumnName("ordinal").ValueGeneratedNever();
+                    b.Property<string>("RowKind").HasColumnType("text").HasColumnName("row_kind").IsRequired();
+                    b.Property<int?>("ParentOrdinal").HasColumnType("integer").HasColumnName("parent_ordinal");
+                    b.Property<Guid>("BenefitId").HasColumnType("uuid").HasColumnName("benefit_id");
+                    b.Property<Guid?>("ComponentId").HasColumnType("uuid").HasColumnName("component_id");
+                    b.Property<Guid?>("LineId").HasColumnType("uuid").HasColumnName("line_id");
+                    b.Property<Guid?>("ShipmentGroupId").HasColumnType("uuid").HasColumnName("shipment_group_id");
+                    b.Property<Guid?>("CommitmentId").HasColumnType("uuid").HasColumnName("commitment_id");
+                    b.Property<int>("Dimension").HasColumnType("integer").HasColumnName("dimension");
+                    b.Property<long?>("AmountMinor").HasColumnType("bigint").HasColumnName("amount_minor");
+                    b.Property<long?>("QuantityScaled").HasColumnType("bigint").HasColumnName("quantity_scaled");
+                    b.Property<int?>("QuantityScale").HasColumnType("integer").HasColumnName("quantity_scale");
+                    b.Property<long?>("OriginalMinor").HasColumnType("bigint").HasColumnName("original_minor");
+                    b.Property<long?>("RemainingMinor").HasColumnType("bigint").HasColumnName("remaining_minor");
+                    b.Property<string>("FunderRole").HasColumnType("text").HasColumnName("funder_role");
+                    b.Property<Guid?>("ProviderId").HasColumnType("uuid").HasColumnName("provider_id");
+                    b.Property<Guid?>("FundingAllocationId").HasColumnType("uuid").HasColumnName("funding_allocation_id");
+                    b.Property<long?>("ResidualMinor").HasColumnType("bigint").HasColumnName("residual_minor");
+                    b.Property<int>("SnapshotVersion").HasColumnType("integer").HasColumnName("snapshot_version");
+                    b.Property<string>("Snapshot").HasColumnType("text").HasColumnName("snapshot").IsRequired();
+                    b.Property<string>("SnapshotHash").HasColumnType("text").HasColumnName("snapshot_hash").IsRequired();
+                    b.HasKey("ClaimId", "CampaignId", "Ordinal").HasName("pk_promotion_claim_allocations");
+
+                    b.HasIndex("ClaimId", "CampaignId", "ParentOrdinal").HasDatabaseName("ix_pca_parent");
+                    b.ToTable("promotion_claim_allocations", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_pca_shape", "ordinal >= 0 AND dimension > 0 AND benefit_id <> '00000000-0000-0000-0000-000000000000'::uuid AND ((row_kind = 'award' AND parent_ordinal IS NULL AND funder_role IS NULL AND provider_id IS NULL AND funding_allocation_id IS NULL AND residual_minor IS NULL) OR (row_kind = 'share' AND parent_ordinal IS NOT NULL AND parent_ordinal >= 0 AND parent_ordinal < ordinal AND amount_minor IS NOT NULL AND quantity_scaled IS NULL AND original_minor IS NULL AND remaining_minor IS NULL AND funder_role IS NOT NULL AND ((funder_role = 'platform' AND provider_id IS NULL) OR (funder_role IN ('seller','partner') AND provider_id IS NOT NULL)) AND funding_allocation_id IS NOT NULL))");
+                        t.HasCheckConstraint("ck_pca_amount", "(amount_minor IS NULL OR amount_minor >= 0) AND ((quantity_scaled IS NULL AND quantity_scale IS NULL) OR (quantity_scaled IS NOT NULL AND quantity_scaled > 0 AND quantity_scale IS NOT NULL AND quantity_scale BETWEEN 0 AND 9)) AND ((original_minor IS NULL AND remaining_minor IS NULL) OR (original_minor IS NOT NULL AND remaining_minor IS NOT NULL AND original_minor >= remaining_minor AND remaining_minor >= 0)) AND (residual_minor IS NULL OR residual_minor >= 0) AND (amount_minor IS NOT NULL OR quantity_scaled IS NOT NULL)");
+                        t.HasCheckConstraint("ck_pca_snapshot", "snapshot_version > 0 AND char_length(snapshot) > 0 AND snapshot_hash ~ '^[0-9a-f]{64}$'");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCapacityRow", b =>
+                {
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id").ValueGeneratedNever();
+                    b.Property<string>("BucketKey").HasColumnType("text").HasColumnName("bucket_key").IsRequired().ValueGeneratedNever().UseCollation("C");
+                    b.Property<int>("Kind").HasColumnType("integer").HasColumnName("kind");
+                    b.Property<int>("Scale").HasColumnType("integer").HasColumnName("scale");
+                    b.Property<string>("Currency").HasColumnType("text").HasColumnName("currency");
+                    b.Property<string>("FunderRole").HasColumnType("text").HasColumnName("funder_role");
+                    b.Property<Guid?>("ProviderId").HasColumnType("uuid").HasColumnName("provider_id");
+                    b.Property<Guid?>("CustomerId").HasColumnType("uuid").HasColumnName("customer_id");
+                    b.Property<string>("Period").HasColumnType("text").HasColumnName("period");
+                    b.Property<DateTimeOffset?>("WindowStart").HasColumnType("timestamp with time zone").HasColumnName("window_start");
+                    b.Property<DateTimeOffset?>("WindowEnd").HasColumnType("timestamp with time zone").HasColumnName("window_end");
+                    b.Property<long>("DefinitionVersion").HasColumnType("bigint").HasColumnName("definition_version");
+                    b.Property<string>("LimitMode").HasColumnType("text").HasColumnName("limit_mode").IsRequired();
+                    b.Property<long?>("EffectiveLimitUnits").HasColumnType("bigint").HasColumnName("effective_limit_units");
+                    b.Property<System.Numerics.BigInteger>("Reserved").HasColumnType("numeric(38,0)").HasColumnName("reserved").HasPrecision(38, 0);
+                    b.Property<System.Numerics.BigInteger>("Consumed").HasColumnType("numeric(38,0)").HasColumnName("consumed").HasPrecision(38, 0);
+                    b.Property<long>("Version").HasColumnType("bigint").HasColumnName("version").IsConcurrencyToken();
+                    b.HasKey("CampaignId", "BucketKey").HasName("pk_promotion_capacity");
+
+                    b.HasIndex("CampaignId", "Kind", "WindowStart").HasDatabaseName("ix_pcap_report");
+                    b.ToTable("promotion_capacity", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_pcap_key", "char_length(bucket_key) BETWEEN 1 AND 256 AND bucket_key LIKE 'pc1:%'");
+                        t.HasCheckConstraint("ck_pcap_version", "version > 0 AND definition_version > 0 AND scale BETWEEN 0 AND 4 AND reserved >= 0 AND consumed >= 0");
+                        t.HasCheckConstraint("ck_pcap_limit", "(limit_mode = 'limited' AND effective_limit_units IS NOT NULL AND effective_limit_units >= 0) OR (limit_mode = 'unlimited' AND effective_limit_units IS NULL)");
+                        t.HasCheckConstraint("ck_pcap_shape", "(kind=1 AND currency IS NOT NULL AND currency ~ '^[A-Z]{3}$' AND funder_role IS NULL AND provider_id IS NULL AND customer_id IS NULL AND period IS NULL AND window_start IS NULL AND window_end IS NULL) OR (kind=2 AND scale=0 AND currency IS NULL AND funder_role IS NULL AND provider_id IS NULL AND customer_id IS NULL AND period IS NULL AND window_start IS NULL AND window_end IS NULL) OR (kind=3 AND scale=0 AND currency IS NULL AND funder_role IS NULL AND provider_id IS NULL AND customer_id IS NOT NULL AND customer_id <> '00000000-0000-0000-0000-000000000000'::uuid AND period IN ('campaign','day','week','month') AND period IS NOT NULL AND window_start IS NOT NULL AND ((window_end IS NOT NULL AND window_end>window_start) OR (window_end IS NULL AND period='campaign'))) OR (kind=4 AND currency IS NOT NULL AND currency ~ '^[A-Z]{3}$' AND funder_role IS NOT NULL AND ((funder_role='platform' AND provider_id IS NULL) OR (funder_role IN ('seller','partner') AND provider_id IS NOT NULL AND provider_id <> '00000000-0000-0000-0000-000000000000'::uuid)) AND customer_id IS NULL AND period IS NULL AND window_start IS NULL AND window_end IS NULL)");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimDemandRow", b =>
+                {
+                    b.Property<Guid>("ClaimId").HasColumnType("uuid").HasColumnName("claim_id").ValueGeneratedNever();
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id").ValueGeneratedNever();
+                    b.Property<string>("BucketKey").HasColumnType("text").HasColumnName("bucket_key").IsRequired().ValueGeneratedNever().UseCollation("C");
+                    b.Property<int>("Scale").HasColumnType("integer").HasColumnName("scale");
+                    b.Property<long>("Units").HasColumnType("bigint").HasColumnName("units");
+                    b.Property<long>("DefinitionVersion").HasColumnType("bigint").HasColumnName("definition_version");
+                    b.HasKey("ClaimId", "CampaignId", "BucketKey").HasName("pk_promotion_claim_demands");
+
+                    b.HasIndex("CampaignId", "BucketKey").HasDatabaseName("ix_pcd_bucket");
+                    b.ToTable("promotion_claim_demands", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_pcd_units", "units > 0 AND scale BETWEEN 0 AND 4 AND definition_version > 0");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCapacityMovementRow", b =>
+                {
+                    b.Property<Guid>("ClaimId").HasColumnType("uuid").HasColumnName("claim_id").ValueGeneratedNever();
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id").ValueGeneratedNever();
+                    b.Property<string>("BucketKey").HasColumnType("text").HasColumnName("bucket_key").IsRequired().ValueGeneratedNever().UseCollation("C");
+                    b.Property<long>("TransitionVersion").HasColumnType("bigint").HasColumnName("transition_version").ValueGeneratedNever();
+                    b.Property<Guid>("OperationId").HasColumnType("uuid").HasColumnName("operation_id");
+                    b.Property<string>("Kind").HasColumnType("text").HasColumnName("kind").IsRequired();
+                    b.Property<long>("ReservedDelta").HasColumnType("bigint").HasColumnName("reserved_delta");
+                    b.Property<long>("ConsumedDelta").HasColumnType("bigint").HasColumnName("consumed_delta");
+                    b.Property<DateTimeOffset>("OccurredAt").HasColumnType("timestamp with time zone").HasColumnName("occurred_at");
+                    b.Property<string>("Reason").HasColumnType("text").HasColumnName("reason");
+                    b.HasKey("ClaimId", "CampaignId", "BucketKey", "TransitionVersion").HasName("pk_promotion_capacity_movements");
+
+                    b.HasIndex("CampaignId", "BucketKey", "OccurredAt", "ClaimId").HasDatabaseName("ix_pcm_journal");
+                    b.ToTable("promotion_capacity_movements", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_pcm_kind", "((kind='reserve' AND transition_version=1 AND reserved_delta>0 AND consumed_delta=0) OR (kind='consume' AND transition_version=2 AND reserved_delta<0 AND consumed_delta>0 AND reserved_delta::numeric + consumed_delta::numeric=0) OR (kind IN ('release','expire') AND transition_version=2 AND reserved_delta<0 AND consumed_delta=0)) AND operation_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionReconciliationStopRow", b =>
+                {
+                    b.Property<string>("ScopeFingerprint").HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired().ValueGeneratedNever();
+                    b.Property<DateTimeOffset>("ObservedAt").HasColumnType("timestamp with time zone").HasColumnName("observed_at");
+                    b.Property<DateTimeOffset>("StoppedAt").HasColumnType("timestamp with time zone").HasColumnName("stopped_at");
+                    b.Property<int>("FaultMask").HasColumnType("integer").HasColumnName("fault_mask");
+                    b.Property<int>("FindingCount").HasColumnType("integer").HasColumnName("finding_count");
+                    b.HasKey("ScopeFingerprint").HasName("pk_promotion_reconciliation_stops");
+                    b.ToTable("promotion_reconciliation_stops", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_prestop_scope", "scope_fingerprint ~ '^[0-9a-f]{64}$'");
+                        t.HasCheckConstraint("ck_prestop_fault", "fault_mask BETWEEN 1 AND 63 AND finding_count > 0 AND observed_at <= stopped_at");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionOperationReceiptRow", b =>
+                {
+                    b.Property<string>("TrustedNamespace").HasColumnType("text").HasColumnName("trusted_namespace").IsRequired().ValueGeneratedNever();
+                    b.Property<string>("PrincipalScope").HasColumnType("text").HasColumnName("principal_scope").IsRequired().ValueGeneratedNever();
+                    b.Property<Guid>("OperationId").HasColumnType("uuid").HasColumnName("operation_id").ValueGeneratedNever();
+                    b.Property<string>("Kind").HasColumnType("text").HasColumnName("kind").IsRequired();
+                    b.Property<string>("IntentHash").HasColumnType("text").HasColumnName("intent_hash").IsRequired();
+                    b.Property<Guid?>("ClaimId").HasColumnType("uuid").HasColumnName("claim_id");
+                    b.Property<string>("ResultCode").HasColumnType("text").HasColumnName("result_code").IsRequired();
+                    b.Property<long?>("ResultVersion").HasColumnType("bigint").HasColumnName("result_version");
+                    b.Property<int>("ReceiptSchema").HasColumnType("integer").HasColumnName("receipt_schema");
+                    b.Property<string>("ResultPayload").HasColumnType("text").HasColumnName("result_payload").IsRequired();
+                    b.Property<DateTimeOffset>("CommittedAt").HasColumnType("timestamp with time zone").HasColumnName("committed_at");
+                    b.HasKey("TrustedNamespace", "PrincipalScope", "OperationId").HasName("pk_promotion_operation_receipts");
+
+                    b.HasIndex("ClaimId").HasDatabaseName("ix_por_claim");
+                    b.ToTable("promotion_operation_receipts", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_por_identity", "char_length(trusted_namespace) BETWEEN 1 AND 128 AND principal_scope ~ '^[0-9a-f]{64}$' AND intent_hash ~ '^[0-9a-f]{64}$' AND operation_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        t.HasCheckConstraint("ck_por_result", "kind IN ('reserve','commit','release','expire') AND char_length(result_code)>0 AND receipt_schema>0 AND char_length(result_payload)>0 AND (result_version IS NULL OR result_version>0)");
+                        t.HasCheckConstraint("ck_por_pending_shape", "result_code <> 'pending' OR (claim_id IS NULL AND result_version IS NULL AND receipt_schema = 1 AND result_payload = '{}')");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignCapacityDefinitionRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", null).WithMany().HasForeignKey("CampaignId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_pcdef_campaign");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicPublicationRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null).WithMany().HasForeignKey("RevisionId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_cpub_revision");
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", null).WithMany().HasForeignKey("CampaignId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_cpub_campaign");
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.CampaignCapacityDefinitionRow", null).WithMany().HasForeignKey("CampaignId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_cpub_definition");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicStateRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", null).WithMany().HasForeignKey("CampaignId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_cstate_campaign");
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicPublicationRow", null).WithMany().HasForeignKey("CampaignId", "CurrentRevisionId").HasPrincipalKey("CampaignId", "RevisionId").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_cstate_publication");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimCampaignRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimRow", null).WithMany().HasForeignKey("ClaimId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_pcc_claim");
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicPublicationRow", null).WithMany().HasForeignKey("CampaignId", "RevisionId").HasPrincipalKey("CampaignId", "RevisionId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_pcc_publication");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimAllocationRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimCampaignRow", null).WithMany().HasForeignKey("ClaimId", "CampaignId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_pca_campaign");
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimAllocationRow", null).WithMany().HasForeignKey("ClaimId", "CampaignId", "ParentOrdinal").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_pca_parent");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCapacityRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.CampaignCapacityDefinitionRow", null).WithMany().HasForeignKey("CampaignId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_pcap_definition");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimDemandRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimCampaignRow", null).WithMany().HasForeignKey("ClaimId", "CampaignId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_pcd_member");
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCapacityRow", null).WithMany().HasForeignKey("CampaignId", "BucketKey").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_pcd_bucket");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCapacityMovementRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimDemandRow", null).WithMany().HasForeignKey("ClaimId", "CampaignId", "BucketKey").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_pcm_demand");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionOperationReceiptRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimRow", null).WithMany().HasForeignKey("ClaimId").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_por_claim");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicAdmissionProofRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicPublicationRow", null).WithMany().HasForeignKey("CampaignId", "RevisionId").HasPrincipalKey("CampaignId", "RevisionId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_economic_proofs_publication");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponTokenRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.CampaignEconomicPublicationRow", null).WithMany().HasForeignKey("CampaignId", "RevisionId").HasPrincipalKey("CampaignId", "RevisionId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_token_publication");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponLookupRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponTokenRow", null).WithMany().HasForeignKey("TokenId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_lookup_token");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponBindingRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponTokenRow", null).WithMany().HasForeignKey("TokenId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_binding_token");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRedemptionRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionClaimCampaignRow", null).WithMany().HasForeignKey("ClaimId", "CampaignId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_redemption_member");
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponTokenRow", null).WithMany().HasForeignKey("TokenId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_redemption_token");
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponBindingRow", null).WithMany().HasForeignKey("ReferenceId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_redemption_binding");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponMovementRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRedemptionRow", null).WithMany().HasForeignKey("ClaimId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_movement_redemption");
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponTokenRow", null).WithMany().HasForeignKey("TokenId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_movement_token");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRateScopeRow", b =>
+                {
+                    b.Property<string>("ScopeFingerprint").HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired().ValueGeneratedNever();
+                    b.Property<long>("PolicyVersion").HasColumnType("bigint").HasColumnName("policy_version");
+                    b.Property<string>("PolicyFingerprint").HasColumnType("text").HasColumnName("policy_fingerprint").IsRequired();
+                    b.Property<string>("NetworkKeyFingerprint").HasColumnType("text").HasColumnName("network_key_fingerprint");
+                    b.Property<int>("WindowSeconds").HasColumnType("integer").HasColumnName("window_seconds");
+                    b.Property<long>("WindowStartSeconds").HasColumnType("bigint").HasColumnName("window_start_seconds");
+                    b.Property<int>("ScopeLimit").HasColumnType("integer").HasColumnName("scope_limit");
+                    b.Property<int>("SubjectLimit").HasColumnType("integer").HasColumnName("subject_limit");
+                    b.Property<int>("NetworkLimit").HasColumnType("integer").HasColumnName("network_limit");
+                    b.Property<int>("Admitted").HasColumnType("integer").HasColumnName("admitted");
+                    b.HasKey("ScopeFingerprint").HasName("pk_coupon_rate_scopes");
+                    b.ToTable("promotion_coupon_rate_scopes", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_coupon_rate_scope_shape", "scope_fingerprint ~ '^[0-9a-f]{64}$' AND policy_fingerprint ~ '^[0-9a-f]{64}$' AND policy_version > 0 AND window_seconds BETWEEN 1 AND 604800 AND window_start_seconds >= 0 AND window_start_seconds % window_seconds = 0");
+                        t.HasCheckConstraint("ck_coupon_rate_scope_network_key", "network_key_fingerprint IS NULL OR network_key_fingerprint ~ '^[0-9a-f]{64}$'");
+                        t.HasCheckConstraint("ck_coupon_rate_scope_limits", "scope_limit BETWEEN 1 AND 10000 AND subject_limit BETWEEN 1 AND scope_limit AND network_limit BETWEEN 1 AND scope_limit AND admitted BETWEEN 0 AND 10000");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRatePartitionRow", b =>
+                {
+                    b.Property<string>("ScopeFingerprint").HasColumnType("text").HasColumnName("scope_fingerprint").IsRequired().ValueGeneratedNever();
+                    b.Property<int>("Dimension").HasColumnType("integer").HasColumnName("dimension").ValueGeneratedNever();
+                    b.Property<string>("PartitionFingerprint").HasColumnType("text").HasColumnName("partition_fingerprint").IsRequired().ValueGeneratedNever();
+                    b.Property<int>("Admitted").HasColumnType("integer").HasColumnName("admitted");
+                    b.HasKey("ScopeFingerprint", "Dimension", "PartitionFingerprint").HasName("pk_coupon_rate_partitions");
+                    b.ToTable("promotion_coupon_rate_partitions", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_coupon_rate_partition_shape", "scope_fingerprint ~ '^[0-9a-f]{64}$' AND partition_fingerprint ~ '^[0-9a-f]{64}$' AND dimension IN (1,2) AND admitted BETWEEN 1 AND 10000");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRatePartitionRow", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Infrastructure.Persistence.PromotionCouponRateScopeRow", null).WithMany().HasForeignKey("ScopeFingerprint").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_coupon_rate_partition_scope");
+                });
 #pragma warning restore 612, 618
         }
     }

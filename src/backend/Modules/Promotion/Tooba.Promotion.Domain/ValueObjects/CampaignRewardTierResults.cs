@@ -10,18 +10,18 @@ public sealed record CampaignRewardTierComponent(Guid ComponentId, string Kind, 
 public sealed record CampaignRewardTierGiftIntent(Guid RowId, decimal Quantity, string Kind, long? CountCap,
     decimal? ProposedQuantity, string? Blocker = null);
 
-/// <summary>Reached frozen tier with exact covered interval, components and gift intents.</summary>
+/// <summary>پله رسیده با حدود مقیاس‌یافته، سقف و اجزای مزیت.</summary>
 public sealed record CampaignRewardReachedTier(Guid TierId, long FromScaled, long ToScaled, long CoveredScaled,
     long? TierMoneyCapMinor, IReadOnlyList<CampaignRewardTierComponent> Components,
     IReadOnlyList<CampaignRewardTierGiftIntent> GiftIntents);
 
-/// <summary>Arithmetic-only reached-tier proposal and aggregate capped amount.</summary>
+/// <summary>محاسبه پله‌ای بر مبنای معتبر و پله‌های رسیده.</summary>
 public sealed record CampaignRewardTierCalculation(Guid BenefitId, string Basis, string Mode,
     short? QuantityPrecision, long ValueScaled, long EligibleBaseMinor, long? BenefitMoneyCapMinor,
     long ProposedMoneyMinor, IReadOnlyList<CampaignRewardReachedTier> ReachedTiers,
     bool RequiresQuantityAllocationPolicy)
 {
-    /// <summary>True because the independent proposal is not an admitted selected plan.</summary>
+    /// <summary>محاسبه پله‌ای پیش از ترکیب نهایی است.</summary>
     public bool RequiresComposition => true;
 }
 
@@ -42,6 +42,6 @@ public sealed record CampaignRewardTierScopedCalculation(string Currency, int Cu
 public sealed record CampaignRewardTierProposal(Guid BenefitId, CampaignRewardGoodsStatus Status,
     string Reason, CampaignRewardTierScopedCalculation? Calculation, IReadOnlyList<string> ExecutionGates)
 {
-    /// <summary>True because the independent proposal is not an admitted selected plan.</summary>
+    /// <summary>پیشنهاد پله‌ای نیازمند ترکیب و احراز نهایی است.</summary>
     public bool RequiresComposition => true;
 }

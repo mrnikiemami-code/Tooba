@@ -9,20 +9,34 @@ public static partial class CampaignRewardGiftPolicy
     private static readonly IReadOnlyList<string> ChoiceGates = Array.AsReadOnly(new[]
     { "GATE-COMPOSITION-CONFLICT", "GATE-GIFT-CHOICE-SCOPE", "GATE-GIFT-SUPPLY-VALUATION-CONTRACT" });
 
-    /// <summary>Identifies single gift-choice benefits.</summary>
+    /// <summary>پشتیبانی شکل مزیت انتخاب هدیه را بررسی می‌کند.</summary>
     public static bool SupportsChoice(BenefitInput b) => b.Form == "single" && b.Family == "gift_choice";
 
-    /// <summary>Checks the exact confirmed revision and target choice benefit.</summary>
+    /// <summary>هویت درخواست انتخاب را با مزیت و نسخه معتبر تطبیق می‌دهد.</summary>
     public static bool MatchesChoiceTarget(CampaignRewardSnapshotTerms terms, CampaignRewardGiftChoiceRequest request) =>
         request.CampaignId != Guid.Empty && request.RevisionId != Guid.Empty && request.BenefitId != Guid.Empty
         && request.CampaignId == terms.CampaignId && request.RevisionId == terms.RevisionId
         && request.TermsFingerprint == terms.TermsFingerprint
         && terms.Document.Benefits.Count(b => b.BenefitId == request.BenefitId && SupportsChoice(b)) == 1;
 
-    /// <summary>Checks alternatives independently and values only an explicitly selected gift.</summary>
+    /// <summary>گزینه‌های مجاز انتخاب هدیه را از داده معتبر محاسبه می‌کند.</summary>
     public static IReadOnlyList<CampaignRewardGiftChoiceProposal> CalculateChoices(CampaignRewardSnapshotTerms terms,
         CampaignRewardCandidateFacts facts, IReadOnlyCollection<Guid> matchedIds, bool marketplace, string market,
         int channel, CampaignRewardGiftChoiceRequest? request = null)
+    {
+        return CalculateChoicesCore(terms, facts, matchedIds, marketplace, market, channel, request, null);
+    }
+
+    /// <summary>Full batch calculation: a selection narrows only its own benefit, never other benefits.</summary>
+    public static IReadOnlyList<CampaignRewardGiftChoiceProposal> CalculateFullChoices(CampaignRewardSnapshotTerms terms,
+        CampaignRewardCandidateFacts facts, IReadOnlyCollection<Guid> matchedIds, bool marketplace, string market,
+        int channel, IReadOnlyDictionary<Guid, CampaignRewardGiftChoiceRequest> requests) =>
+        CalculateChoicesCore(terms, facts, matchedIds, marketplace, market, channel, null, requests);
+
+    private static IReadOnlyList<CampaignRewardGiftChoiceProposal> CalculateChoicesCore(CampaignRewardSnapshotTerms terms,
+        CampaignRewardCandidateFacts facts, IReadOnlyCollection<Guid> matchedIds, bool marketplace, string market,
+        int channel, CampaignRewardGiftChoiceRequest? request,
+        IReadOnlyDictionary<Guid, CampaignRewardGiftChoiceRequest>? fullRequests)
     {
         var benefits = terms.Document.Benefits.Where(SupportsChoice).OrderBy(b => b.BenefitId).ToArray();
         // Explicit foreign/stale target may never select an otherwise eligible row.
@@ -45,13 +59,16 @@ public static partial class CampaignRewardGiftPolicy
         var results = new List<CampaignRewardGiftChoiceProposal>(benefits.Length);
         foreach (var b in benefits)
         {
-            var targeted = request?.BenefitId == b.BenefitId ? request : null;
+            var targeted = fullRequests?.GetValueOrDefault(b.BenefitId) ?? (request?.BenefitId == b.BenefitId ? request : null);
             CampaignRewardGiftChoiceProposal Result(CampaignRewardGiftChoiceStatus status, string reason,
                 IReadOnlyList<CampaignRewardGiftChoiceOption>? options = null, CampaignRewardGiftCalculation? calculation = null) =>
                 ChoiceResult(terms, b.BenefitId, matchedIds, status, reason, options, calculation);
             if (!ValidChoiceShape(b))
             { results.Add(Result(CampaignRewardGiftChoiceStatus.Blocked, "CHOICE_TERMS_INVALID")); continue; }
-            if (targeted is not null && (targeted.Selections is null || targeted.Selections.Count > 1
+            if (targeted is not null && (targeted.CampaignId != terms.CampaignId || targeted.RevisionId != terms.RevisionId
+                || targeted.TermsFingerprint != terms.TermsFingerprint || targeted.BenefitId != b.BenefitId
+                || targeted.Selections is null || targeted.Selections.Count > 1
+                || fullRequests is not null && targeted.Selections.Count != 1
                 || targeted.Selections.Any(s => s is null || s.RowId == Guid.Empty || s.EffectiveCommitmentId == Guid.Empty
                     || s.CompositionFingerprint is string fp && !IsFingerprint(fp))))
             { results.Add(Result(CampaignRewardGiftChoiceStatus.InvalidChoice, "INVALID_CHOICE")); continue; }
@@ -123,6 +140,24 @@ public static partial class CampaignRewardGiftPolicy
             .Select(b => b.BenefitId).ToHashSet();
         return terms.Gifts.Where(g => benefits.Contains(g.BenefitId)
             && (selectedRow is null || g.GiftItemId == selectedRow)).Select(g => g.CommitmentId).ToHashSet();
+    }
+
+    /// <summary>Request all unselected alternatives, but only the frozen row for a selected benefit.</summary>
+    public static IReadOnlySet<Guid> RequiredFullChoiceCommitments(CampaignRewardSnapshotTerms terms,
+        IReadOnlyDictionary<Guid, CampaignRewardGiftChoiceRequest> requests)
+    {
+        var rows = new Dictionary<Guid, Guid?>();
+        foreach (var b in terms.Document.Benefits.Where(b => ValidChoiceShape(b) && b.Caps.SingleOrDefault()?.CapAmount != 0))
+        {
+            if (!requests.TryGetValue(b.BenefitId, out var request))
+                rows.Add(b.BenefitId, null);
+            else if (request.CampaignId == terms.CampaignId && request.RevisionId == terms.RevisionId
+                && request.TermsFingerprint == terms.TermsFingerprint && request.BenefitId == b.BenefitId
+                && request.Selections is { Count: 1 } && request.Selections[0] is { } selected)
+                rows.Add(b.BenefitId, selected.RowId);
+        }
+        return terms.Gifts.Where(g => rows.TryGetValue(g.BenefitId, out var row)
+            && (row is null || g.GiftItemId == row)).Select(g => g.CommitmentId).ToHashSet();
     }
 
     private static bool IsFingerprint(string fp) =>

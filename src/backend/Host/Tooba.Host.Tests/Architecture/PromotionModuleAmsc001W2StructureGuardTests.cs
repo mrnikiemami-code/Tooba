@@ -138,8 +138,7 @@ public sealed class PromotionModuleAmsc001W2StructureGuardTests
 
         // The real W2 homes exist exactly once.
         // Exact allowed file identities, retaining legacy and authoring use cases plus the
-        // explicitly delivered S01–S08-A customer selection, tree and campaign draft requests,
-        // plus the authorized S11 contract/participation, S12 eligibility and S13 internal reward CQRS files.
+        // explicitly delivered S01–S08-A customer selection, tree and campaign draft requests.
         Assert.Equal(
             ["ActivateSellerPromotionCommand.cs",
              "AppendPromotionCampaignRuleCommand.cs",
@@ -163,6 +162,7 @@ public sealed class PromotionModuleAmsc001W2StructureGuardTests
              "DeactivateAdminPromotionCommand.cs",
              "DeactivateSellerPromotionCommand.cs",
              "ExcludeCampaignParticipantCommand.cs",
+             "PromotionClaimCommands.cs",
              "QuoteSellerGiftReplacementCommand.cs",
              "RecoverCampaignEligibilitySnapshotCommand.cs",
              "ReplacePromotionConditionTreeCommand.cs",
@@ -176,8 +176,11 @@ public sealed class PromotionModuleAmsc001W2StructureGuardTests
             Directory.EnumerateFiles(Path.Combine(root, App, "Promotions", "Commands"), "*.cs")
                 .Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray());
         Assert.Equal(
-            ["EvaluateCampaignEligibilityBatchQuery.cs",
+            ["ComparePromotionShadowQuery.cs",
+             "EvaluateBatchQuery.cs",
+             "EvaluateCampaignEligibilityBatchQuery.cs",
              "EvaluateCampaignRewardBatchQuery.cs",
+             "EvaluateCheckoutQuery.cs",
              "GetAdminPromotionQuery.cs",
              "GetCampaignContractQuery.cs",
              "GetCampaignCustomerEditQuery.cs",
@@ -187,6 +190,7 @@ public sealed class PromotionModuleAmsc001W2StructureGuardTests
              "GetItemScopeSellerRosterQuery.cs",
              "GetPromotionAuthoringDraftQuery.cs",
              "GetPromotionCampaignDraftQuery.cs",
+             "GetPromotionClaimQuery.cs",
              "GetPromotionConditionNodeQuery.cs",
              "GetPromotionSelectionEditSessionQuery.cs",
              "GetSellerParticipationLetterQuery.cs",

@@ -311,6 +311,65 @@ public sealed class StorefrontStartPaymentComposerTests
     }
 
     [Fact]
+    public async Task Explicit_v2_intent_never_replays_legacy_or_touches_order_reservations_or_payment()
+    {
+        var harness = Harness.Create(replaying: true);
+        var result = await harness.Composer.StartPaymentAsync(harness.Request() with
+        {
+            PromotionQuoteVersion = 2
+        }, CancellationToken.None);
+        Assert.Equal(StorefrontStartPaymentOutcome.InvalidRequest, result.Outcome);
+        Assert.Equal(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable, result.Fault);
+        Assert.Null(result.CheckoutId);
+        Assert.Equal(0, harness.Directory.SubmitCalls);
+        Assert.Equal(0, harness.Preparation.Calls);
+        Assert.Equal(0, harness.Payments.Calls);
+    }
+
+    [Fact]
+    public async Task Recovery_only_without_v2_intent_cannot_replay_legacy_checkout()
+    {
+        var harness = Harness.Create(replaying: true);
+        var result = await harness.Composer.StartPaymentAsync(harness.Request() with
+        {
+            PromotionRecoveryOnly = true
+        }, CancellationToken.None);
+        Assert.Equal(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable, result.Fault);
+        Assert.Null(result.CheckoutId);
+        Assert.Equal(0, harness.Directory.SubmitCalls);
+        Assert.Equal(0, harness.Preparation.Calls);
+        Assert.Equal(0, harness.Payments.Calls);
+    }
+
+    [Fact]
+    public async Task V2_recovery_only_without_primary_cannot_attempt_a_fresh_quote()
+    {
+        var methodId = Guid.NewGuid();
+        var quote = new NoFreshQuote();
+        var harness = Harness.Create(replaying: true, useWallet: false, providerCode: PaymentProviderCodes.GatewayCatalog,
+            promotionQuote: quote, v2MethodId: methodId);
+        var result = await harness.Composer.StartPaymentAsync(harness.Request() with
+        {
+            PromotionQuoteVersion = 2,
+            PromotionAcceptance = new StorefrontPromotionAcceptanceInput("original-proposal", new string('a', 64), methodId),
+            ExpectedSelectionRevision = "7",
+            PromotionRecoveryOnly = true
+        }, CancellationToken.None);
+        Assert.Equal(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable, result.Fault);
+        Assert.Null(result.CheckoutId);
+        Assert.Equal(0, harness.Directory.SubmitCalls);
+        Assert.Equal(0, harness.Preparation.Calls);
+        Assert.Equal(0, harness.Payments.Calls);
+    }
+
+    private sealed class NoFreshQuote : IStorefrontPromotionQuoteDirectory
+    {
+        public Task<Tooba.BuildingBlocks.Results.Result<StorefrontPromotionQuoteView>> QuotePromotionV2Async(
+            Guid cartId, CartAccess access, StorefrontPromotionQuoteInput input, CancellationToken token) =>
+            throw new InvalidOperationException("Recovery-only must never evaluate a fresh proposal.");
+    }
+
+    [Fact]
     public async Task Key_length_compatibility_is_checked_explicitly_against_the_shared_column_limit()
     {
         var harness = Harness.Create();
@@ -395,7 +454,9 @@ public sealed class StorefrontStartPaymentComposerTests
             string? providerCode = null,
             bool providerSelectionResolvable = true,
             Guid? authenticatedUserId = null,
-            bool withoutTracker = false)
+            bool withoutTracker = false,
+            IStorefrontPromotionQuoteDirectory? promotionQuote = null,
+            Guid? v2MethodId = null)
         {
             var cartId = Guid.NewGuid();
             var checkoutId = Guid.NewGuid();
@@ -420,7 +481,7 @@ public sealed class StorefrontStartPaymentComposerTests
                 replaying ? SucceededProcess(checkoutId, cartId, CommitKeyFor(RawKey)) : null);
             var preparation = new PreparationFake(checkoutId, preparationOutcome);
             var payments = new PaymentsFake(checkoutId, paymentFailureCode);
-            var selection = new ProviderSelectionFake(ConcreteGatewayProvider, providerSelectionResolvable);
+            var selection = new ProviderSelectionFake(ConcreteGatewayProvider, providerSelectionResolvable, v2MethodId);
             return new Harness
             {
                 CartId = cartId,
@@ -433,7 +494,10 @@ public sealed class StorefrontStartPaymentComposerTests
                     preparation,
                     payments,
                     selection,
-                    withoutTracker ? null : tracker),
+                    withoutTracker ? null : tracker,
+                    promotionQuote: promotionQuote,
+                    promotionCheckoutMode: promotionQuote is null ? null : Microsoft.Extensions.Options.Options.Create(
+                        new StorefrontPromotionCheckoutOptions { Mode = StorefrontPromotionQuoteMode.V2 })),
                 Directory = directory,
                 Tracker = tracker,
                 Preparation = preparation,
@@ -628,7 +692,7 @@ public sealed class StorefrontStartPaymentComposerTests
     }
 
     /// <summary>آینهٔ دقیق قاعدهٔ رزولوشن: wallet/manual پایدار، bare «gateway» به Provider متعارف، بقیه رد.</summary>
-    private sealed class ProviderSelectionFake(string concreteGatewayProvider, bool resolvable)
+    private sealed class ProviderSelectionFake(string concreteGatewayProvider, bool resolvable, Guid? v2MethodId = null)
         : IPaymentProviderSelectionPort
     {
         public int Calls { get; private set; }
@@ -666,7 +730,7 @@ public sealed class StorefrontStartPaymentComposerTests
             if (string.Equals(selector, PaymentProviderCodes.GatewayCatalog, StringComparison.OrdinalIgnoreCase))
             {
                 return Task.FromResult<StorefrontProviderSelection?>(
-                    new StorefrontProviderSelection(selector, concreteGatewayProvider));
+                    new StorefrontProviderSelection(selector, concreteGatewayProvider) { PaymentMethodId = v2MethodId });
             }
 
             return Task.FromResult<StorefrontProviderSelection?>(null);
@@ -698,9 +762,9 @@ public sealed class StorefrontStartPaymentComposerTests
                 GuaranteedUntilUtc: deadline,
                 CycleNumber: 1,
                 CycleExpiresAtUtc: deadline,
-                outcome is OrderPaymentHoldPreparationOutcome.HoldUnavailable
-                    ? [UnavailableReservationId]
-                    : []));
+                outcome == OrderPaymentHoldPreparationOutcome.HoldUnavailable
+                    ? new[] { UnavailableReservationId }
+                    : Array.Empty<Guid>()));
         }
     }
 

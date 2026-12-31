@@ -32,7 +32,7 @@ public sealed class StorefrontCheckoutService
     /// read preview must quote with the SAME jurisdiction the real submit charges; the cart's market
     /// code is not a jurisdiction key and no rule is keyed by it.
     /// </summary>
-    internal const string StorefrontTaxJurisdiction = "IR-NAT";
+    public const string StorefrontTaxJurisdiction = "IR-NAT";
 
     private readonly ICartPresentationGateway _carts;
     private readonly ICheckoutDirectory _checkouts;

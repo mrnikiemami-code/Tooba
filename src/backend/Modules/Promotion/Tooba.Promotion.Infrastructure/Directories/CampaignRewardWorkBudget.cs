@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
+using Tooba.Promotion.Domain.Policies;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
@@ -23,13 +24,13 @@ internal sealed record CampaignRewardEvaluationSettings(long MaxWorkItems, long 
     }
 }
 
-internal sealed class CampaignRewardResourceLimitException : Exception
+internal sealed class CampaignRewardResourceLimitException : CampaignCompositionBudgetExceededException
 {
     internal const string Code = "EVALUATION_RESOURCE_LIMIT";
 }
 
 // One instance per invocation, not a cache or scoped counter reused across requests.
-internal sealed class CampaignRewardWorkBudget(CampaignRewardEvaluationSettings settings)
+internal sealed class CampaignRewardWorkBudget(CampaignRewardEvaluationSettings settings) : ICampaignCompositionWorkBudget
 {
     private long remainingWork = settings.MaxWorkItems;
     internal long RemainingWork => remainingWork;
@@ -42,6 +43,10 @@ internal sealed class CampaignRewardWorkBudget(CampaignRewardEvaluationSettings 
         long affordable = remainingWork / workPerRow;
         return affordable >= int.MaxValue ? int.MaxValue : (int)affordable + 1;
     }
+
+    void ICampaignCompositionWorkBudget.ChargeWork(long amount) => ChargeWork(amount);
+    void ICampaignCompositionWorkBudget.ChargePayload(long bytes) => ChargePayload(bytes);
+    void ICampaignCompositionWorkBudget.ChargeProduct(long left, long right) => ChargeProduct(left, right);
 
     internal void ChargeWork(long amount)
     {

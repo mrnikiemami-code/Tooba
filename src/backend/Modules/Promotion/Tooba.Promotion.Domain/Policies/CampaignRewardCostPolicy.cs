@@ -4,7 +4,7 @@ namespace Tooba.Promotion.Domain.Policies;
 
 /// <summary>Project independent reward results into an exact cost vector per benefit.
 /// Never combine candidate benefits, manufacture missing cost, or infer an award.</summary>
-public static class CampaignRewardCostPolicy
+public static partial class CampaignRewardCostPolicy
 {
     private sealed record Paid(Guid SellerId, Guid PriceId, long BaseMinor);
     private sealed record Dimension(long? Amount, CampaignRewardDeferredStatus Status, IReadOnlyList<CampaignRewardCostPortion> Portions)
@@ -14,7 +14,7 @@ public static class CampaignRewardCostPolicy
             new(amount, amount == 0 ? CampaignRewardDeferredStatus.NoAward : CampaignRewardDeferredStatus.Calculated, portions ?? []);
     }
 
-    /// <summary>Projects independent attributed cost and provisional funding without an award.</summary>
+    /// <summary>هزینه مستقل مزایا را از مبنای معتبر محاسبه می‌کند.</summary>
     public static IReadOnlyList<CampaignRewardCostProposal> ProjectIndependent(CampaignRewardSnapshotTerms terms,
         CampaignRewardScopeStamp stamp, CampaignRewardCandidateFacts facts, bool marketplace,
         CampaignRewardLimitProposal limits, CampaignRewardCostSources sources)
@@ -325,7 +325,10 @@ public static class CampaignRewardCostPolicy
 
     private static bool NetMatches(CampaignRewardNetMerchandise net, IReadOnlyDictionary<Guid, Paid> paid) =>
         net.SelectedPlanId != Guid.Empty && CampaignRewardDeferredBasisPolicy.ValidFingerprint(net.SelectedPlanFingerprint)
-        && net.Lines.Count == paid.Count && net.Lines.Select(l => l.LineId).Distinct().Count() == paid.Count
+        && NetAmountsMatch(new(net.BaseMinor, net.DirectDiscountMinor, net.NetMinor, net.Lines), paid);
+
+    private static bool NetAmountsMatch(CampaignRewardNetAmounts net, IReadOnlyDictionary<Guid, Paid> paid) =>
+        net.Lines.Count == paid.Count && net.Lines.Select(l => l.LineId).Distinct().Count() == paid.Count
         && net.Lines.All(l => PaidMatches(paid, l.LineId, l.SellerId, l.PriceId, l.BaseMinor)
             && CampaignRewardMath.TrySubtractMinor(l.BaseMinor, l.DirectDiscountMinor, out var after) && after == l.NetMinor)
         && CampaignRewardMath.TrySumMinor(net.Lines.Select(l => l.BaseMinor), out var gross) && gross == net.BaseMinor
@@ -334,14 +337,20 @@ public static class CampaignRewardCostPolicy
 
     private static Dimension Credit(CampaignRewardCreditCalculation c, IReadOnlyDictionary<Guid, Paid> paid)
     {
-        if (!NetMatches(c.Merchandise, paid) || !CampaignRewardMath.IsMinor(c.DeferredCreditMinor)
-            || c.DeferredCreditMinor > c.Merchandise.NetMinor) return Dimension.Unknown();
-        if (c.DeferredCreditMinor == 0) return Dimension.Known(0);
-        var sellers = c.Merchandise.Lines.Where(l => l.NetMinor > 0).Select(l => l.SellerId).Distinct().ToArray();
+        if (!NetMatches(c.Merchandise, paid)) return Dimension.Unknown();
+        return CreditAmounts(new(c.Merchandise.BaseMinor, c.Merchandise.DirectDiscountMinor, c.Merchandise.NetMinor,
+            c.Merchandise.Lines), c.DeferredCreditMinor, paid);
+    }
+
+    private static Dimension CreditAmounts(CampaignRewardNetAmounts net, long award, IReadOnlyDictionary<Guid, Paid> paid)
+    {
+        if (!NetAmountsMatch(net, paid) || !CampaignRewardMath.IsMinor(award) || award > net.NetMinor) return Dimension.Unknown();
+        if (award == 0) return Dimension.Known(0);
+        var sellers = net.Lines.Where(l => l.NetMinor > 0).Select(l => l.SellerId).Distinct().ToArray();
         // Actual credit allocation across different sellers is an unresolved owner
         // contract. Keep face amount diagnostic, but do not invent seller shares.
-        if (sellers.Length != 1) return new(c.DeferredCreditMinor, CampaignRewardDeferredStatus.Blocked, []);
-        return Dimension.Known(c.DeferredCreditMinor,
-            [new(CampaignRewardCostDimension.DeferredCredit, c.DeferredCreditMinor, sellers[0])]);
+        if (sellers.Length != 1) return new(award, CampaignRewardDeferredStatus.Blocked, []);
+        return Dimension.Known(award,
+            [new(CampaignRewardCostDimension.DeferredCredit, award, sellers[0])]);
     }
 }

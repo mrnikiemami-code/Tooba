@@ -9,10 +9,10 @@ public static class CampaignRewardShippingPolicy
     private static readonly IReadOnlyList<string> Gates = Array.AsReadOnly(new[]
         { "GATE-COMPOSITION-CONFLICT", "GATE-SHIPPING-QUOTE-SCOPE" });
 
-    /// <summary>Identifies single shipping-discount benefits.</summary>
+    /// <summary>پشتیبانی خانواده و شکل مزیت را بررسی می‌کند.</summary>
     public static bool Supports(BenefitInput b) => b.Form == "single" && b.Family == "shipping_discount";
 
-    /// <summary>Calculates independent proposals from authorized shipping charges.</summary>
+    /// <summary>محاسبه مستقل مزایا را بدون ایجاد تعهد اجرا می‌کند.</summary>
     public static IReadOnlyList<CampaignRewardShippingProposal> CalculateIndependent(CampaignRewardSnapshotTerms terms,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, DateTimeOffset at,
         IReadOnlyDictionary<Guid, Guid>? authorizedPaidSellers, CampaignRewardShippingSelection? selection)
@@ -22,7 +22,7 @@ public static class CampaignRewardShippingPolicy
             at, authorizedPaidSellers, selection)).ToArray());
     }
 
-    private static bool MethodCodeValid(string? code) => code is { Length: >= 1 and <= 64 }
+    internal static bool MethodCodeValid(string? code) => code is { Length: >= 1 and <= 64 }
         && !string.IsNullOrWhiteSpace(code) && code == code.Trim() && !code.Any(char.IsControl);
 
     private static bool ValidTerms(BenefitInput b) =>
@@ -44,12 +44,13 @@ public static class CampaignRewardShippingPolicy
             _ => false
         });
 
-    private static bool QuoteMatches(CampaignRewardShippingCharge c, CampaignRewardShippingGroup g,
-        CampaignRewardShippingSelection selection, CampaignRewardScopeStamp stamp, DateTimeOffset at) =>
-        c.CartId == stamp.CartId && c.CartVersion == stamp.CartVersion
+    internal static bool QuoteMatches(CampaignRewardShippingCharge c, CampaignRewardShippingGroup g,
+        CampaignRewardShippingSelection selection, Guid cartId, int cartVersion, string currency, int currencyScale,
+        DateTimeOffset at) =>
+        c.CartId == cartId && c.CartVersion == cartVersion
         && c.SelectionRevision == selection.SelectionRevision && c.GroupId == g.GroupId
-        && c.SellerId == g.SellerId && c.MethodCode == g.MethodCode && c.Currency == stamp.Currency
-        && c.CurrencyScale == stamp.CurrencyScale && c.FulfillmentOwnerId != Guid.Empty
+        && c.SellerId == g.SellerId && c.MethodCode == g.MethodCode && c.Currency == currency
+        && c.CurrencyScale == currencyScale && c.FulfillmentOwnerId != Guid.Empty
         && (c.FulfillmentOwnerKind == "seller" && c.FulfillmentOwnerId == g.SellerId
                 && (g.FulfillmentOwnerId is null || g.FulfillmentOwnerId == c.FulfillmentOwnerId)
                 && (g.FulfillmentOwnerKind is null || g.FulfillmentOwnerKind == "seller")
@@ -59,14 +60,27 @@ public static class CampaignRewardShippingPolicy
         && c.CaptureRevision > 0 && c.ValidFrom <= at && at < c.ValidUntil
         && CampaignRewardMath.IsMinor(c.ChargeMinor);
 
-    /// <summary>Calculates one discount after checking charge provenance, scope and caps.</summary>
+    /// <summary>مقدار مزیت را از مبنا و حدود معتبر محاسبه می‌کند.</summary>
     public static CampaignRewardShippingProposal Calculate(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, DateTimeOffset at,
         IReadOnlyDictionary<Guid, Guid>? authorizedPaidSellers, CampaignRewardShippingSelection? selection)
+        => CalculateCore(terms, benefit, stamp, ownerCurrencyScale, at, authorizedPaidSellers, selection, true);
+
+    // Selected phase produces the actual demand before the aggregate order cap.
+    // Never pre-truncate a protected free/fixed shipping application per benefit.
+    internal static CampaignRewardShippingProposal CalculateSelectedDemand(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
+        CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, DateTimeOffset at,
+        IReadOnlyDictionary<Guid, Guid>? authorizedPaidSellers, CampaignRewardShippingSelection? selection, long? orderCeiling = null)
+        => CalculateCore(terms, benefit, stamp, ownerCurrencyScale, at, authorizedPaidSellers, selection, false, orderCeiling);
+
+    private static CampaignRewardShippingProposal CalculateCore(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
+        CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, DateTimeOffset at,
+        IReadOnlyDictionary<Guid, Guid>? authorizedPaidSellers, CampaignRewardShippingSelection? selection, bool independentOrderCap, long? orderCeiling = null)
     {
         CampaignRewardShippingProposal Result(CampaignRewardDeferredStatus status, string reason,
             CampaignRewardShippingCalculation? value = null) => new(stamp, benefit.BenefitId, status, reason, value, Gates);
-        if (!ValidTerms(benefit) || terms.Document.Benefits.Count(b => b.BenefitId == benefit.BenefitId) != 1
+        if (orderCeiling is long ceiling && (!CampaignRewardMath.IsMinor(ceiling) || benefit.ShippingDiscountKind != "percentage")
+            || !ValidTerms(benefit) || terms.Document.Benefits.Count(b => b.BenefitId == benefit.BenefitId) != 1
             || !terms.Document.Benefits.Contains(benefit)
             || !CampaignRewardDeferredBasisPolicy.TryMoneyCaps(terms, benefit, out var cap, out var orderCap))
             return Result(CampaignRewardDeferredStatus.Invalid, "SHIPPING_TERMS_INVALID");
@@ -105,7 +119,8 @@ public static class CampaignRewardShippingPolicy
             if (!group.PaidLineIds.Any(matched.Contains)
                 || benefit.ShippingMethodScope == "selected" && !methods.Contains(group.MethodCode)) continue;
             if (group.PaidLineIds.Any(id => !matched.Contains(id))
-                || group.Charge is not { } charge || !QuoteMatches(charge, group, selection, stamp, at)
+                || group.Charge is not { } charge || !QuoteMatches(charge, group, selection, stamp.CartId, stamp.CartVersion,
+                    stamp.Currency, stamp.CurrencyScale, at)
                 || !usedQuotes.Add((charge.CaptureId, charge.CaptureRevision, charge.QuoteId)))
                 return Result(CampaignRewardDeferredStatus.Blocked, "SHIPPING_QUOTE_SCOPE_UNPROVED");
             eligible.Add(group);
@@ -128,7 +143,8 @@ public static class CampaignRewardShippingPolicy
         if (cap is long limit) award = Math.Min(award, limit);
         // Independent upper bound only; the aggregate order cap is reconciled once
         // across the actual selected plan in S14, not charged here.
-        if (orderCap is long order) award = Math.Min(award, order);
+        if (independentOrderCap && orderCap is long order) award = Math.Min(award, order);
+        if (orderCeiling is long selectedLimit) award = Math.Min(award, selectedLimit);
 
         var inputs = new List<CampaignRewardAllocationInput>(eligible.Count);
         foreach (var group in eligible)

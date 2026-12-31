@@ -12,7 +12,8 @@ internal readonly record struct EligibilityFactKey(EligibilityRuleKey Rule, Guid
 internal sealed record EligibilityRuleWork(EligibilityRuleKey Key, Guid CampaignId, Guid? CampaignSellerId,
     Guid? BuyerUserId, string Channel, EligibilityFacts Facts, IReadOnlyList<PromotionConditionNode> Nodes);
 internal sealed record EligibilityCartSelection(
-    IReadOnlyDictionary<Guid, (Guid SellerId, string Currency)> Lines, Guid? PaymentMethodId);
+    IReadOnlyDictionary<Guid, (Guid SellerId, string Currency)> Lines, Guid? PaymentMethodId,
+    CampaignCompositionSelections? Composition = null);
 internal sealed record EligibilityFactRequest(EligibilityFactKey Key, Guid CampaignId, Guid? CampaignSellerId,
     Guid? BuyerUserId, CommerceContext Commerce, string Market, string Currency, string Channel, DateTimeOffset EvaluatedAt,
     bool HasCart, Guid? CartId, int? CartVersion, PromotionConditionNode Node,

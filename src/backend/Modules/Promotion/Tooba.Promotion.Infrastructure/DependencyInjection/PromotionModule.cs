@@ -63,6 +63,8 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<IPromotionCandidateSource, ScopedPromotionCandidateSource>();
         services.AddSingleton<CampaignEligibilityLoadCoordinator>(_ => new CampaignEligibilityLoadCoordinator());
         services.AddScoped<CampaignEligibilitySnapshotReader>();
+        services.AddScoped<CampaignEconomicPublicationReader>();
+        services.AddScoped<CampaignEconomicPolicyRevocationStore>();
         services.AddScoped<IEligibilityContextFactSource, CampaignHistoryFactSource>();
         services.AddScoped<IEligibilityContextFactSource, CampaignSelectionFactSource>();
         services.AddScoped<IEligibilityContextFactSource, CampaignTimeFactSource>();
@@ -70,6 +72,7 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<CampaignBundlePurchaseFactReader>();
         services.AddScoped<CampaignCartEligibilityReader>();
         services.AddScoped<ICampaignCartEligibilityReader>(sp => sp.GetRequiredService<CampaignCartEligibilityReader>());
+        services.AddScoped<ICampaignCardAssessmentReader>(sp => sp.GetRequiredService<CampaignCartEligibilityReader>());
         services.AddSingleton<CampaignRewardLoadCoordinator>(_ => new CampaignRewardLoadCoordinator());
         services.AddSingleton(CampaignRewardEvaluationSettings.FromConfiguration(configuration));
         services.AddScoped<CampaignRewardSnapshotReader>();
@@ -81,6 +84,7 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<CampaignRewardEconomicBundleProofReader>();
         services.AddScoped<CampaignRewardBatchReader>();
         services.AddScoped<ICampaignRewardBatchReader>(sp => sp.GetRequiredService<CampaignRewardBatchReader>());
+        services.AddScoped<ICampaignFullRewardBatchReader>(sp => sp.GetRequiredService<CampaignRewardBatchReader>());
         services.AddScoped<ICampaignRewardGiftChoiceBatchReader>(sp => sp.GetRequiredService<CampaignRewardBatchReader>());
         services.AddScoped<CampaignCustomerMembershipDirectory>();
         services.AddScoped<ICampaignCustomerMembershipAdmission>(sp => sp.GetRequiredService<CampaignCustomerMembershipDirectory>());
@@ -88,6 +92,51 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<ICampaignCustomerEligibilityFactory>(sp => sp.GetRequiredService<CampaignCustomerMembershipDirectory>());
         services.AddScoped<IPromotionEvaluator>(sp => sp.GetRequiredService<IPromotionDirectory>());
         services.AddScoped<ICheckoutPromotionPort, CheckoutPromotionAdapter>();
+        services.AddScoped<Tooba.Promotion.Contracts.Checkout.V2.IPromotionEvaluationV2, PromotionEvaluationV2Adapter>();
+        services.AddScoped<IPromotionQuoteReader, PromotionQuoteReader>();
+        services.AddScoped<ICampaignHypotheticalScenarioReader, PromotionHypotheticalScenarioReader>();
+        services.AddScoped<Tooba.Promotion.Contracts.Checkout.V2.IPromotionQuoteV2, PromotionQuoteV2Adapter>();
+        services.AddScoped<IPromotionCheckoutOwnershipReader, PromotionCheckoutOwnershipReader>();
+        services.AddScoped<IPromotionClaimAuthorizer, OrderPromotionClaimAuthorizer>();
+        // Internal handoff; no new hold without exactly one genuine full owner facts producer.
+        services.AddScoped<PromotionReserveExecutor>();
+        services.AddScoped<PromotionTerminalOwnerAuthority>();
+        services.AddScoped<PromotionTerminalExecutor>();
+        services.AddScoped<PromotionTerminalClaimUseCases>();
+        services.AddScoped<IPromotionTerminalClaimOperations>(sp => sp.GetRequiredService<PromotionTerminalClaimUseCases>());
+        services.AddScoped<IPromotionReserveClaimOperation, PromotionClaimReserveUseCase>();
+        services.AddScoped<Tooba.Promotion.Contracts.Checkout.V2.IPromotionClaimsV2, PromotionClaimsV2Adapter>();
+        // Internal protected operations deny without exactly one authorized owner/rate/key provider.
+        services.AddScoped<CampaignAuthenticatedCartFence>();
+        services.AddScoped<ICampaignAcceptedPlanFactsReader, CampaignAcceptedPlanFactsReader>();
+        services.AddScoped<ICampaignAcceptedOwnerFactsAssembler, PromotionOwnerAcceptedFactsAssembler>();
+        services.AddScoped<IPromotionCouponAttemptRateBoundary, PromotionCouponAttemptRateBoundary>();
+        services.AddScoped<IPromotionCouponKeyAuthority, PromotionCouponMountedKeyAuthority>();
+        services.AddScoped<PromotionProtectedCouponUseCase>();
+        services.AddScoped<IPromotionCouponApplyOperation, PromotionCouponApplyOperation>();
+        services.AddScoped<IPromotionCouponReferenceReader, PromotionCouponReferenceReader>();
+        services.AddScoped<PromotionOwnerApprovalProjection>();
+        services.AddScoped<PromotionOwnerPolicyCatalog>();
+        services.AddScoped<PromotionOwnerGateCatalog>();
+        services.AddScoped<PromotionFinancialSubjectAuthority>();
+        services.AddScoped<PromotionCouponNetworkPartition>();
+        services.AddScoped<IPromotionCouponAccessAuthority, PromotionOwnerCouponAccessAuthority>();
+        services.AddScoped<IPromotionCouponAdministrationAuthority, PromotionOwnerCouponAdministrationAuthority>();
+        services.AddScoped<PromotionCouponAdministratorPermission>();
+        services.AddScoped<PromotionCouponAdministration>();
+        services.AddScoped<PromotionClaimRecoveryReader>();
+        services.AddScoped<PromotionExpiryScanner>();
+        services.AddScoped<PromotionExpiryWorkerAuthority>();
+        services.AddScoped<Tooba.Order.Contracts.Storefront.IOrderPromotionExpiryWorkerAuthority>(sp => sp.GetRequiredService<PromotionExpiryWorkerAuthority>());
+        services.AddScoped<PromotionExpiryReaper>();
+        services.AddScoped<PromotionReconciliationStopStore>();
+        services.AddScoped<PromotionReconciliationReader>();
+        services.AddScoped<PromotionReconciliationRunner>();
+        services.AddScoped<PromotionAcceptedReserveV2Adapter>();
+        services.AddScoped<Tooba.Promotion.Contracts.Checkout.V2.IPromotionAcceptedReserveV2>(
+            sp => sp.GetRequiredService<PromotionAcceptedReserveV2Adapter>());
+        services.AddScoped<IPromotionShadowComparisonReader>(sp => sp.GetRequiredService<PromotionAcceptedReserveV2Adapter>());
+        services.AddScoped<Tooba.Promotion.Contracts.Checkout.V2.IPromotionShadowComparisonV2, PromotionShadowComparisonV2Adapter>();
         services.AddScoped<IMerchandisingCampaignDirectory, MerchandisingCampaignDirectory>();
         services.AddScoped<IMerchandisingCampaignQuery, MerchandisingCampaignQuery>();
         services.AddScoped<IMerchandisingStoreScope, MerchandisingStoreScope>();

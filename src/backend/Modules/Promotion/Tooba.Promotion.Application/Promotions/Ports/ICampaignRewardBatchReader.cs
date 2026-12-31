@@ -1,4 +1,7 @@
+using System.Text.Json.Serialization;
+using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Domain.Policies;
 
 namespace Tooba.Promotion.Application.Promotions.Ports;
 
@@ -22,7 +25,10 @@ public sealed record CampaignRewardCandidatePreparation(CampaignCartEligibilityD
 public sealed record CampaignRewardBatchPreparation(CampaignCartEligibilityPreview Eligibility,
     IReadOnlyList<CampaignRewardCandidatePreparation> Candidates,
     CampaignRewardGiftChoiceStatus? GiftChoiceRequestStatus = null,
-    string? RequestStatus = null);
+    string? RequestStatus = null, CampaignCompositionEvidence? Composition = null,
+    IReadOnlyList<CheckoutGiftChoiceRequirement>? ChoiceRequirements = null,
+    CampaignCompositionBatchProjection? CompositionProjection = null,
+    [property: JsonIgnore] CampaignCouponBinding? VerifiedCoupon = null);
 
 /// <summary>Internal use case; customer identity is resolved by the MediatR handler.</summary>
 public interface ICampaignRewardBatchReader
@@ -40,4 +46,15 @@ public interface ICampaignRewardGiftChoiceBatchReader
     Task<CampaignRewardBatchPreparation> ReadWithGiftChoiceAsync(Guid cartId, Guid? authenticatedUserId,
         string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment,
         CampaignRewardGiftChoiceRequest request, CancellationToken token);
+}
+
+
+/// <summary>Complete version-bound S14 preparation using the shared S12/S13 work budget and final fence.</summary>
+public interface ICampaignFullRewardBatchReader
+{
+    /// <summary>آماده‌سازی یکپارچه همه کمپین‌ها و انتخاب‌های صریح هدیه برای نسخه مشخص سبد، بدون اعطای منفعت.</summary>
+    Task<CampaignRewardBatchPreparation> ReadCompleteAsync(Guid cartId, int expectedCartVersion,
+        Guid? authenticatedUserId, string? guestSecret, CampaignSelectedPaymentMethod? selectedPayment,
+        IReadOnlyList<CheckoutGiftSelection>? selections, CancellationToken token,
+        long? shippingSelectionRevision = null, Guid? protectedCouponReference = null);
 }

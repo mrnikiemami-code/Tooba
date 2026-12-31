@@ -61,6 +61,15 @@ public static class PromotionErrorCodes
         GiftReplacementProposalMissing,
         GiftReplacementRejected,
 
+        // Versioned Checkout claim/evaluation outcomes.
+        CheckoutV2Invalid,
+        CheckoutV2Unavailable,
+        CheckoutV2Stale,
+        CheckoutV2Capacity,
+        CheckoutV2Conflict,
+        CheckoutV2Retryable,
+        CheckoutV2UnknownOutcome,
+
         // Platform-side outbox translation fault.
         OutboxUnmappedEventType,
 
@@ -119,6 +128,11 @@ public static class PromotionErrorCodes
     /// <summary>The exact set of Promotion Domain/Infrastructure invariant codes.</summary>
     public static IReadOnlyCollection<string> DomainInvariants => DomainInvariantCodes;
 
+    /// <summary>Codes permitted on an immutable finalized reserve rejection receipt.
+    /// Transport errors, unavailable authority and unknown outcomes are never final rejections.</summary>
+    public static bool IsFinalReserveRejection(string? code) =>
+        code is CheckoutV2Stale or CheckoutV2Capacity or CheckoutV2Conflict;
+
     /// <summary>
     /// True when <paramref name="code"/> is a stable code this module's contract boundary is allowed to
     /// surface as a use-case fault. Used by <c>PromotionOperation</c> so Promotion faults map to
@@ -175,6 +189,27 @@ public static class PromotionErrorCodes
 
     /// <summary>The merchandising campaign member price was rejected.</summary>
     public const string CampaignPrice = "campaign.price";
+
+    /// <summary>The promotion checkout request is invalid.</summary>
+    public const string CheckoutV2Invalid = "promotion.checkout_v2.invalid";
+
+    /// <summary>The promotion checkout or claim is unavailable.</summary>
+    public const string CheckoutV2Unavailable = "promotion.checkout_v2.unavailable";
+
+    /// <summary>The promotion checkout changed. Re-evaluate before continuing.</summary>
+    public const string CheckoutV2Stale = "promotion.checkout_v2.stale";
+
+    /// <summary>The promotion capacity is no longer available.</summary>
+    public const string CheckoutV2Capacity = "promotion.checkout_v2.capacity";
+
+    /// <summary>The promotion claim conflicts with the recorded operation or version.</summary>
+    public const string CheckoutV2Conflict = "promotion.checkout_v2.conflict";
+
+    /// <summary>The promotion service is temporarily unavailable. Retry the same operation.</summary>
+    public const string CheckoutV2Retryable = "promotion.checkout_v2.retryable";
+
+    /// <summary>The outcome is uncertain. Recover the same operation before retrying.</summary>
+    public const string CheckoutV2UnknownOutcome = "promotion.checkout_v2.unknown_outcome";
 
     /// <summary>The outbox registration has no mapping for the given integration event type.</summary>
     public const string OutboxUnmappedEventType = "promotion.outbox.unmapped_event_type";

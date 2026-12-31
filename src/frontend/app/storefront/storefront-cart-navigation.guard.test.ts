@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import { pickCartRecommendations } from "./storefront-cart-recommendations.ts";
 import {
   acceptStaleGeneration,
+  acceptCartSnapshot,
+  isSameCartRevision,
   cartRouteMountWithinBounds,
   eventRefreshWithinBounds,
   miniCartOpenWithinBounds,
@@ -119,4 +121,16 @@ test("accepted 245-R2 timeout and 245-R3 destination guards remain present", () 
   assert.match(pendingGuard, /storefront-nav-timeout/);
   assert.match(destinationGuard, /zero direct refreshProjection/);
   assert.match(destinationGuard, /isHardInvalidatingRoutingChange|hard invalidation/i);
+});
+
+test("a cart revision is scoped to cart identity, not a cross-cart version counter", () => {
+  const previous = { cartId: "old", version: 9 };
+  const older = { cartId: "old", version: 8 };
+  const replacement = { cartId: "new", version: 1 };
+  assert.equal(acceptCartSnapshot(previous, older), previous);
+  assert.equal(acceptCartSnapshot(previous, replacement), replacement);
+  assert.equal(acceptCartSnapshot(previous, null), null);
+  assert.equal(isSameCartRevision(previous, "old", 9), true);
+  assert.equal(isSameCartRevision(previous, "new", 9), false);
+  assert.equal(isSameCartRevision(previous, "old", 8), false);
 });

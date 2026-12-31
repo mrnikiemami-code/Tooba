@@ -10,6 +10,12 @@ namespace Tooba.Promotion.Application.Validation;
 /// </summary>
 public static class PromotionValidationCodes
 {
+    /// <summary>Coupon admission requires a cart locator.</summary>
+    public const string CartIdRequired = "promotion.validation.cart_id_required";
+
+    /// <summary>Coupon admission requires the current positive cart version.</summary>
+    public const string CartVersionInvalid = "promotion.validation.cart_version_invalid";
+
     /// <summary>A route/command promotion identifier must not be the empty GUID.</summary>
     public const string PromotionIdRequired = "promotion.validation.promotion_id_required";
 

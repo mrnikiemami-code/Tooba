@@ -9,10 +9,10 @@ public static class CampaignRewardCreditPolicy
     private static readonly IReadOnlyList<string> Gates = Array.AsReadOnly(new[]
         { "GATE-COMPOSITION-CONFLICT", "GATE-CREDIT-REDEMPTION-RELEASE" });
 
-    /// <summary>Identifies single cashback benefits.</summary>
+    /// <summary>پشتیبانی خانواده و شکل مزیت را بررسی می‌کند.</summary>
     public static bool Supports(BenefitInput b) => b.Form == "single" && b.Family == "cashback";
 
-    /// <summary>Prepares independent liability proposals before a selected final net basis exists.</summary>
+    /// <summary>مبنای محاسبه مستقل مزیت را آماده می‌کند.</summary>
     public static IReadOnlyList<CampaignRewardCreditProposal> PrepareIndependent(CampaignRewardSnapshotTerms terms,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, CampaignRewardPaidMoneyBasis? paid) =>
         Array.AsReadOnly(terms.Document.Benefits.Where(Supports).OrderBy(b => b.BenefitId)
@@ -35,16 +35,48 @@ public static class CampaignRewardCreditPolicy
             _ => false
         });
 
-    /// <summary>Calculates deferred face value after proving selected net basis and caps.</summary>
+    internal static IReadOnlyList<string> RequiredGates => Gates;
+
+    internal static bool TryTerms(CampaignRewardSnapshotTerms terms, BenefitInput benefit, out long? cap, out long? orderCap)
+    {
+        cap = null; orderCap = null;
+        return ValidTerms(benefit) && terms.Document.Benefits.Count(b => b.BenefitId == benefit.BenefitId) == 1
+            && terms.Document.Benefits.Contains(benefit)
+            && CampaignRewardDeferredBasisPolicy.TryMoneyCaps(terms, benefit, out cap, out orderCap);
+    }
+
+    // Demand before the aggregate campaign order cap. No separate allowance for each credit.
+    internal static bool TryRequested(BenefitInput benefit, long netMinor, long? cap, out long award)
+    {
+        award = netMinor;
+        if (!CampaignRewardMath.IsMinor(netMinor) || benefit.CreditKind == "percentage"
+            && !CampaignRewardMath.TryPercentage(netMinor, benefit.CreditPercentageBps!.Value, out award)) return false;
+        if (benefit.CreditKind == "fixed") award = Math.Min(netMinor, benefit.CreditAmountMinor!.Value);
+        if (cap is long limit) award = Math.Min(award, limit);
+        return CampaignRewardMath.IsMinor(award);
+    }
+
+    internal static bool TryApplyAllowance(long requested, long? orderCap, long? allowance, out long award)
+    {
+        award = requested;
+        if (!CampaignRewardMath.IsMinor(requested)) return false;
+        if (orderCap is long order)
+        {
+            if (allowance is not long remaining || !CampaignRewardMath.IsMinor(remaining) || remaining > order) return false;
+            award = Math.Min(award, remaining);
+        }
+        else if (allowance is not null) return false;
+        return true;
+    }
+
+    /// <summary>مقدار مزیت را از مبنا و حدود معتبر محاسبه می‌کند.</summary>
     public static CampaignRewardCreditProposal Calculate(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
         CampaignRewardScopeStamp stamp, int? ownerCurrencyScale, CampaignRewardPaidMoneyBasis? paid,
         CampaignRewardSelectedNetBasis? selected)
     {
         CampaignRewardCreditProposal Result(CampaignRewardDeferredStatus status, string reason,
             CampaignRewardCreditCalculation? value = null) => new(stamp, benefit.BenefitId, status, reason, value, Gates);
-        if (!ValidTerms(benefit) || terms.Document.Benefits.Count(b => b.BenefitId == benefit.BenefitId) != 1
-            || !terms.Document.Benefits.Contains(benefit)
-            || !CampaignRewardDeferredBasisPolicy.TryMoneyCaps(terms, benefit, out var cap, out var orderCap))
+        if (!TryTerms(terms, benefit, out var cap, out var orderCap))
             return Result(CampaignRewardDeferredStatus.Invalid, "CREDIT_TERMS_INVALID");
         if (ownerCurrencyScale != stamp.CurrencyScale
             || !CampaignRewardDeferredBasisPolicy.TryPaidScope(terms, stamp, paid, out _))
@@ -55,23 +87,9 @@ public static class CampaignRewardCreditPolicy
             || net is null)
             return Result(CampaignRewardDeferredStatus.Blocked, "CREDIT_SELECTED_NET_BASIS_UNPROVED");
 
-        // The canonical S11 cashback publish invariant explicitly caps fixed credit
-        // at eligible net merchandise. No other fixed-amount policy is invented.
-        long award = net.NetMinor;
-        if (benefit.CreditKind == "percentage"
-            && !CampaignRewardMath.TryPercentage(net.NetMinor, benefit.CreditPercentageBps!.Value, out award))
+        if (!TryRequested(benefit, net.NetMinor, cap, out var requested))
             return Result(CampaignRewardDeferredStatus.Invalid, "CREDIT_ARITHMETIC_INVALID");
-        if (benefit.CreditKind == "fixed") award = Math.Min(net.NetMinor, benefit.CreditAmountMinor!.Value);
-        if (cap is long limit) award = Math.Min(award, limit);
-        if (orderCap is long order)
-        {
-            // Do not treat the total order cap as remaining capacity for every benefit.
-            if (selected.RemainingCampaignOrderCapMinor is not long allowance
-                || !CampaignRewardMath.IsMinor(allowance) || allowance > order)
-                return Result(CampaignRewardDeferredStatus.Blocked, "CREDIT_SELECTED_ORDER_CAP_UNPROVED");
-            award = Math.Min(award, allowance);
-        }
-        else if (selected.RemainingCampaignOrderCapMinor is not null)
+        if (!TryApplyAllowance(requested, orderCap, selected.RemainingCampaignOrderCapMinor, out var award))
             return Result(CampaignRewardDeferredStatus.Blocked, "CREDIT_SELECTED_ORDER_CAP_UNPROVED");
 
         return Result(award == 0 ? CampaignRewardDeferredStatus.NoAward : CampaignRewardDeferredStatus.Calculated,

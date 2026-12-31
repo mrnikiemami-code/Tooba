@@ -8,7 +8,7 @@ public static class CampaignRewardLimitPolicy
     private static readonly IReadOnlyList<string> Gates = Array.AsReadOnly(new[]
         { "GATE-BUDGET-FUNDING-RESIDUAL-REFUND", "GATE-COMPOSITION-CONFLICT" });
 
-    /// <summary>Projects authored limits without reading usage or balances.</summary>
+    /// <summary>پیشنهاد محدودیت‌های مصوب را از شروط و محدوده دقیق آماده می‌کند.</summary>
     public static CampaignRewardLimitProposal Prepare(CampaignRewardSnapshotTerms terms, CampaignRewardScopeStamp scope)
     {
         if (!CampaignRewardDeferredBasisPolicy.MatchesTerms(scope, terms)
@@ -17,7 +17,7 @@ public static class CampaignRewardLimitPolicy
         return new(scope, CampaignRewardDeferredStatus.Calculated, "AUTHORED_LIMITS_NOT_ADMITTED", limits, Gates);
     }
 
-    /// <summary>Validates authored limits, preserving absent and explicit zero values.</summary>
+    /// <summary>فراداده محدودیت‌های معتبر را از ورودی تأییدشده می‌خواند.</summary>
     public static bool TryRead(LimitsInput? input, out CampaignRewardLimitMetadata? limits)
     {
         limits = null;

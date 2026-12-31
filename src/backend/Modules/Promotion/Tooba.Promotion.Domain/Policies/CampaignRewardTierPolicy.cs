@@ -15,11 +15,17 @@ public static class CampaignRewardTierPolicy
     private sealed record Reached(Bound Bound, long Covered, long? MoneyCap,
         IReadOnlyList<Component> Components);
 
-    /// <summary>Calculates reached tier components and gift intents with bounded exact arithmetic.</summary>
+    /// <summary>محاسبه پلکانی را فقط با ورودی معتبر انجام می‌دهد.</summary>
     public static bool TryCalculate(BenefitInput benefit, long eligibleBaseMinor,
         long? eligibleQuantityScaled, out CampaignRewardTierCalculation? calculation)
+        => TryCalculateSelectedDemand(benefit, eligibleBaseMinor, eligibleQuantityScaled, null, out calculation);
+
+    internal static bool TryCalculateSelectedDemand(BenefitInput benefit, long eligibleBaseMinor,
+        long? eligibleQuantityScaled, long? orderCeiling, out CampaignRewardTierCalculation? calculation)
     {
         calculation = null;
+        if (orderCeiling is long ceiling && (!CampaignRewardMath.IsMinor(ceiling)
+            || !CampaignRewardOrderCapPolicy.IsDivisible(benefit, CampaignRewardCostDimension.Merchandise))) return false;
         if (!CampaignRewardMath.IsMinor(eligibleBaseMinor)
             || !TryCompile(benefit, out var bounds, out var benefitCap)) return false;
         bool quantity = benefit.TierBasis == "quantity";
@@ -42,6 +48,7 @@ public static class CampaignRewardTierPolicy
         var all = reached.SelectMany(t => t.Components).ToArray();
         BigInteger requested = all.Aggregate(BigInteger.Zero, (sum, c) => sum + c.AfterTierMinor);
         long limit = Math.Min(eligibleBaseMinor, benefitCap ?? eligibleBaseMinor);
+        if (orderCeiling is long selectedLimit) limit = Math.Min(limit, selectedLimit);
         long total = (long)BigInteger.Min(requested, limit);
         if (!TryApportion(total, all.Select(c => (c.Id, c.AfterTierMinor)).ToArray(), out var shares))
             return false;

@@ -1,4 +1,6 @@
 using Tooba.BuildingBlocks;
+using Tooba.Cart.Contracts;
+using Tooba.Order.Application.Checkout.Contracts;
 using Tooba.Order.Application.Checkout.Process;
 using Tooba.Order.Application.Storefront.Models;
 using Tooba.Order.Contracts.Payments;
@@ -34,7 +36,13 @@ public sealed record StorefrontStartPaymentRequest(
     /// <summary>
     /// نسخهٔ انتخاب capture‌شده به‌صورت متن؛ همان چیزی که کلاینت از خواندن authoritative دیده است.
     /// </summary>
-    string? ExpectedSelectionRevision = null);
+    string? ExpectedSelectionRevision = null,
+    int? PromotionQuoteVersion = null,
+    StorefrontPromotionAcceptanceInput? PromotionAcceptance = null,
+    bool PromotionRecoveryOnly = false)
+{
+    public override string ToString() => nameof(StorefrontStartPaymentRequest);
+}
 
 /// <summary>دلیل رد درخواست پیش از هر عملیات پولی (بدون کد خطای ساختگی).</summary>
 public enum StorefrontStartPaymentFault
@@ -56,6 +64,8 @@ public enum StorefrontStartPaymentFault
     /// خاموش یا روش مشخصی انتخاب نشده). پیش از هر commit/مهلت/پرداخت امن‌بسته رد می‌شود.
     /// </summary>
     ProviderUnavailable = 4,
+    PromotionQuoteChanged = 5,
+    PromotionAcceptanceUnavailable = 6,
 }
 
 /// <summary>سرنوشت کلیک نهایی؛ همهٔ حالت‌ها امن‌بسته‌اند جز <see cref="Initiated"/>.</summary>
@@ -180,6 +190,9 @@ public sealed class StorefrontStartPaymentComposer
     private readonly IPaymentInitiationPort _payments;
     private readonly IPaymentProviderSelectionPort _providerSelection;
     private readonly ICheckoutProcessTracker? _processes;
+    private readonly IStorefrontPromotionQuoteDirectory? _promotionQuote;
+    private readonly StorefrontPromotionCheckoutOptions _promotionCheckoutMode;
+    private readonly StorefrontPromotionAcceptanceHandoff? _promotionHandoff;
 
     /// <summary>ترکیب‌کننده را به روزنه‌های متعارف commit، مالکیت، رزولوشن Provider، آماده‌سازی ۰۱۸ و شروع Payment وصل می‌کند.</summary>
     /// <param name="shipping">مسیر commit متعارف Order (انتخاب ارسال + <c>ICheckoutDirectory.SubmitAsync</c>).</param>
@@ -194,7 +207,10 @@ public sealed class StorefrontStartPaymentComposer
         IOrderPaymentHoldPreparationPort preparation,
         IPaymentInitiationPort payments,
         IPaymentProviderSelectionPort providerSelection,
-        ICheckoutProcessTracker? processes = null)
+        ICheckoutProcessTracker? processes = null,
+        IStorefrontPromotionQuoteDirectory? promotionQuote = null,
+        Microsoft.Extensions.Options.IOptions<StorefrontPromotionCheckoutOptions>? promotionCheckoutMode = null,
+        StorefrontPromotionAcceptanceHandoff? promotionHandoff = null)
     {
         _shipping = shipping;
         _checkouts = checkouts;
@@ -202,6 +218,9 @@ public sealed class StorefrontStartPaymentComposer
         _payments = payments;
         _providerSelection = providerSelection;
         _processes = processes;
+        _promotionQuote = promotionQuote;
+        _promotionCheckoutMode = promotionCheckoutMode?.Value ?? new();
+        _promotionHandoff = promotionHandoff;
     }
 
     /// <summary>
@@ -245,6 +264,13 @@ public sealed class StorefrontStartPaymentComposer
         {
             return Reject(StorefrontStartPaymentFault.ProviderUnavailable);
         }
+
+        // An explicit V2 intent is never interpreted as a legacy submit or replay. Recheck
+        // the exact customer price against the owner before touching the durable process.
+        if ((request.PromotionQuoteVersion ?? 0) != 0 || request.PromotionAcceptance is not null || request.PromotionRecoveryOnly)
+            return await CheckPromotionAcceptanceAsync(request, selection, cancellationToken);
+        if (!_promotionCheckoutMode.AllowsLegacy)
+            return Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
 
         var canonicalProviderCode = selection.CanonicalProviderCode;
 
@@ -376,7 +402,62 @@ public sealed class StorefrontStartPaymentComposer
             initiated.RequiresPspRedirect);
     }
 
-    private static StorefrontStartPaymentResult Reject(StorefrontStartPaymentFault fault) =>
+    private async Task<StorefrontStartPaymentResult> CheckPromotionAcceptanceAsync(
+        StorefrontStartPaymentRequest request, StorefrontProviderSelection selection, CancellationToken token)
+    {
+        var accepted = request.PromotionAcceptance;
+        if (!_promotionCheckoutMode.UsesV2 || request.PromotionQuoteVersion != 2 || accepted is null || _promotionQuote is null
+            || selection.PaymentMethodId != accepted.PaymentMethodId || accepted.PaymentMethodId == Guid.Empty
+            || string.IsNullOrWhiteSpace(accepted.ProposalId) || accepted.ProposalId.Length > 128
+            || accepted.PayableFingerprint is not { Length: 64 } || !accepted.PayableFingerprint.All(Uri.IsHexDigit)
+            || accepted.ProtectedCouponReference == Guid.Empty
+            || request.ExpectedCartVersion < 0 || request.ExpectedSelectionRevision is null
+            || !StorefrontPromotionQuoteInput.ValidShippingRevision(request.ExpectedSelectionRevision)
+            || !StorefrontPromotionQuoteInput.ValidGiftSelections(accepted.GiftSelections)
+            || !string.IsNullOrWhiteSpace(request.CouponCode))
+            return Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
+        var handoffAttempted = false;
+        try
+        {
+            handoffAttempted = _promotionHandoff is not null;
+            if (_promotionHandoff is not null
+                && await _promotionHandoff.TryReplayAsync(request, selection, token) is { } replay)
+                return replay;
+            // A retry after an unknown response is read/recovery-only: it never creates a new
+            // accepted intent, even if the previous request did not reach the server.
+            if (request.PromotionRecoveryOnly)
+                return Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
+            handoffAttempted = false;
+            var rechecked = await _promotionQuote.QuotePromotionV2Async(request.CartId,
+                new CartAccess(request.AuthenticatedUserId, request.GuestSecret),
+                new StorefrontPromotionQuoteInput(request.ExpectedCartVersion, accepted.PaymentMethodId,
+                    request.ExpectedSelectionRevision, accepted.GiftSelections, accepted.ProtectedCouponReference), token);
+            if (rechecked.IsFailure) return Reject(StorefrontStartPaymentFault.PromotionQuoteChanged);
+            var quote = rechecked.Value;
+            var price = quote.Payable;
+            if (quote.Status is not ("Quoted" or "NoEligible") || quote.PayableStatus != "Quoted" || price is null
+                || quote.CartId != request.CartId || quote.CartVersion != request.ExpectedCartVersion
+                || !string.Equals(quote.ProposalId, accepted.ProposalId, StringComparison.Ordinal)
+                || !string.Equals(price.Fingerprint, accepted.PayableFingerprint, StringComparison.Ordinal))
+                return Reject(StorefrontStartPaymentFault.PromotionQuoteChanged);
+
+            // A matching quote is NOT the S14 accepted plan/receipt. The Order handoff
+            // explicitly calls the independent coordinator only with owner material and
+            // a ready exact lifecycle continuation. No permission or fallback is implied.
+            handoffAttempted = _promotionHandoff is not null;
+            return _promotionHandoff is null
+                ? Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable)
+                : await _promotionHandoff.TryStartAsync(request, selection, quote, token)
+                    ?? Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
+        }
+        catch (ContractOperationException)
+        {
+            return Reject(handoffAttempted ? StorefrontStartPaymentFault.PromotionAcceptanceUnavailable
+                : StorefrontStartPaymentFault.PromotionQuoteChanged);
+        }
+    }
+
+    internal static StorefrontStartPaymentResult Reject(StorefrontStartPaymentFault fault) =>
         new(
             StorefrontStartPaymentOutcome.InvalidRequest,
             fault,

@@ -1,3 +1,4 @@
+using Tooba.Order.Application.Checkout.Contracts;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -103,7 +104,8 @@ public sealed class StorefrontShippingService
         CancellationToken cancellationToken,
         string? cityName = null,
         Tooba.Geography.Contracts.Places.DestinationIdentifiers? destination = null,
-        string? couponCode = null)
+        string? couponCode = null,
+        StorefrontPromotionQuoteInput? promotionInput = null)
     {
         var cart = await RequireCartAsync(cartId, guestSecret, cancellationToken);
         var (effectiveCurrency, cartSubtotal) = StorefrontCartCurrencyCompatibility.ResolveSoleCurrencyAndSubtotal(cart);
@@ -209,7 +211,7 @@ public sealed class StorefrontShippingService
                 effectiveCurrency,
                 previewLanguageId,
                 cancellationToken,
-                Models.StorefrontCouponIntent.Normalize(couponCode));
+                Models.StorefrontCouponIntent.Normalize(couponCode), promotionInput);
 
             // TB-237-R1: نسخهٔ ریشهٔ CAS فقط از دادهٔ ذخیره‌شدهٔ همین سرور می‌آید و از متغیر
             // `persistedSelectionRevision` خوانده می‌شود تا بازاعتبارسنجی قدیمی نتواند آن را صفر کند.

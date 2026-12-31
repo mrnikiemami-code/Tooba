@@ -8,17 +8,17 @@ namespace Tooba.Promotion.Domain.Policies;
 /// This value checks shape only; it never looks up or substitutes currencies.</summary>
 public readonly record struct CampaignRewardCurrency
 {
-    /// <summary>Owner-supplied canonical currency code.</summary>
+    /// <summary>کد سه‌حرفی ارز.</summary>
     public string? Code { get; }
-    /// <summary>Owner-supplied currency decimal scale.</summary>
+    /// <summary>تعداد رقم‌های اعشاری واحد خرد ارز.</summary>
     public int Scale { get; }
-    /// <summary>True when code and scale have a supported shape.</summary>
+    /// <summary>اعتبار شکل کد و دقت ارز.</summary>
     public bool IsValid => Code is { Length: 3 } && Scale is >= 0 and <= 4
         && Code.All(c => c is >= 'A' and <= 'Z');
 
     private CampaignRewardCurrency(string code, int scale) { Code = code; Scale = scale; }
 
-    /// <summary>Creates a supported currency value.</summary>
+    /// <summary>ارز با کد و دقت معتبر را می‌سازد.</summary>
     public static bool TryCreate(string? code, int scale, out CampaignRewardCurrency currency)
     {
         currency = default;
@@ -32,15 +32,15 @@ public readonly record struct CampaignRewardCurrency
 /// <summary>Nonnegative, bounded minor amount. Default has no valid currency.</summary>
 public readonly record struct CampaignRewardMoney
 {
-    /// <summary>Currency and scale of the amount.</summary>
+    /// <summary>هویت و دقت ارز مبلغ.</summary>
     public CampaignRewardCurrency Currency { get; }
-    /// <summary>Nonnegative exact minor-unit amount.</summary>
+    /// <summary>مبلغ صحیح بر حسب واحد خرد.</summary>
     public long Minor { get; }
-    /// <summary>True when currency and amount are both valid.</summary>
+    /// <summary>اعتبار ارز و دامنه مبلغ.</summary>
     public bool IsValid => Currency.IsValid && CampaignRewardMath.IsMinor(Minor);
     private CampaignRewardMoney(CampaignRewardCurrency currency, long minor) { Currency = currency; Minor = minor; }
 
-    /// <summary>Creates a bounded amount in a valid currency.</summary>
+    /// <summary>مبلغ غیرمنفی و محدود را می‌سازد.</summary>
     public static bool TryCreate(CampaignRewardCurrency currency, long minor, out CampaignRewardMoney money)
     {
         money = default;
@@ -49,7 +49,7 @@ public readonly record struct CampaignRewardMoney
         return true;
     }
 
-    /// <summary>Converts an exact major-unit amount without rounding.</summary>
+    /// <summary>مبلغ واحد اصلی را به واحد خرد دقیق تبدیل می‌کند.</summary>
     public static bool TryFromMajor(CampaignRewardCurrency currency, decimal major, out CampaignRewardMoney money)
     {
         money = default;
@@ -57,7 +57,7 @@ public readonly record struct CampaignRewardMoney
             && TryCreate(currency, minor, out money);
     }
 
-    /// <summary>Adds same-currency amounts within the bound.</summary>
+    /// <summary>دو مبلغ هم‌ارز را با کنترل دامنه جمع می‌کند.</summary>
     public bool TryAdd(CampaignRewardMoney other, out CampaignRewardMoney money)
     {
         money = default;
@@ -66,7 +66,7 @@ public readonly record struct CampaignRewardMoney
             && TryCreate(Currency, total, out money);
     }
 
-    /// <summary>Subtracts same-currency amounts without a negative result.</summary>
+    /// <summary>دو مبلغ هم‌ارز را بدون نتیجه منفی تفریق می‌کند.</summary>
     public bool TrySubtract(CampaignRewardMoney other, out CampaignRewardMoney money)
     {
         money = default;
@@ -79,12 +79,12 @@ public readonly record struct CampaignRewardMoney
 /// <summary>Pure reward arithmetic. Invalid and absent values never become a zero award.</summary>
 public static class CampaignRewardMath
 {
-    /// <summary>Maximum exact integer supported by the existing wire.</summary>
+    /// <summary>حد بالای ایمن مبلغ در واحد خرد.</summary>
     public const long MaximumMinor = CampaignScopedPriceMatrix.MaximumSafeMinor;
-    /// <summary>Checks the supported nonnegative minor-unit range.</summary>
+    /// <summary>بررسی دامنه مجاز مقدار واحد خرد.</summary>
     public static bool IsMinor(long value) => value is >= 0 and <= MaximumMinor;
 
-    /// <summary>Adds valid minor amounts without overflow.</summary>
+    /// <summary>جمع دو مبلغ محدود، بدون سرریز.</summary>
     public static bool TryAddMinor(long left, long right, out long total)
     {
         total = 0;
@@ -93,7 +93,7 @@ public static class CampaignRewardMath
         return true;
     }
 
-    /// <summary>Subtracts minor amounts without a negative result.</summary>
+    /// <summary>تفریق دو مبلغ محدود، بدون نتیجه منفی.</summary>
     public static bool TrySubtractMinor(long left, long right, out long difference)
     {
         difference = 0;
@@ -102,7 +102,7 @@ public static class CampaignRewardMath
         return true;
     }
 
-    /// <summary>Sums valid minor amounts using a bounded accumulator.</summary>
+    /// <summary>جمع مقادیر واحد خرد با کنترل دامنه.</summary>
     public static bool TrySumMinor(IEnumerable<long> values, out long total)
     {
         total = 0;
@@ -130,7 +130,7 @@ public static class CampaignRewardMath
         return true;
     }
 
-    /// <summary>Returns the exact scale factor for supported quantity precision.</summary>
+    /// <summary>ضریب مقیاس تعداد را از دقت معتبر محاسبه می‌کند.</summary>
     public static bool TryQuantityFactor(int precision, out long factor)
     {
         factor = 0;

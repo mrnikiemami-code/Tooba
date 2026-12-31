@@ -60,6 +60,33 @@ public sealed class PromotionArchitectureGuardTests
     }
 
     [Fact]
+    public void Infrastructure_has_no_foreign_implementation_layer_project_or_source_reference()
+    {
+        var projectPath = Path.Combine(PromotionRoot(), "Tooba.Promotion.Infrastructure", "Tooba.Promotion.Infrastructure.csproj");
+        var project = File.ReadAllText(projectPath);
+        var projectViolations = Regex.Matches(project,
+                @"Tooba\.(?<module>[A-Za-z0-9]+)\.(?<layer>Application|Infrastructure|Domain)\.csproj",
+                RegexOptions.CultureInvariant)
+            .Select(x => $"{x.Groups["module"].Value}.{x.Groups["layer"].Value}")
+            .Where(x => !x.StartsWith("Promotion.", StringComparison.Ordinal))
+            .ToList();
+        Assert.True(projectViolations.Count == 0,
+            "foreign implementation-layer project references: " + string.Join("; ", projectViolations));
+
+        var sourcePattern = new Regex(
+            @"Tooba\.(?<module>[A-Za-z0-9]+)\.(?<layer>Application|Infrastructure|Domain)\b",
+            RegexOptions.CultureInvariant);
+        var sourceViolations = Sources("Tooba.Promotion.Infrastructure")
+            .SelectMany(x => sourcePattern.Matches(x.Text)
+                .Select(m => (x.Path, Module: m.Groups["module"].Value, Reference: m.Value)))
+            .Where(x => !string.Equals(x.Module, "Promotion", StringComparison.Ordinal))
+            .Select(x => $"{x.Path}:{x.Reference}")
+            .ToList();
+        Assert.True(sourceViolations.Count == 0,
+            "foreign implementation-layer source references: " + string.Join("; ", sourceViolations));
+    }
+
+    [Fact]
     public void Promotion_golden_boundaries_and_physical_layout_remain_clean()
     {
         Assert.DoesNotContain(AllProductionSources(), x => x.Text.Contains("TypeForwardedTo", StringComparison.Ordinal));

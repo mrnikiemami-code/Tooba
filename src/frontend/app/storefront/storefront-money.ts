@@ -1,3 +1,6 @@
+import type { Locale } from "../../lib/i18n/locale.ts";
+import { storefrontPromotionMessagesFor } from "../../lib/i18n/storefront-promotion-messages.ts";
+
 /**
  * Customer-facing storefront money display + exact decimal helpers.
  *
@@ -92,4 +95,17 @@ export function sumExactAmounts(amounts: readonly (number | null | undefined)[])
   if (summed == null) return null;
   const value = Number(summed);
   return Number.isFinite(value) ? value : null;
+}
+
+/** Render owner-issued minor units without converting monetary digits to Number. */
+export function formatPromotionMinor(minor: string, currency: string, scale: number, locale: Locale): string {
+  if (!/^\d+$/.test(minor) || !Number.isInteger(scale) || scale < 0 || scale > 18) return "—";
+  const digits = minor.padStart(scale + 1, "0");
+  const whole = BigInt(scale ? digits.slice(0, -scale) : digits);
+  const numberFormat = new Intl.NumberFormat(locale, { minimumFractionDigits: scale, maximumFractionDigits: scale });
+  const digitFormat = new Intl.NumberFormat(locale, { useGrouping: false });
+  const fraction = scale ? [...digits.slice(-scale)].map(digit => digitFormat.format(BigInt(digit))).join("") : "";
+  const amount = numberFormat.formatToParts(whole).map(part => part.type === "fraction" ? fraction : part.value).join("");
+  const unit = currency === "IRR" ? storefrontPromotionMessagesFor(locale).rial : currency;
+  return amount + " " + unit;
 }

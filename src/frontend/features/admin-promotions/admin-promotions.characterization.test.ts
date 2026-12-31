@@ -56,3 +56,11 @@ test("admin-api no longer owns promotions capability exports", () => {
   assert.doesNotMatch(api, /loadAdminPromotions/);
   assert.doesNotMatch(api, /deactivateAdminPromotion/);
 });
+
+// Owner release lock: multi-campaign authoring is deferred, not a moved/hidden checkbox.
+// Historical API round trips remain covered by the existing R04 contract test.
+test("campaign tab must not expose combination until explicit owner release", () => {
+  const basic = fs.readFileSync(path.join(featureRoot, "approved/preview-basic.tsx"), "utf8");
+  assert.doesNotMatch(basic, /preview-combination|combinableWithCampaigns|\.combinable(?:Hint|Pending)?\b/);
+  assert.match(basic, /data-testid="preview-gift-replacement"/);
+});

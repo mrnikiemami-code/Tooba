@@ -27,6 +27,7 @@ using Tooba.Order.Infrastructure.Checkout.Abuse;
 using Tooba.Order.Infrastructure.Checkout.Persistence;
 using Tooba.Order.Infrastructure.Customer;
 using Tooba.Order.Infrastructure.Events.Payment;
+using Tooba.Order.Infrastructure.Events;
 using Tooba.Order.Infrastructure.Guards;
 using Tooba.Order.Infrastructure.Integrations.Fulfillment;
 using Tooba.Order.Infrastructure.Integrations.GridEnrichment;
@@ -94,6 +95,12 @@ public sealed class OrderModule : IToobaModule
         services.AddScoped<Tooba.Order.Contracts.Shipping.IOrderShipmentDispatchPlanReader, Integrations.DispatchPlan.OrderShipmentDispatchPlanReader>();
         services.AddScoped<Application.Admin.Operations.Services.AdminOrderOperationsOrchestrator>();
         services.AddScoped<ICheckoutDirectory, CheckoutDirectory>();
+        services.Configure<StorefrontPromotionCheckoutOptions>(
+            configuration.GetSection(StorefrontPromotionCheckoutOptions.SectionName));
+        services.AddScoped<IStorefrontPromotionCheckoutContextDirectory>(sp =>
+            (IStorefrontPromotionCheckoutContextDirectory)sp.GetRequiredService<ICheckoutDirectory>());
+        services.AddScoped<IStorefrontPromotionQuoteDirectory>(sp =>
+            (IStorefrontPromotionQuoteDirectory)sp.GetRequiredService<ICheckoutDirectory>());
 
         // TB-SHIPPING-GROUP-GOODS-QUOTE-FACTS-217: همان نمونهٔ scoped دایرکتوری، درز فقط-خواندنی
         // فکت مالی گروه ارسال را هم می‌دهد؛ DbContext/نمونهٔ دوم ساخته نمی‌شود.
@@ -104,6 +111,21 @@ public sealed class OrderModule : IToobaModule
         services.AddScoped<IOrderPaymentFreshPayabilityPort, Application.Checkout.Process.OrderPaymentFreshPayabilityService>();
         services.AddScoped<ICheckoutAbuseGate, CheckoutAbuseGate>();
         services.AddScoped<ICheckoutProcessTracker, CheckoutProcessTracker>();
+        services.AddScoped<IAcceptedPromotionIntentStore, AcceptedPromotionIntentStore>();
+        services.AddScoped<IOrderPromotionReserveGateway, OrderPromotionReserveGateway>();
+        services.AddScoped<OrderPromotionReserveCoordinator>();
+        services.AddScoped<Tooba.Order.Contracts.Storefront.IOrderPromotionCheckoutPreparedMaterialReader,
+            OrderPromotionCheckoutPreparedMaterialReader>();
+        services.AddScoped<IOrderPromotionCancellationStore, OrderPromotionCancellationStore>();
+        services.AddScoped<IOrderPromotionCancellationGateway, OrderPromotionCancellationGateway>();
+        services.AddScoped<OrderPromotionCancellationCoordinator>();
+        services.AddScoped<OrderPromotionPostCheckoutRecorder>();
+        services.AddScoped<OrderPromotionPostCheckoutDispatchLease>();
+        services.AddScoped<OrderPromotionPostCheckoutDispatcher>();
+        services.AddScoped<OrderPromotionReserveIntentReader>();
+        services.AddScoped<Tooba.Order.Contracts.Storefront.IOrderPromotionTerminalAuthorityReader, OrderPromotionTerminalAuthorityReader>();
+        services.AddScoped<Tooba.Order.Contracts.Storefront.IOrderPromotionReserveIntentReader>(sp => sp.GetRequiredService<OrderPromotionReserveIntentReader>());
+        services.AddScoped<Tooba.Order.Contracts.Storefront.IOrderPromotionClaimRecoveryReader>(sp => sp.GetRequiredService<OrderPromotionReserveIntentReader>());
         services.AddScoped<IReservationCycleDirectory, ReservationCycleDirectory>();
         services.AddScoped<IReservationCycleCheckoutLineSource, ReservationCycleCheckoutLineSource>();
         services.AddScoped<IReservationCyclePolicyResolver, ReservationCyclePolicyResolver>();
@@ -222,8 +244,10 @@ public sealed class OrderModule : IToobaModule
                     Application.Storefront.Shipping.OperationalShadow.StorefrontShippingOperationalShadowObserver>>()));
 
         services.AddScoped<Application.Storefront.Services.StorefrontPendingPaymentService>();
+        services.AddScoped<Application.Storefront.Services.StorefrontPromotionAcceptanceHandoff>();
         services.AddScoped<Application.Storefront.Services.StorefrontStartPaymentComposer>();
         services.AddScoped<IIntegrationEventHandler<PaymentSucceededIntegrationEvent>, OrderPaymentSucceededHandler>();
+        services.AddScoped<IIntegrationEventHandler<OrderPromotionPostCheckoutIntegrationEvent>, OrderPromotionPostCheckoutIntegrationHandler>();
         services.AddScoped<Tooba.Order.Contracts.Fulfillment.IOfferOrderReferenceReader, Directories.OfferOrderReferenceReader>();
         services.AddModuleSchemaMigrator<OrderDbContext>("Order", ModuleSchemaMigrationOrder.Order);
         services.AddDbContext<OrderDbContext>((sp, options) =>

@@ -62,4 +62,11 @@
   <data name="promotion.participation.gift_replacement_not_allowed" xml:space="preserve"><value>جایگزینی هدیه برای این کمپین یا این ردیف هدیه مجاز نیست.</value></data>
   <data name="promotion.participation.gift_replacement_proposal_missing" xml:space="preserve"><value>پیشنهاد هدیه جایگزین یافت نشد.</value></data>
   <data name="promotion.participation.gift_replacement_rejected" xml:space="preserve"><value>پیشنهاد هدیه جایگزین قدیمی، متعارض یا مبتنی بر شرایط تغییرکرده است. شرایط فعلی را بازبینی و دوباره تلاش کنید.</value></data>
+  <data name="promotion.checkout_v2.invalid" xml:space="preserve"><value>درخواست پروموشن تسویه نامعتبر است.</value></data>
+  <data name="promotion.checkout_v2.unavailable" xml:space="preserve"><value>تسویه یا تعهد پروموشن در دسترس نیست.</value></data>
+  <data name="promotion.checkout_v2.stale" xml:space="preserve"><value>تسویه پروموشن تغییر کرده است. پیش از ادامه دوباره ارزیابی کنید.</value></data>
+  <data name="promotion.checkout_v2.capacity" xml:space="preserve"><value>ظرفیت پروموشن دیگر در دسترس نیست.</value></data>
+  <data name="promotion.checkout_v2.conflict" xml:space="preserve"><value>تعهد پروموشن با عملیات یا نسخه ثبت‌شده تعارض دارد.</value></data>
+  <data name="promotion.checkout_v2.retryable" xml:space="preserve"><value>سرویس پروموشن موقتاً در دسترس نیست. همان عملیات را دوباره پیگیری کنید.</value></data>
+  <data name="promotion.checkout_v2.unknown_outcome" xml:space="preserve"><value>نتیجه عملیات نامشخص است. پیش از تلاش دوباره، وضعیت همان عملیات را بازیابی کنید.</value></data>
 </root>

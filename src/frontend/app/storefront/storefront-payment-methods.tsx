@@ -10,6 +10,7 @@ import { CheckCircle, CreditCard, Landmark, ShieldCheck, Wallet } from "lucide-r
 import { formatOfferAmount } from "./storefront-api.ts";
 import { useLocale } from "../../lib/i18n/locale-context";
 import { dirForLocale } from "../../lib/i18n/locale";
+import { storefrontPromotionMessagesFor } from "../../lib/i18n/storefront-promotion-messages.ts";
 import type { StorefrontPaymentMethodsPage, StorefrontPaymentMethodId, StorefrontWalletQuote } from "./storefront-payment-api.ts";
 
 const DEFAULT_ACCENT = "rgb(var(--color-primary))";
@@ -23,7 +24,7 @@ export function StorefrontPaymentMethodPicker({
   methodReference,
   accent = DEFAULT_ACCENT,
 }: {
-  selected: StorefrontPaymentMethodId;
+  selected: StorefrontPaymentMethodId | null;
   onChange: (id: StorefrontPaymentMethodId) => void;
   quote: StorefrontWalletQuote | null;
   /** اگر mixed LIVE نیست، نشان «به‌زودی» یا پنهان — پیش‌فرض نشان deferred. */
@@ -34,6 +35,7 @@ export function StorefrontPaymentMethodPicker({
   accent?: string;
 }) {
   const locale = useLocale();
+  const messages = storefrontPromotionMessagesFor(locale);
   const walletEligible = Boolean(quote?.canPayFullyWithWallet);
   const methodLabel = (code: string) => methodReference?.methods.find(row => row.code.toLowerCase() === code);
   const gateway = methodLabel("gateway");
@@ -55,7 +57,7 @@ export function StorefrontPaymentMethodPicker({
         >
           <CreditCard className="w-4 h-4" style={{ color: accent }} />
         </div>
-        <h2 className="text-base md:text-lg font-bold text-gray-900">روش پرداخت</h2>
+        <h2 className="text-base md:text-lg font-bold text-gray-900">{messages.paymentMethodTitle}</h2>
       </div>
 
       {gatewayEnabled ? (
@@ -63,8 +65,8 @@ export function StorefrontPaymentMethodPicker({
           id="gateway"
           selected={selected === "gateway"}
           onSelect={() => onChange("gateway")}
-          title={gateway?.label ?? gateway?.labelFa ?? "gateway"}
-          subtitle={gateway?.description ?? gateway?.descriptionFa ?? ""}
+          title={gateway?.label || (locale === "fa" ? gateway?.labelFa : "") || messages.onlinePayment}
+          subtitle={gateway?.description || (locale === "fa" ? gateway?.descriptionFa : "") || ""}
           icon={ShieldCheck}
           iconClass="text-primary"
           iconBg="bg-primary/10"
@@ -97,8 +99,8 @@ export function StorefrontPaymentMethodPicker({
           id="manual"
           selected={selected === "manual"}
           onSelect={() => onChange("manual")}
-          title={manual?.label ?? manual?.labelFa ?? "manual"}
-          subtitle={manual?.description ?? manual?.descriptionFa ?? ""}
+          title={manual?.label || (locale === "fa" ? manual?.labelFa : "") || messages.manualPayment}
+          subtitle={manual?.description || (locale === "fa" ? manual?.descriptionFa : "") || ""}
           icon={Landmark}
           iconClass="text-amber-600"
           iconBg="bg-amber-50"

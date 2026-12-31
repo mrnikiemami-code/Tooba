@@ -13,7 +13,11 @@ namespace Tooba.Payment.Contracts.Storefront;
 /// </param>
 public sealed record StorefrontProviderSelection(
     string RequestedSelector,
-    string CanonicalProviderCode);
+    string CanonicalProviderCode)
+{
+    /// <summary>Stable Payment-owned method identity. Missing on legacy test/adapters; V2 consumers must not infer it from a provider code.</summary>
+    public Guid? PaymentMethodId { get; init; }
+}
 
 /// <summary>
 /// رزولوشن انتخاب‌گر روش پرداخت به Provider متعارف <b>پیش از</b> commit/آماده‌سازی رزرو.

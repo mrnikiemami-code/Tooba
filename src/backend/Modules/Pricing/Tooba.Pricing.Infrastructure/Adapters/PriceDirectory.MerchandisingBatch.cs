@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Pricing.Contracts.Dtos;
+using Tooba.Pricing.Contracts.Errors;
 using Tooba.Pricing.Contracts.Ports;
 using Tooba.Pricing.Domain.Aggregates;
 using Tooba.Pricing.Domain.Enums;
@@ -10,12 +11,23 @@ using Tooba.Pricing.Domain.ValueObjects;
 
 namespace Tooba.Pricing.Infrastructure.Adapters;
 
-public sealed partial class PriceDirectory : IMerchandisingPriceBatchLookup
+public sealed partial class PriceDirectory : ICheckoutMerchandisingPriceBatchLookup
 {
     /// <inheritdoc />
-    public async Task<IReadOnlyDictionary<MerchandisingPriceKey, PriceQuote>> ResolveMerchandisingPricesAsync(
+    public Task<IReadOnlyDictionary<MerchandisingPriceKey, PriceQuote>> ResolveMerchandisingPricesAsync(
         IReadOnlyCollection<MerchandisingPriceKey> keys, string market, SalesChannel channel,
-        string currency, DateTimeOffset at, CancellationToken token)
+        string currency, DateTimeOffset at, CancellationToken token) =>
+        ReadMerchandisingPricesAsync(keys, market, channel, currency, at, rejectOverlap: false, token);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<MerchandisingPriceKey, PriceQuote>> ResolveCheckoutMerchandisingPricesAsync(
+        IReadOnlyCollection<MerchandisingPriceKey> keys, string market, SalesChannel channel,
+        string currency, DateTimeOffset at, CancellationToken token) =>
+        ReadMerchandisingPricesAsync(keys, market, channel, currency, at, rejectOverlap: true, token);
+
+    private async Task<IReadOnlyDictionary<MerchandisingPriceKey, PriceQuote>> ReadMerchandisingPricesAsync(
+        IReadOnlyCollection<MerchandisingPriceKey> keys, string market, SalesChannel channel,
+        string currency, DateTimeOffset at, bool rejectOverlap, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(keys);
         var result = new Dictionary<MerchandisingPriceKey, PriceQuote>();
@@ -34,9 +46,13 @@ public sealed partial class PriceDirectory : IMerchandisingPriceBatchLookup
             foreach (var group in rows.Where(x => Guid.TryParseExact(x.QualifierKey, "D", out _))
                          .GroupBy(x => new MerchandisingPriceKey(Guid.Parse(x.QualifierKey!), x.OfferId)))
             {
-                // Ambiguity affects this pair only. Never choose an arbitrary price.
-                if (wanted.Contains(group.Key) && group.Count() == 1 && group.Single().IsEffectiveAt(at))
-                    result[group.Key] = ToQuote(group.Single());
+                if (!wanted.Contains(group.Key))
+                    continue;
+                var effective = group.Where(price => price.IsEffectiveAt(at)).Take(2).ToArray();
+                if (rejectOverlap && effective.Length > 1)
+                    throw new SemanticException(new SemanticError(PricingErrorCodes.Overlap));
+                if (effective.Length == 1)
+                    result[group.Key] = ToQuote(effective[0]);
             }
         }
         return result;

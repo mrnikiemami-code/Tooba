@@ -3,14 +3,14 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 /// <summary>Calculation outcome, separate from S12 eligibility and S14 admission.</summary>
 public enum CampaignRewardGoodsStatus
 {
-    /// <summary>Valid independent calculation exists.</summary>
+    /// <summary>محاسبه معتبر انجام شده است.</summary>
     Calculated,
-    /// <summary>Proved conditions yield no award.</summary>
+    /// <summary>محاسبه کامل بدون اعطای مزیت است.</summary>
     NoAward,
-    /// <summary>Required owner evidence is unresolved.</summary>
+    /// <summary>مانع سیاست یا شواهد برای محاسبه وجود دارد.</summary>
     Blocked,
-    /// <summary>Terms or calculation are invalid.</summary>
-    Invalid,
+    /// <summary>ورودی یا نتیجه نامعتبر است.</summary>
+    Invalid
 }
 
 /// <summary>Exact paid-line provenance. Quantities use QuantityPrecision, never a count of lines.
@@ -33,6 +33,6 @@ public sealed record CampaignRewardGoodsCalculation(string Currency, int Currenc
 public sealed record CampaignRewardGoodsProposal(Guid BenefitId, CampaignRewardGoodsStatus Status,
     string Reason, CampaignRewardGoodsCalculation? Calculation, IReadOnlyList<string> ExecutionGates)
 {
-    /// <summary>True because the independent proposal is not an admitted selected plan.</summary>
+    /// <summary>پیشنهاد کالا پیش از ترکیب نهایی است.</summary>
     public bool RequiresComposition => true;
 }

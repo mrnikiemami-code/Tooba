@@ -5,19 +5,19 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 public sealed record CampaignRewardScopeStamp(Guid CartId, int CartVersion, Guid CampaignId,
     Guid RevisionId, string TermsFingerprint, string Currency, int CurrencyScale, IReadOnlyList<Guid> MatchedLineIds);
 
-/// <summary>Independent deferred reward outcomes.</summary>
+/// <summary>وضعیت محاسبه مزیت مؤخر.</summary>
 public enum CampaignRewardDeferredStatus
 {
-    /// <summary>Terms or arithmetic are invalid.</summary>
+    /// <summary>ورودی یا نتیجه نامعتبر است.</summary>
     Invalid,
-    /// <summary>Required scope or evidence is unresolved.</summary>
+    /// <summary>شواهد یا سیاست موردنیاز فراهم نیست.</summary>
     Blocked,
-    /// <summary>Final selected net basis is unavailable.</summary>
+    /// <summary>مبنای خالص منتخب هنوز لازم است.</summary>
     PendingNetBasis,
-    /// <summary>Proved calculation yields zero award.</summary>
+    /// <summary>محاسبه کامل بدون مزیت است.</summary>
     NoAward,
-    /// <summary>Valid independent calculation exists.</summary>
-    Calculated,
+    /// <summary>محاسبه معتبر انجام شده است.</summary>
+    Calculated
 }
 
 /// <summary>Server-only selected group charge evidence. The owner must supply the actual
@@ -28,7 +28,7 @@ public sealed record CampaignRewardShippingCharge(Guid CartId, int CartVersion, 
     Guid FulfillmentOwnerId, string FulfillmentOwnerKind, string CaptureId, long CaptureRevision,
     string QuoteId, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil, long ChargeMinor);
 
-/// <summary>Selected fulfillment group and optional owner charge evidence.</summary>
+/// <summary>گروه ارسال همراه با هویت مالک، اقلام پرداخت‌شده و شواهد هزینه.</summary>
 public sealed record CampaignRewardShippingGroup(Guid GroupId, Guid SellerId, string MethodCode,
     IReadOnlyList<Guid> PaidLineIds, CampaignRewardShippingCharge? Charge,
     Guid? FulfillmentOwnerId = null, string? FulfillmentOwnerKind = null);
@@ -41,16 +41,16 @@ public sealed record CampaignRewardShippingSelection(Guid CartId, int CartVersio
     string Currency, bool Complete, IReadOnlyList<CampaignRewardShippingGroup> Groups,
     IReadOnlyList<Guid>? NonShippablePaidLineIds = null);
 
-/// <summary>Proposed discount attributed to one verified charge.</summary>
+/// <summary>تخصیص تخفیف ارسال به هزینه و اقلام پرداخت‌شده همان گروه.</summary>
 public sealed record CampaignRewardShippingAllocation(CampaignRewardShippingCharge Charge,
     IReadOnlyList<Guid> PaidLineIds, long DiscountMinor);
 
-/// <summary>Bounded shipping basis, discount and group allocations.</summary>
+/// <summary>محاسبه تخفیف ارسال همراه با سقف و تخصیص گروه‌ها.</summary>
 public sealed record CampaignRewardShippingCalculation(long EligibleChargeMinor, long DiscountMinor,
     long? BenefitCapMinor, long? CampaignOrderCapMinor,
     IReadOnlyList<CampaignRewardShippingAllocation> Groups);
 
-/// <summary>Independent shipping result bound to the exact scope.</summary>
+/// <summary>پیشنهاد مستقل تخفیف ارسال و گیت‌های لازم.</summary>
 public sealed record CampaignRewardShippingProposal(CampaignRewardScopeStamp Scope, Guid BenefitId,
     CampaignRewardDeferredStatus Status, string Reason, CampaignRewardShippingCalculation? Calculation,
     IReadOnlyList<string> ExecutionGates);
@@ -68,11 +68,11 @@ public sealed record CampaignRewardSelectedNetBasis(CampaignRewardScopeStamp Sco
     Guid SelectedPlanId, string SelectedPlanFingerprint, IReadOnlyList<CampaignRewardSelectedNetLine> Lines,
     long? RemainingCampaignOrderCapMinor);
 
-/// <summary>Verified paid-line base, direct discount and net amount.</summary>
+/// <summary>خط کالای خالص پس از تخفیف مستقیم، با هویت قیمت و فروشنده.</summary>
 public sealed record CampaignRewardNetMerchandiseLine(Guid LineId, Guid SellerId, Guid PriceId,
     long BaseMinor, long DirectDiscountMinor, long NetMinor);
 
-/// <summary>Selected-plan aggregate and line-level net provenance.</summary>
+/// <summary>مبنای کالای خالص متصل به طرح منتخب و تخصیص خطوط.</summary>
 public sealed record CampaignRewardNetMerchandise(Guid SelectedPlanId, string SelectedPlanFingerprint,
     long BaseMinor, long DirectDiscountMinor, long NetMinor, IReadOnlyList<CampaignRewardNetMerchandiseLine> Lines);
 
@@ -82,7 +82,7 @@ public sealed record CampaignRewardCreditCalculation(CampaignRewardNetMerchandis
     long DeferredCreditMinor, long? BenefitCapMinor, long? CampaignOrderCapMinor,
     long? RemainingCampaignOrderCapMinor, string ExpiryKind, int? ExpiryDays);
 
-/// <summary>Independent deferred credit and selected net evidence when proved.</summary>
+/// <summary>پیشنهاد مستقل اعتبار مؤخر همراه با نتیجه دقیق و گیت‌های اجرا.</summary>
 public sealed record CampaignRewardCreditProposal(CampaignRewardScopeStamp Scope, Guid BenefitId,
     CampaignRewardDeferredStatus Status, string Reason, CampaignRewardCreditCalculation? Calculation,
     IReadOnlyList<string> ExecutionGates);

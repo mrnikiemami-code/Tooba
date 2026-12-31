@@ -7,6 +7,9 @@ using Tooba.BuildingBlocks.Results;
 using Tooba.Order.Application.Storefront.Checkout.Commands.SubmitStorefrontCheckout;
 using Tooba.Order.Application.Storefront.Checkout.Queries.GetStorefrontCheckout;
 using Tooba.Order.Application.Storefront.Checkout.Queries.GetStorefrontPaymentDraft;
+using Tooba.Order.Application.Storefront.Checkout.Queries.GetStorefrontPromotionQuote;
+using Tooba.Order.Application.Storefront.Checkout.Queries.GetStorefrontPromotionCheckoutContext;
+using Tooba.Order.Application.Checkout.Contracts;
 using Tooba.Order.Application.Storefront.Checkout.Queries.PreviewStorefrontCheckout;
 using Tooba.Order.Application.Storefront.Geography;
 using Tooba.Order.Application.Storefront.Models;
@@ -38,6 +41,8 @@ internal static class StorefrontOrderEndpoints
         group.MapPut("/shipping/selection", SaveShippingSelectionAsync);
         group.MapPost("/shipping/commit", CommitShippingAsync);
         group.MapGet("/cart/{cartId:guid}/payment-draft", GetPaymentDraftAsync);
+        group.MapPost("/cart/{cartId:guid}/promotion-quote-v2", GetPromotionQuoteAsync);
+        group.MapGet("/cart/{cartId:guid}/promotion-checkout-context", GetPromotionCheckoutContextAsync);
         group.MapGet("/geography/provinces", (ApiResponseFactory api) =>
             api.From(Result.Success(StorefrontIranGeography.Provinces)));
     }
@@ -126,7 +131,7 @@ internal static class StorefrontOrderEndpoints
                 body.ExpectedCartVersion,
                 body.IdempotencyKey,
                 body.Shipping,
-                body.CouponCode),
+                body.CouponCode, body.PromotionQuoteVersion, body.PromotionAcceptance),
             ct));
     }
 
@@ -161,7 +166,7 @@ internal static class StorefrontOrderEndpoints
                 body.Language,
                 body.CityName,
                 body.Destination,
-                body.CouponCode),
+                body.CouponCode, body.PromotionInput),
             ct));
     }
 
@@ -177,6 +182,21 @@ internal static class StorefrontOrderEndpoints
         return api.From(await sender.Send(
             new SaveStorefrontShippingSelectionCommand(body, ReadGuestSecret(request)),
             ct));
+    }
+
+    private static async Task<IResult> GetPromotionCheckoutContextAsync(Guid cartId, ISender sender,
+        ApiResponseFactory api, HttpRequest request, CancellationToken ct)
+    {
+        // Cart ownership is checked by the owner query. This routing context grants no checkout access.
+        return api.From(await sender.Send(new GetStorefrontPromotionCheckoutContextQuery(cartId, ReadGuestSecret(request)), ct));
+    }
+
+    private static async Task<IResult> GetPromotionQuoteAsync(Guid cartId, StorefrontPromotionQuoteInput body,
+        ISender sender, IOrderStorefrontCheckoutIdentityGate gate, ApiResponseFactory api,
+        HttpRequest request, CancellationToken ct)
+    {
+        await gate.EnsureCheckoutActorAsync(ct);
+        return api.From(await sender.Send(new GetStorefrontPromotionQuoteQuery(cartId, ReadGuestSecret(request), body), ct));
     }
 
     private static async Task<IResult> GetPaymentDraftAsync(
@@ -212,7 +232,7 @@ internal static class StorefrontOrderEndpoints
                 body.ExpectedCartVersion,
                 body.IdempotencyKey,
                 body.CouponCode,
-                body.ExpectedSelectionRevision),
+                body.ExpectedSelectionRevision, body.PromotionQuoteVersion, body.PromotionAcceptance),
             ct));
     }
 

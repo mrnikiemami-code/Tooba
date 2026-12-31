@@ -1,5 +1,6 @@
 "use client";
 
+import { storefrontPromotionMessagesFor } from "../../lib/i18n/storefront-promotion-messages.ts";
 import { LocalizedLink as Link } from "../../lib/i18n/LocalizedLink.tsx";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -39,7 +40,9 @@ import {
 import { StorefrontProductCardView } from "./storefront-product-card.tsx";
 import type { StorefrontProductCard } from "./storefront-model.ts";
 import { pickCartRecommendations } from "./storefront-cart-recommendations.ts";
-import { noteCartOwnerRead } from "./storefront-cart-read-ownership.ts";
+import { acceptCartSnapshot, isSameCartRevision, noteCartOwnerRead } from "./storefront-cart-read-ownership.ts";
+import { useStorefrontPromotionContext } from "./use-storefront-promotion-checkout.ts";
+import { StorefrontPromotionCartPanel } from "./storefront-promotion-cart-panel.tsx";
 import { StorefrontCartSellerSections } from "./storefront-cart-seller-sections.tsx";
 
 /**
@@ -52,6 +55,7 @@ export function StorefrontShopeivaCart() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [couponInput, setCouponInput] = useState("");
   const [couponMessage, setCouponMessage] = useState<string | null>(null);
   const [couponDiscount, setCouponDiscount] = useState<number | null>(null);
@@ -59,14 +63,34 @@ export function StorefrontShopeivaCart() {
   const [pendingItems, setPendingItems] = useState<StorefrontPendingPaymentItem[]>([]);
   const [recommendations, setRecommendations] = useState<StorefrontProductCard[]>([]);
   const removedPendingIds = useRef(new Set<string>());
+  const actorGeneration = useRef(0);
+  const cartGeneration = useRef(0);
+  const couponGeneration = useRef(0);
+  const pendingGeneration = useRef(0);
+  const mutationInFlight = useRef(false);
+  const refreshInFlight = useRef(false);
+  const invalidateCoupon = useCallback(() => {
+    couponGeneration.current += 1;
+    setCouponBusy(false);
+    setCouponDiscount(null);
+    setCouponMessage(null);
+  }, []);
   const locale = useLocale();
+  const promotion = useStorefrontPromotionContext(cart?.lines.length ? cart.cartId : null, cart?.version);
+  const [promotionBusy, setPromotionBusy] = useState(false);
+  useEffect(() => {
+    if (promotion.context?.mode === "V2") { setCouponInput(""); invalidateCoupon(); }
+  }, [promotion.context?.mode, invalidateCoupon]);
   const [checkoutHref, setCheckoutHref] = useState("/shipping");
   const applyPendingItems = useCallback((items: StorefrontPendingPaymentItem[]) => {
     setPendingItems(items.filter((item) => !removedPendingIds.current.has(item.checkoutId)));
   }, []);
   const refreshPending = useCallback(() => {
+    const mine = ++pendingGeneration.current;
     void loadStorefrontPendingPayments()
-      .then((page) => applyPendingItems(page.items))
+      .then((page) => {
+        if (mine === pendingGeneration.current) applyPendingItems(page.items);
+      })
       .catch(() => undefined);
   }, [applyPendingItems]);
   const removePendingFromCart = useCallback((checkoutId: string) => {
@@ -76,79 +100,107 @@ export function StorefrontShopeivaCart() {
 
   useEffect(() => {
     let cancelled = false;
+    const mine = ++cartGeneration.current;
+    const actor = actorGeneration.current;
+    const pending = ++pendingGeneration.current;
+    refreshInFlight.current = true;
+    setRefreshing(true);
+    setBusy(false);
+    invalidateCoupon();
     noteCartOwnerRead("cart-route-mount-cart");
     setCouponInput(readStoredCouponCode() ?? "");
     void loadStorefrontCart()
       .then((page) => {
-        if (cancelled) return;
-        setCart(page);
+        if (cancelled || mine !== cartGeneration.current) return;
+        setCart((previous) => acceptCartSnapshot(previous, page));
         setError(null);
       })
       .catch((cause: unknown) => {
-        if (cancelled) return;
+        if (cancelled || mine !== cartGeneration.current) return;
         setError(toCustomerCartMessage(cause));
         setCart(null);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && mine === cartGeneration.current) {
+          refreshInFlight.current = false;
+          setRefreshing(false);
+          setLoading(false);
+        }
       });
     noteCartOwnerRead("cart-route-mount-pending");
     void loadStorefrontPendingPayments()
       .then((page) => {
-        if (cancelled) return;
+        if (cancelled || pending !== pendingGeneration.current) return;
         applyPendingItems(page.items);
       })
       .catch(() => {
-        if (!cancelled) setPendingItems([]);
+        if (!cancelled && pending === pendingGeneration.current) setPendingItems([]);
       });
     noteCartOwnerRead("cart-route-mount-login");
     void requiresCheckoutLogin().then((needsLogin) => {
-      if (cancelled) return;
+      if (cancelled || actor !== actorGeneration.current) return;
       setCheckoutHref(needsLogin ? loginPath(locale, `/${locale}/shipping`) : "/shipping");
     });
     return () => {
       cancelled = true;
     };
-  }, [locale, applyPendingItems]);
+  }, [locale, applyPendingItems, invalidateCoupon]);
 
   useEffect(() => {
-    let generation = 0;
     const refresh = () => {
-      const mine = ++generation;
+      const mine = ++cartGeneration.current;
+      refreshInFlight.current = true;
+      setRefreshing(true);
+      invalidateCoupon();
       noteCartOwnerRead("cart-route-event-cart");
       void loadStorefrontCart()
         .then((page) => {
-          if (mine !== generation) {
-            return;
-          }
-          setCart((prev) => {
-            if (prev && page && page.version < prev.version) {
-              return prev;
-            }
-            return page;
-          });
+          if (mine !== cartGeneration.current) return;
+          setCart((previous) => acceptCartSnapshot(previous, page));
           setError(null);
-          setCouponDiscount(null);
         })
         .catch((cause: unknown) => {
-          if (mine !== generation) {
-            return;
-          }
+          if (mine !== cartGeneration.current) return;
           setError(toCustomerCartMessage(cause));
+          setCart(null);
+        })
+        .finally(() => {
+          if (mine !== cartGeneration.current) return;
+          refreshInFlight.current = false;
+          setRefreshing(false);
+          setLoading(false);
         });
     };
     const onAuthChanged = () => {
+      const actor = ++actorGeneration.current;
+      pendingGeneration.current += 1;
+      mutationInFlight.current = false;
+      setBusy(false);
       setCart(null);
+      setPendingItems([]);
+      removedPendingIds.current.clear();
+      writeStoredCouponCode(null);
+      setCouponInput("");
       refresh();
+      refreshPending();
+      void requiresCheckoutLogin().then((needsLogin) => {
+        if (actor !== actorGeneration.current) return;
+        setCheckoutHref(needsLogin ? loginPath(locale, `/${locale}/shipping`) : "/shipping");
+      }).catch(() => undefined);
     };
     window.addEventListener(CART_CHANGED_EVENT, refresh);
     window.addEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
     return () => {
-      generation += 1;
+      cartGeneration.current += 1;
+      actorGeneration.current += 1;
+      pendingGeneration.current += 1;
+      couponGeneration.current += 1;
+      refreshInFlight.current = false;
+      mutationInFlight.current = false;
       window.removeEventListener(CART_CHANGED_EVENT, refresh);
       window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
     };
-  }, []);
+  }, [invalidateCoupon, locale, refreshPending]);
 
   // TB-245-R4: پیشنهادها فقط بعد از usable شدن سبد؛ یک درخواست در هر mount؛ شکست بی‌صدا.
   useEffect(() => {
@@ -169,21 +221,31 @@ export function StorefrontShopeivaCart() {
   }, [loading]);
 
   async function applyCoupon() {
-    if (!cart) {
-      return;
-    }
+    if (!cart || promotion.context?.mode !== "Legacy" || refreshInFlight.current || mutationInFlight.current) return;
+    const mine = ++couponGeneration.current;
+    const revision = cartGeneration.current;
+    const isCurrent = () => mine === couponGeneration.current && revision === cartGeneration.current;
     const code = couponInput.trim();
     if (!code) {
       writeStoredCouponCode(null);
       setCouponDiscount(null);
       setCouponMessage("کد تخفیف پاک شد.");
+      setCouponBusy(false);
       return;
     }
+    writeStoredCouponCode(null);
+    setCouponDiscount(null);
     setCouponBusy(true);
     setCouponMessage(null);
     try {
       const preview = await previewStorefrontCheckout(cart.cartId, code);
-      writeStoredCouponCode(code);
+      if (!isCurrent()) return;
+      if (!isSameCartRevision(cart, preview.cartId, preview.cartVersion)) {
+        setCouponDiscount(null);
+        setCouponMessage(locale === "en" ? "Your cart changed. Apply the code again." : "سبد خرید تغییر کرده است؛ کد را دوباره اعمال کنید.");
+        return;
+      }
+      writeStoredCouponCode(preview.discountAmount > 0 ? code : null);
       setCouponDiscount(preview.discountAmount);
       setCouponMessage(
         preview.discountAmount > 0
@@ -191,22 +253,33 @@ export function StorefrontShopeivaCart() {
           : "این کد برای سبد فعلی قابل اعمال نیست.",
       );
     } catch (cause) {
+      if (!isCurrent()) return;
       setCouponMessage(toCustomerCheckoutMessage(cause));
       setCouponDiscount(null);
     } finally {
-      setCouponBusy(false);
+      if (isCurrent()) setCouponBusy(false);
     }
   }
 
   async function mutate(action: () => Promise<StorefrontCartPage>) {
+    if (mutationInFlight.current || refreshInFlight.current) return;
+    const actor = actorGeneration.current;
+    const mine = ++cartGeneration.current;
+    mutationInFlight.current = true;
+    invalidateCoupon();
     setBusy(true);
     setError(null);
     try {
-      setCart(await action());
+      const page = await action();
+      // A successful command normally emits CART_CHANGED before returning.
+      if (mine === cartGeneration.current) setCart((previous) => acceptCartSnapshot(previous, page));
     } catch (cause) {
-      setError(toCustomerCartMessage(cause));
+      if (mine === cartGeneration.current) setError(toCustomerCartMessage(cause));
     } finally {
-      setBusy(false);
+      if (actor === actorGeneration.current) {
+        mutationInFlight.current = false;
+        setBusy(false);
+      }
     }
   }
 
@@ -224,7 +297,7 @@ export function StorefrontShopeivaCart() {
   const subtotal = goodsAvailable ? (cart!.subtotalExclusiveOfTax as number) : null;
   const goodsLabel =
     subtotal != null ? formatOfferAmount(subtotal, currency) : locale === "en" ? "Unavailable" : "نامشخص";
-  const discountPercent =
+  const discountPercent = promotion.context?.mode !== "Legacy" ? null :
     couponDiscount != null && couponDiscount > 0 && subtotal != null && subtotal > 0
       ? Math.min(100, Math.round((couponDiscount / subtotal) * 100))
       : 0;
@@ -232,7 +305,8 @@ export function StorefrontShopeivaCart() {
   const recommendationCards = recommendations
     .filter((card) => card.inStock && card.primaryOfferId && !cartProductIds.has(card.productId))
     .slice(0, 8);
-  const checkoutBlocked = !goodsAvailable;
+  const checkoutBlocked = !goodsAvailable || busy || refreshing || couponBusy || promotionBusy
+    || !promotion.context || promotion.context.mode === "Unavailable";
 
   return (
     <div className="pb-10 bg-section-surface" data-testid="cart-page" data-storefront-surface-role="section">
@@ -244,7 +318,7 @@ export function StorefrontShopeivaCart() {
         <span className="text-gray-800 font-bold">سبد خرید</span>
       </nav>
 
-      <CartHero itemCount={itemCount} subtotalLabel={goodsLabel} discountPercent={discountPercent} />
+      <CartHero itemCount={itemCount} subtotalLabel={goodsLabel} discountPercent={discountPercent} promotionV2={promotion.context?.mode === "V2"} />
 
       <div id="pending-payments">
         <StorefrontPendingPayments
@@ -267,7 +341,7 @@ export function StorefrontShopeivaCart() {
               ) : null}
               <StorefrontCartSellerSections
                 lines={cart.lines}
-                busy={busy}
+                busy={busy || refreshing}
                 locale={locale === "en" ? "en" : "fa"}
                 onRemove={(lineId) => void mutate(() => removeCartLine(lineId))}
                 onChangeQuantity={(lineId, quantity) =>
@@ -305,11 +379,11 @@ export function StorefrontShopeivaCart() {
                     <div className="border-t border-gray-200 pt-2.5 flex justify-between" data-testid="cart-summary-pending-final">
                       <span className="font-black">مبلغ نهایی</span>
                       <span className="font-black text-gray-500 text-xs md:text-sm">
-                        پس از انتخاب ارسال
+                        {promotion.context?.mode === "V2" ? storefrontPromotionMessagesFor(locale).finalAfterShippingPayment : "پس از انتخاب ارسال"}
                       </span>
                     </div>
                   </div>
-                  {checkoutBlocked ? (
+                  {!goodsAvailable ? (
                     <p
                       className="mt-3 text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl p-2"
                       role="status"
@@ -346,7 +420,7 @@ export function StorefrontShopeivaCart() {
                   </div>
                 </div>
 
-                <div className="bg-surface rounded-2xl border border-gray-200 p-4 md:p-5 shadow-sm" data-storefront-surface-role="card" data-testid="cart-coupon">
+                {promotion.context?.mode === "Legacy" ? <div className="bg-surface rounded-2xl border border-gray-200 p-4 md:p-5 shadow-sm" data-storefront-surface-role="card" data-testid="cart-coupon">
                   <h4 className="text-xs md:text-sm font-bold text-gray-900 flex items-center gap-2 mb-3">
                     <Tag className="w-4 h-4 text-primary" />
                     کد تخفیف
@@ -356,13 +430,17 @@ export function StorefrontShopeivaCart() {
                       id="cart-coupon"
                       type="text"
                       value={couponInput}
-                      onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                      onChange={(e) => {
+                        invalidateCoupon();
+                        writeStoredCouponCode(null);
+                        setCouponInput(e.target.value.toUpperCase());
+                      }}
                       placeholder="کد تخفیف"
                       className="flex-1 px-3.5 py-2.5 rounded-xl text-xs bg-gray-50 border border-gray-200 text-gray-900 outline-none focus:ring-2 focus:ring-primary font-mono uppercase"
                     />
                     <button
                       type="button"
-                      disabled={couponBusy || busy}
+                      disabled={couponBusy || busy || refreshing}
                       onClick={() => void applyCoupon()}
                       className="px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-blue-700 disabled:opacity-60 shrink-0"
                     >
@@ -374,7 +452,18 @@ export function StorefrontShopeivaCart() {
                       {couponMessage}
                     </p>
                   ) : null}
-                </div>
+                </div> : promotion.context?.mode === "V2" ? (
+                  <StorefrontPromotionCartPanel key={promotion.context.cartId} context={promotion.context}
+                    disabled={busy || refreshing} onBusy={setPromotionBusy} />
+                ) : (
+                  <div className="bg-surface rounded-2xl border border-gray-200 p-4 text-sm" role="status">
+                    {promotion.failed || promotion.context?.mode === "Unavailable"
+                      ? <button type="button" className="text-primary font-bold" onClick={promotion.retry}>
+                          {locale === "en" ? "Retry checkout" : "بررسی دوباره تسویه"}
+                        </button>
+                      : locale === "en" ? "Checking checkout…" : "در حال بررسی تسویه…"}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -405,11 +494,14 @@ function CartHero({
   itemCount,
   subtotalLabel,
   discountPercent,
+  promotionV2,
 }: {
   itemCount: number;
   subtotalLabel: string;
-  discountPercent: number;
+  discountPercent: number | null;
+  promotionV2: boolean;
 }) {
+  const messages = storefrontPromotionMessagesFor(useLocale());
   return (
     <section className="w-full bg-section-accent rounded-2xl md:rounded-3xl" data-testid="cart-hero" data-storefront-surface-role="accent">
       <div className="relative overflow-hidden rounded-2xl md:rounded-3xl bg-gradient-to-l from-primary to-primary-strong min-h-[160px] md:min-h-[180px]">
@@ -437,12 +529,12 @@ function CartHero({
         <MetricCard
           icon={<CreditCard className="w-3 h-3 md:w-5 md:h-5 text-emerald-500" />}
           value={subtotalLabel}
-          label="جمع کل"
+          label={promotionV2 ? messages.subtotalBeforeDiscount : "جمع کل"}
           tone="emerald"
         />
         <MetricCard
           icon={<Percent className="w-3 h-3 md:w-5 md:h-5 text-amber-500" />}
-          value={`٪${discountPercent.toLocaleString("fa-IR")}`}
+          value={discountPercent === null ? "—" : `٪${discountPercent.toLocaleString("fa-IR")}`}
           label="تخفیف"
           tone="amber"
         />

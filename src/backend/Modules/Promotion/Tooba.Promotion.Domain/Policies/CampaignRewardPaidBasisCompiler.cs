@@ -18,7 +18,7 @@ public sealed record CampaignRewardPaidMoneyLine(Guid LineId, long ScaledQuantit
 public sealed record CampaignRewardPaidMoneyGroup(CampaignRewardPaidGroupKey Key, long ScaledQuantity,
     CampaignRewardFraction ExactMinor, long BaseMinor, IReadOnlyList<CampaignRewardPaidMoneyLine> Lines, QuantityRoundingMode? OwnerBaseRounding = null)
 {
-    /// <summary>Returns the exact fraction of this paid group's monetary basis consumed.</summary>
+    /// <summary>سهم دقیق مبلغ مبنای تعداد مصرف‌شده را محاسبه می‌کند.</summary>
     public bool TryConsumed(long scaledQuantity, out CampaignRewardFraction basis) =>
         CampaignRewardMath.TryConsumed(BaseMinor, scaledQuantity, ScaledQuantity, out basis);
 }
@@ -34,7 +34,7 @@ public static class CampaignRewardPaidBasisCompiler
 {
     private sealed record Line(Guid Id, long Quantity, CampaignRewardFraction Exact);
 
-    /// <summary>Compiles a bounded exact owner accounting basis without re-quoting.</summary>
+    /// <summary>مبنای پولی اقلام پرداخت‌شده را از داده و سیاست تعداد معتبر می‌سازد.</summary>
     public static bool TryCompile(CampaignRewardCurrency currency, QuantityRoundingMode quantityMode,
         QuantityRoundingMode? ownerBaseRounding, DateTimeOffset at, IReadOnlyList<EligibilityPurchase> purchases,
         out CampaignRewardPaidMoneyBasis? basis, out string? blocker)

@@ -33,12 +33,14 @@ type SessionCache = {
   session: StorefrontSession | null;
   inFlight: Promise<StorefrontSession> | null;
   knownAnonymous: boolean;
+  generation: number;
 };
 
 const sessionCache: SessionCache = {
   session: null,
   inFlight: null,
   knownAnonymous: false,
+  generation: 0,
 };
 
 function isBrowser(): boolean {
@@ -55,11 +57,12 @@ function applyFallback(session: StorefrontSession, fallback: string): Storefront
   };
 }
 
-function fetchStorefrontSession(fallback: string): Promise<StorefrontSession> {
+function fetchStorefrontSession(fallback: string, generation = sessionCache.generation): Promise<StorefrontSession> {
+  const canCache = () => isBrowser() && generation === sessionCache.generation;
   return fetch("/api/auth/me", { credentials: "include", cache: "no-store" }).then(async (response) => {
     if (response.status === 401) {
       const anonymous = anonymousSession(fallback);
-      if (isBrowser()) {
+      if (canCache()) {
         sessionCache.session = anonymous;
         sessionCache.knownAnonymous = true;
       }
@@ -77,7 +80,7 @@ function fetchStorefrontSession(fallback: string): Promise<StorefrontSession> {
     } | null;
     if (!payload?.userId) {
       const anonymous = anonymousSession(fallback);
-      if (isBrowser()) {
+      if (canCache()) {
         sessionCache.session = anonymous;
         sessionCache.knownAnonymous = true;
       }
@@ -92,7 +95,7 @@ function fetchStorefrontSession(fallback: string): Promise<StorefrontSession> {
       mobile: payload.mobile ?? null,
       label: storefrontAccountLabel(payload, fallback),
     };
-    if (isBrowser()) {
+    if (canCache()) {
       sessionCache.session = session;
       sessionCache.knownAnonymous = false;
     }
@@ -104,6 +107,7 @@ function fetchStorefrontSession(fallback: string): Promise<StorefrontSession> {
  * Clears the browser session cache so the next load resolves /api/auth/me once.
  */
 export function invalidateStorefrontSession(): void {
+  sessionCache.generation += 1;
   sessionCache.session = null;
   sessionCache.inFlight = null;
   sessionCache.knownAnonymous = false;
@@ -113,9 +117,15 @@ export function invalidateStorefrontSession(): void {
  * After canonical logout, anonymous state is known. Do not probe /api/auth/me again.
  */
 export function markStorefrontSessionAnonymous(fallback = "حساب کاربری"): void {
+  sessionCache.generation += 1;
   sessionCache.session = anonymousSession(fallback);
   sessionCache.inFlight = null;
   sessionCache.knownAnonymous = true;
+}
+
+/** Request generation used by the Cart ownership fence. */
+export function storefrontSessionGeneration(): number {
+  return sessionCache.generation;
 }
 
 export function resetStorefrontSessionCacheForTests(): void {
@@ -169,13 +179,21 @@ export async function loadStorefrontSession(fallback = "حساب کاربری"):
   if (sessionCache.knownAnonymous) {
     return anonymousSession(fallback);
   }
-  if (sessionCache.inFlight) {
-    return sessionCache.inFlight.then((session) => applyFallback(session, fallback));
+  const generation = sessionCache.generation;
+  if (!sessionCache.inFlight) {
+    const request = fetchStorefrontSession(fallback, generation).finally(() => {
+      if (sessionCache.inFlight === request) sessionCache.inFlight = null;
+    });
+    sessionCache.inFlight = request;
   }
-  sessionCache.inFlight = fetchStorefrontSession(fallback).finally(() => {
-    sessionCache.inFlight = null;
-  });
-  return sessionCache.inFlight.then((session) => applyFallback(session, fallback));
+  try {
+    const session = await sessionCache.inFlight;
+    if (generation !== sessionCache.generation) return loadStorefrontSession(fallback);
+    return applyFallback(session, fallback);
+  } catch (cause) {
+    if (generation !== sessionCache.generation) return loadStorefrontSession(fallback);
+    throw cause;
+  }
 }
 
 export async function requiresCheckoutLogin(): Promise<boolean> {

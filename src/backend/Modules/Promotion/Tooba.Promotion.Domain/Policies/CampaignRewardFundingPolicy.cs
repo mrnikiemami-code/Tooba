@@ -63,6 +63,12 @@ public static class CampaignRewardFundingPolicy
     internal static CampaignRewardProvisionalFunding Calculate(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
         CampaignRewardFundingPlanIndex plans, CampaignRewardLimitMetadata? limits, CampaignRewardCandidateFacts facts,
         bool marketplace, CampaignRewardCostVector vector, IReadOnlyList<CampaignRewardCostPortion> portions)
+        => CalculateSelected(terms, benefit, plans, limits, facts.EligiblePartnerIds, facts.Gifts, marketplace, vector, portions);
+
+    internal static CampaignRewardProvisionalFunding CalculateSelected(CampaignRewardSnapshotTerms terms, BenefitInput benefit,
+        CampaignRewardFundingPlanIndex plans, CampaignRewardLimitMetadata? limits, IReadOnlyList<Guid>? eligiblePartnerIds,
+        IReadOnlyList<CampaignRewardEffectiveGift>? gifts, bool marketplace, CampaignRewardCostVector vector,
+        IReadOnlyList<CampaignRewardCostPortion> portions)
     {
         var plan = plans.Resolve(benefit.BenefitId);
         CampaignRewardProvisionalFunding Fail(string reason, string? gate = null) => Blocked(marketplace, reason, plan?.PlanId, gate);
@@ -73,7 +79,7 @@ public static class CampaignRewardFundingPolicy
         if (vector.MonetaryValuationUnproved || vector.LoyaltyPoints is < 0 || limits is null)
             return Fail("FUNDING_COST_OR_LIMIT_UNPROVED");
         if (plan is null) return Fail("FUNDING_PLAN_UNPROVED");
-        var eligiblePartners = (facts.EligiblePartnerIds ?? []).ToHashSet();
+        var eligiblePartners = (eligiblePartnerIds ?? []).ToHashSet();
         try
         {
             CampaignContractRules.ValidatePlan(plan, terms.SellerPartyId,
@@ -102,7 +108,7 @@ public static class CampaignRewardFundingPolicy
         var caps = new Dictionary<(string Kind, Guid? PartyId), FunderLimitInput>();
         foreach (var row in limits.FunderLimits)
             if (!caps.TryAdd((row.FunderKind, row.PartyId), row)) return Fail("FUNDING_LIMIT_KEYS_INVALID");
-        var bindings = (facts.Gifts ?? []).ToLookup(g => (g.Original.CommitmentId, g.Effective.CommitmentId));
+        var bindings = (gifts ?? []).ToLookup(g => (g.Original.CommitmentId, g.Effective.CommitmentId));
         var output = new List<CampaignRewardProvisionalFundingShare>();
         foreach (var group in portions.GroupBy(p => p.Dimension).OrderBy(g => g.Key))
         {

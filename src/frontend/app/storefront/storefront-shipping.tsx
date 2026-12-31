@@ -222,12 +222,12 @@ export function StorefrontShopeivaShipping() {
       }
       const page = await loadShippingProjection({
         cartId: cart.cartId,
+        locale,
         provinceName: province || undefined,
         cityName: city || undefined,
         destination: destination ?? null,
         methodCode: method || undefined,
-        // TB-237: همان قصد کوپنِ همین context در خواندن هم فرستاده می‌شود تا مبلغ کالا/گروه‌ها با
-        // همان تخفیفی که بعداً ثبت می‌شود هم‌خوان باشد.
+        // TB-237: پیش‌نمایش و ثبت ارسال از قصد یکسان کوپن استفاده می‌کنند.
         couponCode: readStoredCouponCodeRef.current,
       });
       if (!projectionGeneration.current.isCurrent(sequence)) return;

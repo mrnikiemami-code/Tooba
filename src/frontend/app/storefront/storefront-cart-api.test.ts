@@ -474,3 +474,76 @@ test("refresh and navigation after merge do not post a second merge", async () =
     resetStorefrontSessionCacheForTests();
   }
 });
+
+test("late old-cart response cannot write or clear a replacement cart pointer", async () => {
+  const { loadStorefrontCart, readCartSession, writeCartSession } = await import("./storefront-cart-api.ts");
+  const { markStorefrontSessionAnonymous, resetStorefrontSessionCacheForTests } = await import("./storefront-identity-api.ts");
+  mockSession();
+  markStorefrontSessionAnonymous();
+  const original = globalThis.fetch;
+  try {
+    for (const status of [200, 404]) {
+      writeCartSession("old-cart", "old-secret");
+      let finish!: (response: Response) => void;
+      let started!: () => void;
+      const requestStarted = new Promise<void>((resolve) => { started = resolve; });
+      globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+        assert.match(String(input), /old-cart$/);
+        assert.equal(new Headers(init?.headers).get("X-Tooba-Guest-Secret"), "old-secret");
+        started();
+        return new Promise<Response>((resolve) => { finish = resolve; });
+      }) as typeof fetch;
+      const old = loadStorefrontCart();
+      await requestStarted;
+      writeCartSession("new-cart", "new-secret");
+      const rejected = assert.rejects(old, { errorCode: "cart.version.conflict" });
+      finish(new Response(JSON.stringify({ cartId: "old-cart", version: 1, status: "Active", lines: [] }), { status }));
+      await rejected;
+      assert.deepEqual(readCartSession(), { cartId: "new-cart", guestSecret: "new-secret" });
+    }
+  } finally {
+    globalThis.fetch = original;
+    resetStorefrontSessionCacheForTests();
+  }
+});
+
+test("late authenticated current-cart read cannot restore logged-out cart", async () => {
+  const { loadStorefrontCart, readCartSession, writeCartSession, clearCartSession } = await import("./storefront-cart-api.ts");
+  const { markStorefrontSessionAnonymous, resetStorefrontSessionCacheForTests } = await import("./storefront-identity-api.ts");
+  mockSession();
+  resetStorefrontSessionCacheForTests();
+  writeCartSession("account-cart", null);
+  const original = globalThis.fetch;
+  let finish!: (response: Response) => void;
+  let started!: () => void;
+  const requestStarted = new Promise<void>((resolve) => { started = resolve; });
+  globalThis.fetch = ((input: string | URL | Request) => {
+    if (String(input).includes("/api/auth/me")) {
+      return Promise.resolve(new Response(JSON.stringify({ userId: "previous-user" })));
+    }
+    assert.match(String(input), /cart\/current$/);
+    started();
+    return new Promise<Response>((resolve) => { finish = resolve; });
+  }) as typeof fetch;
+  try {
+    const old = loadStorefrontCart();
+    await requestStarted;
+    markStorefrontSessionAnonymous();
+    clearCartSession();
+    const rejected = assert.rejects(old, { errorCode: "cart.version.conflict" });
+    finish(new Response(JSON.stringify({ cartId: "account-cart", version: 4, status: "Active", lines: [] })));
+    await rejected;
+    assert.deepEqual(readCartSession(), { cartId: null, guestSecret: null });
+  } finally {
+    globalThis.fetch = original;
+    resetStorefrontSessionCacheForTests();
+  }
+});
+
+test("rotating an active cart without a new guest secret never carries the old secret", async () => {
+  const { readCartSession, writeCartSession } = await import("./storefront-cart-api.ts");
+  mockSession();
+  writeCartSession("old-cart", "old-secret");
+  writeCartSession("new-cart", undefined);
+  assert.deepEqual(readCartSession(), { cartId: "new-cart", guestSecret: null });
+});

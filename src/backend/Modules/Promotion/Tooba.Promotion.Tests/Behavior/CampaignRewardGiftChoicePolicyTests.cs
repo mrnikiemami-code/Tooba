@@ -4,6 +4,7 @@ using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
 using Xunit;
+using Tooba.Promotion.Contracts.Checkout.V2;
 
 namespace Tooba.Promotion.Tests.Behavior;
 
@@ -115,6 +116,103 @@ public sealed class CampaignRewardGiftChoicePolicyTests
             PaidOfferDemand = new Dictionary<Guid, decimal> { [Id(1002)] = 4 }
         };
         return (terms, f);
+    }
+
+    [Fact]
+    public void Complete_checkout_projects_only_proved_option_identities_and_never_a_partial_or_coupon_result()
+    {
+        var (terms, facts) = Fixture();
+        var choice = Calc(terms, facts);
+        var decision = new CampaignCartEligibilityDecision("IRR", terms.CampaignId, terms.RevisionId, 1,
+            terms.PromotionId, terms.PromotionVersionId, terms.RuleVersion, terms.TermsFingerprint, true, "TEST",
+            choice.MatchedLineIds, [], [], []);
+        var cart = new CampaignCartEligibilityPreview(Id(79), 7, At, "IR", "Marketplace", [decision]);
+        var candidate = new CampaignRewardCandidatePreparation(decision, "TEST", terms, new string('a', 64),
+            facts, GoodsProposals: [], TierProposals: [], SetPriceProposals: [], EconomicBundleProposals: [],
+            GiftProposals: [], GiftChoiceProposals: [choice], ShippingProposals: [], CreditProposals: [], LoyaltyProposals: []);
+        IReadOnlyList<CheckoutGiftChoiceRequirement>? Read(params CampaignRewardCandidatePreparation[] candidates) =>
+            CampaignCompositionChoiceProjection.Project(cart, candidates, new(new(100, 4096)), default);
+        var group = Assert.Single(Read(candidate)!);
+        Assert.Equal(cart.CartId, group.CartId);
+        Assert.Equal(7, group.CartVersion);
+        Assert.Equal(new[] { Id(10), Id(11) }, group.Options.Select(o => o.Selection.RowId));
+        Assert.Equal(terms.TermsFingerprint, group.Options[0].Selection.TermsFingerprint);
+        Assert.Equal(Id(5001), group.Options[1].BundleId);
+        var json = System.Text.Json.JsonSerializer.Serialize(group);
+        Assert.DoesNotContain("SupplierPartyId", json);
+        Assert.DoesNotContain("CostMinor", json);
+        Assert.DoesNotContain("Agreement", json);
+        Assert.Null(Read(candidate with { Terms = terms with { HasCoupon = true } }));
+        Assert.Null(Read(candidate, candidate with { Eligibility = decision with { Eligible = null } }));
+        Assert.Null(Read(candidate with { GiftChoiceProposals = [choice with {
+            Status = CampaignRewardGiftChoiceStatus.GiftUnavailable, Options = [] }] }));
+        Assert.Null(Read(candidate with { Facts = facts with { UnresolvedGates = ["OWNER_UNPROVED"] } }));
+        Assert.Throws<CampaignRewardResourceLimitException>(() =>
+            CampaignCompositionChoiceProjection.Project(cart, [candidate], new(new(1, 4096)), default));
+    }
+
+    [Fact]
+    public void Full_selection_preserves_other_benefits_and_never_substitutes_a_stale_row()
+    {
+        var (terms, f) = Fixture();
+        var original = Calc(terms, f).Options[0].Selection;
+        var second = terms.Document.Benefits[0] with { BenefitId = Id(2), GiftItems = [Offer(20, 5, 1)] };
+        var (secondTerms, _) = Setup(second, f.PaidMoneyBasis!);
+        var secondGift = secondTerms.Gifts[0] with { CommitmentId = Id(780) };
+        terms = terms with { Document = terms.Document with { Benefits = [terms.Document.Benefits[0], second] },
+            Gifts = [.. terms.Gifts, secondGift] };
+        f = f with { Gifts = [.. f.Gifts!, new CampaignRewardEffectiveGift(secondGift, secondGift, null, null, null, null)],
+            GiftSupply = [.. f.GiftSupply!, Supply(secondGift, Component(5, 1, 6))] };
+        var request = Select(terms, original);
+        var map = new Dictionary<Guid, CampaignRewardGiftChoiceRequest> { [request.BenefitId] = request };
+        var required = CampaignRewardGiftPolicy.RequiredFullChoiceCommitments(terms, map);
+        Assert.True(required.SetEquals(new[] { original.EffectiveCommitmentId, secondGift.CommitmentId }));
+        var ids = f.PaidMoneyBasis!.Groups.SelectMany(g => g.Lines).Select(l => l.LineId).ToArray();
+        IReadOnlyList<CampaignRewardGiftChoiceProposal> Calculate() =>
+            CampaignRewardGiftPolicy.CalculateFullChoices(terms, f, ids, true, "IR", 1, map);
+        var results = Calculate();
+        Assert.Equal(CampaignRewardGiftChoiceStatus.Selected, results[0].Status);
+        Assert.Equal(CampaignRewardGiftChoiceStatus.ChoiceRequired, results[1].Status);
+        var other = Assert.Single(results[1].Options).Selection;
+        map.Add(second.BenefitId, new(terms.CampaignId, terms.RevisionId, terms.TermsFingerprint, second.BenefitId, [other]));
+        Assert.All(Calculate(), p => Assert.Equal(CampaignRewardGiftChoiceStatus.Selected, p.Status));
+        map[request.BenefitId] = request with { Selections = [original with { EffectiveCommitmentId = Id(999) }] };
+        results = Calculate();
+        Assert.Equal(CampaignRewardGiftChoiceStatus.GiftUnavailable, results[0].Status);
+        Assert.Null(results[0].Calculation);
+        Assert.Equal(CampaignRewardGiftChoiceStatus.Selected, results[1].Status);
+    }
+
+    [Fact]
+    public void Full_selection_index_freezes_input_rejects_duplicates_and_requires_every_selection()
+    {
+        var (terms, f) = Fixture();
+        var option = Calc(terms, f).Options[0].Selection;
+        var request = Select(terms, option);
+        var selection = new CheckoutGiftSelection(request.CampaignId, request.RevisionId, request.TermsFingerprint,
+            request.BenefitId, option.RowId, option.EffectiveCommitmentId, option.CompositionFingerprint);
+        CheckoutGiftSelection[] inputs = [selection];
+        CampaignRewardWorkBudget Budget() => new(new(100, 4096));
+        Assert.True(CampaignFullGiftChoices.TryCreate(inputs, Budget(), default, out var index));
+        inputs[0] = selection with { RowId = Id(999) };
+        Assert.Equal(option, index!.ForRevision(terms.RevisionId)[request.BenefitId].Selections[0]);
+        Assert.False(CampaignFullGiftChoices.TryCreate([selection, selection], Budget(), default, out _));
+        Assert.False(CampaignFullGiftChoices.TryCreate([selection with { TermsFingerprint = "stale" }], Budget(), default, out _));
+        Assert.Throws<CampaignRewardResourceLimitException>(() =>
+            CampaignFullGiftChoices.TryCreate([selection], new(new(3, 4096)), default, out _));
+        Assert.False(index.MatchesBatch([], default));
+        Assert.False(index.MatchesCandidate(terms.RevisionId, [Calc(terms, f)]));
+        Assert.True(index.MatchesCandidate(terms.RevisionId, [Calc(terms, f, request)]));
+        Assert.False(index.MatchesCandidate(terms.RevisionId, [Calc(terms, f, request), Calc(terms, f, request)]));
+        Assert.False(index.MatchesCandidate(Id(999), [Calc(terms, f, request)]));
+        var decision = new CampaignCartEligibilityDecision("IRR", terms.CampaignId, terms.RevisionId, 1,
+            terms.PromotionId, terms.PromotionVersionId, terms.RuleVersion, terms.TermsFingerprint, true,
+            "TEST", [], [], [], []);
+        var candidate = new CampaignRewardCandidatePreparation(decision, "TEST", terms, new string('a', 64),
+            GiftChoiceProposals: [Calc(terms, f, request)]);
+        Assert.True(index.MatchesBatch([candidate], default));
+        Assert.False(index.MatchesBatch([candidate, candidate], default));
+        Assert.False(index.MatchesBatch([candidate with { Eligibility = decision with { Eligible = false } }], default));
     }
 
     [Fact]

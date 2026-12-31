@@ -18,11 +18,11 @@ public static class CampaignRewardEconomicBundlePolicy
         long Capacity, IReadOnlyList<LinePortion> Lines);
     private sealed record LinePortion(Guid Id, long Quantity, long Capacity, CampaignRewardFraction Weight);
 
-    /// <summary>Identifies the supported economic bundle special-price form.</summary>
+    /// <summary>پشتیبانی خانواده و شکل مزیت را بررسی می‌کند.</summary>
     public static bool Supports(BenefitInput b) =>
         b.Form == "single" && b.Family == "set_price" && b.SetPriceVariant == "bundle";
 
-    /// <summary>Calculates complete-bundle proposals from verified paid and component facts.</summary>
+    /// <summary>محاسبه مستقل مزایا را بدون ایجاد تعهد اجرا می‌کند.</summary>
     public static IReadOnlyList<CampaignRewardEconomicBundleProposal> CalculateIndependent(
         IReadOnlyList<BenefitInput> benefits, CampaignRewardPaidMoneyBasis? basis,
         IReadOnlyCollection<Guid> matchedIds, Guid? seller, string market, string currency,
@@ -39,6 +39,20 @@ public static class CampaignRewardEconomicBundlePolicy
             .ToLookup(g => g.Paid.Key.OfferId!.Value);
         return Array.AsReadOnly(supported.Select(b => Calculate(b, scope, byOffer, seller, market, currency,
             proofs.GetValueOrDefault(b.BenefitId))).ToArray());
+    }
+
+    /// <summary>Selected all-of packs retain the exact S13 quantity/price arithmetic.
+    /// A changed paid scope requires a residual quantity proof; no proportional unit-price guess.</summary>
+    internal static CampaignRewardEconomicBundleProposal CalculateSelected(BenefitInput benefit,
+        CampaignRewardPaidMoneyBasis basis, IReadOnlyCollection<Guid> matchedIds, Guid? seller,
+        string market, string currency, CampaignRewardEconomicBundleProof? proof,
+        IReadOnlyDictionary<Guid, long> remaining)
+    {
+        if (!Supports(benefit) || !CampaignRewardGoodsScope.TryCreate(basis, matchedIds, seller, remaining, out var scope)
+            || scope is null || scope.Remaining != scope.OriginalBase)
+            return Failure(benefit.BenefitId, CampaignRewardGoodsStatus.Blocked, "BUNDLE_RESIDUAL_SCOPE_UNPROVED");
+        var byOffer = scope.Groups.Where(g => g.Paid.Key.Bundle is null).ToLookup(g => g.Paid.Key.OfferId!.Value);
+        return Calculate(benefit, scope, byOffer, seller, market, currency, proof);
     }
 
     private static CampaignRewardEconomicBundleProposal Calculate(BenefitInput b, CampaignRewardGoodsScope? scope,

@@ -25,7 +25,8 @@ public sealed record CheckoutShippingGroupMembership(
 /// <param name="Groups">عضویت گروه‌ها؛ باید افراز کامل خطوط سبد فعال باشد.</param>
 public sealed record CheckoutShippingGroupGoodsFactsRequest(
     SubmitCheckoutCommand Command,
-    IReadOnlyList<CheckoutShippingGroupMembership> Groups);
+    IReadOnlyList<CheckoutShippingGroupMembership> Groups,
+    StorefrontPromotionQuoteInput? PromotionInput = null);
 
 /// <summary>
 /// سهم یک خط سبد در مبلغ گروه؛ همهٔ مبالغ از واقعیت‌های ذخیره‌شده/محاسبه‌شدهٔ همان پیش‌نمایش‌اند.

@@ -124,3 +124,46 @@ test("invalidate allows one new auth/me after login transition", async () => {
     resetStorefrontSessionCacheForTests();
   }
 });
+
+test("late auth/me response after logout cannot restore the previous customer", async () => {
+  resetStorefrontSessionCacheForTests();
+  installBrowser();
+  const original = globalThis.fetch;
+  let resolve!: (response: Response) => void;
+  globalThis.fetch = (() => new Promise<Response>((done) => { resolve = done; })) as typeof fetch;
+  try {
+    const old = loadStorefrontSession();
+    markStorefrontSessionAnonymous();
+    resolve(new Response(JSON.stringify({ userId: "old-customer" }), { status: 200 }));
+    assert.equal((await old).authenticated, false);
+    assert.equal((await loadStorefrontSession()).userId, null);
+  } finally {
+    globalThis.fetch = original;
+    resetStorefrontSessionCacheForTests();
+  }
+});
+
+test("old completion after login invalidation cannot release the newer request", async () => {
+  resetStorefrontSessionCacheForTests();
+  installBrowser();
+  const original = globalThis.fetch;
+  const pending: Array<(response: Response) => void> = [];
+  globalThis.fetch = (() => new Promise<Response>((done) => pending.push(done))) as typeof fetch;
+  try {
+    const old = loadStorefrontSession();
+    invalidateStorefrontSession();
+    const current = loadStorefrontSession();
+    pending[0](new Response("", { status: 401 }));
+    await Promise.resolve();
+    await Promise.resolve();
+    const shared = loadStorefrontSession();
+    assert.equal(pending.length, 2);
+    pending[1](new Response(JSON.stringify({ userId: "new-customer" }), { status: 200 }));
+    for (const session of await Promise.all([old, current, shared])) {
+      assert.equal(session.userId, "new-customer");
+    }
+  } finally {
+    globalThis.fetch = original;
+    resetStorefrontSessionCacheForTests();
+  }
+});

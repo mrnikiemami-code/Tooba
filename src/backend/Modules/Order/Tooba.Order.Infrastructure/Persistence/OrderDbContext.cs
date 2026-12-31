@@ -114,6 +114,9 @@ public sealed class OrderDbContext : DbContext
     /// <summary>فرآیند پایدار checkout (idempotency + milestones؛ موتور Saga نیست).</summary>
     public DbSet<CheckoutProcess> CheckoutProcesses => Set<CheckoutProcess>();
 
+    /// <summary>قصد پذیرفته‌شده و قابل‌بازیابی رزرو Promotion تحت مالکیت Order.</summary>
+    public DbSet<AcceptedPromotionIntent> AcceptedPromotionIntents => Set<AcceptedPromotionIntent>();
+
     /// <summary>رویداد تغییرناپذیر شروع رزرو Cycle #1.</summary>
     public DbSet<CheckoutReservationCommit> CheckoutReservationCommits => Set<CheckoutReservationCommit>();
 
@@ -506,6 +509,59 @@ public sealed class OrderDbContext : DbContext
             entity.HasIndex(x => x.CartId);
             entity.HasIndex(x => x.CheckoutId);
             entity.HasIndex(x => x.CorrelationId);
+        });
+        modelBuilder.Entity<AcceptedPromotionIntent>(entity =>
+        {
+            entity.ToTable("accepted_promotion_intents", table =>
+            {
+                table.HasCheckConstraint("ck_order_promotion_compensation_binding",
+                    "promotion_post_checkout_compensation_event_id IS NULL OR COALESCE(promotion_post_checkout_compensation_event_id <> promotion_post_checkout_operation_id AND promotion_post_checkout_compensation_event_id <> operation_id AND length(promotion_post_checkout_compensation_reference) = 86 AND promotion_post_checkout_compensation_reference ~ '^owner-compensation-v1:[0-9A-F]{64}$', false)");
+                table.HasCheckConstraint("ck_order_promotion_post_checkout_compensation",
+                    "(promotion_post_checkout_compensation_event_id IS NULL AND promotion_post_checkout_compensated_at IS NULL AND promotion_post_checkout_compensation_reference IS NULL) OR (promotion_post_checkout_compensation_event_id IS NOT NULL AND promotion_post_checkout_compensated_at IS NOT NULL AND promotion_post_checkout_compensation_reference IS NOT NULL AND promotion_post_checkout_operation_id IS NOT NULL AND promotion_post_checkout_decision_json->>'operation' = '1' AND promotion_post_checkout_compensation_event_id <> promotion_post_checkout_event_id AND promotion_post_checkout_compensation_event_id <> '00000000-0000-0000-0000-000000000000' AND length(promotion_post_checkout_compensation_reference) BETWEEN 1 AND 256)");
+                table.HasCheckConstraint("ck_order_promotion_post_checkout",
+                    "(promotion_post_checkout_operation_id IS NULL AND promotion_post_checkout_event_id IS NULL AND promotion_post_checkout_order_id IS NULL AND promotion_post_checkout_at IS NULL AND promotion_post_checkout_decision_json IS NULL AND promotion_post_checkout_receipt_json IS NULL) OR (promotion_post_checkout_operation_id IS NOT NULL AND promotion_post_checkout_event_id IS NOT NULL AND promotion_post_checkout_at IS NOT NULL AND promotion_post_checkout_decision_json IS NOT NULL AND promotion_post_checkout_operation_id <> operation_id AND promotion_post_checkout_operation_id <> '00000000-0000-0000-0000-000000000000' AND promotion_post_checkout_event_id <> '00000000-0000-0000-0000-000000000000' AND (promotion_post_checkout_order_id IS NULL OR promotion_post_checkout_order_id <> '00000000-0000-0000-0000-000000000000') AND status = 'Reserved' AND promotion_lifecycle_fenced_at IS NOT NULL AND promotion_checkout_created_at IS NOT NULL AND promotion_expiry_barrier_at IS NULL AND promotion_cancelled_at IS NULL)");
+                table.HasCheckConstraint("ck_order_promotion_cancel_decision",
+                    "(promotion_cancel_operation_id IS NULL AND promotion_cancel_event_id IS NULL AND promotion_cancelled_at IS NULL) OR (promotion_cancel_operation_id IS NOT NULL AND promotion_cancel_event_id IS NOT NULL AND promotion_cancelled_at IS NOT NULL AND promotion_cancel_operation_id <> operation_id AND promotion_cancel_operation_id <> '00000000-0000-0000-0000-000000000000' AND promotion_cancel_event_id <> '00000000-0000-0000-0000-000000000000' AND status IN ('CompensationPending','Released') AND promotion_expiry_barrier_at IS NULL AND promotion_checkout_created_at IS NULL AND promotion_lifecycle_fenced_at IS NOT NULL)");
+                table.HasCheckConstraint("ck_order_promotion_intents_versions",
+                    "cart_version > 0 AND intent_schema_version > 0 AND policy_version > 0");
+                table.HasCheckConstraint("ck_order_promotion_intents_ids",
+                    "operation_id <> '00000000-0000-0000-0000-000000000000' AND claim_id <> '00000000-0000-0000-0000-000000000000' AND checkout_id <> '00000000-0000-0000-0000-000000000000' AND customer_id <> '00000000-0000-0000-0000-000000000000' AND actor_user_id <> '00000000-0000-0000-0000-000000000000' AND store_id <> '00000000-0000-0000-0000-000000000000'");
+                table.HasCheckConstraint("ck_order_promotion_intents_status",
+                    "status IN ('Accepted','ReservePending','Reserved','CompensationPending','Released','Rejected')");
+                table.HasCheckConstraint("ck_order_promotion_intents_reserve_outcome",
+                    "((status IN ('Accepted','ReservePending') AND promotion_reserve_receipt_json IS NULL) OR (status IN ('Reserved','CompensationPending','Released','Rejected') AND promotion_reserve_receipt_json IS NOT NULL)) AND (status <> 'Rejected' OR (last_failure_code IS NOT NULL AND length(last_failure_code) > 0))");
+            });
+            entity.HasKey(x => x.IntentId);
+            entity.Property(x => x.IntentId).ValueGeneratedNever();
+            entity.Property(x => x.OperationId).IsRequired();
+            entity.Property(x => x.IntentSchemaVersion).IsRequired();
+            entity.Property(x => x.ActorUserId).IsRequired();
+            entity.Property(x => x.ClaimId).IsRequired();
+            entity.Property(x => x.CommerceScope).HasMaxLength(256);
+            entity.Property(x => x.AcceptedPlanFingerprint).HasMaxLength(256);
+            entity.Property(x => x.AcceptedSelectionsJson).HasColumnType("jsonb");
+            entity.Property(x => x.Status).HasMaxLength(32);
+            entity.Property(x => x.PromotionReserveReceiptJson).HasColumnType("jsonb");
+            entity.Property(x => x.PromotionReleaseReceiptJson).HasColumnType("jsonb");
+            entity.Property(x => x.LastFailureCode).HasMaxLength(128);
+            entity.Property(x => x.PromotionLifecycleFencedAt).HasDefaultValueSql("clock_timestamp()");
+            entity.Property(x => x.PromotionPostCheckoutCompensationReference).HasMaxLength(256);
+            entity.HasIndex(x => x.PromotionPostCheckoutCompensationEventId).IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_compensation")
+                .HasFilter("promotion_post_checkout_compensation_event_id IS NOT NULL");
+            entity.Property(x => x.PromotionPostCheckoutDecisionJson).HasColumnType("jsonb");
+            entity.Property(x => x.PromotionPostCheckoutReceiptJson).HasColumnType("jsonb");
+            entity.HasIndex(x => x.PromotionPostCheckoutOperationId).IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_operation")
+                .HasFilter("promotion_post_checkout_operation_id IS NOT NULL");
+            entity.HasIndex(x => x.PromotionPostCheckoutEventId).IsUnique().HasDatabaseName("ux_order_promotion_post_checkout_event")
+                .HasFilter("promotion_post_checkout_event_id IS NOT NULL");
+            entity.HasIndex(x => x.PromotionCancelOperationId).IsUnique().HasDatabaseName("ux_order_promotion_cancel_operation")
+                .HasFilter("promotion_cancel_operation_id IS NOT NULL");
+            entity.HasIndex(x => x.PromotionCancelEventId).IsUnique().HasDatabaseName("ux_order_promotion_cancel_event")
+                .HasFilter("promotion_cancel_event_id IS NOT NULL");
+            entity.HasIndex(x => x.OperationId).IsUnique();
+            entity.HasIndex(x => x.ClaimId).IsUnique();
+            entity.HasIndex(x => x.CheckoutId).IsUnique();
+            entity.HasIndex(x => new { x.CustomerId, x.StoreId, x.AcceptedAt });
         });
         OutboxMessageMapping.Map(modelBuilder, Schema);
     }

@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Tooba.BuildingBlocks;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Pricing.Application.Ports;
+using Tooba.Pricing.Contracts.Errors;
 using Tooba.Pricing.Contracts.Ports;
 using Tooba.Pricing.Domain.Aggregates;
 using Tooba.Pricing.Domain.Enums;
@@ -45,7 +47,7 @@ public sealed class MerchandisingPriceBatchTests
         }
 
         await using var read = new PricingDbContext(options);
-        IMerchandisingPriceBatchLookup gateway = new PriceDirectory(read, new NoMutation(), new NoOfferRead());
+        ICheckoutMerchandisingPriceBatchLookup gateway = new PriceDirectory(read, new NoMutation(), new NoOfferRead());
         var first = new MerchandisingPriceKey(campaignA, offerA);
         var second = new MerchandisingPriceKey(campaignB, offerB);
         var quotes = await gateway.ResolveMerchandisingPricesAsync([first, second, first,
@@ -53,6 +55,15 @@ public sealed class MerchandisingPriceBatchTests
         Assert.Equal(2, quotes.Count);
         Assert.Equal(100m, quotes[first].Amount);
         Assert.Equal(200m, quotes[second].Amount);
+        var checkout = await gateway.ResolveCheckoutMerchandisingPricesAsync([first, second, new(campaignA, offerC)],
+            "IR", SalesChannel.Marketplace, "IRR", now, default);
+        Assert.Equal(2, checkout.Count);
+        Assert.Equal(quotes[first], checkout[first]);
+        Assert.Equal(quotes[second], checkout[second]);
+
+        var overlap = await Assert.ThrowsAsync<SemanticException>(() => gateway.ResolveCheckoutMerchandisingPricesAsync(
+            [first, new(campaignB, offerC)], "IR", SalesChannel.Marketplace, "IRR", now, default));
+        Assert.Equal(PricingErrorCodes.Overlap, overlap.Error.Code);
         Assert.Empty(read.ChangeTracker.Entries());
     }
 

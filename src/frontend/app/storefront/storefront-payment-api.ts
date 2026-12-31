@@ -103,8 +103,9 @@ export interface StorefrontWalletQuote {
 export type StorefrontPaymentMethodId = "gateway" | "wallet" | "manual";
 
 export interface StorefrontPaymentMethodsPage {
-  methods: Array<{ code: string; labelFa: string; descriptionFa: string; label?: string; description?: string }>;
+  methods: Array<{ code: string; labelFa: string; descriptionFa: string; label?: string; description?: string; paymentMethodId?: string }>;
   walletLabel?: string;
+  walletMethodId?: string;
   manualCardToCardEnabled: boolean;
   manualProofRequirement?: string;
   manualPaymentInstructions?: string;
@@ -225,6 +226,18 @@ export async function loadStorefrontPaymentMethods(culture?: string): Promise<St
   const response = await fetch("/v1/storefront/payment-methods", { cache: "no-store", ...(culture ? { headers: { "Accept-Language": culture } } : {}) });
   const payload = await parseJson(response);
   throwIfFailed(response, payload, "payment.methods.missing");
+  return mapStorefrontPaymentMethods(payload);
+}
+
+function readPaymentMethodReference(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const id = value.toLowerCase();
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
+    && id !== "00000000-0000-0000-0000-000000000000" ? id : undefined;
+}
+
+/** Preserve the Payment-owned identity without fabricating a reference from a provider code. */
+export function mapStorefrontPaymentMethods(payload: unknown): StorefrontPaymentMethodsPage {
   const item = asRecord(payload);
   const methodsRaw = readProp(item ?? {}, "methods", "Methods");
   const methods = Array.isArray(methodsRaw)
@@ -232,8 +245,10 @@ export async function loadStorefrontPaymentMethods(culture?: string): Promise<St
         .map((row) => {
           const r = asRecord(row);
           if (!r) return null;
+          const paymentMethodId = readPaymentMethodReference(readProp(r, "paymentMethodId", "PaymentMethodId"));
           return {
             code: asString(readProp(r, "code", "Code")),
+            ...(paymentMethodId ? { paymentMethodId } : {}),
             labelFa: asString(readProp(r, "labelFa", "LabelFa")),
             descriptionFa: asString(readProp(r, "descriptionFa", "DescriptionFa")),
             ...(asString(readProp(r, "label", "Label")) ? { label: asString(readProp(r, "label", "Label")) } : {}),
@@ -242,8 +257,10 @@ export async function loadStorefrontPaymentMethods(culture?: string): Promise<St
         })
         .filter((x): x is NonNullable<typeof x> => !!x?.code)
     : [];
+  const walletMethodId = readPaymentMethodReference(readProp(item ?? {}, "walletMethodId", "WalletMethodId"));
   return {
     methods,
+    ...(walletMethodId ? { walletMethodId } : {}),
     ...(asString(readProp(item ?? {}, "walletLabel", "WalletLabel")) ? { walletLabel: asString(readProp(item ?? {}, "walletLabel", "WalletLabel")) } : {}),
     manualCardToCardEnabled: Boolean(readProp(item ?? {}, "manualCardToCardEnabled", "ManualCardToCardEnabled")),
     manualProofRequirement: asString(readProp(item ?? {}, "manualProofRequirement", "ManualProofRequirement"), "Optional"),

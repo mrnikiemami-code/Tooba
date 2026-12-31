@@ -10,6 +10,13 @@ public sealed record CampaignEligiblePurchase(Guid LineId, Guid SellerId, Guid? 
 public sealed record CampaignEligibilityQuantity(Guid NodeId, string Fact, Guid? ProductId,
     decimal Actual, decimal Required, decimal? Upper, bool Passed);
 
+/// <summary>Stable source identities shared between the eligibility reader and its consumers.</summary>
+public static class CampaignSelectionAuthorities
+{
+    public const string Shipping = "order.shipping-selection";
+    public const string Payment = "payment.selectable-method";
+}
+
 /// <summary>ارجاع غیرشخصی به نسخه واقعی یک fact مالک؛ در نبود نسخه، شناسه ساختگی تولید نمی‌شود.</summary>
 public sealed record CampaignEligibilitySourceVersion(Guid NodeId, string Authority, string Reference, string? Version);
 

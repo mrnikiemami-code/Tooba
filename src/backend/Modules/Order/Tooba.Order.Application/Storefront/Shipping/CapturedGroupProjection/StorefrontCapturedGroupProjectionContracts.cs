@@ -68,7 +68,8 @@ public sealed record StorefrontCapturedGroupPlan(
 /// <param name="Groups">گروه‌های افرازکنندهٔ سبد.</param>
 public sealed record StorefrontCapturedGroupProjectionRequest(
     SubmitCheckoutCommand Command,
-    IReadOnlyList<StorefrontCapturedGroupPlan> Groups);
+    IReadOnlyList<StorefrontCapturedGroupPlan> Groups,
+    StorefrontPromotionQuoteInput? PromotionInput = null);
 
 /// <summary>وضعیت پولی یک نامزد در نتیجهٔ ترکیب.</summary>
 public enum StorefrontCapturedCandidateOutcome

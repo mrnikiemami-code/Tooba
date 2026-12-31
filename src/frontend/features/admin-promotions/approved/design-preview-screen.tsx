@@ -36,6 +36,7 @@ import { PreviewTargetCustomers } from "./preview-target-customers.tsx";
 import { PreviewConditionBuilder, previewConditionValidationMessages } from "./preview-condition-builder.tsx";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { PreviewSimulator } from "./preview-simulator.tsx";
+import { OperationalCampaignSimulator } from "./operational-campaign-simulator.tsx";
 import { PreviewFunding } from "./preview-funding.tsx";
 import { PreviewLimits } from "./preview-limits.tsx";
 import { PreviewBenefitsWorkspace } from "./preview-benefits-workspace.tsx";
@@ -561,6 +562,8 @@ export function PromotionDesignPreviewScreen({
   };
 
   const workspace = draft !== null;
+  const operationalSimulator = draft && controller ? <OperationalCampaignSimulator key={draft.id + ":" + openedEditToken.current} campaignId={draft.id} editToken={openedEditToken.current} controller={controller}
+    currency={draft.currencyCode} actualAllowed={Boolean(openedEditToken.current && controller.canSimulateActualCampaign?.(draft.id, openedEditToken.current))} disabled={mode === "edit" && (JSON.stringify(draft) !== initial.current || description !== (draft.description ?? ""))} /> : null;
 
   return (
     <div dir={registry.locale.direction} lang={registry.locale.culture} className="min-w-0 space-y-3" data-testid="promotion-design-preview">
@@ -637,6 +640,7 @@ export function PromotionDesignPreviewScreen({
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" tone="secondary" onClick={back} disabled={busy || Boolean(controller?.saving || controller?.confirming)}>{promotionPreviewOwnerText(locale, "back")}</Button>
+              {mode === "view" && operational && controller?.simulateCampaign && openedEditToken.current ? <Button type="button" tone="secondary" onClick={() => setScreen(screen === "simulator" ? "basic" : "simulator")}>{screen === "simulator" ? m.readOnlyBadge : pm[PROMOTION_PREVIEW_TAB_KEYS.simulator]}</Button> : null}
               {mode === "edit" ? (
                 <>
                   <Button type="button" onClick={save} disabled={!catalogReady || busy || (controller?.saving ?? false) || (controller?.confirming ?? false)} data-testid="promotion-preview-save-draft">
@@ -652,7 +656,7 @@ export function PromotionDesignPreviewScreen({
             </div>
           </div>
 
-          {mode === "view" ? <PreviewReadOnly campaign={draft} locale={locale} messages={m} /> : null}
+          {mode === "view" ? (screen === "simulator" && operationalSimulator ? operationalSimulator : <PreviewReadOnly campaign={draft} locale={locale} messages={m} />) : null}
 
           {mode === "edit" ? (
             <>
@@ -765,11 +769,7 @@ export function PromotionDesignPreviewScreen({
               ) : null}
 
               {screen === "simulator" ? (
-                operational ? (
-                  <p role="note" className="rounded-ds border border-dashed border-border px-3 py-3 text-sm text-muted" data-testid="promotion-simulator-unavailable">
-                    {promotionPreviewOwnerText(locale, "operationalSimulatorUnavailable")}
-                  </p>
-                ) : (
+                operational ? operationalSimulator : (
                   <PreviewSimulator
                     currency={scopeCurrency}
                     edition={edition}

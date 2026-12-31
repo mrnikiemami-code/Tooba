@@ -7,6 +7,7 @@ using Tooba.Promotion.Endpoints.Admin;
 using Tooba.Promotion.Endpoints.Authoring;
 using Tooba.Promotion.Endpoints.Errors;
 using Tooba.Promotion.Endpoints.Seller;
+using Tooba.Promotion.Endpoints.Storefront;
 
 namespace Tooba.Promotion.Endpoints;
 
@@ -26,6 +27,7 @@ public static class PromotionEndpointModule
         ItemScopeEndpoints.Map(app);
         CommercialCampaignEndpoints.Map(app);
         CampaignContractEndpoints.Map(app);
+        PromotionCheckoutCouponEndpoints.Map(app);
         return app;
     }
 

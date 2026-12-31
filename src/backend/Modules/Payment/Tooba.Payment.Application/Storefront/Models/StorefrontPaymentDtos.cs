@@ -40,14 +40,22 @@ public sealed record StorefrontPaymentMethodOptionDto(
     string LabelFa,
     string DescriptionFa,
     string? Label = null,
-    string? Description = null);
+    string? Description = null)
+{
+    /// <summary>Stable reference of the selectable Payment method, distinct from the provider code.</summary>
+    public Guid? PaymentMethodId { get; init; }
+}
 
 public sealed record StorefrontPaymentMethodsDto(
     IReadOnlyList<StorefrontPaymentMethodOptionDto> Methods,
     bool ManualCardToCardEnabled,
     string ManualProofRequirement = "Optional",
     string ManualPaymentInstructions = "",
-    string? WalletLabel = null);
+    string? WalletLabel = null)
+{
+    /// <summary>Stable Wallet method reference when available; wallet balance eligibility is evaluated separately.</summary>
+    public Guid? WalletMethodId { get; init; }
+}
 
 public sealed record StorefrontPaymentInitiationDto(
     Guid PaymentId,

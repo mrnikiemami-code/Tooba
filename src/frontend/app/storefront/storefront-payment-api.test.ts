@@ -3,12 +3,42 @@ import test from "node:test";
 import {
   mapStorefrontPayment,
   mapStorefrontPaymentInitiation,
+  mapStorefrontPaymentMethods,
   mapStorefrontWalletQuote,
   requiresProviderRedirect,
   toCustomerPaymentMessage,
   WALLET_PROVIDER_CODE,
 } from "./storefront-payment-api.ts";
 import { StorefrontCartApiError } from "./storefront-cart-api.ts";
+
+test("payment method mapper retains exact owner method ids, including wallet separately", () => {
+  const gatewayId = "01900000-0000-7000-8000-000000000101";
+  const manualId = "01900000-0000-7000-8000-000000000102";
+  const walletId = "01900000-0000-7000-8000-000000000103";
+  const page = mapStorefrontPaymentMethods({
+    Methods: [
+      { Code: "gateway", PaymentMethodId: gatewayId, LabelFa: "Gateway" },
+      { code: "manual", paymentMethodId: manualId, labelFa: "Manual" },
+    ],
+    WalletMethodId: walletId,
+    ManualCardToCardEnabled: true,
+  });
+  assert.deepEqual(page.methods.map(row => [row.code, row.paymentMethodId]), [["gateway", gatewayId], ["manual", manualId]]);
+  assert.equal(page.walletMethodId, walletId);
+});
+
+test("legacy, malformed or empty method references do not become V2 method identities", () => {
+  const page = mapStorefrontPaymentMethods({
+    methods: [
+      { code: "gateway", paymentMethodId: "gateway" },
+      { code: "manual" },
+    ],
+    walletMethodId: "00000000-0000-0000-0000-000000000000",
+  });
+  assert.deepEqual(page.methods.map(row => row.paymentMethodId), [undefined, undefined]);
+  assert.equal(page.walletMethodId, undefined);
+  assert.deepEqual(page.methods.map(row => row.code), ["gateway", "manual"]);
+});
 
 test("payment initiation mapper keeps host redirect and amount", () => {
   const page = mapStorefrontPaymentInitiation({

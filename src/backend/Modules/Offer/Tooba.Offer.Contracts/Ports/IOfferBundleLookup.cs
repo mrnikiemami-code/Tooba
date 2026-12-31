@@ -64,16 +64,16 @@ public interface IOfferBundleLookup
 /// by the consumer. Exact revision/owner/channel validation remains mandatory on use.</summary>
 public interface IBundleOwnerReadSession
 {
-    /// <summary>Reads exact immutable definitions in the owner session.</summary>
+    /// <summary>تعریف نسخه‌های دقیق بسته را در نشست خواندن مالک برمی‌گرداند.</summary>
     Task<IReadOnlyDictionary<BundleRevisionKey, BundleDefinitionReference>> ReadDefinitionsAsync(
         IReadOnlyCollection<BundleRevisionKey> keys, CancellationToken token);
-    /// <summary>Reads identity and capability from the same owning Offer fact.</summary>
+    /// <summary>شواهد هویت و قابلیت Offerهای درخواستی را از مالک می‌خواند.</summary>
     Task<IReadOnlyDictionary<Guid, OfferIdentityCapabilityFact>> ReadOfferFactsAsync(
         IReadOnlyCollection<Guid> ids, CancellationToken token);
-    /// <summary>Reads component proofs with current owner stock, without reservation.</summary>
+    /// <summary>شواهد موجودی مؤلفه‌های بسته را در همان نشست می‌خواند.</summary>
     Task<IReadOnlyDictionary<Guid, BundleSaleComponentProof>> ReadStockedComponentsAsync(
         IReadOnlyCollection<Guid> ids, CancellationToken token);
-    /// <summary>Reads exact sale readiness and component proof for the requested currency.</summary>
+    /// <summary>شواهد قابل فروش بودن نسخه‌های بسته را برای ارز درخواستی می‌خواند.</summary>
     Task<IReadOnlyDictionary<BundleRevisionKey, BundleSaleProof>> ReadSaleProofsAsync(
         IReadOnlyCollection<BundleRevisionKey> keys, string currency, CancellationToken token);
 }

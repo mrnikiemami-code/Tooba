@@ -5,7 +5,7 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 public sealed record CampaignRewardCostVector(long? MerchandiseMinor, long? ShippingMinor,
     long? GiftCostMinor, long? DeferredCreditMinor, long? LoyaltyPoints)
 {
-    /// <summary>True when monetary evidence is missing or points lack valuation.</summary>
+    /// <summary>نشان می‌دهد ارزش پولی حداقل یک بعد هنوز احراز نشده است.</summary>
     public bool MonetaryValuationUnproved => MerchandiseMinor is null || ShippingMinor is null
         || GiftCostMinor is null || DeferredCreditMinor is null || LoyaltyPoints is null or > 0;
 }
@@ -18,15 +18,15 @@ public sealed record CampaignRewardCostPortion(CampaignRewardCostDimension Dimen
     Guid? ComponentId = null, CampaignRewardShippingCharge? Shipping = null,
     CampaignRewardGiftAwardRow? Gift = null);
 
-/// <summary>Provisional funding outcomes.</summary>
+/// <summary>وضعیت تأمین مالی پیشنهادی.</summary>
 public enum CampaignRewardFundingStatus
 {
-    /// <summary>Required authority is unresolved.</summary>
+    /// <summary>شواهد لازم برای تأمین مالی کافی نیست.</summary>
     Blocked,
-    /// <summary>Known zero award needs no funding.</summary>
+    /// <summary>مزیت صفر نیازمند تأمین مالی نیست.</summary>
     NotRequiredForZeroAward,
-    /// <summary>Exact provisional shares are available but not admitted.</summary>
-    Provisional,
+    /// <summary>تأمین مالی محاسبه شده اما هنوز نهایی نیست.</summary>
+    Provisional
 }
 
 /// <summary>Platform is the edition-specific role (null party ID by canonical contract),
@@ -38,7 +38,7 @@ public sealed record CampaignRewardProvisionalFundingShare(CampaignRewardCostDim
     Guid AttributedSellerPartyId, long Minor, CampaignRewardFunderLimitMatch Limit,
     Guid? GiftRowId = null, Guid? EffectiveCommitmentId = null, Guid? FrozenShareId = null);
 
-/// <summary>Provisional funding status, attributed shares and unresolved execution gates.</summary>
+/// <summary>نتیجه تأمین مالی موقت همراه با سهم‌ها و گیت‌های لازم.</summary>
 public sealed record CampaignRewardProvisionalFunding(CampaignRewardFundingStatus Status, string Reason,
     Guid? PlanId, bool Marketplace, IReadOnlyList<CampaignRewardProvisionalFundingShare> Shares,
     IReadOnlyList<string> ExecutionGates);
@@ -49,6 +49,6 @@ public sealed record CampaignRewardCostProposal(CampaignRewardScopeStamp Scope, 
     CampaignRewardDeferredStatus Status, string Reason, CampaignRewardCostVector Vector,
     IReadOnlyList<CampaignRewardCostPortion> Portions, CampaignRewardProvisionalFunding Funding)
 {
-    /// <summary>True because the independent proposal is not an admitted selected plan.</summary>
+    /// <summary>پیشنهاد مستقل نیازمند ترکیب و احراز نهایی است.</summary>
     public bool RequiresComposition => true;
 }

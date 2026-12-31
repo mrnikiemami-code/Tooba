@@ -35,12 +35,16 @@ test("final click targets the cart-addressed Order route and never carries money
   }
   // گواه مهمان فقط از هدر/کوکی متعارف می‌آید و کارت سبد در مسیر است، نه در بدنه؛ فهرست کلیدها دقیق است.
   const keys = [...body.matchAll(/(?:^|\n)\s*([a-zA-Z]+)\s*[:,]/g)].map((m) => m[1]);
-  assert.deepEqual(keys, ["expectedCartVersion", "idempotencyKey", "useWallet", "providerCode", "couponCode"]);
+  assert.deepEqual(keys, ["expectedCartVersion", "idempotencyKey", "useWallet", "providerCode", "couponCode", "expectedSelectionRevision"]);
+  assert.match(body, /\.\.\.v2/);
+  assert.match(finalClick, /promotionQuoteVersion: 2, promotionAcceptance: acceptance\.body/);
+  assert.match(finalClick, /const coupon = acceptance \? null : resolveCouponIntent/);
   assert.match(finalClick, /cartHeaders\(\)/);
 });
 
 test("final click reuses one stable idempotency key per cart+method instead of a fresh key per render", () => {
-  assert.match(finalClick, /const scoped = `\$\{FINAL_CLICK_IDEMPOTENCY_KEY\}\.\$\{cartId\}\.\$\{provider\}`/);
+  assert.match(finalClick, /const scope = `\$\{FINAL_CLICK_IDEMPOTENCY_KEY\}\.\$\{cartId\}\.\$\{provider\}`/);
+  assert.match(finalClick, /\.v2\.\$\{acceptance\.cartVersion\}\.\$\{acceptance\.body\.payableFingerprint\}/);
   assert.match(finalClick, /sessionStorage\.getItem\(scoped\)/);
   assert.match(finalClick, /sessionStorage\.setItem\(scoped, created\)/);
   assert.doesNotMatch(requestBody(finalClick), /randomUUID/);

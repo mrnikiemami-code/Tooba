@@ -17,23 +17,23 @@ public sealed record CampaignRewardGiftChoiceOption(CampaignRewardGiftChoiceSele
     Guid OriginalCommitmentId, string RowKind, Guid? OfferId, Guid? BundleId, long? BundleRevision,
     Guid SupplierPartyId, Guid? AgreementId, string? AgreementFingerprint)
 {
-    /// <summary>One gift unit or complete bundle per alternative.</summary>
+    /// <summary>تعداد ثابت یک گزینه هدیه در انتخاب.</summary>
     public decimal Quantity => 1m;
 }
 
-/// <summary>Independent gift-choice outcomes.</summary>
+/// <summary>وضعیت انتخاب هدیه.</summary>
 public enum CampaignRewardGiftChoiceStatus
 {
-    /// <summary>Feasible options require one selection.</summary>
+    /// <summary>انتخاب معتبر مشتری لازم است.</summary>
     ChoiceRequired,
-    /// <summary>The specified gift has a valid independent calculation.</summary>
+    /// <summary>یک گزینه معتبر انتخاب شده است.</summary>
     Selected,
-    /// <summary>The identity or selection is invalid.</summary>
+    /// <summary>گزینه انتخاب‌شده نامعتبر است.</summary>
     InvalidChoice,
-    /// <summary>The gift cannot be supplied.</summary>
+    /// <summary>هدیه در دسترس نیست.</summary>
     GiftUnavailable,
-    /// <summary>Necessary owner evidence is unresolved.</summary>
-    Blocked,
+    /// <summary>شواهد یا سیاست لازم مانع ادامه است.</summary>
+    Blocked
 }
 
 /// <summary>ChoiceRequired has only option identities; Selected is an internal diagnostic
@@ -43,6 +43,6 @@ public sealed record CampaignRewardGiftChoiceProposal(Guid CampaignId, Guid Revi
     CampaignRewardGiftChoiceStatus Status, string Reason, IReadOnlyList<CampaignRewardGiftChoiceOption> Options,
     CampaignRewardGiftCalculation? Calculation, IReadOnlyList<string> ExecutionGates)
 {
-    /// <summary>True because the independent proposal is not an admitted selected plan.</summary>
+    /// <summary>پیشنهاد هدیه پیش از ترکیب نهایی است.</summary>
     public bool RequiresComposition => true;
 }

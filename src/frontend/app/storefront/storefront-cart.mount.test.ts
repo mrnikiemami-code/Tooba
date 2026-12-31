@@ -6,6 +6,7 @@
 import "../../features/order-carrier-execution/install-jsdom-globals.ts";
 import assert from "node:assert/strict";
 import { createElement } from "react";
+import { AppRouterContext, type AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import test from "node:test";
 import {
   click,
@@ -22,7 +23,27 @@ import { resetStorefrontSessionCacheForTests } from "./storefront-identity-api.t
 
 const ARMAN = "seller-arman-250";
 const NILVA = "seller-nilva-250";
-const CART_ID = "cart-tb250-mount";
+const CART_ID = "11111111-1111-4111-8111-111111111250";
+const COUPON_REFERENCE = "11111111-1111-4111-8111-111111111251";
+const GIFT = {
+  campaignId: "11111111-1111-4111-8111-111111111252",
+  revisionId: "11111111-1111-4111-8111-111111111253",
+  termsFingerprint: "terms",
+  benefitId: "11111111-1111-4111-8111-111111111254",
+  rowId: "11111111-1111-4111-8111-111111111255",
+  effectiveCommitmentId: "11111111-1111-4111-8111-111111111256",
+  compositionFingerprint: null,
+};
+const OFFER_ID = "11111111-1111-4111-8111-111111111257";
+const noop = () => {};
+const router: AppRouterInstance = {
+  back: noop, forward: noop, refresh: noop, push: noop, replace: noop, prefetch: noop,
+};
+
+function mountCart() {
+  return mount(createElement(AppRouterContext.Provider, { value: router },
+    createElement(LocaleProvider, { locale: "fa" }, createElement(StorefrontCartMountFixture))));
+}
 
 type CartDto = {
   cartId: string;
@@ -109,7 +130,10 @@ type Ledger = {
   couponPosts: number;
 };
 
-function installCartFetch(state: { cart: CartDto }): Ledger & { restore: () => void } {
+function installCartFetch(state: { cart: CartDto }, mode: "Legacy" | "V2" = "Legacy") {
+  const quoteBodies: Record<string, unknown>[] = [];
+  const protectedPosts: Record<string, unknown>[] = [];
+  const validUntil = new Date(Date.now() + 120_000).toISOString();
   const ledger: Ledger = { cartGets: 0, linePatches: 0, lineDeletes: 0, couponPosts: 0 };
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -162,6 +186,32 @@ function installCartFetch(state: { cart: CartDto }): Ledger & { restore: () => v
         headers: { "Content-Type": "application/json" },
       });
     }
+    if (url.endsWith(`/v1/storefront/cart/${CART_ID}/promotion-checkout-context`) && method === "GET") {
+      return Response.json({ cartId: CART_ID, cartVersion: state.cart.version, mode, shippingSelectionRevision: null });
+    }
+    if (url === "/v1/storefront/promotion/checkout/coupon" && method === "POST") {
+      protectedPosts.push(JSON.parse(String(init?.body)));
+      return Response.json({ reference: COUPON_REFERENCE, validUntil });
+    }
+    if (url.endsWith(`/v1/storefront/cart/${CART_ID}/promotion-quote-v2`) && method === "POST") {
+      const body = JSON.parse(String(init?.body));
+      quoteBodies.push(body);
+      const cart = { cartId: CART_ID, cartVersion: state.cart.version, currency: "IRR", currencyScale: 0 };
+      if (body.protectedCouponReference === COUPON_REFERENCE && !body.giftSelections.length) {
+        return Response.json({
+          ...cart, status: "ChoiceRequired",
+          giftChoices: [{ ...cart, options: [{ selection: GIFT, rowKind: "offer", offerId: OFFER_ID }] }],
+          giftPresentations: [{ selection: GIFT, title: "هدیهٔ آزمایشی" }],
+        });
+      }
+      if (body.protectedCouponReference === COUPON_REFERENCE) {
+        return Response.json({
+          ...cart, status: "Quoted", proposalId: "proposal", materialFingerprint: "material", validUntil,
+          merchandiseDiscountMinor: "1000", shippingDiscountMinor: "0",
+        });
+      }
+      return Response.json({ ...cart, status: "NoEligible", proposalId: "base", materialFingerprint: "base-material", validUntil });
+    }
     if (url.includes(`/v1/storefront/cart/${CART_ID}`) && method === "GET") {
       ledger.cartGets += 1;
       return new Response(JSON.stringify(state.cart), {
@@ -190,6 +240,8 @@ function installCartFetch(state: { cart: CartDto }): Ledger & { restore: () => v
   }) as typeof fetch;
 
   return {
+    quoteBodies,
+    protectedPosts,
     get cartGets() {
       return ledger.cartGets;
     },
@@ -215,61 +267,99 @@ test("mount cart: two seller sections, integer IRR amounts, update/remove/coupon
   const state = { cart: baseCart(4) };
   const fx = installCartFetch(state);
 
-  const tree = await mount(
-    createElement(LocaleProvider, { locale: "fa" }, createElement(StorefrontCartMountFixture)),
-  );
+  let tree: Awaited<ReturnType<typeof mountCart>> | undefined;
   try {
-    await waitFor(() => !!tree.container.querySelector('[data-testid="cart-page"]'));
-    await waitFor(() => tree.container.querySelectorAll('[data-testid="cart-seller-section"]').length === 2);
+    tree = await mountCart();
+    const container = tree.container;
+    await waitFor(() => !!container.querySelector('[data-testid="cart-page"]'));
+    await waitFor(() => container.querySelectorAll('[data-testid="cart-seller-section"]').length === 2);
 
-    const sections = tree.container.querySelectorAll('[data-testid="cart-seller-section"]');
+    const sections = container.querySelectorAll('[data-testid="cart-seller-section"]');
     assert.equal(sections.length, 2);
     assert.equal(sections[0]?.getAttribute("data-seller-party-id"), ARMAN);
     assert.equal(sections[1]?.getAttribute("data-seller-party-id"), NILVA);
-    assert.equal(tree.container.querySelectorAll('[data-testid="cart-line"]').length, 3);
+    assert.equal(container.querySelectorAll('[data-testid="cart-line"]').length, 3);
 
-    const goods = q(tree.container, '[data-testid="cart-summary-goods-amount"]');
+    const goods = q(container, '[data-testid="cart-summary-goods-amount"]');
     assert.equal(goods.getAttribute("data-goods-available"), "true");
     assert.match(goods.textContent ?? "", /ریال/);
     assert.equal((goods.textContent ?? "").includes("."), false);
     assert.equal((goods.textContent ?? "").includes("۷۲"), false);
 
-    for (const label of [...tree.container.querySelectorAll('[data-testid="cart-line-amount"]')].map(
+    for (const label of [...container.querySelectorAll('[data-testid="cart-line-amount"]')].map(
       (node) => node.textContent ?? "",
     )) {
       assert.match(label, /ریال/);
       assert.equal(label.includes("."), false);
     }
 
-    const qtyPlus = tree.container.querySelector(
+    const qtyPlus = container.querySelector(
       '[data-line-id="line-huawei"] [data-testid="cart-line-qty"] button[aria-label="افزایش"]',
     ) as HTMLButtonElement;
     await click(qtyPlus);
     await waitFor(() => fx.linePatches >= 1);
     await flush();
 
-    const removeBtn = tree.container.querySelector(
+    const removeBtn = container.querySelector(
       '[data-line-id="line-xiaomi"] [data-testid="cart-line-remove"]',
     ) as HTMLButtonElement;
     await click(removeBtn);
     await waitFor(() => fx.lineDeletes >= 1);
-    await waitFor(() => tree.container.querySelectorAll('[data-testid="cart-line"]').length === 2);
+    await waitFor(() => container.querySelectorAll('[data-testid="cart-line"]').length === 2);
 
-    await setInputValue(q(tree.container, "#cart-coupon"), "SAVE");
-    const apply = [...tree.container.querySelectorAll("button")].find((b) =>
+    await waitFor(() => !!container.querySelector("#cart-coupon"));
+    await setInputValue(q(container, "#cart-coupon"), "SAVE");
+    const apply = [...container.querySelectorAll("button")].find((b) =>
       (b.textContent ?? "").includes("اعمال"),
     );
     assert.ok(apply);
     await click(apply!);
     await waitFor(() => fx.couponPosts >= 1);
-    await waitFor(() => !!tree.container.querySelector('[data-testid="cart-coupon-message"]'));
+    await waitFor(() => !!container.querySelector('[data-testid="cart-coupon-message"]'));
 
     assert.ok(fx.cartGets <= 4, `unexpected cart GET storm: ${fx.cartGets}`);
     assert.equal(fx.linePatches, 1);
     assert.equal(fx.lineDeletes, 1);
     assert.equal(fx.couponPosts, 1);
   } finally {
-    await tree.unmount();
+    await tree?.unmount();
+    fx.restore();
+    clearCartSession();
+  }
+});
+
+test("mount Cart V2: admit coupon, select the exact gift, re-quote and invalidate on cart mutation", async () => {
+  resetStorefrontSessionCacheForTests();
+  clearCartSession();
+  writeCartSession(CART_ID, "secret-tb250");
+  const fx = installCartFetch({ cart: baseCart(4) }, "V2");
+  let tree: Awaited<ReturnType<typeof mountCart>> | undefined;
+  try {
+    tree = await mountCart();
+    const container = tree.container;
+    await waitFor(() => !!container.querySelector('[data-testid="cart-promotion-v2"]'));
+    const panel = q(container, '[data-testid="cart-promotion-v2"]');
+    const input = q(panel, "input");
+    await waitFor(() => input instanceof HTMLInputElement && !input.disabled);
+    await setInputValue(input, "PRIVATE-SAVE");
+    await click(q(panel, 'button[type="submit"]'));
+    await waitFor(() => Boolean(panel.querySelector("fieldset button")));
+    await click(q(panel, "fieldset button"));
+    await waitFor(() => panel.textContent?.includes("تخفیف کالا:") === true);
+
+    assert.deepEqual(fx.protectedPosts, [{ cartId: CART_ID, expectedCartVersion: 4, code: "PRIVATE-SAVE" }]);
+    assert.deepEqual(fx.quoteBodies.at(-1)?.giftSelections, [GIFT]);
+    assert.equal(fx.quoteBodies.at(-1)?.protectedCouponReference, COUPON_REFERENCE);
+    assert.equal(JSON.stringify(fx.quoteBodies).includes("PRIVATE-SAVE"), false);
+    assert.equal(JSON.stringify(window.sessionStorage).includes("PRIVATE-SAVE"), false);
+    assert.equal(fx.couponPosts, 0);
+
+    await click(q(container, '[data-line-id="line-xiaomi"] [data-testid="cart-line-remove"]'));
+    await waitFor(() => fx.quoteBodies.at(-1)?.expectedCartVersion === 5);
+    assert.equal(fx.quoteBodies.at(-1)?.protectedCouponReference, null);
+    assert.deepEqual(fx.quoteBodies.at(-1)?.giftSelections, []);
+  } finally {
+    await tree?.unmount();
     fx.restore();
     clearCartSession();
   }

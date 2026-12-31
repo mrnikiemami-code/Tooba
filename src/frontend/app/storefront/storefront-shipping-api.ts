@@ -1,9 +1,10 @@
+import type { Locale } from "../../lib/i18n/locale.ts";
+import { getShippingPromotionInput, loadStorefrontPromotionCheckoutContext } from "./storefront-promotion-checkout-context.ts";
 import { parseGroupLineMethods } from "./storefront-shipping-line-method-contract.ts";
 import { cartHeaders, persistCommittedCheckoutAndDetachActiveCart, readCartSession, StorefrontCartApiError, toCustomerCartMessage } from "./storefront-cart-api.ts";
 import { customerAuthHeaders } from "../customer-panel/customer-api.ts";
 import { readStoredCouponCode, toCustomerCheckoutMessage } from "./storefront-checkout-api.ts";
 import type { StorefrontCheckoutPage } from "./storefront-checkout-api.ts";
-import { type Locale } from "../../lib/i18n/locale.ts";
 import { isDisplayableServerDetail } from "../../lib/i18n/displayable-server-detail.ts";
 
 const SHIPPING_IDEMPOTENCY_KEY = "tooba.storefront.shippingCommitIdempotency";
@@ -569,6 +570,7 @@ export function toCustomerShippingMessage(cause: unknown, locale: Locale = "fa")
 
 export async function loadShippingProjection(input: {
   cartId: string;
+  locale: Locale;
   provinceName?: string;
   cityName?: string;
   destination?: {
@@ -580,6 +582,9 @@ export async function loadShippingProjection(input: {
   /** TB-237: همان قصد کوپنِ همین context؛ فاصله/تهی یعنی «بدون کوپن» (نه مقدار ذخیره‌شده). */
   couponCode?: string | null;
 }): Promise<StorefrontShippingProjection> {
+  const context = await loadStorefrontPromotionCheckoutContext(input.cartId);
+  if (context.mode === "Unavailable") throw new StorefrontCartApiError(409, "checkout.price.changed");
+  context.assertCurrent();
   const response = await fetch("/v1/storefront/shipping/projection", {
     method: "POST",
     cache: "no-store",
@@ -600,14 +605,17 @@ export async function loadShippingProjection(input: {
           }
         : null,
       methodCode: input.methodCode || null,
-      couponCode: input.couponCode?.trim() ? input.couponCode.trim() : null,
-      language: "fa",
+      couponCode: context.mode === "Legacy" && input.couponCode?.trim() ? input.couponCode.trim() : null,
+      ...(context.mode === "V2" ? { promotionInput: getShippingPromotionInput(context) } : {}),
+      language: input.locale,
     }),
   });
   if (!response.ok) {
     await throwShippingError(response);
   }
-  return mapShippingProjection(await response.json());
+  const projection = mapShippingProjection(await response.json());
+  context.assertCurrent();
+  return projection;
 }
 
 export async function saveShippingSelection(
@@ -615,6 +623,10 @@ export async function saveShippingSelection(
   expectedCartVersion: number,
   selection: StorefrontShippingSelectionInput,
 ): Promise<StorefrontShippingDraft> {
+  const context = await loadStorefrontPromotionCheckoutContext(cartId, expectedCartVersion);
+  if (context.mode === "Unavailable" || (context.mode === "V2" && !selection.capturedGroups?.length))
+    throw new StorefrontCartApiError(409, "checkout.price.changed");
+  context.assertCurrent();
   const response = await fetch("/v1/storefront/shipping/selection", {
     method: "PUT",
     cache: "no-store",
@@ -673,13 +685,15 @@ export async function saveShippingSelection(
           }))
         : null,
       expectedSelectionRevision: selection.expectedSelectionRevision ?? null,
-      couponCode: selection.couponCode?.trim() ? selection.couponCode.trim() : null,
+      couponCode: context.mode === "Legacy" && selection.couponCode?.trim() ? selection.couponCode.trim() : null,
+      ...(context.mode === "V2" ? { promotionInput: getShippingPromotionInput(context) } : {}),
     }),
   });
   if (!response.ok) {
     await throwShippingError(response);
   }
   const draft = mapDraft(await response.json());
+  context.assertCurrent();
   if (!draft) throw new StorefrontCartApiError(500, "پاسخ ذخیرهٔ ارسال نامعتبر است.");
   return draft;
 }

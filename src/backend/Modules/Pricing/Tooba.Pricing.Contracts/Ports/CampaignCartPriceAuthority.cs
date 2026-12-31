@@ -20,3 +20,12 @@ public interface ICampaignCartPriceAuthority
         DateTimeOffset at,
         CancellationToken cancellationToken);
 }
+
+/// <summary>خواندن دسته‌ای قیمت کمپین با همان مالک احراز عضویت در کمپین.</summary>
+public interface ICampaignCartPriceBatchAuthority : ICampaignCartPriceAuthority
+{
+    /// <summary>قیمت مؤثر جفت‌های مجاز را با هویت‌های خوانده‌شده از مالک Offer برمی‌گرداند.</summary>
+    Task<IReadOnlyDictionary<MerchandisingPriceKey, PriceQuote>> ResolveEligibleCheckoutPricesAsync(
+        IReadOnlyCollection<MerchandisingPriceKey> keys, IReadOnlyDictionary<Guid, OfferReference> offerFacts,
+        string market, SalesChannel channel, string currency, DateTimeOffset at, CancellationToken token);
+}

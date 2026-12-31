@@ -152,9 +152,10 @@ public sealed class StorefrontCapturedPreviewPlanner(
         string? currency,
         Guid languageId,
         CancellationToken cancellationToken,
-        string? couponCode = null)
+        string? couponCode = null,
+        StorefrontPromotionQuoteInput? promotionInput = null)
     {
-        var resolution = await ResolveAsync(cart, access, destination, currency, languageId, cancellationToken, couponCode);
+        var resolution = await ResolveAsync(cart, access, destination, currency, languageId, cancellationToken, couponCode, promotionInput);
         if (resolution.Early is { } early)
         {
             return WithCapabilities(early);
@@ -273,7 +274,8 @@ public sealed class StorefrontCapturedPreviewPlanner(
         string? currency,
         Guid languageId,
         CancellationToken cancellationToken,
-        string? couponCode = null)
+        string? couponCode = null,
+        StorefrontPromotionQuoteInput? promotionInput = null)
     {
         ArgumentNullException.ThrowIfNull(cart);
         ArgumentNullException.ThrowIfNull(access);
@@ -530,7 +532,7 @@ public sealed class StorefrontCapturedPreviewPlanner(
         try
         {
             composed = await composer.ComposeAsync(
-                new StorefrontCapturedGroupProjectionRequest(command, plans),
+                new StorefrontCapturedGroupProjectionRequest(command, plans, promotionInput),
                 cancellationToken);
         }
         catch (ContractOperationException error) when (IsKnownCompositionRefusal(error))
@@ -586,7 +588,8 @@ public sealed class StorefrontCapturedPreviewPlanner(
     private static bool IsKnownCompositionRefusal(ContractOperationException error) =>
         error.Code is StorefrontCapturedGroupProjectionReasons.PlanInvalid
             or StorefrontCapturedGroupProjectionReasons.FactsMismatch
-            or StorefrontCapturedGroupProjectionReasons.BindingMismatch;
+            or StorefrontCapturedGroupProjectionReasons.BindingMismatch
+            or "checkout.shipping_groups.amount_invalid";
 
     private StorefrontCapturedPreviewView Empty(string currency, string reason, bool enabled = true) =>
         new(enabled, currency, composer.ReadUtcNow(), [], null, null, reason);
