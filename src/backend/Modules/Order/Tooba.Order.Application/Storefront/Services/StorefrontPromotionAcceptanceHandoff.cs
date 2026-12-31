@@ -52,14 +52,17 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
     ICartQueryGateway carts, IClock clock, OrderPromotionReserveCoordinator coordinator,
     IEnumerable<IAcceptedPromotionIntentStore> intentStores,
     IEnumerable<IOrderPromotionCheckoutPreparedMaterialReader> materialReaders,
-    IEnumerable<IStorefrontPromotionCheckoutContinuation> continuations)
+    IEnumerable<IStorefrontPromotionCheckoutContinuation> continuations,
+    IEnumerable<IOrderPromotionOriginalCapturePort>? originalCaptures = null)
 {
     /// <summary>Attempts only the exact owner-approved continuation; absent authority stays closed.</summary>
     public async Task<StorefrontStartPaymentResult?> TryStartAsync(StorefrontStartPaymentRequest request,
-        StorefrontProviderSelection selection, StorefrontPromotionQuoteView quote, CancellationToken token)
+        StorefrontProviderSelection selection, StorefrontPromotionQuoteView quote, CancellationToken token,
+        StorefrontPromotionAcceptanceQuoteCapture? capture = null)
     {
         token.ThrowIfCancellationRequested();
-        if (System.Transactions.Transaction.Current is not null || !user.IsAuthenticated
+        if (request.PromotionRecoveryOnly || capture is null || string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            || !string.IsNullOrWhiteSpace(request.CouponCode) || System.Transactions.Transaction.Current is not null || !user.IsAuthenticated
             || user.UserId is not Guid actor || actor == Guid.Empty || request.AuthenticatedUserId != actor
             || commerce.Current is not { } context || stores.Current is not { } store
             || store.MerchandisingStoreId is not Guid storeId || storeId == Guid.Empty
@@ -77,9 +80,11 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
         // storefront draft mode to V2 cannot grant economic execution or strand a reserved claim.
         var readers = materialReaders.Take(2).ToArray();
         var paths = continuations.Take(2).ToArray();
-        if (paths.Length != 1 || (quote.Status == "Quoted" && readers.Length != 1)) return null;
+        var originals = (originalCaptures ?? []).Take(2).ToArray();
+        if (paths.Length != 1 || originals.Length != 1 || (quote.Status == "Quoted" && readers.Length != 1)) return null;
         var cart = await carts.GetCartAsync(request.CartId, new CartAccess(actor, request.GuestSecret), token);
-        if (cart is null || cart.Status != CartStatus.Active || cart.Version != request.ExpectedCartVersion
+        if (cart is null || cart.Status != CartStatus.Active || cart.AccessKind != CartAccessKind.Authenticated
+            || cart.OwnerUserId != actor || cart.Version != request.ExpectedCartVersion
             || string.IsNullOrWhiteSpace(cart.Market)
             || !(store.AllowedMarkets?.Contains(cart.Market) ?? string.Equals(store.Market, cart.Market, StringComparison.Ordinal)))
             return null;
@@ -101,45 +106,25 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
             request.IdempotencyKey.Trim(), intent.ProposalId, quote.MaterialFingerprint!, payable.Fingerprint,
             reference, currency, scale, payable.ValidUntil, quote.Status == "NoEligible", choices);
 
-        if (!await paths[0].CanContinueAsync(binding, token) || !Current() || clock.UtcNow >= binding.QuoteValidUntil) return null;
-        if (binding.IsNoEligible)
-        {
-            if (gifts.Count != 0) return null;
-            // The actual independent negative evaluation already proved no grant. There is
-            // no claim to accept or reserve. S16 must continue the exact base-payable checkout.
-            var negative = await paths[0].ContinueWithoutPromotionAsync(request, selection, binding, token);
-            return Current() && negative.CheckoutId == key.CheckoutId ? negative : null;
-        }
-        var prepared = await readers[0].ReadPreparedAsync(binding, token);
-        if (!Current() || prepared is null || prepared.Key != key || prepared.CartVersion != cart.Version
-            || prepared.Material is not { } material || material.Scope != scope
-            || material.Currency != currency || material.CurrencyScale != scale
-            || material.AcceptanceReference != reference || material.ValidUntil > payable.ValidUntil
-            || material.Selections.Payment != choices.Payment
-            || material.Selections.ShippingSelectionRevision != revision
-            || material.Selections.ProtectedCouponReference != choices.ProtectedCouponReference
-            || material.Selections.Gifts.Count != gifts.Count
-            || !material.Selections.Gifts.ToHashSet().SetEquals(gifts)) return null;
-        // The existing coordinator independently verifies the exact signed owner plan and primary
-        // accepted intent, then recovers/reserves that same operation. Hashes alone are not authority.
-        var accepted = await coordinator.AcceptAsync(new(key, cart.Version, prepared.IntentSchemaVersion,
-            prepared.AcceptedPlanFingerprint, prepared.PolicyVersion, material), token);
-        if (!Current() || accepted.Outcome is not (OrderPromotionReserveOutcome.Accepted or OrderPromotionReserveOutcome.Reserved))
+        // Readiness and the actual owner locator are read-only. No H0 write without an actual
+        // continuation; no reserve, checkout or payment before independently read-back H0.
+        if (!await paths[0].CanContinueAsync(binding, token) || !Current() || clock.UtcNow >= binding.QuoteValidUntil)
             return null;
-        var reserved = await coordinator.ReserveAcceptedAsync(key, token);
-        if (!Current() || reserved.Outcome != OrderPromotionReserveOutcome.Reserved
-            || reserved.Receipt is not { } receipt || receipt.OperationId != key.OperationId
-            || receipt.ClaimId != key.ClaimId || receipt.CheckoutId != key.CheckoutId) return null;
+        var prepared = binding.IsNoEligible ? null : await ReadPreparedAsync(readers[0], binding, token);
+        if (!Current() || !binding.IsNoEligible && prepared is null || binding.IsNoEligible && gifts.Count != 0)
+            return null;
+        var written = await originals[0].CaptureOriginalAsync(binding, capture, token);
+        if (!Current()) return Unavailable();
+        if (written.Status == OrderPromotionOriginalCaptureStatus.Conflict)
+            return StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionQuoteChanged);
+        if (written.Status != OrderPromotionOriginalCaptureStatus.Found || written.Original is not { } original
+            || !ExactBinding(original.Binding, binding) || !ValidReceipt(original)) return Unavailable();
 
-        // A proven reserve is not a payment. The independent lifecycle owner must continue the
-        // exact operation and recover any late failure; never return a synthesized initiation.
-        var result = await paths[0].ContinueAsync(request, selection, binding, receipt, token);
-        return Current() && result.CheckoutId == key.CheckoutId ? result : null;
+        return await ContinueCapturedAsync(request, selection, original, prepared, paths[0], Current, token);
     }
 
-    /// <summary>Reads the exact primary accepted intent before a time-sensitive fresh quote.
-    /// Changed idempotency/material is a conflict; an unknown reserve reuses its original operation.
-    /// </summary>
+    /// <summary>Reads the exact primary H0 and S14 intent before any time-sensitive fresh quote.
+    /// Only proven primary absence returns null. Unknown or changed material is never permission to reprice.</summary>
     public async Task<StorefrontStartPaymentResult?> TryReplayAsync(StorefrontStartPaymentRequest request,
         StorefrontProviderSelection selection, CancellationToken token)
     {
@@ -148,55 +133,180 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
             || user.UserId is not Guid actor || actor == Guid.Empty || actor != request.AuthenticatedUserId
             || commerce.Current is not { } context || stores.Current is not { } store
             || store.MerchandisingStoreId is not Guid storeId || storeId == Guid.Empty
-            || request.PromotionAcceptance is not { } intent
+            || request.PromotionAcceptance is null
             || !long.TryParse(request.ExpectedSelectionRevision, NumberStyles.None, CultureInfo.InvariantCulture,
-                out var revision) || revision <= 0) return null;
+                out var revision) || revision <= 0) return Unavailable();
         var primary = intentStores.Take(2).ToArray();
         var paths = continuations.Take(2).ToArray();
-        if (primary.Length != 1 || paths.Length != 1) return null;
+        var originals = (originalCaptures ?? []).Take(2).ToArray();
+        if (primary.Length != 1 || paths.Length != 1 || originals.Length != 1) return Unavailable();
         var scope = new OrderPromotionIntentScope(context.Edition.DeploymentId, context.Edition.Edition.ToString(),
             context.Tenant?.TenantId.Value, storeId, store.Market ?? string.Empty);
         var key = StableKey(scope, actor, request.CartId);
         bool Current() => user.IsAuthenticated && user.UserId == actor
             && ReferenceEquals(commerce.Current, context) && ReferenceEquals(stores.Current, store)
             && System.Transactions.Transaction.Current is null;
+        var lookup = await originals[0].ReadOriginalAsync(key, actor, token);
+        if (!Current()) return Unavailable();
+        if (lookup.Status == OrderPromotionOriginalCaptureStatus.Absent && lookup.Original is null)
+            return request.PromotionRecoveryOnly ? Unavailable() : null;
+        if (lookup.Status != OrderPromotionOriginalCaptureStatus.Found || lookup.Original is not { } original
+            || !ValidReceipt(original)) return Unavailable();
+        var binding = original.Binding;
+        if (binding.Key != key || binding.ActorUserId != actor
+            || binding.Scope.DeploymentId != scope.DeploymentId || binding.Scope.Edition != scope.Edition
+            || binding.Scope.TenantId != scope.TenantId || binding.Scope.StoreId != scope.StoreId
+            || !(store.AllowedMarkets?.Contains(binding.Scope.Market)
+                ?? string.Equals(store.Market, binding.Scope.Market, StringComparison.Ordinal)))
+            return Unavailable();
+        if (!MatchesOriginalRequest(binding, request, selection.PaymentMethodId, revision))
+            return StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionQuoteChanged);
+
         var record = await primary[0].ReadOwnedAsync(key, actor, token);
-        if (!Current())
-            return StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
+        if (!Current()) return Unavailable();
+        if (binding.IsNoEligible)
+        {
+            if (record is not null) return Unavailable(); // negative cannot coexist with a positive S14 intent
+            var negative = await paths[0].TryResumeWithoutPromotionAsync(request, selection, key, token);
+            if (!Current()) return Unavailable();
+            if (negative is not null) return negative.CheckoutId == key.CheckoutId ? negative : Unavailable();
+            // Only an exact non-recovery-only resubmission within the original validity may
+            // continue that SAME durable negative operation; never a new quote or checkout ID.
+            if (request.PromotionRecoveryOnly || clock.UtcNow >= OriginalDeadline(original)
+                || !await paths[0].CanContinueAsync(binding, token) || !Current()) return Unavailable();
+            return await ContinueCapturedAsync(request, selection, original, null, paths[0], Current, token);
+        }
         if (record is null)
         {
-            // Negative V2 checkouts have no S14 intent. The continuation must prove the
-            // existing canonical Order operation and exact acceptance before resuming.
-            var negative = await paths[0].TryResumeWithoutPromotionAsync(request, selection, key, token);
-            if (!Current())
-                return StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
-            return negative?.CheckoutId == key.CheckoutId ? negative : null;
+            // The original H0 may have committed before S14 acceptance. Null S14 is not proof of
+            // no reserve. Strict recovery-only must not create an intent. A live explicit repeat
+            // may call the existing idempotent signed Accept on the same binding, never reprice.
+            if (request.PromotionRecoveryOnly || clock.UtcNow >= binding.QuoteValidUntil
+                || !await paths[0].CanContinueAsync(binding, token) || !Current()) return Unavailable();
+            var readers = materialReaders.Take(2).ToArray();
+            if (readers.Length != 1) return Unavailable();
+            var prepared = await ReadPreparedAsync(readers[0], binding, token);
+            if (!Current() || prepared is null) return Unavailable();
+            return await ContinueCapturedAsync(request, selection, original, prepared, paths[0], Current, token);
         }
-        if (AcceptedPromotionIntentMaterialCodec.Decode(record) is not { } material
-            || material.Scope.DeploymentId != scope.DeploymentId || material.Scope.Edition != scope.Edition
-            || material.Scope.TenantId != scope.TenantId || material.Scope.StoreId != scope.StoreId
-            || !(store.AllowedMarkets?.Contains(material.Scope.Market)
-                ?? string.Equals(store.Market, material.Scope.Market, StringComparison.Ordinal)))
-            return StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
-        var choices = Choices(intent, material.Currency, revision);
-        if (record.CartVersion != request.ExpectedCartVersion || intent.PaymentMethodId != selection.PaymentMethodId
-            || material.AcceptanceReference != Reference(key, material.Scope, actor, request,
-                material.Currency, material.CurrencyScale, choices))
-            return StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionQuoteChanged);
+        if (record.CartVersion != binding.CartVersion || record.ActorUserId != actor
+            || AcceptedPromotionIntentMaterialCodec.Decode(record) is not { } material
+            || !ExactMaterial(material, binding) || material.ValidUntil > OriginalDeadline(original)) return Unavailable();
         var authority = new OrderPromotionReserveAuthority(key.OperationId, key.IntentId, key.ClaimId, key.CheckoutId, key.CartId,
             record.CartVersion, record.IntentSchemaVersion, record.CustomerId, record.ActorUserId,
             record.AcceptedPlanFingerprint, record.PolicyVersion, material, clock.UtcNow >= material.ValidUntil);
-        if (!await paths[0].CanResumeAsync(authority, token) || !Current())
-            return StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
+        if (!await paths[0].CanResumeAsync(authority, token) || !Current()) return Unavailable();
         var reserved = await coordinator.ReserveAcceptedAsync(key, token);
         if (!Current() || reserved.Outcome != OrderPromotionReserveOutcome.Reserved
             || reserved.Receipt is not { } receipt || receipt.OperationId != key.OperationId
             || receipt.ClaimId != key.ClaimId || receipt.CheckoutId != key.CheckoutId)
-            return StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
+            return Unavailable();
         var result = await paths[0].ResumeAsync(request, selection, authority, receipt, token);
-        return Current() && result.CheckoutId == key.CheckoutId ? result
-            : StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
+        return Current() && result.CheckoutId == key.CheckoutId ? result : Unavailable();
     }
+
+    private async Task<StorefrontStartPaymentResult> ContinueCapturedAsync(StorefrontStartPaymentRequest request,
+        StorefrontProviderSelection selection, OrderPromotionOriginalCaptureReceipt original,
+        OrderPromotionCheckoutPreparedMaterial? prepared, IStorefrontPromotionCheckoutContinuation path,
+        Func<bool> current, CancellationToken token)
+    {
+        var binding = original.Binding;
+        var key = binding.Key;
+        var deadline = OriginalDeadline(original);
+        // This method is only reachable from a verified original H0 receipt. Readiness cannot
+        // create it. Expired fresh acceptance cannot create a new S14 intent or negative checkout.
+        if (!current() || request.PromotionRecoveryOnly || clock.UtcNow >= deadline)
+            return Unavailable();
+        if (binding.IsNoEligible)
+        {
+            if (binding.Selections.Gifts.Count != 0 || prepared is not null) return Unavailable();
+            var negative = await path.ContinueWithoutPromotionAsync(request, selection, binding, token);
+            return current() && negative.CheckoutId == key.CheckoutId ? negative : Unavailable();
+        }
+        if (prepared is null || prepared.Key != key || prepared.CartVersion != binding.CartVersion
+            || !ExactMaterial(prepared.Material, binding) || prepared.Material.ValidUntil > deadline) return Unavailable();
+        var accepted = await coordinator.AcceptAsync(new(key, binding.CartVersion, prepared.IntentSchemaVersion,
+            prepared.AcceptedPlanFingerprint, prepared.PolicyVersion, prepared.Material), token);
+        if (!current() || accepted.Outcome is not (OrderPromotionReserveOutcome.Accepted or OrderPromotionReserveOutcome.Reserved))
+            return Unavailable();
+        var reserved = await coordinator.ReserveAcceptedAsync(key, token);
+        if (!current() || reserved.Outcome != OrderPromotionReserveOutcome.Reserved
+            || reserved.Receipt is not { } receipt || receipt.OperationId != key.OperationId
+            || receipt.ClaimId != key.ClaimId || receipt.CheckoutId != key.CheckoutId) return Unavailable();
+        var result = await path.ContinueAsync(request, selection, binding, receipt, token);
+        return current() && result.CheckoutId == key.CheckoutId ? result : Unavailable();
+    }
+
+    private static async Task<OrderPromotionCheckoutPreparedMaterial?> ReadPreparedAsync(
+        IOrderPromotionCheckoutPreparedMaterialReader reader, OrderPromotionCheckoutAcceptanceBinding binding,
+        CancellationToken token)
+    {
+        var prepared = await reader.ReadPreparedAsync(binding, token);
+        return prepared is not null && prepared.Key == binding.Key && prepared.CartVersion == binding.CartVersion
+            && ExactMaterial(prepared.Material, binding) ? prepared : null;
+    }
+
+    private static bool ExactMaterial(OrderPromotionAcceptedMaterial? material, OrderPromotionCheckoutAcceptanceBinding binding) =>
+        material is not null && material.Scope == binding.Scope && material.Currency == binding.Currency
+        && material.CurrencyScale == binding.CurrencyScale && material.AcceptanceReference == binding.AcceptanceReference
+        && material.ValidUntil <= binding.QuoteValidUntil && ExactSelections(material.Selections, binding.Selections);
+
+    private static bool ExactSelections(OrderPromotionIntentSelections? left, OrderPromotionIntentSelections? right) =>
+        left is not null && right is not null && left.Payment == right.Payment
+        && left.ShippingSelectionRevision == right.ShippingSelectionRevision
+        && left.ProtectedCouponReference == right.ProtectedCouponReference
+        && left.Gifts is not null && right.Gifts is not null && left.Gifts.Count == right.Gifts.Count
+        && left.Gifts.ToHashSet().Count == left.Gifts.Count && right.Gifts.ToHashSet().Count == right.Gifts.Count
+        && left.Gifts.ToHashSet().SetEquals(right.Gifts);
+
+    private static bool ExactBinding(OrderPromotionCheckoutAcceptanceBinding left, OrderPromotionCheckoutAcceptanceBinding right) =>
+        left is not null && right is not null && left.Key == right.Key && left.Scope == right.Scope
+        && left.ActorUserId == right.ActorUserId && left.CartVersion == right.CartVersion
+        && left.IdempotencyKey == right.IdempotencyKey && left.ProposalId == right.ProposalId
+        && left.ProposalMaterialFingerprint == right.ProposalMaterialFingerprint
+        && left.PayableFingerprint == right.PayableFingerprint && left.AcceptanceReference == right.AcceptanceReference
+        && left.Currency == right.Currency && left.CurrencyScale == right.CurrencyScale
+        && left.QuoteValidUntil == right.QuoteValidUntil && left.IsNoEligible == right.IsNoEligible
+        && ExactSelections(left.Selections, right.Selections);
+
+    private static DateTimeOffset OriginalDeadline(OrderPromotionOriginalCaptureReceipt original)
+    {
+        var deadline = original.Binding.QuoteValidUntil;
+        if (original.Capture.CartExpiresAt is { } cartDeadline && cartDeadline < deadline) deadline = cartDeadline;
+        foreach (var group in original.Capture.ShippingGroups)
+            if (group.Plan.AcceptedEvidence?.CarrierQuote is { } carrier && carrier.FreshUntilUtc < deadline)
+                deadline = carrier.FreshUntilUtc;
+        return deadline;
+    }
+
+    private static bool ValidReceipt(OrderPromotionOriginalCaptureReceipt receipt) =>
+        receipt.Binding is { Key: not null, Scope: not null, Selections: not null } binding
+        && receipt.Capture is { Identity: not null, Payable: not null, ShippingGroups: not null } capture
+        && receipt.Fingerprint is { Length: 64 } && receipt.Fingerprint.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f')
+        && receipt.CapturedAt.Offset == TimeSpan.Zero && receipt.CapturedAt >= capture.Identity.ValidFrom
+        && receipt.CapturedAt < binding.QuoteValidUntil && binding.Key.CartId == capture.Identity.CartId
+        && binding.ActorUserId == capture.ActorUserId && binding.Scope.Market == capture.Market
+        && binding.CartVersion == capture.Identity.CartVersion && binding.PayableFingerprint == capture.Payable.Fingerprint
+        && binding.QuoteValidUntil == capture.Payable.ValidUntil && binding.IsNoEligible == capture.IsNoEligible;
+
+    internal static bool MatchesOriginalRequest(OrderPromotionCheckoutAcceptanceBinding binding,
+        StorefrontStartPaymentRequest request, Guid? selectedMethodId, long revision)
+    {
+        if (request.PromotionAcceptance is not { } intent || request.AuthenticatedUserId != binding.ActorUserId
+            || request.CartId != binding.Key.CartId || request.ExpectedCartVersion != binding.CartVersion
+            || string.IsNullOrWhiteSpace(request.IdempotencyKey) || request.IdempotencyKey.Trim() != binding.IdempotencyKey
+            || !string.IsNullOrWhiteSpace(request.CouponCode)
+            || intent.ProposalId != binding.ProposalId || intent.PayableFingerprint != binding.PayableFingerprint
+            || selectedMethodId != intent.PaymentMethodId || intent.PaymentMethodId == Guid.Empty
+            || revision <= 0) return false;
+        var choices = Choices(intent, binding.Currency, revision);
+        return ExactSelections(binding.Selections, choices)
+            && binding.AcceptanceReference == Reference(binding.Key, binding.Scope, binding.ActorUserId, request,
+                binding.Currency, binding.CurrencyScale, choices);
+    }
+
+    private static StorefrontStartPaymentResult Unavailable() =>
+        StorefrontStartPaymentComposer.Reject(StorefrontStartPaymentFault.PromotionAcceptanceUnavailable);
 
     private static OrderPromotionIntentSelections Choices(StorefrontPromotionAcceptanceInput intent, string currency, long revision) =>
         new(new(currency, intent.PaymentMethodId), revision,
@@ -208,7 +318,7 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
     // The payable fingerprint already binds the full Promotion material and validity window.
     // Binding it here lets recovery recompute this reference from the original exact request
     // and immutable S14 material, even after the previous quote expires or the cart is converted.
-    private static string Reference(OrderPromotionReserveLookup key, OrderPromotionIntentScope scope, Guid actor,
+    internal static string Reference(OrderPromotionReserveLookup key, OrderPromotionIntentScope scope, Guid actor,
         StorefrontStartPaymentRequest request, string currency, int scale, OrderPromotionIntentSelections choices) =>
         "s15:" + Digest(new
         {
