@@ -163,6 +163,65 @@ public sealed class StorefrontPromotionAcceptanceQuoteCaptureTests
         Assert.Null(OrderPromotionCheckoutCaptureCodec.Encode(envelope with { SchemaVersion = 1 }, 64 * 1024));
     }
 
+    [Fact]
+    public void H0_H1_materialization_identifies_same_real_destinations_and_denies_changed_original_award()
+    {
+        var f = Fixture();
+        var capture = CheckoutDirectory.CreateAcceptanceQuoteCapture(f.Cart, f.Actor, f.Owner, f.Basis,
+            f.Taxes, f.Selection, f.Delivery, f.Payable)!;
+        var binding = Binding(capture);
+        var at = capture.Identity.ValidFrom.AddSeconds(1);
+        var envelope = new OrderPromotionCheckoutCaptureEnvelope(OrderPromotionCheckoutCaptureCodec.SchemaVersion,
+            binding, capture, at);
+        var original = new OriginalOrderPromotionCheckoutCapture(envelope,
+            OrderPromotionCheckoutCaptureCodec.Encode(envelope, 64 * 1024)!.Fingerprint);
+        var proposal = capture.OriginalProposal!;
+        var key = binding.Key;
+        var planHash = new string('e', 64);
+        var material = new OrderPromotionAcceptedMaterial(1, binding.Scope, proposal.Identity.PolicyFingerprint,
+            planHash, proposal.Identity.Generation, binding.Currency, binding.CurrencyScale, proposal.Identity.ValidFrom,
+            binding.QuoteValidUntil, binding.AcceptanceReference, binding.Selections);
+        var authority = new OrderPromotionReserveAuthority(key.OperationId, key.IntentId, key.ClaimId,
+            key.CheckoutId, key.CartId, binding.CartVersion, 1, Guid.NewGuid(), binding.ActorUserId,
+            planHash, proposal.Identity.PolicyVersion, material, false);
+        var claim = new PromotionClaimSnapshot(key.ClaimId, key.CheckoutId, PromotionClaimStatus.Reserved, 1, binding.QuoteValidUntil);
+        var eventId = Guid.NewGuid();
+        var reserve = new OrderPromotionReserveReceipt(key.OperationId, key.ClaimId, key.CheckoutId, 1, claim.ExpiresAt, eventId, null);
+        var paid = proposal.Lines[0];
+        var a = paid.Awards[0];
+        var g = proposal.ShippingGroups[0];
+        var b = g.Awards[0];
+        var merchandise = new PromotionClaimAwardAllocation(0, a.BenefitId, PromotionClaimAllocationDimension.Merchandise,
+            a.DiscountMinor, planHash, [], [new(paid.LineId, paid.SellerId, paid.PriceId, null, null, null,
+                paid.QuantityPrecision, a.MatchedQuantityScaled, a.ConsumedQuantityScaled, paid.OriginalMinor,
+                a.PreBenefitMinor, a.DiscountMinor, a.RemainingMinor)], [], null, null, [], [], [], []);
+        var shipping = new PromotionClaimAwardAllocation(1, b.BenefitId, PromotionClaimAllocationDimension.Shipping,
+            b.DiscountMinor, planHash, [], [], [new(g.GroupId, g.SellerId, g.SelectionRevision,
+                capture.ShippingGroups[0].Plan.MethodCode, Guid.NewGuid(), "platform", "capture", 1, "quote",
+                proposal.Identity.ValidFrom, proposal.Identity.ValidUntil, g.OriginalMinor, b.DiscountMinor, g.PaidLineIds)],
+            null, null, [], [], [], []);
+        // Fixtures are only typed inputs to the pure join; no actual manifest, signed facts or owner I/O.
+        var h1 = new PromotionClaimAllocationsSnapshot(1, claim,
+            new(key.OperationId, key.ClaimId, claim, eventId), key.CartId, binding.CartVersion, key.IntentId,
+            planHash, planHash, proposal.Identity.PolicyFingerprint, proposal.Identity.PolicyVersion,
+            proposal.Identity.Generation, binding.Currency, binding.CurrencyScale,
+            new(proposal.CampaignId, proposal.RevisionId, proposal.CommercialRevision, 1, 1, proposal.TermsFingerprint, planHash, planHash),
+            planHash, [merchandise, shipping]);
+        var first = OrderPromotionCheckoutMaterializationIdentity.Create(original, authority, reserve, h1, at, 100)!;
+        Assert.NotNull(first);
+        var replay = OrderPromotionCheckoutMaterializationIdentity.Create(original, authority, reserve, h1, at, 100)!;
+        Assert.Equal(key.CheckoutId, first.CheckoutId);
+        Assert.Equal(first.PaidLines[0], replay.PaidLines[0]);
+        Assert.Equal(first.SellerOrderIds[paid.SellerId], first.PaidLines[0].SellerOrderId);
+        Assert.Equal(g.GroupId, first.ShippingGroups[0].OrderShippingGroupId);
+        Assert.Equal(first.PaidLines[0].OrderLineId, Assert.Single(first.ShippingGroups[0].OrderLineIds));
+        Assert.Null(OrderPromotionCheckoutMaterializationIdentity.Create(original, authority, reserve,
+            h1 with { Awards = [merchandise with { BenefitId = Guid.NewGuid() }, shipping] }, at, 100));
+        Assert.Null(OrderPromotionCheckoutMaterializationIdentity.Create(original, authority, reserve,
+            h1 with { CurrentClaim = claim with { Status = PromotionClaimStatus.Consumed } }, at, 100));
+        Assert.Null(OrderPromotionCheckoutMaterializationIdentity.Create(original, authority, reserve, h1, at, 1));
+    }
+
     private static OrderPromotionCheckoutAcceptanceBinding Binding(StorefrontPromotionAcceptanceQuoteCapture c) =>
         new(new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), c.Identity.CartId),
             new("deployment", "Marketplace", null, Guid.NewGuid(), c.Market), c.ActorUserId, c.Identity.CartVersion,
