@@ -12,7 +12,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 // a new discount/funding allocator, owner permission or a reserve/read registration.
 internal sealed record PromotionClaimAllocationEnvelope(int AwardOrdinal, Guid BenefitId,
     PromotionClaimAllocationDimension Dimension, long AmountMinor, string AwardSnapshotHash,
-    Guid? GiftRowId, Guid? CommitmentId, string CommitmentFingerprint,
+    Guid? GiftRowId, Guid? CommitmentId, string CommitmentFingerprint, Guid FundingPlanId,
     IReadOnlyList<PromotionClaimCostPortion> Portions,
     IReadOnlyList<PromotionClaimFundingRounding> FundingRounding,
     IReadOnlyList<PromotionClaimFundingShare> FundingShares, JsonElement Detail);
@@ -218,7 +218,7 @@ internal static class PromotionClaimAllocationEnvelopeReader
             Need(row.ResidualMinor == (count == 1 ? (long?)rounding[share.AllocationId].RoundingResidualMinor : null));
         }
         return new(award.Row.Ordinal, award.Row.BenefitId, award.Dimension, award.Row.AmountMinor!.Value,
-            award.Row.SnapshotHash, award.Gift, award.Row.CommitmentId, award.CommitmentFingerprint,
+            award.Row.SnapshotHash, award.Gift, award.Row.CommitmentId, award.CommitmentFingerprint, award.PlanId,
             award.Portions, award.Rounding, Array.AsReadOnly(shares.Select(x => x.Share).ToArray()), award.Detail);
     }
 

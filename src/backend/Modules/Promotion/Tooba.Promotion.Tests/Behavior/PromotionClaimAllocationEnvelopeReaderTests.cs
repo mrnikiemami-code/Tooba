@@ -153,4 +153,64 @@ public sealed class PromotionClaimAllocationEnvelopeReaderTests
         var f = Create(dimension: CampaignRewardCostDimension.DeferredCredit);
         Assert.Null(Read(f, Manifest(f)));
     }
+
+    private static Fixture FullMerchandise(bool wrongLineMoney = false)
+    {
+        var f = Create();
+        var award = System.Text.Json.Nodes.JsonNode.Parse(f.Rows[0].Snapshot)!.AsObject();
+        var lines = award["portions"]!.AsArray().Select(p =>
+        {
+            var amount = p!["minor"]!.GetValue<long>();
+            return new
+            {
+                lineId = p["lineId"]!.GetValue<Guid>(), sellerId = p["sellerId"]!.GetValue<Guid>(),
+                priceId = p["priceId"]!.GetValue<Guid>(), offerId = Guid.NewGuid(), productId = Guid.NewGuid(),
+                bundle = (object?)null, quantityPrecision = 0, matchedQuantityScaled = 1L, consumedQuantityScaled = 0L,
+                originalBaseMinor = 200L, preBenefitMinor = 200L,
+                discountMinor = wrongLineMoney ? 101L - amount : amount,
+                remainingMinor = 200L - (wrongLineMoney ? 101L - amount : amount)
+            };
+        }).ToArray();
+        award["detail"] = System.Text.Json.JsonSerializer.SerializeToNode(new
+        {
+            family = CampaignSelectedMerchandiseFamily.Percentage, lines,
+            quantitySlices = Array.Empty<object>(), setPriceGroups = (object?)null,
+            economicBundle = (object?)null, tierComponents = (object?)null
+        }, Json);
+        SetPayload(f.Rows[0], award.ToJsonString(Json));
+        return f;
+    }
+
+    private static PromotionClaimAllocationsSnapshot? ReadTyped(Fixture f, PromotionClaimAllocationManifest? manifest,
+        DateTimeOffset? observedAt = null) => PromotionClaimAllocationDetailReader.ProjectVerified(
+            manifest, f.Claim, f.Campaign, f.Receipt, f.Rows, observedAt ?? f.Claim.CreatedAt, Budget(), default);
+
+    [Fact]
+    public void Typed_h1_merchandise_preserves_exact_line_and_funding_facts_without_repricing()
+    {
+        var f = FullMerchandise();
+        var manifest = Manifest(f);
+        var result = Assert.IsType<PromotionClaimAllocationsSnapshot>(ReadTyped(f, manifest));
+        Assert.Equal(manifest.Fingerprint, result.SnapshotFingerprint);
+        var award = Assert.Single(result.Awards);
+        Assert.Equal(new long[] { 60, 41 }, award.PaidLines.Select(x => x.DiscountMinor).ToArray());
+        Assert.Equal(new long[] { 140, 159 }, award.PaidLines.Select(x => x.RemainingMinor).ToArray());
+        Assert.Equal(award.Portions.Select(x => x.LineId), award.PaidLines.Select(x => (Guid?)x.LineId));
+        Assert.Equal(f.Receipt, result.OriginalReserveReceipt);
+        Assert.Empty(award.ShipmentGroups);
+        Assert.Null(award.Gift);
+    }
+
+    [Fact]
+    public void Typed_h1_denies_wrong_per_line_amount_missing_detail_and_expired_reserved_claim()
+    {
+        var bad = FullMerchandise(wrongLineMoney: true);
+        Assert.Null(ReadTyped(bad, Manifest(bad))); // total unchanged, exact line attribution wrong
+        var absent = Create();
+        Assert.Null(ReadTyped(absent, Manifest(absent)));
+        var good = FullMerchandise();
+        var manifest = Manifest(good);
+        Assert.Null(ReadTyped(good, null));
+        Assert.Null(ReadTyped(good, manifest, good.Claim.ExpiresAt));
+    }
 }
