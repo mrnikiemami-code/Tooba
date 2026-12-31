@@ -3,6 +3,7 @@ using Tooba.Cart.Contracts;
 using Tooba.Order.Application.Checkout.Contracts;
 using Tooba.Order.Application.Checkout.Process;
 using Tooba.Order.Domain.Checkout;
+using Tooba.Order.Contracts.Storefront;
 using Tooba.Order.Infrastructure.Checkout.Persistence;
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Xunit;
@@ -55,10 +56,70 @@ public sealed class StorefrontPromotionAcceptanceQuoteCaptureTests
             f.Basis with { IsNoEligible = true }, f.Taxes, f.Selection, f.Delivery, f.Payable));
     }
 
+    [Fact]
+    public void H0_codec_restores_exact_original_shipping_owner_carrier_and_dispatch_without_a_fresh_quote()
+    {
+        var f = Fixture(extendedEvidence: true);
+        var capture = CheckoutDirectory.CreateAcceptanceQuoteCapture(f.Cart, f.Actor, f.Owner, f.Basis,
+            f.Taxes, f.Selection, f.Delivery, f.Payable)!;
+        var envelope = new OrderPromotionCheckoutCaptureEnvelope(1, Binding(capture), capture,
+            capture.Identity.ValidFrom.AddSeconds(1));
+        var encoded = OrderPromotionCheckoutCaptureCodec.Encode(envelope, 64 * 1024);
+        Assert.NotNull(encoded);
+        var read = OrderPromotionCheckoutCaptureCodec.Decode(encoded!.Payload, encoded.Fingerprint, 64 * 1024);
+        Assert.NotNull(read);
+        Assert.Equal(capture.Payable, read!.Capture.Payable);
+        Assert.Equal(capture.Delivery, read.Capture.Delivery);
+        Assert.Equal(envelope.Binding.Key, read.Binding.Key);
+        Assert.Equal(envelope.CapturedAt, read.CapturedAt);
+        var original = capture.ShippingGroups[0].Plan.AcceptedEvidence!;
+        var restored = read.Capture.ShippingGroups[0].Plan.AcceptedEvidence!;
+        Assert.Equal(original.SnapshotId, restored.SnapshotId);
+        Assert.Equal(original.SourceRevision, restored.SourceRevision);
+        Assert.Equal(original.Owner.Kind, restored.Owner.Kind);
+        Assert.Equal(original.CarrierQuote!.ProviderReference, restored.CarrierQuote!.ProviderReference);
+        Assert.Equal(original.CarrierQuote.FreshUntilUtc, restored.CarrierQuote.FreshUntilUtc);
+        Assert.Equal(original.PlannedDispatch!.ScheduleSourceRevision, restored.PlannedDispatch!.ScheduleSourceRevision);
+        Assert.Equal(original.PlannedDispatch.HandoffOpenTicks, restored.PlannedDispatch.HandoffOpenTicks);
+        Assert.Equal(encoded.Fingerprint, OrderPromotionCheckoutCaptureCodec.Encode(read, 64 * 1024)!.Fingerprint);
+    }
+
+    [Fact]
+    public void H0_codec_rejects_changed_original_payload_wrong_amount_and_expired_fresh_capture()
+    {
+        var f = Fixture();
+        var capture = CheckoutDirectory.CreateAcceptanceQuoteCapture(f.Cart, f.Actor, f.Owner, f.Basis,
+            f.Taxes, f.Selection, f.Delivery, f.Payable)!;
+        var envelope = new OrderPromotionCheckoutCaptureEnvelope(1, Binding(capture), capture,
+            capture.Identity.ValidFrom.AddSeconds(1));
+        var encoded = OrderPromotionCheckoutCaptureCodec.Encode(envelope, 64 * 1024)!;
+        var tampered = encoded.Payload.Replace("\"RecipientName\":\"fixture\"", "\"RecipientName\":\"changed\"");
+        Assert.NotEqual(encoded.Payload, tampered);
+        Assert.Null(OrderPromotionCheckoutCaptureCodec.Decode(tampered, encoded.Fingerprint, 64 * 1024));
+        Assert.Null(OrderPromotionCheckoutCaptureCodec.Decode(encoded.Payload, encoded.Fingerprint, 1));
+        Assert.Null(OrderPromotionCheckoutCaptureCodec.Encode(envelope with { CapturedAt = capture.Identity.ValidUntil }, 64 * 1024));
+        Assert.Null(OrderPromotionCheckoutCaptureCodec.Encode(envelope with
+        { Capture = capture with { AcceptedPayableMinor = capture.AcceptedPayableMinor + 1 } }, 64 * 1024));
+        var fake = new string('f', 64);
+        Assert.Null(OrderPromotionCheckoutCaptureCodec.Encode(envelope with
+        {
+            Binding = envelope.Binding with { PayableFingerprint = fake },
+            Capture = capture with { Payable = capture.Payable with { Fingerprint = fake } }
+        }, 64 * 1024));
+    }
+
+    private static OrderPromotionCheckoutAcceptanceBinding Binding(StorefrontPromotionAcceptanceQuoteCapture c) =>
+        new(new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), c.Identity.CartId),
+            new("deployment", "Marketplace", null, Guid.NewGuid(), c.Market), c.ActorUserId, c.Identity.CartVersion,
+            "fixture-idempotency", c.Identity.ProposalId, c.Identity.MaterialFingerprint, c.Payable.Fingerprint,
+            "s15:" + new string('a', 64), c.Identity.Currency, c.Identity.CurrencyScale, c.Identity.ValidUntil,
+            c.IsNoEligible, new(new(c.Identity.Currency, c.Identity.PaymentMethodId!.Value),
+                c.Identity.ShippingSelectionRevision, [], c.ProtectedCouponReference));
+
     private static (Guid Actor, CartSnapshot Cart, OrderQuoteOwnerCapture Owner,
         CheckoutDirectory.PromotionPayableBasis Basis, CheckoutDirectory.PromotionPayableTaxRow[] Taxes,
         CheckoutDirectory.PromotionPayableSelection Selection, StorefrontPromotionCapturedDelivery Delivery,
-        StorefrontPromotionPayableView Payable) Fixture()
+        StorefrontPromotionPayableView Payable) Fixture(bool extendedEvidence = false)
     {
         // Isolated original owner facts; not an authenticated runtime, signed plan, hold, payment or authority.
         var actor = Guid.NewGuid();
@@ -83,8 +144,16 @@ public sealed class StorefrontPromotionAcceptanceQuoteCaptureTests
             [new(line, seller, price, 1, 0, 100, 80, [new(benefit, 1, 1, 100, 20, 80)])],
             [new(group, seller, 1, [line], 20, 10, [new(benefit, 10)])], [], [], [], 100, 80, 20, 10);
         var tax = new CheckoutDirectory.PromotionPayableTaxRow(line, Guid.NewGuid(), "Taxable", 9m, 9);
+        var carrier = extendedEvidence ? ShippingGroupAcceptedCarrierQuote.Create("fixture", Guid.NewGuid(), 1,
+            "7", new string('e', 64), "IRR", 20m, 20m, 0m, 0m, 0m, 0m, now, now.AddMinutes(15),
+            "101", "202", 100m, 100m, 1m, 1m, 1m, "fixture-reference") : null;
+        var dispatch = extendedEvidence ? ShippingGroupPlannedDispatch.Create(date.AddDays(-1),
+            new TimeOnly(9, 0).Ticks, new TimeOnly(17, 0).Ticks, "Asia/Tehran", 1, 1, Guid.NewGuid(), 3_000_000_001L)
+            : null;
         var evidence = ShippingGroupAcceptedEvidenceTests.Evidence(Guid.NewGuid(), Guid.NewGuid(), 20m, 0m,
-            owner: ShippingGroupOwner.Marketplace());
+            formatVersion: extendedEvidence ? ShippingGroupAcceptedEvidence.CarrierScheduleFormatVersion
+                : ShippingGroupAcceptedEvidence.SupportedFormatVersion,
+            owner: ShippingGroupOwner.Marketplace(), carrierQuote: carrier, plannedDispatch: dispatch);
         var plan = new OrderShippingGroupPlan(group, seller, "post:standard", null, null, "fixture", null,
             20m, "IRR", date, date, "09:00-17:00", 2, [line], evidence);
         var selection = new CheckoutDirectory.PromotionPayableSelection(null, [], Guid.NewGuid(), Guid.NewGuid(),

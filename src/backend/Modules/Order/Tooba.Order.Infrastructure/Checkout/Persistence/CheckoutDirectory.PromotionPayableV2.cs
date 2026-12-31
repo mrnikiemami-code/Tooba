@@ -175,7 +175,7 @@ public sealed partial class CheckoutDirectory
         IReadOnlyList<PromotionPayableTaxRow> taxRows, PromotionPayableSelection? selection = null) =>
         CreatePromotionPayableView(PromotionPayableBasis.FromQuoted(proposal), taxRows, selection);
 
-    private static StorefrontPromotionPayableView CreatePromotionPayableView(PromotionPayableBasis basis,
+    internal static StorefrontPromotionPayableView CreatePromotionPayableView(PromotionPayableBasis basis,
         IReadOnlyList<PromotionPayableTaxRow> taxRows, PromotionPayableSelection? selection)
     {
         var identity = basis.Identity;
