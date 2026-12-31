@@ -305,7 +305,7 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
         {
             RewardFacts = new(Id(number), new(Id(703), 0, null, QuantityRoundingMode.Nearest),
                 new(Id(100 + number), Id(200 + number), seller, true, false, null), null,
-                new(Id(400 + number), "Base", "v1", At, null, "IRR", null, null, false))
+                new(Id(400 + number), "Base", "v1", at ?? At, null, "IRR", null, null, false))
         };
 
     private sealed record ShippingFixture(CampaignSelectedMerchandiseBasis Basis, CampaignCompositionPolicySnapshot Policy,
@@ -648,8 +648,10 @@ public sealed partial class CampaignRewardShippingCreditPolicyTests
     private static (ShippingFixture Fixture, CampaignSelectedFundingOwnerEvidence Proof) Fund(ShippingFixture f,
         long? budgetCap = null, long? sellerCap = null, long? sellerException = null)
     {
-        var plan = new FundingPlanInput(Id(18001), "campaign_default", null, "seller",
-            [new(Id(18002), "seller", null, null)]);
+        // SingleStore uses the approved store/platform funding role, not marketplace seller funding.
+        var role = f.Basis.Scope.Edition == ToobaEdition.Marketplace ? "seller" : "platform";
+        var plan = new FundingPlanInput(Id(18001), "campaign_default", null, role,
+            [new(Id(18002), role, null, null)]);
         var terms = f.Source.Terms;
         var limits = terms.Document.Limits! with
         {
