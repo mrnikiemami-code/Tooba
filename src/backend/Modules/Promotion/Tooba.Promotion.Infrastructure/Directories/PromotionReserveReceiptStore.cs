@@ -91,7 +91,7 @@ internal sealed class PromotionReserveReceiptStore(PromotionDbContext db, ICurre
             ownerBinding.CurrencyScale, ownerBinding.AcceptedFrom, ownerBinding.AcceptedUntil, ownerBinding.ReplayOnly, request.Selections?.ProtectedCouponReference);
     }
 
-    private bool Current(Key k)
+    internal bool Current(Key k)
     {
         var now = clock.UtcNow;
         return System.Transactions.Transaction.Current is null && k is not null && db.Database.IsNpgsql()

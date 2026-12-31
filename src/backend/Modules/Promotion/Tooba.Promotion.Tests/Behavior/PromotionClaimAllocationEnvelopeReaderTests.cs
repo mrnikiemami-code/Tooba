@@ -213,4 +213,48 @@ public sealed class PromotionClaimAllocationEnvelopeReaderTests
         Assert.Null(ReadTyped(good, null));
         Assert.Null(ReadTyped(good, manifest, good.Claim.ExpiresAt));
     }
+
+    // Pure binding fixture only. No live scope, authority, DB transaction or
+    // writer capability is claimed by constructing this test key.
+    private static PromotionReserveReceiptStore.Key ManifestKey(Fixture f) =>
+        new(null!, null!, null!, f.Claim.ScopeFingerprint, Hash, Hash, f.Receipt.OperationId,
+            f.Claim.ClaimId, f.Claim.CheckoutId, f.Receipt.EventId!.Value, f.Claim.CartId, f.Claim.CartVersion,
+            f.Claim.OrderIntentId, f.Claim.AcceptedFingerprint, f.Claim.PolicyVersion,
+            new(f.Claim.ActorUserId, f.Claim.CustomerId, null), f.Claim.AcceptedFrom, f.Claim.ExpiresAt,
+            f.Claim.PolicyFingerprint, f.Claim.PlanId, f.Claim.Generation, f.Claim.Currency, f.Claim.CurrencyScale,
+            f.Claim.AcceptedFrom, f.Claim.ExpiresAt, false);
+
+    [Fact]
+    public void Manifest_storage_binding_requires_original_reserve_and_exact_owner_receipt()
+    {
+        var f = FullMerchandise();
+        var key = ManifestKey(f);
+        var row = Assert.IsType<PromotionClaimAllocationManifestStore.Stored>(
+            PromotionClaimAllocationManifestStore.Capture(key, f.Claim, f.Campaign, f.Receipt, f.Rows, Budget(), default));
+        Assert.Equal(Manifest(f), PromotionClaimAllocationManifestStore.ValidateStored(row, key with { ReplayOnly = true },
+            f.Claim, f.Campaign, f.Receipt));
+        Assert.Null(PromotionClaimAllocationManifestStore.Capture(key with { ReplayOnly = true },
+            f.Claim, f.Campaign, f.Receipt, f.Rows, Budget(), default));
+        Assert.Null(PromotionClaimAllocationManifestStore.ValidateStored(row, key with { ReplayOnly = true, OperationId = Guid.NewGuid() },
+            f.Claim, f.Campaign, f.Receipt));
+        Assert.Null(PromotionClaimAllocationManifestStore.ValidateStored(row, key with { ReplayOnly = true, CartVersion = key.CartVersion + 1 },
+            f.Claim, f.Campaign, f.Receipt));
+        row.PrincipalScope = new string('b', 64);
+        Assert.Null(PromotionClaimAllocationManifestStore.ValidateStored(row, key with { ReplayOnly = true }, f.Claim, f.Campaign, f.Receipt));
+    }
+
+    [Fact]
+    public void Primary_read_budget_and_original_identity_deny_oversized_manifest_or_changed_request()
+    {
+        var f = FullMerchandise();
+        var manifest = Manifest(f);
+        Assert.True(PromotionClaimAllocationPrimaryReader.WithinReadBudget(manifest, Budget()));
+        Assert.False(PromotionClaimAllocationPrimaryReader.WithinReadBudget(manifest with { RowCount = int.MaxValue }, Budget()));
+        Assert.False(PromotionClaimAllocationPrimaryReader.WithinReadBudget(manifest with { RowCount = 100000 }, Budget()));
+        var request = new ReadPromotionClaimAllocationsRequest(f.Claim.ClaimId, f.Claim.CheckoutId, f.Claim.CartId,
+            f.Claim.CartVersion, f.Claim.OrderIntentId, f.Receipt.OperationId, f.Claim.AcceptedFingerprint, f.Claim.PolicyVersion);
+        Assert.True(PromotionClaimAllocationsV2Reader.Valid(request));
+        Assert.False(PromotionClaimAllocationsV2Reader.Valid(request with { ReserveOperationId = Guid.Empty }));
+        Assert.False(PromotionClaimAllocationsV2Reader.Valid(request with { AcceptedPlanFingerprint = "unproved" }));
+    }
 }

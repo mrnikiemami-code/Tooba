@@ -20,7 +20,7 @@ internal static partial class PromotionClaimAllocationDetailReader
         var recovered = PromotionClaimRecoveryReader.Project(claim, originalReserve, claim.ExpiresAt);
         var current = recovered.Value?.Claim;
         if (current is null || current.Status is not (PromotionClaimStatus.Reserved or PromotionClaimStatus.Consumed)
-            || observedAt < claim.CreatedAt
+            || observedAt < claim.CreatedAt || claim.TerminalReason is not null
             || current.Status == PromotionClaimStatus.Reserved && observedAt >= current.ExpiresAt
             || current.Status == PromotionClaimStatus.Consumed && (claim.ConsumedOrderId is not Guid order
                 || order == Guid.Empty || claim.TerminalAt is not DateTimeOffset terminal
