@@ -125,7 +125,16 @@ internal sealed class OrderPromotionCheckoutCaptureStore(OrderDbContext db, ICur
             return CompareOriginal(prior, binding, capture, maxBytes);
 
         // Null is not absence: independently prove the primary has no existing H0/S14 operation.
-        if (!await ProveAbsentAsync(key, actor, token) || !Current()) return unavailable;
+        if (!await ProveAbsentAsync(key, actor, token))
+        {
+            // An exact concurrent writer may have committed between the two reads. Recover
+            // its original once; other-key/corrupt/replica outcomes still fail closed.
+            if (!Current()) return unavailable;
+            var concurrent = await ReadOwnedAsync(key, actor, maxBytes, token);
+            return Current() && concurrent is not null
+                ? CompareOriginal(concurrent, binding, capture, maxBytes) : unavailable;
+        }
+        if (!Current()) return unavailable;
 
         var envelope = new OrderPromotionCheckoutCaptureEnvelope(OrderPromotionCheckoutCaptureCodec.SchemaVersion,
             binding, capture, clock.UtcNow.ToUniversalTime());

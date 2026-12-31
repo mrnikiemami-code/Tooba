@@ -111,8 +111,10 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
         if (!await paths[0].CanContinueAsync(binding, token) || !Current() || clock.UtcNow >= binding.QuoteValidUntil)
             return null;
         var prepared = binding.IsNoEligible ? null : await ReadPreparedAsync(readers[0], binding, token);
-        if (!Current() || !binding.IsNoEligible && prepared is null || binding.IsNoEligible && gifts.Count != 0)
-            return null;
+        if (!Current() || capture.ShippingGroups is null || !binding.IsNoEligible && prepared is null
+            || binding.IsNoEligible && gifts.Count != 0) return null;
+        var deadline = OriginalDeadline(binding, capture);
+        if (clock.UtcNow >= deadline || prepared is not null && prepared.Material.ValidUntil > deadline) return null;
         var written = await originals[0].CaptureOriginalAsync(binding, capture, token);
         if (!Current()) return Unavailable();
         if (written.Status == OrderPromotionOriginalCaptureStatus.Conflict)
@@ -269,11 +271,15 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
         && left.QuoteValidUntil == right.QuoteValidUntil && left.IsNoEligible == right.IsNoEligible
         && ExactSelections(left.Selections, right.Selections);
 
-    private static DateTimeOffset OriginalDeadline(OrderPromotionOriginalCaptureReceipt original)
+    private static DateTimeOffset OriginalDeadline(OrderPromotionOriginalCaptureReceipt original) =>
+        OriginalDeadline(original.Binding, original.Capture);
+
+    private static DateTimeOffset OriginalDeadline(OrderPromotionCheckoutAcceptanceBinding binding,
+        StorefrontPromotionAcceptanceQuoteCapture capture)
     {
-        var deadline = original.Binding.QuoteValidUntil;
-        if (original.Capture.CartExpiresAt is { } cartDeadline && cartDeadline < deadline) deadline = cartDeadline;
-        foreach (var group in original.Capture.ShippingGroups)
+        var deadline = binding.QuoteValidUntil;
+        if (capture.CartExpiresAt is { } cartDeadline && cartDeadline < deadline) deadline = cartDeadline;
+        foreach (var group in capture.ShippingGroups)
             if (group.Plan.AcceptedEvidence?.CarrierQuote is { } carrier && carrier.FreshUntilUtc < deadline)
                 deadline = carrier.FreshUntilUtc;
         return deadline;
