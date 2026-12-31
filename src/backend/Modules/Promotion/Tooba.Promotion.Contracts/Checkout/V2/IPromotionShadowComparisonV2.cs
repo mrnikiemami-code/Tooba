@@ -64,5 +64,6 @@ public sealed record ComparePromotionShadowRequest(ReservePromotionClaimRequest 
 /// publishes, issues a coupon, switches the live path or performs a second schema0 evaluation.</summary>
 public interface IPromotionShadowComparisonV2
 {
+    /// <summary>مقایسه تشخیصی شواهد مالک را بدون ایجاد تعهد انجام می‌دهد.</summary>
     Task<Result<PromotionShadowAssessment>> CompareAsync(ComparePromotionShadowRequest request, CancellationToken token);
 }

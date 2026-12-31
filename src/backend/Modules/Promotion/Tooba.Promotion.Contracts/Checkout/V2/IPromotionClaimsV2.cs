@@ -85,8 +85,12 @@ public sealed record PromotionClaimReadResult(PromotionClaimSnapshot? Claim, Pro
 /// <summary>Versioned in-process claim boundary. Owner proof and durable handlers are required; no public route or activation switch.</summary>
 public interface IPromotionClaimsV2
 {
+    /// <summary>درخواست رزرو نسخه‌دار را به مالک تعهد ارسال می‌کند.</summary>
     Task<Result<PromotionClaimReceipt>> ReserveAsync(ReservePromotionClaimRequest request, CancellationToken token);
+    /// <summary>رزرو معتبر را طبق فرمان مالک به مصرف قطعی تبدیل می‌کند.</summary>
     Task<Result<PromotionClaimReceipt>> CommitAsync(CommitPromotionClaimRequest request, CancellationToken token);
+    /// <summary>رزرو معتبر را طبق فرمان مالک آزاد می‌کند.</summary>
     Task<Result<PromotionClaimReceipt>> ReleaseAsync(ReleasePromotionClaimRequest request, CancellationToken token);
+    /// <summary>وضعیت تعهد و رسید عملیات منطبق را از مالک می‌خواند.</summary>
     Task<Result<PromotionClaimReadResult>> GetAsync(GetPromotionClaimRequest request, CancellationToken token);
 }
