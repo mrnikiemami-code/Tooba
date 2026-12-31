@@ -76,6 +76,30 @@ internal sealed class OrderPromotionCheckoutCaptureStore(OrderDbContext db, ICur
         return new(envelope, row.PayloadFingerprint);
     }
 
+    /// <summary>Positive proof of primary absence only. A corrupt, oversized or foreign-key collision,
+    /// an old S14 accepted intent without H0, or a replica never permits fresh quote/admission.
+    /// No payload is read by this bounded indexed existence probe.</summary>
+    internal async Task<bool> ProveAbsentAsync(OrderPromotionReserveLookup key, Guid actor, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!Independent(actor) || !ValidKey(key)) return false;
+        var context = commerce.Current;
+        var store = stores.Current;
+        var storeId = store!.MerchandisingStoreId;
+        var absent = await db.Database.SqlQuery<int>($"""
+            SELECT CASE WHEN pg_is_in_recovery() THEN 0
+                WHEN EXISTS (
+                    SELECT 1 FROM "order".promotion_checkout_captures
+                    WHERE operation_id = {key.OperationId}
+                        OR (store_id = {storeId} AND actor_user_id = {actor} AND cart_id = {key.CartId})
+                ) OR EXISTS (
+                    SELECT 1 FROM "order".accepted_promotion_intents WHERE operation_id = {key.OperationId}
+                ) THEN 0 ELSE 1 END AS "Value"
+            """).SingleAsync(token);
+        return absent == 1 && Independent(actor) && ReferenceEquals(context, commerce.Current)
+            && ReferenceEquals(store, stores.Current);
+    }
+
     /// <summary>One original immutable insert (no external I/O). Call only for a fresh exact accepted request,
     /// not recovery-only. maxBytes is a trusted owner-configured limit. Duplicate exact material replays the
     /// original timestamp/receipt; changed material conflicts. Unknown commit/exception requires exact recovery.</summary>
@@ -100,6 +124,9 @@ internal sealed class OrderPromotionCheckoutCaptureStore(OrderDbContext db, ICur
         if (prior is not null)
             return CompareOriginal(prior, binding, capture, maxBytes);
 
+        // Null is not absence: independently prove the primary has no existing H0/S14 operation.
+        if (!await ProveAbsentAsync(key, actor, token) || !Current()) return unavailable;
+
         var envelope = new OrderPromotionCheckoutCaptureEnvelope(OrderPromotionCheckoutCaptureCodec.SchemaVersion,
             binding, capture, clock.UtcNow.ToUniversalTime());
         var encoded = OrderPromotionCheckoutCaptureCodec.Encode(envelope, maxBytes);
@@ -109,6 +136,11 @@ internal sealed class OrderPromotionCheckoutCaptureStore(OrderDbContext db, ICur
 
         // The unique operation, checkout, intent, claim and actor/store/cart keys are the atomic arbiters.
         // A losing insert never changes the original capture or mints another identity.
+        var deadline = capture.CartExpiresAt is { } cartDeadline && cartDeadline < binding.QuoteValidUntil
+            ? cartDeadline : binding.QuoteValidUntil;
+        foreach (var group in capture.ShippingGroups)
+            if (group.Plan.AcceptedEvidence?.CarrierQuote is { } carrier && carrier.FreshUntilUtc < deadline)
+                deadline = carrier.FreshUntilUtc;
         var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO "order".promotion_checkout_captures
                 (operation_id,intent_id,claim_id,checkout_id,cart_id,actor_user_id,store_id,cart_version,
@@ -116,7 +148,7 @@ internal sealed class OrderPromotionCheckoutCaptureStore(OrderDbContext db, ICur
             SELECT {key.OperationId},{key.IntentId},{key.ClaimId},{key.CheckoutId},{key.CartId},{actor},
                 {binding.Scope.StoreId},{binding.CartVersion},{envelope.SchemaVersion},{binding.AcceptanceReference},
                 {binding.PayableFingerprint},{encoded.Fingerprint},{encoded.Payload},{envelope.CapturedAt.UtcDateTime.Ticks}
-            WHERE NOT pg_is_in_recovery() AND clock_timestamp() < {binding.QuoteValidUntil}
+            WHERE NOT pg_is_in_recovery() AND clock_timestamp() < {deadline}
             ON CONFLICT DO NOTHING
             """, token);
         if (!Current() || inserted is not (0 or 1)) return unavailable;
