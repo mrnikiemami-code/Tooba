@@ -1012,6 +1012,12 @@ public sealed partial class ReturnDirectory : IReturnDirectory
             receiving = evidence.Summary;
             receipts = evidence.Occurrences;
         }
+        var historical = request.HistoricalAllocationEvidence is null ? null : DecodeHistorical(request);
+        if (historical is not null && (items.Count != historical.Lines.Count ||
+            historical.Lines.Any(line => !items.Any(item => item.OrderLineId == line.OrderLineId &&
+                item.Quantity == line.RequestedQuantity && item.ReservationId == line.InventoryReservationId &&
+                item.Currency == historical.Currency && item.UnitPriceSnapshot == 0m))))
+            throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
         var snapshot = new ReturnSnapshot(
             request.ReturnRequestId,
             request.SellerOrderId,
@@ -1053,7 +1059,10 @@ public sealed partial class ReturnDirectory : IReturnDirectory
                 DamagedRecordedQuantity: x.DamagedRecordedQuantity
                     ?? (receiving is not null && x.Disposition == ReturnItemDisposition.DamagedNonSaleable
                         ? receiving.DamagedOf(x.ReturnItemId)
-                        : null))).ToArray(),
+                        : null),
+                HistoricalClaimedMinor: historical is null ? null : historical.Lines.Single(line => line.OrderLineId == x.OrderLineId)
+                    .AmountFor(x.Quantity, historical.ResidualRule),
+                HistoricalCurrencyScale: historical?.CurrencyScale)).ToArray(),
             attempts.Select(x => new RefundAttemptSnapshot(
                 x.RefundAttemptId,
                 x.PaymentId,
@@ -1097,13 +1106,12 @@ public sealed partial class ReturnDirectory : IReturnDirectory
 
         // TB-279: the reviewed resolution plan and the approved money it can lawfully name. Both are pure functions of
         // stored facts, so a read and a money action can never disagree about the amount.
-        var historical = request.HistoricalAllocationEvidence is null ? null : DecodeHistorical(request);
         var resolutionVersion = storedLines.Count == 0 ? 0 : storedLines.Max(x => x.Version);
         // TB-279-R1 (F3): a case that was rejected/cancelled with goods physically in hand has no reviewed partial
         // plan, yet it still owes every received unit back to the owning customer. The honest plan of that case accepts
         // nothing, names the received portions per condition as owed custody, and is therefore a COMPLETE physical
         // basis for the custody command — never a false "nothing to do" closure.
-        var resolution = storedLines.Count == 0
+        var resolution = (storedLines.Count == 0 || historical is not null)
                 && request.Status is ReturnRequestStatus.Rejected or ReturnRequestStatus.Cancelled
             ? ReturnResolutionPolicy.DescribeRejectedCustody(snapshot.Items, receiving)
             : ReturnResolutionPolicy.Describe(

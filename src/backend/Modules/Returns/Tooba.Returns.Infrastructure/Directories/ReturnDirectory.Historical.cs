@@ -56,6 +56,20 @@ public sealed partial class ReturnDirectory
         }
     }
 
+    private static void RequireHistoricalNative(HistoricalReturnPlan? plan, Guid orderLineId, decimal quantity,
+        string errorCode)
+    {
+        if (plan is null || quantity == 0m) return;
+        try
+        {
+            var line = plan.Lines.Single(x => x.OrderLineId == orderLineId);
+            if (quantity > line.RequestedQuantity) throw new ArgumentException("returns.history.quantity");
+            _ = HistoricalReturnAllocation.ToNative(quantity, line.Scale, line.Step);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or OverflowException)
+        { throw new ContractOperationException(errorCode); }
+    }
+
     private static bool HistoricalReplayMatches(ReturnRequest request, HistoricalReturnBasis basis)
     {
         var plan = DecodeHistorical(request);
@@ -71,6 +85,8 @@ public sealed partial class ReturnDirectory
         var history = basis.History!;
         var seller = basis.Seller!;
         var payment = basis.Payment!;
+        if (command.Items.Count is 0 or > 4096)
+            throw new ContractOperationException(ReturnsErrorCodes.QuantityExceeded);
         if (command.RefundDestination != RefundDestination.OriginalPayment || !_db.Database.IsRelational())
             throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
 
@@ -160,6 +176,8 @@ public sealed partial class ReturnDirectory
             if (items.Length != plan.Lines.Count || plan.Lines.Any(line => !items.Any(item => item.OrderLineId == line.OrderLineId &&
                 item.Quantity == line.RequestedQuantity && item.ReservationId == line.InventoryReservationId && item.UnitPriceSnapshot == 0m)))
                 throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+            if (items.Any(x => x.Disposition != ReturnItemDisposition.None || x.UsableRestockedQuantity is not null ||
+                x.DamagedRecordedQuantity is not null)) heldIds.Add(prior.ReturnRequestId);
             // Changing the current policy, payment evidence or snapshot cannot re-slice old allocations.
             if (plan.SnapshotFingerprint != history.SnapshotFingerprint || plan.SellerFingerprint != seller.SellerSnapshotFingerprint ||
                 plan.PaymentFingerprint != payment.PaymentEvidenceFingerprint || plan.PolicyId != policy.PolicyId ||

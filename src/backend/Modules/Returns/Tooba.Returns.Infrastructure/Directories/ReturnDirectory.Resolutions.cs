@@ -97,6 +97,7 @@ public sealed partial class ReturnDirectory
                 throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
             }
 
+            var historical = request.HistoricalAllocationEvidence is null ? null : DecodeHistorical(request);
             var itemsById = request.Items.ToDictionary(x => x.ReturnItemId);
             // TB-279-R2 (D): a reviewed portion is a number of things in the OWNING unit, exactly like a receipt. An
             // unanswered/foreign precision refuses the plan instead of inventing a scale, and this read happens before
@@ -147,6 +148,9 @@ public sealed partial class ReturnDirectory
                 {
                     throw new ContractOperationException(ReturnsErrorCodes.ResolutionPortionInvalid);
                 }
+
+                foreach (var portion in portions)
+                    RequireHistoricalNative(historical, item.OrderLineId, portion, ReturnsErrorCodes.ResolutionPortionInvalid);
 
                 var accepted = acceptedUsable + acceptedDamaged;
                 var rejectedReceived = rejectedReceivedUsable + rejectedReceivedDamaged;
@@ -343,6 +347,8 @@ public sealed partial class ReturnDirectory
                 throw new ContractOperationException(ReturnsErrorCodes.CustodyQuantityInvalid);
             }
 
+            RequireHistoricalNative(request.HistoricalAllocationEvidence is null ? null : DecodeHistorical(request),
+                item.OrderLineId, command.Quantity, ReturnsErrorCodes.CustodyQuantityInvalid);
             var recordedAt = _clock.UtcNow;
             var custodyId = _ids.NewId();
             var custodyFact = new ReturnCustodySnapshot(

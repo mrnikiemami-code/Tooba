@@ -154,8 +154,11 @@ public sealed partial class ReturnDirectory
                 requestedItems.Select(x => (x.ReturnItemId, x.OrderLineId)).ToArray(),
                 ReturnsErrorCodes.ReceiptUnitQuantityInvalid,
                 cancellationToken);
+            var historical = request.HistoricalAllocationEvidence is null ? null : DecodeHistorical(request);
             foreach (var line in lines)
             {
+                RequireHistoricalNative(historical, requestedItems.Single(x => x.ReturnItemId == line.ReturnItemId).OrderLineId,
+                    line.Quantity, ReturnsErrorCodes.ReceiptUnitQuantityInvalid);
                 if (!OwningUnitQuantity.IsAlignedTo(line.Quantity, unitDecimalPlaces[line.ReturnItemId]))
                 {
                     throw new ContractOperationException(ReturnsErrorCodes.ReceiptUnitQuantityInvalid);

@@ -40,4 +40,7 @@ public sealed record ReturnItemSnapshot(
     // per-portion fact, so a mixed line can never claim completion from one coarse disposition enum.
     decimal? UsableRestockedQuantity = null,
     // TB-279-R1 (F2): the exact accepted damaged portion recorded non-saleable for this line (null = not yet).
-    decimal? DamagedRecordedQuantity = null);
+    decimal? DamagedRecordedQuantity = null,
+    // Actual historical allocation claim, not unit price × quantity. Null only on the legacy lane.
+    long? HistoricalClaimedMinor = null,
+    int? HistoricalCurrencyScale = null);
