@@ -33,7 +33,7 @@ internal sealed record OrderPromotionCheckoutCommittedReceipt(Guid CheckoutId, G
 /// releases/compensates on failure. Recovery-only uses ReadCommittedAsync exclusively.</summary>
 internal sealed class OrderPromotionCheckoutFinalizationStore(CheckoutDirectory directory,
     IPromotionCheckoutCartTransactionPort cartOwner, IPromotionCheckoutStockOwnerPort stockOwner,
-    ICurrentCommerceContext commerce, IDatabaseConnectionResolver database,
+    OrderPromotionStockPreparationStore preparations, ICurrentCommerceContext commerce, IDatabaseConnectionResolver database,
     ICurrentStoreCommerceContext stores, ICurrentAuthenticatedUser user)
 {
     private OrderDbContext Db => directory._db;
@@ -42,15 +42,14 @@ internal sealed class OrderPromotionCheckoutFinalizationStore(CheckoutDirectory 
     internal async Task<OrderPromotionCheckoutCommittedReceipt?> CommitNewAsync(
         OriginalOrderPromotionCheckoutCapture original, OrderPromotionReserveAuthority? authority,
         OrderPromotionReserveReceipt? reserve, PromotionClaimAllocationsSnapshot? h1,
-        PromotionCheckoutStockRequest originalStockRequest, OrderHistoricalFinancialSnapshot history,
-        OrderPromotionCheckoutOwnerFacts owners, ReservationCyclePolicySnapshot originalCyclePolicy,
-        int maximumCartLines, int maximumHistoryBytes, int rowBudget, CancellationToken token)
+        OrderHistoricalFinancialSnapshot history, OrderPromotionCheckoutOwnerFacts owners,
+        int maximumCartLines, int maximumPreparationBytes, int maximumHistoryBytes, int rowBudget, CancellationToken token)
     {
         var cartRequest = CartRequest(original, maximumCartLines);
         if (cartRequest is null || !Owns(original, independent: true) || maximumHistoryBytes <= 0
-            || rowBudget is <= 0 or int.MaxValue || !StockIdentity(original, originalStockRequest, h1)
+            || rowBudget is <= 0 or int.MaxValue || maximumPreparationBytes <= 0
             || directory._cycles is null || directory._cyclePolicy is null
-            || directory._abuseGate is not CheckoutAbuseGate || originalCyclePolicy is null)
+            || directory._abuseGate is not CheckoutAbuseGate)
             return null;
 
         // A replay of an already committed operation needs no current quote, TTL, stock or Tax
@@ -58,6 +57,14 @@ internal sealed class OrderPromotionCheckoutFinalizationStore(CheckoutDirectory 
         var recovered = await ReadCommittedAsync(original, maximumCartLines, maximumHistoryBytes, rowBudget, token);
         if (recovered is not null)
             return recovered;
+        // Independently read the immutable pre-effect original; never accept a reconstructed
+        // vector or reset its hold deadline after a lost Inventory/Order response.
+        var prepared = await preparations.ReadAsync(original, maximumPreparationBytes, rowBudget, token);
+        if (prepared.Status != OrderPromotionStockPreparationStatus.Original || prepared.Preparation is not { } plan
+            || !StockIdentity(original, plan.Stock, h1))
+            return null;
+        var originalStockRequest = plan.Stock;
+        var originalCyclePolicy = plan.CyclePolicy;
         await directory._guard.EnsureCanMutateAsync(token);
         var abuse = await directory._abuseGate.LoadSettingsAsync(token);
         var binding = original.Envelope.Binding;
