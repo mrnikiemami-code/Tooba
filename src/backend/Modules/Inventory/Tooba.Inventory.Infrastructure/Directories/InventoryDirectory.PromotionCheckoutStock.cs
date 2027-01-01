@@ -46,13 +46,15 @@ public sealed partial class InventoryDirectory
         try
         {
             await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+            if (!await IsPromotionStockPrimaryAsync(_db, cancellationToken))
+                return StockResult(PromotionCheckoutStockOutcome.Unknown);
             // Cart before operation; reusable reservation rows before offer locks, matching
             // Release/Consume and the existing hold reclaimer's order.
             await LockPromotionStockKeyAsync($"inventory.promotion-stock.cart:{request.CartId:N}", cancellationToken);
             await LockPromotionStockKeyAsync($"inventory.promotion-stock.operation:{request.OperationId:N}", cancellationToken);
             var prior = await ReadPromotionStockRecordAsync(request.OperationId, cancellationToken);
             if (prior is not null)
-                return await ProjectPromotionStockReceiptAsync(request, vector, prior, maximumRows, transaction, cancellationToken);
+                return await ProjectPromotionStockReceiptAsync(_db, request, vector, prior, maximumRows, transaction, cancellationToken);
             if (await _db.Set<PromotionCheckoutStockReceiptRecord>().AsNoTracking()
                 .AnyAsync(x => x.CartId == request.CartId || x.CheckoutId == request.CheckoutId, cancellationToken))
                 return StockResult(PromotionCheckoutStockOutcome.Conflict);
@@ -232,13 +234,15 @@ public sealed partial class InventoryDirectory
             return StockResult(PromotionCheckoutStockOutcome.Unknown);
         request = vector.Request;
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await IsPromotionStockPrimaryAsync(_db, cancellationToken))
+            return StockResult(PromotionCheckoutStockOutcome.Unknown);
         var prior = await ReadPromotionStockRecordAsync(request.OperationId, cancellationToken);
         // Missing receipt alone is never positive proof of absence/no effect.
         return prior is null ? StockResult(PromotionCheckoutStockOutcome.Unknown)
-            : await ProjectPromotionStockReceiptAsync(request, vector, prior, maximumRows, transaction, cancellationToken);
+            : await ProjectPromotionStockReceiptAsync(_db, request, vector, prior, maximumRows, transaction, cancellationToken);
     }
 
-    private bool HasIsolatedPromotionStockContext() => _commerce?.Current is not null
+    private bool HasIsolatedPromotionStockContext() => _db.Database.IsNpgsql() && _commerce?.Current is not null
         && _db.Database.CurrentTransaction is null && System.Transactions.Transaction.Current is null
         && !_db.ChangeTracker.Entries().Any();
 
@@ -314,8 +318,8 @@ public sealed partial class InventoryDirectory
         return result;
     }
 
-    private async Task<PromotionCheckoutStockResult> ProjectPromotionStockReceiptAsync(
-        PromotionCheckoutStockRequest request, PromotionCheckoutStockPlanner.Vector vector,
+    private static async Task<PromotionCheckoutStockResult> ProjectPromotionStockReceiptAsync(
+        InventoryDbContext db, PromotionCheckoutStockRequest request, PromotionCheckoutStockPlanner.Vector vector,
         PromotionCheckoutStockReceiptRecord row, int maximumRows, IDbContextTransaction transaction,
         CancellationToken cancellationToken)
     {
@@ -325,7 +329,7 @@ public sealed partial class InventoryDirectory
             return StockResult(PromotionCheckoutStockOutcome.Conflict);
         if (row.HoldCount <= 0 || row.HoldCount > maximumRows || row.HoldCount != vector.Obligations.Count)
             return StockResult(PromotionCheckoutStockOutcome.Unknown);
-        var records = await _db.Set<PromotionCheckoutStockHoldRecord>().AsNoTracking()
+        var records = await db.Set<PromotionCheckoutStockHoldRecord>().AsNoTracking()
             .Where(x => x.OperationId == row.OperationId).Take(row.HoldCount + 1).ToArrayAsync(cancellationToken);
         if (records.Length != row.HoldCount)
             return StockResult(PromotionCheckoutStockOutcome.Unknown);
@@ -355,12 +359,12 @@ public sealed partial class InventoryDirectory
         // One owner query samples current state; immutable original receipt is retained even if
         // a later release/consume/expiry occurs. It is not a lease or proof of future liveness.
         var ids = holds.Select(x => x.ReservationId).ToArray();
-        var state = await (from r in _db.Reservations.AsNoTracking()
-                join p in _db.Positions.AsNoTracking() on r.StockItemId equals p.StockItemId
+        var state = await (from r in db.Reservations.AsNoTracking()
+                join p in db.Positions.AsNoTracking() on r.StockItemId equals p.StockItemId
                 where ids.Contains(r.ReservationId)
                 select new { Reservation = r, Position = p })
             .ToDictionaryAsync(x => x.Reservation.ReservationId, cancellationToken);
-        var now = await ReadDatabaseNowUtcAsync(_db.Database.GetDbConnection(), transaction.GetDbTransaction(), cancellationToken);
+        var now = await ReadDatabaseNowUtcAsync(db.Database.GetDbConnection(), transaction.GetDbTransaction(), cancellationToken);
         if (state.Count != holds.Count || holds.Any(x => !state.TryGetValue(x.ReservationId, out var s)
             || s.Reservation.StockItemId != x.StockItemId || s.Position.OfferId != x.OfferId
             || s.Position.CatalogVariantId != x.VariantId))
