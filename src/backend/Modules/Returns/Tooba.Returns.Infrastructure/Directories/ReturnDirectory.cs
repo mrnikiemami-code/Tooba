@@ -1020,6 +1020,7 @@ public sealed partial class ReturnDirectory : IReturnDirectory
             throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
         var byItem = items.ToDictionary(x => x.ReturnItemId, x => x.OrderLineId);
         if ((historical is not null || custody.Any(x => x.HistoricalBundleInspection is not null)) && custody.Any(x => !byItem.TryGetValue(x.ReturnItemId, out var orderLine) ||
+            x.Condition is not (nameof(ReturnItemCondition.Usable) or nameof(ReturnItemCondition.Damaged)) ||
             !Enum.TryParse<ReturnItemCondition>(x.Condition, out var condition) ||
             !VerifyBundleInspection(historical, orderLine, x.Quantity, condition, x.HistoricalBundleInspection)))
             throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
@@ -1122,7 +1123,8 @@ public sealed partial class ReturnDirectory : IReturnDirectory
         // basis for the custody command — never a false "nothing to do" closure.
         var resolution = (storedLines.Count == 0 || historical is not null)
                 && request.Status is ReturnRequestStatus.Rejected or ReturnRequestStatus.Cancelled
-            ? ReturnResolutionPolicy.DescribeRejectedCustody(snapshot.Items, receiving)
+            ? (ReturnResolutionPolicy.DescribeRejectedCustody(snapshot.Items, receiving) with
+                { Version = historical is null ? 0 : resolutionVersion })
             : ReturnResolutionPolicy.Describe(
             request.Origin,
             snapshot.Items,

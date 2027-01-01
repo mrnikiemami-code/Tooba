@@ -117,14 +117,17 @@ public sealed record HistoricalReturnPlan(Guid CheckoutId, Guid SellerOrderId, s
         var plan = JsonSerializer.Deserialize<HistoricalReturnPlan>(encoded)
             ?? throw new ArgumentException("returns.history.plan");
         if (plan.CheckoutId == Guid.Empty || plan.SellerOrderId == Guid.Empty || plan.PolicyId == Guid.Empty ||
-            plan.PolicyVersion <= 0 || string.IsNullOrWhiteSpace(plan.SnapshotFingerprint) ||
+            plan.PolicyVersion <= 0 || (plan.PaymentId is null) != (plan.PaymentAttemptId is null) ||
+            plan.PaymentId == Guid.Empty || plan.PaymentAttemptId == Guid.Empty || string.IsNullOrWhiteSpace(plan.SnapshotFingerprint) ||
             string.IsNullOrWhiteSpace(plan.SellerFingerprint) || string.IsNullOrWhiteSpace(plan.PaymentFingerprint) ||
             string.IsNullOrWhiteSpace(plan.PolicyFingerprint) || string.IsNullOrWhiteSpace(plan.D03Reference) || string.IsNullOrWhiteSpace(plan.D06Reference) ||
             string.IsNullOrWhiteSpace(plan.Currency) || plan.Lines is not { Count: > 0 and <= 4096 } ||
             plan.Lines.Select(x => x.OrderLineId).Distinct().Count() != plan.Lines.Count ||
             plan.ResidualRule is not (HistoricalReturnResidualRule.FloorCumulative or HistoricalReturnResidualRule.NearestCumulative))
             throw new ArgumentException("returns.history.plan");
-        _ = plan.Money(plan.TotalMinor());
+        var total = plan.TotalMinor();
+        if (plan.PaymentId is null && total != 0) throw new ArgumentException("returns.history.payment");
+        _ = plan.Money(total);
         return plan;
     }
 }

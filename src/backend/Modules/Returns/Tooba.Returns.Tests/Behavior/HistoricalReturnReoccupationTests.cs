@@ -1,4 +1,5 @@
 using Tooba.Returns.Domain.ValueObjects;
+using Tooba.Returns.Application.ReturnRequests.Models;
 using Xunit;
 
 namespace Tooba.Returns.Tests.Behavior;
@@ -19,5 +20,16 @@ public sealed class HistoricalReturnReoccupationTests
         Assert.Throws<ArgumentException>(() => plan.EnsureCanReoccupy([plan]));
         Assert.Throws<ArgumentException>(() => plan.EnsureCanReoccupy([sibling with { PolicyVersion = 2 }]));
         Assert.Throws<ArgumentException>(() => plan.EnsureCanReoccupy([sibling, sibling]));
+    }
+    [Fact]
+    public void HistoricalRejectedCaseUsesNoEffectCorrectionPrerequisites()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var snapshot = new ReturnSnapshot(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), ReturnRequestStatus.Rejected, "review", "IRR", 3m, null,
+            RefundDestination.OriginalPayment, now, now, [], [],
+            EffectiveDecision: "Reject", HistoricalMoney: true);
+        Assert.True(ReturnCorrectionPolicy.Describe(snapshot).CanReopenForReview);
+        Assert.False(ReturnCorrectionPolicy.Describe(snapshot with { Origin = ReturnOrigin.CourierOrigin }).CanReopenForReview);
     }
 }

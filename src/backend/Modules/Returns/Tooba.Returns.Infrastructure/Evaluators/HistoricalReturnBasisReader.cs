@@ -44,8 +44,8 @@ public sealed class HistoricalReturnBasisReader(IEnumerable<IOrderHistoricalFina
             OrderHistoricalFinancialReadScope.SellerOrders, [order.SellerOrderId]), token);
         var basis = Validate(order, reply);
         if (basis.Status != HistoricalReturnBasisStatus.Verified || basis.Seller is not { } seller ||
-            basis.History is not { } history || !seller.Lines.Any(x => x.Taxes.Any(t => t.TaxMinor > 0)) &&
-            !seller.ShippingGroups.Any(x => x.Taxes.Any(t => t.TaxMinor > 0))) return basis;
+            basis.History is not { } history || (!seller.Lines.Any(x => x.Taxes.Any(t => t.TaxMinor > 0)) &&
+            !seller.ShippingGroups.Any(x => x.Taxes.Any(t => t.TaxMinor > 0)))) return basis;
         var taxProviders = originalTaxReaders?.Take(2).ToArray() ?? [];
         if (taxProviders.Length != 1) return basis;
         var lookup = new TaxHistoricalReturnEvidenceLookup(history.CheckoutId, seller.SellerOrderId, seller.SellerPartyId,
@@ -91,6 +91,7 @@ public sealed class HistoricalReturnBasisReader(IEnumerable<IOrderHistoricalFina
             paid.SellerOrderId != seller.SellerOrderId || !Present(seller.SellerSnapshotFingerprint) ||
             seller.PayableMinor < 0 || paid.PaidMinor != seller.PayableMinor ||
             seller.Lines is not { Count: > 0 and <= 4096 } || paid.Slices is not { Count: <= 16384 } ||
+            seller.ShippingGroups is not { Count: <= 4096 } || seller.OtherCharges is not { Count: <= 4096 } ||
             (payment.IsVerifiedZeroPayable
                 ? payment.PaymentId is not null || payment.AttemptId is not null || paid.PaidMinor != 0
                 : payment.PaymentId is null || payment.PaymentId == Guid.Empty ||
@@ -126,10 +127,15 @@ public sealed class HistoricalReturnBasisReader(IEnumerable<IOrderHistoricalFina
             var dest = new Destination(line.OrderLineId, null, null, null);
             if (!expected.TryAdd(dest, line.NetMinor) || !AddTaxes(dest, line.Taxes, gift)) return denied;
         }
+        var originalLineIds = seller.Lines.Select(x => x.OrderLineId).ToHashSet();
         foreach (var shipping in seller.ShippingGroups)
         {
             var dest = new Destination(null, shipping.OrderShippingGroupId, null, null);
-            if (shipping.OrderShippingGroupId == Guid.Empty ||
+            if (shipping.OrderShippingGroupId == Guid.Empty || shipping.SourceShippingGroupId == Guid.Empty ||
+                !Present(shipping.MethodCode) || !Present(shipping.AcceptedQuoteVersion) ||
+                shipping.OrderLineIds is not { Count: > 0 and <= 4096 } ||
+                shipping.OrderLineIds.Distinct().Count() != shipping.OrderLineIds.Count ||
+                shipping.OrderLineIds.Any(id => !originalLineIds.Contains(id)) ||
                 !Amounts(shipping.OriginalMinor, shipping.DiscountMinor, shipping.NetMinor) ||
                 !expected.TryAdd(dest, shipping.NetMinor) || !AddTaxes(dest, shipping.Taxes, false)) return denied;
         }
@@ -162,6 +168,7 @@ public sealed class HistoricalReturnBasisReader(IEnumerable<IOrderHistoricalFina
 
         bool AddTaxes(Destination dest, IReadOnlyList<OrderHistoricalTaxSlice> taxes, bool gift)
         {
+            if (taxes is not { Count: <= 4096 }) return false;
             foreach (var tax in taxes)
             {
                 if (tax.TaxSliceId == Guid.Empty || !taxIds.TryAdd(tax.TaxSliceId, dest with { Tax = tax.TaxSliceId }) || tax.RuleId == Guid.Empty ||

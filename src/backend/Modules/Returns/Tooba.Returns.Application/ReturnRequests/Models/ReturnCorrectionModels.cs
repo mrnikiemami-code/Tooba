@@ -127,6 +127,8 @@ public static class ReturnResolutionPolicy
         {
             return new ReturnResolutionSnapshot(0, false, 0m, false, [], ReturnsErrorCodes.ResolutionRequired);
         }
+        if (historical is not null && receiving is { IsCoherent: false })
+            return new ReturnResolutionSnapshot(storedVersion, false, 0m, storedLines.Count > 0, [], ReturnsErrorCodes.RecoveryEvidenceConflict);
 
         var receivingById = receiving?.Lines.ToDictionary(x => x.ReturnItemId, x => x)
             ?? new Dictionary<Guid, ReturnReceivingLine>();
@@ -345,6 +347,12 @@ public static class ReturnResolutionPolicy
             return false;
         }
 
+        if (snapshot.HistoricalMoney && !resolution.IsComplete)
+        {
+            blockerCode = resolution.BlockerCode ?? ReturnsErrorCodes.ResolutionRequired;
+            return false;
+        }
+
         if (resolution.FromReviewedPlan)
         {
             if (resolution.IsComplete)
@@ -491,9 +499,8 @@ public static class ReturnCorrectionPolicy
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
-        if (snapshot.HistoricalMoney)
-            return new ReturnCorrectionAssessment(false, ReturnsErrorCodes.RecoveryEvidenceConflict);
-
+        // Historical cases share the same no-effect correction prerequisites. The write boundary additionally
+        // revalidates original H2/policy and atomically reacquires their exact historical intervals.
         if (snapshot.Origin != ReturnOrigin.CustomerDelivered)
         {
             // A courier-origin case's receipt/claim/closure belongs to Fulfillment; re-acquiring a released claim is not
