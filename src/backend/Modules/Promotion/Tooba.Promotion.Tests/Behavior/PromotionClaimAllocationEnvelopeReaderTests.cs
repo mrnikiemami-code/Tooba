@@ -229,7 +229,7 @@ public sealed class PromotionClaimAllocationEnvelopeReaderTests
     {
         var f = FullMerchandise();
         var key = ManifestKey(f);
-        var row = Assert.IsType<PromotionClaimAllocationManifestStore.Stored>(
+        var row = Assert.IsType<PromotionClaimAllocationManifestRow>(
             PromotionClaimAllocationManifestStore.Capture(key, f.Claim, f.Campaign, f.Receipt, f.Rows, Budget(), default));
         Assert.Equal(Manifest(f), PromotionClaimAllocationManifestStore.ValidateStored(row, key with { ReplayOnly = true },
             f.Claim, f.Campaign, f.Receipt));

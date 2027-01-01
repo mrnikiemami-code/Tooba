@@ -8,27 +8,10 @@ using Tooba.Promotion.Infrastructure.Persistence;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
-// H1 storage candidate, intentionally NOT installed in the EF model or called by
-// the current reserve writer. A separate immutable row keeps the existing v1
-// receipt bytes/schema and its immutable-finalization trigger unchanged.
-// The H0 freeze must approve the table, FK to exact receipt and claim/member,
-// INSERT-only/retention guards and migration before this seam is connected.
+// H1 original atomic reserve evidence. A separate immutable row preserves the v1
+// receipt schema/bytes and finalized receipt protocol.
 internal sealed class PromotionClaimAllocationManifestStore(PromotionDbContext db, PromotionReserveReceiptStore receipts)
 {
-    internal sealed class Stored
-    {
-        public Guid ClaimId { get; set; }
-        public Guid CampaignId { get; set; }
-        public string TrustedNamespace { get; set; } = "";
-        public string PrincipalScope { get; set; } = "";
-        public Guid ReserveOperationId { get; set; }
-        public Guid ReservedEventId { get; set; }
-        public int SchemaVersion { get; set; }
-        public int RowCount { get; set; }
-        public string Fingerprint { get; set; } = "";
-        public DateTimeOffset CreatedAt { get; set; }
-    }
-
     // Same exact owner/intent/accepted material, whether current v1 Reserved
     // or v2 Consumed. No lookup by bare receipt ID or caller-provided namespace.
     internal static bool MatchesClaim(PromotionReserveReceiptStore.Key key, PromotionClaimRow claim) =>
@@ -50,16 +33,17 @@ internal sealed class PromotionClaimAllocationManifestStore(PromotionDbContext d
 
     // Capture only the exact graph staged by the original positive reserve, using
     // the actual DB timestamp and deterministic event/receipt, never a later read.
-    internal static Stored? Capture(PromotionReserveReceiptStore.Key key, PromotionClaimRow claim,
+    internal static PromotionClaimAllocationManifestRow? Capture(PromotionReserveReceiptStore.Key key, PromotionClaimRow claim,
         PromotionClaimCampaignRow campaign, PromotionClaimReceipt receipt, IReadOnlyList<PromotionClaimAllocationRow> rows,
-        ICampaignCompositionWorkBudget budget, CancellationToken token)
+        ICampaignCompositionWorkBudget budget, CancellationToken token,
+        PromotionClaimAllocationIntegrity.PreparedRows? prepared = null)
     {
         token.ThrowIfCancellationRequested();
         if (key.ReplayOnly || !MatchesClaim(key, claim) || !MatchesReceipt(key, receipt)
             || !CampaignCanonicalWriter.IsFingerprint(key.Namespace)
             || !CampaignCanonicalWriter.IsFingerprint(key.Principal)
             || key.OperationId == Guid.Empty || key.ReservedEventId == Guid.Empty) return null;
-        var manifest = PromotionClaimAllocationIntegrity.CaptureAtReserve(claim, campaign, receipt, rows, budget, token);
+        var manifest = PromotionClaimAllocationIntegrity.CaptureAtReserve(claim, campaign, receipt, rows, budget, token, prepared);
         return manifest is null ? null : new()
         {
             ClaimId = claim.ClaimId, CampaignId = campaign.CampaignId, TrustedNamespace = key.Namespace,
@@ -69,7 +53,7 @@ internal sealed class PromotionClaimAllocationManifestStore(PromotionDbContext d
         };
     }
 
-    internal static PromotionClaimAllocationManifest? ValidateStored(Stored? row, PromotionReserveReceiptStore.Key key,
+    internal static PromotionClaimAllocationManifest? ValidateStored(PromotionClaimAllocationManifestRow? row, PromotionReserveReceiptStore.Key key,
         PromotionClaimRow claim, PromotionClaimCampaignRow campaign, PromotionClaimReceipt receipt)
     {
         if (!key.ReplayOnly || row is null || !MatchesClaim(key, claim) || !MatchesReceipt(key, receipt)
@@ -81,13 +65,14 @@ internal sealed class PromotionClaimAllocationManifestStore(PromotionDbContext d
         return new(row.SchemaVersion, row.RowCount, row.Fingerprint);
     }
 
-    // Future writer integration: after saving the exact staged claim/member/rows
+    // After saving the exact staged claim/member/rows
     // (and before FinalizeAsync/COMMIT) invoke this once in the SAME reserve_effects
     // savepoint. False => rollback all effects; never recover by inserting later.
     // No ON CONFLICT, update, second transaction, or synthetic historic manifest.
     internal async Task<bool> StageReserveAsync(PromotionReserveReceiptStore.Lease lease,
         PromotionClaimRow claim, PromotionClaimCampaignRow campaign, PromotionClaimReceipt receipt,
-        IReadOnlyList<PromotionClaimAllocationRow> rows, ICampaignCompositionWorkBudget budget, CancellationToken token)
+        IReadOnlyList<PromotionClaimAllocationRow> rows, PromotionClaimAllocationIntegrity.PreparedRows prepared,
+        ICampaignCompositionWorkBudget budget, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var key = lease.Identity;
@@ -96,7 +81,7 @@ internal sealed class PromotionClaimAllocationManifestStore(PromotionDbContext d
             || tx.GetDbTransaction().IsolationLevel != IsolationLevel.ReadCommitted
             || db.ChangeTracker.HasChanges()) return false;
         // Already serialized, budget-bound original bytes; no owner I/O/repricing.
-        var value = Capture(key, claim, campaign, receipt, rows, budget, token);
+        var value = Capture(key, claim, campaign, receipt, rows, budget, token, prepared);
         if (value is null || value.RowCount == int.MaxValue) return false;
         int limit = value.RowCount + 1;
         budget.ChargeWork(limit);
@@ -141,16 +126,12 @@ internal sealed class PromotionClaimAllocationManifestStore(PromotionDbContext d
     // Only the owning primary snapshot reader calls this, after exact authenticated
     // receipt and claim checks. Missing table (before migration) or missing row
     // provides no H1 evidence. The returned shape contains no payload bytes.
-    internal Task<Stored[]> ReadAsync(Guid claimId, CancellationToken token) =>
-        db.Database.SqlQuery<Stored>($"""
-            SELECT claim_id AS "ClaimId", campaign_id AS "CampaignId", trusted_namespace AS "TrustedNamespace",
-                   principal_scope AS "PrincipalScope", reserve_operation_id AS "ReserveOperationId",
-                   reserved_event_id AS "ReservedEventId", schema_version AS "SchemaVersion",
-                   row_count AS "RowCount", fingerprint AS "Fingerprint", created_at AS "CreatedAt"
-            FROM promotion.promotion_claim_allocation_manifests
+    internal Task<PromotionClaimAllocationManifestRow[]> ReadAsync(Guid claimId, CancellationToken token) =>
+        db.Set<PromotionClaimAllocationManifestRow>().FromSqlInterpolated($"""
+            SELECT * FROM promotion.promotion_claim_allocation_manifests
             WHERE claim_id = {claimId} AND NOT pg_is_in_recovery()
               AND octet_length(trusted_namespace) = 64 AND octet_length(principal_scope) = 64
               AND octet_length(fingerprint) = 64
             LIMIT 2
-            """).ToArrayAsync(token);
+            """).AsNoTracking().ToArrayAsync(token);
 }

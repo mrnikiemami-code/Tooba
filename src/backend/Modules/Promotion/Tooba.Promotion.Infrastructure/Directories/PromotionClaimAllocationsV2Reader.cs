@@ -16,8 +16,7 @@ using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
-// H1 owner adapter candidate. Deliberately no DI/endpoint registration until the
-// manifest schema, original atomic writer integration and H0–H4 freeze are approved.
+// H1 owner read adapter. No public endpoint or downstream economic activation.
 // Only the exact authenticated Order recovery fact is usable; no guest, worker,
 // cross-seller, raw claim/operation-ID or legacy evaluator fallback.
 internal sealed class PromotionClaimAllocationsV2Reader(DbContextOptions<PromotionDbContext> options,

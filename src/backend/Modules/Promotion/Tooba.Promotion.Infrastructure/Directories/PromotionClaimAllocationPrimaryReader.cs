@@ -7,10 +7,10 @@ using Tooba.Promotion.Infrastructure.Persistence;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
-// H1 query candidate. The owner adapter binds the exact receipt key before opening
+// H1 query. The owner adapter binds the exact receipt key before opening
 // this local snapshot. All reads are scoped, bounded and primary-only; no EF tracking,
 // locks for economic execution, external RPC, write, reprice or fallback to live facts.
-// The manifest store schema and registration remain gated by the H0 freeze.
+// Missing original manifest or unapplied schema denies the read.
 internal sealed class PromotionClaimAllocationPrimaryReader(PromotionDbContext db, PromotionReserveReceiptStore receipts)
 {
     internal sealed class PayloadBound

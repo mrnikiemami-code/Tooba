@@ -145,3 +145,17 @@ internal sealed class PromotionReconciliationStopRow
     public int FaultMask { get; set; }
     public int FindingCount { get; set; }
 }
+
+internal sealed class PromotionClaimAllocationManifestRow
+{
+    public Guid ClaimId { get; set; }
+    public Guid CampaignId { get; set; }
+    public string TrustedNamespace { get; set; } = "";
+    public string PrincipalScope { get; set; } = "";
+    public Guid ReserveOperationId { get; set; }
+    public Guid ReservedEventId { get; set; }
+    public int SchemaVersion { get; set; }
+    public int RowCount { get; set; }
+    public string Fingerprint { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+}

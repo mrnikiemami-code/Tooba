@@ -9,10 +9,10 @@ using Tooba.Promotion.Infrastructure.Persistence;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
-// Candidate H1 row-set manifest. The original reserve transaction must durably
+// H1 row-set manifest. The original reserve transaction must durably
 // persist this independent evidence together with the rows and reserve receipt.
 // Computing a digest over surviving rows on a historical read is NOT proof.
-// No authorization, migration, registration or reserve writer is introduced here.
+// Pure integrity logic; transaction ownership and authorization are separate.
 internal sealed record PromotionClaimAllocationManifest(int SchemaVersion, int RowCount, string Fingerprint);
 
 internal static class PromotionClaimAllocationIntegrity
@@ -21,16 +21,49 @@ internal static class PromotionClaimAllocationIntegrity
     private const string Domain = "promotion.claim-allocation-manifest";
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
+    internal sealed class PreparedRows
+    {
+        private readonly Dictionary<PromotionClaimAllocationRow, (string Snapshot, string Hash)> proofs = new(ReferenceEqualityComparer.Instance);
+
+        internal bool Add(PromotionClaimAllocationRow row) => proofs.TryAdd(row, (row.Snapshot, row.SnapshotHash));
+        internal int Count => proofs.Count;
+        internal bool Matches(PromotionClaimAllocationRow row) =>
+            proofs.TryGetValue(row, out var proof) && ReferenceEquals(proof.Snapshot, row.Snapshot)
+            && string.Equals(proof.Hash, row.SnapshotHash, StringComparison.Ordinal);
+    }
+
+    // Do the potentially large UTF-8 traversal before acquiring any database lock.
+    // The private reserve path retains the exact projected row objects; all scalar
+    // fields are still validated and hashed from the actual staged rows at capture.
+    internal static PreparedRows? PrepareRows(IReadOnlyList<PromotionClaimAllocationRow> rows,
+        ICampaignCompositionWorkBudget budget, CancellationToken token)
+    {
+        if (rows is not { Count: > 0 }) return null;
+        var prepared = new PreparedRows();
+        budget.ChargeWork(rows.Count);
+        try
+        {
+            foreach (var row in rows)
+            {
+                token.ThrowIfCancellationRequested();
+                if (row is null || !PayloadMatches(row, budget, token) || !prepared.Add(row)) return null;
+            }
+            return prepared;
+        }
+        catch (EncoderFallbackException) { return null; }
+    }
+
     // Only a fresh original reserve can capture a manifest. The caller must own
     // the actual accepted reserve transaction; state alone is not authority.
     internal static PromotionClaimAllocationManifest? CaptureAtReserve(PromotionClaimRow claim,
         PromotionClaimCampaignRow campaign, PromotionClaimReceipt originalReserveReceipt,
-        IReadOnlyList<PromotionClaimAllocationRow> rows, ICampaignCompositionWorkBudget budget, CancellationToken token)
+        IReadOnlyList<PromotionClaimAllocationRow> rows, ICampaignCompositionWorkBudget budget, CancellationToken token,
+        PreparedRows? prepared = null)
     {
         token.ThrowIfCancellationRequested();
         if (claim is not { Status: "reserved", Version: 1, ConsumedOrderId: null, TerminalAt: null, TerminalReason: null }
             || campaign is not { OrderId: null }) return null;
-        return Compute(claim, campaign, originalReserveReceipt, rows, budget, token);
+        return Compute(claim, campaign, originalReserveReceipt, rows, budget, token, prepared);
     }
 
     // A missing stored manifest, including legacy claims, is never inferred.
@@ -49,9 +82,11 @@ internal static class PromotionClaimAllocationIntegrity
 
     private static PromotionClaimAllocationManifest? Compute(PromotionClaimRow claim,
         PromotionClaimCampaignRow campaign, PromotionClaimReceipt receipt,
-        IReadOnlyList<PromotionClaimAllocationRow> rows, ICampaignCompositionWorkBudget budget, CancellationToken token)
+        IReadOnlyList<PromotionClaimAllocationRow> rows, ICampaignCompositionWorkBudget budget, CancellationToken token,
+        PreparedRows? prepared = null)
     {
         token.ThrowIfCancellationRequested();
+        if (prepared is not null && prepared.Count != rows?.Count) return null;
         if (!ValidBinding(claim, campaign, receipt) || rows is null || rows.Count == 0) return null;
         try
         {
@@ -68,7 +103,7 @@ internal static class PromotionClaimAllocationIntegrity
                 if (row.Ordinal != i || row.ClaimId != claim.ClaimId || row.CampaignId != campaign.CampaignId
                     || row.BenefitId == Guid.Empty || row.SnapshotVersion != 1
                     || !Enum.IsDefined((CampaignRewardCostDimension)row.Dimension) || row.Dimension <= 0
-                    || row.AmountMinor is not >= 0 || !PayloadMatches(row, budget, token))
+                    || row.AmountMinor is not >= 0 || !(prepared?.Matches(row) ?? PayloadMatches(row, budget, token)))
                     return null;
                 if (row.RowKind == "award")
                 {

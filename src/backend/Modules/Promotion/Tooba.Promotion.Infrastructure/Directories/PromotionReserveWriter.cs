@@ -84,6 +84,8 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
                 return new(ErrorCode: PromotionErrorCodes.CheckoutV2Stale);
             var allocations = PromotionClaimAllocationProjection.Project(key.ClaimId, plan, budget, token);
             if (allocations is not { Count: > 0 }) return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
+            var preparedRows = PromotionClaimAllocationIntegrity.PrepareRows(allocations, budget, token);
+            if (preparedRows is null) return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
             var eventId = key.ReservedEventId;
             if (System.Transactions.Transaction.Current is not null
                 || db.Database.CurrentTransaction is not null || db.ChangeTracker.Entries().Any())
@@ -162,10 +164,13 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
                             return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
                         // EF orders member, allocation parent/share, demand and movement FKs.
                         // One SaveChanges (provider-batched); no per-line/benefit write roundtrip.
-                        if (await db.SaveChangesAsync(token) != staged.Value + couponRows)
+                        if (await db.SaveChangesAsync(token) != staged.RowCount + couponRows)
                             throw new DbUpdateConcurrencyException(PromotionErrorCodes.CheckoutV2Unavailable);
                         final = new(key.OperationId, key.ClaimId,
                             new(key.ClaimId, key.CheckoutId, PromotionClaimStatus.Reserved, 1, state.ExpiresAt), eventId);
+                        if (!await new PromotionClaimAllocationManifestStore(db, receipts).StageReserveAsync(
+                            lease, staged.Claim, staged.Campaign, final, allocations, preparedRows, budget, token))
+                            return new(ErrorCode: PromotionErrorCodes.CheckoutV2Unavailable);
                     }
                 }
                 catch (Exception ex) when (IsClaimIdentityConflict(ex))
@@ -219,7 +224,9 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
         }
     }
 
-    private int? Stage(PromotionReserveReceiptStore.Key key, CampaignAcceptedPlanReceipt plan,
+    private sealed record StagedReserve(int RowCount, PromotionClaimRow Claim, PromotionClaimCampaignRow Campaign);
+
+    private StagedReserve? Stage(PromotionReserveReceiptStore.Key key, CampaignAcceptedPlanReceipt plan,
         PromotionClaimStore.ReserveFence fence, CampaignClaimDomainState state,
         IReadOnlyList<CampaignClaimBucketChange> changes, IReadOnlyList<PromotionClaimAllocationRow> allocations,
         Guid eventId, ICampaignCompositionWorkBudget budget, CancellationToken token)
@@ -264,7 +271,7 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
             });
         }
         if (demand.Count != 0) return null;
-        db.Add(new PromotionClaimRow
+        var claim = new PromotionClaimRow
         {
             ClaimId = key.ClaimId, ScopeFingerprint = key.Namespace, ActorUserId = h.Subject.ActorUserId,
             CustomerId = h.Subject.CustomerId, GuestBinding = h.Subject.GuestBinding, CartId = h.CartId,
@@ -273,15 +280,17 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
             PolicyFingerprint = h.Policy.Fingerprint, Generation = h.Generation, Currency = h.Currency,
             CurrencyScale = h.CurrencyScale, Status = "reserved", Version = 1, AcceptedFrom = h.AcceptedFrom,
             CreatedAt = state.CreatedAt, ExpiresAt = state.ExpiresAt
-        });
-        db.Add(new PromotionClaimCampaignRow
+        };
+        var member = new PromotionClaimCampaignRow
         {
             ClaimId = key.ClaimId, CampaignId = candidate.CampaignId, RevisionId = candidate.RevisionId,
             CommercialRevision = pub.CommercialRevision, PublicationVersion = pub.PublicationVersion, Epoch = pub.Epoch,
             TermsFingerprint = pub.TermsFingerprint, PayloadHash = pub.PayloadHash, PolicyVersion = h.Policy.Version,
             PolicyFingerprint = h.Policy.Fingerprint, EvidenceHash = pub.EvidenceHash,
             WindowFrom = h.AcceptedFrom, WindowUntil = h.AcceptedUntil
-        });
+        };
+        db.Add(claim);
+        db.Add(member);
         db.AddRange(allocations);
         db.AddRange(demands);
         db.AddRange(movements);
@@ -298,7 +307,7 @@ internal sealed class PromotionReserveWriter(PromotionDbContext db, ICurrentComm
             Payload = events.SerializePayload(evt), Version = 1, TenantId = h.Scope.TenantId,
             DeploymentId = h.Scope.DeploymentId, Edition = h.Scope.Edition.ToString()
         });
-        return checked(3 + allocations.Count + demands.Count + movements.Count);
+        return new(checked(3 + allocations.Count + demands.Count + movements.Count), claim, member);
     }
 
     private static PromotionClaimReceipt Rejected(PromotionReserveReceiptStore.Key key, string code) =>
