@@ -4,6 +4,8 @@ using Tooba.Order.Application.Checkout.Contracts;
 using Tooba.Order.Application.Checkout.Process;
 using Tooba.Order.Domain.Checkout;
 using Tooba.Order.Contracts.Storefront;
+using Tooba.Order.Contracts.FinancialLifecycle;
+using Tooba.Order.Domain.Enums;
 using Tooba.Order.Infrastructure.Checkout.Persistence;
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Xunit;
@@ -220,6 +222,62 @@ public sealed class StorefrontPromotionAcceptanceQuoteCaptureTests
         Assert.Null(OrderPromotionCheckoutMaterializationIdentity.Create(original, authority, reserve,
             h1 with { CurrentClaim = claim with { Status = PromotionClaimStatus.Consumed } }, at, 100));
         Assert.Null(OrderPromotionCheckoutMaterializationIdentity.Create(original, authority, reserve, h1, at, 1));
+    }
+
+    [Fact]
+    public void Verified_negative_H0_H2_builds_actual_checkout_without_legacy_price_or_claim()
+    {
+        var f = Fixture();
+        var basis = CheckoutDirectory.PromotionPayableBasis.FromVerifiedNegative(f.Basis.Identity, f.Owner, QuantityRoundingMode.Nearest);
+        var payable = CheckoutDirectory.CreatePromotionPayableView(basis, f.Taxes, f.Selection);
+        var capture = CheckoutDirectory.CreateAcceptanceQuoteCapture(f.Cart, f.Actor, f.Owner, basis,
+            f.Taxes, f.Selection, f.Delivery, payable)!;
+        var binding = Binding(capture);
+        var at = capture.Identity.ValidFrom.AddSeconds(1);
+        var envelope = new OrderPromotionCheckoutCaptureEnvelope(OrderPromotionCheckoutCaptureCodec.SchemaVersion, binding, capture, at);
+        var original = new OriginalOrderPromotionCheckoutCapture(envelope,
+            OrderPromotionCheckoutCaptureCodec.Encode(envelope, 64 * 1024)!.Fingerprint);
+        var map = OrderPromotionCheckoutMaterializationIdentity.Create(original, null, null, null, at, 100)!;
+        var paid = Assert.Single(capture.PaidLines);
+        var destination = Assert.Single(map.PaidLines);
+        var group = Assert.Single(map.ShippingGroups);
+        var ship = Assert.Single(capture.ShippingGroups);
+        var quantity = new OrderHistoricalQuantity(Guid.NewGuid(), 0, 1, 1);
+        var tax = new OrderHistoricalTaxSlice(Guid.NewGuid(), paid.TaxRuleId, "fixture-revision",
+            "fixture-policy", paid.TaxOutcome, paid.NetMinor, paid.TaxMinor);
+        var shippingTax = new OrderHistoricalTaxSlice(Guid.NewGuid(), Guid.NewGuid(), "fixture-revision",
+            "fixture-policy", "Exempt", ship.NetMinor, 0);
+        var hold = Guid.NewGuid();
+        var line = new OrderHistoricalFinancialLine(destination.OrderLineId, paid.CartLineId, paid.OfferId,
+            paid.PriceId, OrderHistoricalLineKind.PaidItem, quantity, paid.OriginalMinor, 0, paid.NetMinor,
+            [tax], null, null, hold, "fixture-hold");
+        var shipping = new OrderHistoricalShippingCharge(group.OrderShippingGroupId, group.SourceGroupId,
+            ship.Plan.MethodCode, "fixture-quote", ship.OriginalMinor, 0, ship.NetMinor, group.OrderLineIds, [shippingTax]);
+        var seller = new OrderHistoricalSellerFinancialSnapshot(destination.SellerOrderId, paid.SellerPartyId,
+            "", capture.AcceptedPayableMinor, [line], [shipping], [], [], []);
+        var history = new OrderHistoricalFinancialSnapshot(1, binding.Key.CheckoutId, binding.Key.CartId, binding.CartVersion,
+            binding.Scope, binding.AcceptanceReference, binding.PayableFingerprint, "", binding.Currency, binding.CurrencyScale,
+            capture.Identity.PolicyVersion, capture.Identity.PolicyFingerprint, capture.Identity.PaymentMethodId!.Value,
+            at, true, null, [seller], []);
+        // Synthetic isolated owner facts: no DB, approved tax policy, actual hold or authority is asserted.
+        var owners = new OrderPromotionCheckoutOwnerFacts(Guid.NewGuid(), "fixture-buyer", OrderMode.OnlinePurchase,
+            new Dictionary<Guid, string> { [destination.SellerOrderId] = "fixture-number" },
+            [new(destination.OrderLineId, paid.OfferId, paid.CatalogVariantId, paid.PriceId, quantity,
+                "piece", "piece", null, true, 7, "fixture-return", "fixture-label",
+                tax, paid.TaxRate, 0, "fixture-tax-result", hold, "fixture-hold", null, "fixture-physical")],
+            [new(group.OrderShippingGroupId, ship.Plan, group.OrderLineIds, "fixture-quote",
+                [shippingTax], "fixture-shipping", null)], [], "");
+        var created = OrderPromotionCheckoutAggregateFactory.Create(original, null, null, null, history, owners, at, 100);
+        Assert.NotNull(created);
+        Assert.Equal(binding.Key.CheckoutId, created!.Checkout.CheckoutId);
+        Assert.Equal(destination.OrderLineId, created.Checkout.SellerOrders.Single().Lines.Single().LineId);
+        Assert.Equal(129m, created.Checkout.SellerOrders.Single().GrandTotalSnapshot + created.Checkout.ShippingAmount);
+        Assert.Null(created.History.Claim);
+        Assert.NotEmpty(created.History.SnapshotFingerprint);
+        Assert.Null(OrderPromotionCheckoutAggregateFactory.Create(original, null, null, null,
+            history with { Sellers = [seller with { Lines = [line with { OfferId = Guid.NewGuid() }] }] }, owners, at, 100));
+        Assert.Null(OrderPromotionCheckoutAggregateFactory.Create(original, null, null, null,
+            history, owners with { Lines = [] }, at, 100));
     }
 
     private static OrderPromotionCheckoutAcceptanceBinding Binding(StorefrontPromotionAcceptanceQuoteCapture c) =>
