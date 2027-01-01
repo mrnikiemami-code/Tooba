@@ -209,7 +209,9 @@ internal static class OrderPromotionCheckoutMaterializationIdentity
         var id = proposal.Identity;
         return authority.OperationId == key.OperationId && authority.IntentId == key.IntentId && authority.ClaimId == key.ClaimId
             && authority.CheckoutId == key.CheckoutId && authority.CartId == key.CartId && authority.CartVersion == binding.CartVersion
-            && authority.ActorUserId == binding.ActorUserId && authority.CustomerId != Guid.Empty && !authority.ReplayOnly
+            // ReplayOnly is the S14 RESERVE permission, not authority to create a new reservation.
+            // Actual creation still requires the current primary Reserved intent and explicit new-materialization command.
+            && authority.ActorUserId == binding.ActorUserId && authority.CustomerId != Guid.Empty
             && authority.PolicyVersion == id.PolicyVersion && Hex(authority.AcceptedPlanFingerprint)
             && authority.Material is { } material && material.Scope == binding.Scope && material.AcceptanceReference == binding.AcceptanceReference
             && material.PolicyFingerprint == id.PolicyFingerprint && material.Generation == id.Generation

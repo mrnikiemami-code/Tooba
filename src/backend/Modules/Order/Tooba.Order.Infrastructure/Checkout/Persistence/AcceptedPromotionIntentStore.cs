@@ -53,6 +53,13 @@ public sealed class AcceptedPromotionIntentStore(OrderDbContext db, ICurrentComm
             || AcceptedPromotionIntentMaterialCodec.Decode(intent) is not { } material || !OwnsScope(material)) return false;
         // Atomic only in Order's own database. A conflicting key is recovered by the exact
         // scoped operation read, never by minting a replacement identity or reading a foreign owner.
+        await using var transaction = await db.Database.BeginTransactionAsync(token);
+        // Shared with the explicit V2 Order materializer. A negative checkout's proved absence
+        // and actual creation cannot race a new S14 intent on the same original cart.
+        var cartLock = $"order.promotion-checkout.cart:{intent.CartId:N}";
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT pg_advisory_xact_lock(hashtextextended({cartLock}, 0))
+            """, token);
         int count = await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO "order".accepted_promotion_intents
                 (intent_id,operation_id,claim_id,checkout_id,cart_id,cart_version,intent_schema_version,
@@ -62,9 +69,11 @@ public sealed class AcceptedPromotionIntentStore(OrderDbContext db, ICurrentComm
                 {intent.CartVersion},{intent.IntentSchemaVersion},{intent.CustomerId},{intent.ActorUserId},
                 {intent.StoreId},{intent.CommerceScope},{intent.AcceptedPlanFingerprint},{intent.PolicyVersion},
                 CAST({intent.AcceptedSelectionsJson} AS jsonb),'Accepted',{intent.AcceptedAt},{intent.UpdatedAt}
-            WHERE NOT pg_is_in_recovery()
+            WHERE NOT pg_is_in_recovery() AND NOT EXISTS (
+                SELECT 1 FROM "order".checkouts WHERE cart_id={intent.CartId} OR checkout_id={intent.CheckoutId})
             ON CONFLICT DO NOTHING
             """, token);
+        await transaction.CommitAsync(token);
         return count == 1;
     }
 
