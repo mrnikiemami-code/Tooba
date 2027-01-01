@@ -274,6 +274,17 @@ public sealed class StorefrontPromotionAcceptanceQuoteCaptureTests
         Assert.Equal(129m, created.Checkout.SellerOrders.Single().GrandTotalSnapshot + created.Checkout.ShippingAmount);
         Assert.Null(created.History.Claim);
         Assert.NotEmpty(created.History.SnapshotFingerprint);
+        Assert.True(OrderHistoricalFinancialSnapshotStore.MatchesCheckout(original, created.Checkout, created.History));
+        var sellerIds = created.Checkout.SellerOrders.Select(s => s.SellerOrderId).ToArray();
+        var encodedHistory = OrderHistoricalFinancialSnapshotCodec.Encode(created.History, sellerIds,
+            capture.AcceptedPayableMinor, 64 * 1024, 100)!;
+        Assert.NotNull(encodedHistory);
+        Assert.NotNull(OrderHistoricalFinancialSnapshotCodec.Decode(encodedHistory.Payload, encodedHistory.PayloadFingerprint,
+            created.History.SnapshotFingerprint, sellerIds, capture.AcceptedPayableMinor, 64 * 1024, 100));
+        Assert.Null(OrderHistoricalFinancialSnapshotCodec.Decode(encodedHistory.Payload, encodedHistory.PayloadFingerprint,
+            created.History.SnapshotFingerprint, [Guid.NewGuid()], capture.AcceptedPayableMinor, 64 * 1024, 100));
+        Assert.Null(OrderHistoricalFinancialSnapshotCodec.Decode(encodedHistory.Payload + " ", encodedHistory.PayloadFingerprint,
+            created.History.SnapshotFingerprint, sellerIds, capture.AcceptedPayableMinor, 64 * 1024, 100));
         Assert.Null(OrderPromotionCheckoutAggregateFactory.Create(original, null, null, null,
             history with { Sellers = [seller with { Lines = [line with { OfferId = Guid.NewGuid() }] }] }, owners, at, 100));
         Assert.Null(OrderPromotionCheckoutAggregateFactory.Create(original, null, null, null,

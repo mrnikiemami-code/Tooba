@@ -385,6 +385,74 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations
                     b.ToTable("payment_inbox", "order");
                 });
 
+            modelBuilder.Entity("Tooba.Order.Infrastructure.Persistence.OrderHistoricalFinancialSnapshotRow", b =>
+                {
+                    b.Property<Guid>("CheckoutId")
+                        .ValueGeneratedNever()
+                        .HasColumnType("uuid")
+                        .HasColumnName("checkout_id");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<Guid>("CartId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cart_id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("schema_version");
+
+                    b.Property<long>("AcceptedPayableMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("accepted_payable_minor");
+
+                    b.Property<string>("OriginalCaptureFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("original_capture_fingerprint");
+
+                    b.Property<string>("SnapshotFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("snapshot_fingerprint");
+
+                    b.Property<string>("PayloadFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("payload_fingerprint");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("payload");
+
+                    b.Property<long>("AcceptedAtUtcTicks")
+                        .HasColumnType("bigint")
+                        .HasColumnName("accepted_at_utc_ticks");
+
+                    b.HasKey("CheckoutId").HasName("pk_order_historical_financial_snapshots");
+                    b.HasIndex("OperationId").IsUnique().HasDatabaseName("ux_order_historical_financial_operation");
+                    b.ToTable("historical_financial_snapshots", "order", t =>
+                    {
+                        t.HasCheckConstraint("ck_order_historical_financial_ids", "checkout_id <> '00000000-0000-0000-0000-000000000000' AND operation_id <> '00000000-0000-0000-0000-000000000000' AND cart_id <> '00000000-0000-0000-0000-000000000000' AND actor_user_id <> '00000000-0000-0000-0000-000000000000' AND store_id <> '00000000-0000-0000-0000-000000000000'");
+                        t.HasCheckConstraint("ck_order_historical_financial_version", "schema_version = 1 AND accepted_payable_minor >= 0 AND accepted_at_utc_ticks > 0");
+                        t.HasCheckConstraint("ck_order_historical_financial_digests", "original_capture_fingerprint ~ '^[0-9a-f]{64}$' AND snapshot_fingerprint ~ '^[0-9a-f]{64}$' AND payload_fingerprint ~ '^[0-9a-f]{64}$' AND octet_length(payload) > 0");
+                    });
+                });
+
             modelBuilder.Entity("Tooba.Order.Infrastructure.Persistence.OrderPromotionCheckoutCaptureRow", b =>
                 {
                     b.Property<Guid>("OperationId")
@@ -651,6 +719,23 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_seller_orders_checkouts_checkout_id");
+                });
+
+            modelBuilder.Entity("Tooba.Order.Infrastructure.Persistence.OrderHistoricalFinancialSnapshotRow", b =>
+                {
+                    b.HasOne("Tooba.Order.Domain.CheckoutGroup", null)
+                        .WithOne()
+                        .HasForeignKey("Tooba.Order.Infrastructure.Persistence.OrderHistoricalFinancialSnapshotRow", "CheckoutId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_historical_financial_checkout");
+
+                    b.HasOne("Tooba.Order.Infrastructure.Persistence.OrderPromotionCheckoutCaptureRow", null)
+                        .WithOne()
+                        .HasForeignKey("Tooba.Order.Infrastructure.Persistence.OrderHistoricalFinancialSnapshotRow", "OperationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_historical_financial_original");
                 });
 
             modelBuilder.Entity("Tooba.Order.Domain.CheckoutGroup", b =>

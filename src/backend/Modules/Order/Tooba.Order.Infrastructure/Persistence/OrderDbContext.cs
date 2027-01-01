@@ -118,6 +118,7 @@ public sealed class OrderDbContext : DbContext
     public DbSet<AcceptedPromotionIntent> AcceptedPromotionIntents => Set<AcceptedPromotionIntent>();
 
     internal DbSet<OrderPromotionCheckoutCaptureRow> PromotionCheckoutCaptures => Set<OrderPromotionCheckoutCaptureRow>();
+    internal DbSet<OrderHistoricalFinancialSnapshotRow> HistoricalFinancialSnapshots => Set<OrderHistoricalFinancialSnapshotRow>();
 
     /// <summary>رویداد تغییرناپذیر شروع رزرو Cycle #1.</summary>
     public DbSet<CheckoutReservationCommit> CheckoutReservationCommits => Set<CheckoutReservationCommit>();
@@ -566,6 +567,7 @@ public sealed class OrderDbContext : DbContext
             entity.HasIndex(x => new { x.CustomerId, x.StoreId, x.AcceptedAt });
         });
         OrderPromotionCheckoutCaptureMapping.Map(modelBuilder);
+        OrderHistoricalFinancialSnapshotMapping.Map(modelBuilder);
 
         OutboxMessageMapping.Map(modelBuilder, Schema);
     }
