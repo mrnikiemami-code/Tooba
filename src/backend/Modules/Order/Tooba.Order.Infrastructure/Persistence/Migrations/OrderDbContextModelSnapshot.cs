@@ -747,6 +747,63 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations
                 {
                     b.Navigation("Lines");
                 });
+            modelBuilder.Entity("Tooba.Order.Infrastructure.Persistence.OrderPromotionStockPreparationRow", b =>
+                {
+                    b.Property<Guid>("OperationId")
+                        .ValueGeneratedNever()
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<Guid>("CheckoutId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("checkout_id");
+
+                    b.Property<Guid>("CartId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cart_id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<string>("OriginalCaptureFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("original_capture_fingerprint");
+
+                    b.Property<string>("PayloadFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("payload_fingerprint");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("payload");
+
+                    b.Property<long>("PreparedAtUtcTicks")
+                        .HasColumnType("bigint")
+                        .HasColumnName("prepared_at_utc_ticks");
+
+                    b.HasKey("OperationId").HasName("pk_promotion_stock_preparations");
+                    b.HasIndex("CheckoutId").IsUnique().HasDatabaseName("ix_promotion_stock_preparations_checkout_id");
+                    b.HasIndex("CartId").IsUnique().HasDatabaseName("ix_promotion_stock_preparations_cart_id");
+                    b.ToTable("promotion_stock_preparations", "order", t =>
+                        t.HasCheckConstraint("ck_promotion_stock_preparation_ticks", "prepared_at_utc_ticks > 0"));
+                });
+
+            modelBuilder.Entity("Tooba.Order.Infrastructure.Persistence.OrderPromotionStockPreparationRow", b =>
+                {
+                    b.HasOne("Tooba.Order.Infrastructure.Persistence.OrderPromotionCheckoutCaptureRow", null)
+                        .WithOne().HasForeignKey("Tooba.Order.Infrastructure.Persistence.OrderPromotionStockPreparationRow", "OperationId")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_promotion_stock_preparation_capture");
+                });
 #pragma warning restore 612, 618
         }
     }

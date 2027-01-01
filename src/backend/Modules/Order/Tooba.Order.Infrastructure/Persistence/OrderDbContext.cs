@@ -567,6 +567,7 @@ public sealed class OrderDbContext : DbContext
             entity.HasIndex(x => new { x.CustomerId, x.StoreId, x.AcceptedAt });
         });
         OrderPromotionCheckoutCaptureMapping.Map(modelBuilder);
+        OrderPromotionStockPreparationMapping.Map(modelBuilder);
         OrderHistoricalFinancialSnapshotMapping.Map(modelBuilder);
 
         OutboxMessageMapping.Map(modelBuilder, Schema);
