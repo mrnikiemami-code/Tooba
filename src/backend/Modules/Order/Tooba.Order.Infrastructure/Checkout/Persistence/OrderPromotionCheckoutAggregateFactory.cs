@@ -97,7 +97,9 @@ internal static class OrderPromotionCheckoutAggregateFactory
                         || owner.Quantity != line.Quantity || owner.VariantId == Guid.Empty || owner.ReferencePriceId == Guid.Empty
                         || owner.ReservationId != line.InventoryReservationId || owner.InventoryReceiptReference != line.InventoryReceiptReference
                         || !SameBundle(owner.Bundle, line.Bundle) || !Text(owner.PhysicalOwnerReference)
-                        || !Text(owner.TaxOwnerReference) || line.Taxes.Count != 1 || owner.Tax != line.Taxes[0]
+                        || !Text(owner.TaxOwnerReference)
+                        || !OrderPromotionCheckoutHistoryProducer.TryProjectLineTax(line.Taxes, line.Kind == OrderHistoricalLineKind.GiftBundle, out var projectedTax)
+                        || owner.Tax != projectedTax
                         || owner.DutyMinor != 0 || owner.TaxRate < 0 || !Text(owner.UnitCode) || !Text(owner.UnitDisplay)
                         || !Text(owner.ReturnPolicySource) || !Text(owner.ReturnPolicyLabel)
                         || !sellerByLine.TryAdd(line.OrderLineId, seller.SellerPartyId)) return null;
@@ -109,8 +111,11 @@ internal static class OrderPromotionCheckoutAggregateFactory
                         var source = giftAwards[gift!.AwardOrdinal].Gift!;
                         // Gift reference price is identity only. No customer unit price or cost
                         // is derived from the frozen funding/valuation. Parent bundle has no hold.
-                        var component = source.Components.SingleOrDefault(c => c.OfferId == source.ReferenceOfferId);
-                        if (component is null || owner.ReferencePriceId != source.PriceId || owner.VariantId != component.VariantId)
+                        if (owner.ReferencePriceId != source.PriceId) return null;
+                        // For a fixed bundle the independently prepared reference variant is not itself a component.
+                        // Finalizer binds it to actual original preparation; every actual component has its own hold.
+                        if (source.Bundle is null && (source.Components.Count != 1
+                            || source.Components[0].OfferId != source.ReferenceOfferId || owner.VariantId != source.Components[0].VariantId))
                             return null;
                         unitPrice = 0;
                     }

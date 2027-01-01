@@ -43,7 +43,7 @@ internal sealed class OrderPromotionCheckoutFinalizationStore(CheckoutDirectory 
     internal async Task<OrderPromotionCheckoutCommittedReceipt?> CommitNewAsync(
         OriginalOrderPromotionCheckoutCapture original, OrderPromotionReserveAuthority? authority,
         OrderPromotionReserveReceipt? reserve, PromotionClaimAllocationsSnapshot? h1,
-        OrderHistoricalFinancialSnapshot history, OrderPromotionCheckoutOwnerFacts owners, TaxCheckoutEvidence taxEvidence,
+        OrderPromotionCheckoutOwnerFacts owners, TaxCheckoutEvidence taxEvidence,
         int maximumCartLines, int maximumPreparationBytes, int maximumHistoryBytes, int rowBudget, CancellationToken token)
     {
         var cartRequest = CartRequest(original, maximumCartLines);
@@ -62,7 +62,7 @@ internal sealed class OrderPromotionCheckoutFinalizationStore(CheckoutDirectory 
         // vector or reset its hold deadline after a lost Inventory/Order response.
         var prepared = await preparations.ReadAsync(original, maximumPreparationBytes, rowBudget, token);
         if (prepared.Status != OrderPromotionStockPreparationStatus.Original || prepared.Preparation is not { } plan
-            || !StockIdentity(original, plan.Stock, h1))
+            || !StockIdentity(original, plan.Stock, h1) || !MatchesPreparedOwners(plan, owners))
             return null;
         var originalStockRequest = plan.Stock;
         var originalCyclePolicy = plan.CyclePolicy;
@@ -127,8 +127,10 @@ internal sealed class OrderPromotionCheckoutFinalizationStore(CheckoutDirectory 
                 return null;
             var taxRequest = OrderPromotionCheckoutTaxEvidenceProducer.BuildRequest(original, authority, reserve, h1, now, rowBudget);
             if (taxRequest is null || !OrderPromotionCheckoutTaxEvidenceProducer.MatchesRequest(original, taxRequest, taxEvidence)
-                || taxEvidence.Policy.ValidUntil <= now || !OrderPromotionCheckoutTaxEvidenceProducer.MatchesHistory(original, history, taxEvidence))
+                || taxEvidence.Policy.ValidUntil <= now)
                 return null;
+            var history = OrderPromotionCheckoutHistoryProducer.Build(original, authority, reserve, h1, owners, taxEvidence, now, rowBudget);
+            if (history is null) return null;
             var candidate = OrderPromotionCheckoutAggregateFactory.CreateWithStockReceipt(original, authority, reserve, h1,
                 history, owners, originalStockRequest, stock, now, rowBudget);
             if (candidate is null)
@@ -210,6 +212,28 @@ internal sealed class OrderPromotionCheckoutFinalizationStore(CheckoutDirectory 
         var cart = await cartOwner.ReadCommittedAsync(request, maximumCartLines, token);
         return cart is not null && Owns(original, independent: true)
             ? new(key.CheckoutId, key.OperationId, processId, history, cart) : null;
+    }
+
+    private static bool MatchesPreparedOwners(OrderPromotionStockPreparation preparation, OrderPromotionCheckoutOwnerFacts owners)
+    {
+        if (owners is null || owners.Lines.Count != preparation.Lines.Count) return false;
+        try
+        {
+            var refs = preparation.Lines.ToDictionary(x => x.OrderLineId);
+            foreach (var owner in owners.Lines)
+            {
+                if (!refs.Remove(owner.OrderLineId, out var source) || owner.VariantId != source.ReferenceVariantId
+                    || owner.CategoryId != source.CategoryId || owner.UnitCode != source.QuantityPolicy.UnitCode
+                    || owner.UnitDisplay != source.QuantityPolicy.UnitDisplayName
+                    || owner.Quantity.UnitOfMeasureId != source.QuantityPolicy.UnitOfMeasureId
+                    || owner.Quantity.Scale != source.QuantityPolicy.DecimalPlaces
+                    || (owner.Quantity.StepScaled is long step
+                        ? OrderAcceptedV2Amounts.Quantity(step, owner.Quantity.Scale) : (decimal?)null) != source.QuantityPolicy.Step)
+                    return false;
+            }
+            return refs.Count == 0;
+        }
+        catch (Exception ex) when (ex is ArgumentException or OverflowException or ContractOperationException) { return false; }
     }
 
     private bool Owns(OriginalOrderPromotionCheckoutCapture original, bool independent) =>

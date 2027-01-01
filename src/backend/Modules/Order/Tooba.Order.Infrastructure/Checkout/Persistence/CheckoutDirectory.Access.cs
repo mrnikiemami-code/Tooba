@@ -42,7 +42,7 @@ public sealed partial class CheckoutDirectory : ICheckoutDirectory
         }
     }
 
-    private static string BuildOrderNumber(DateTimeOffset now, int sequence) =>
+    internal static string BuildOrderNumber(DateTimeOffset now, int sequence) =>
         $"TB-{now.UtcDateTime:yyyyMMddHHmmss}-{sequence:D2}-{Guid.NewGuid().ToString("N")[..6]}";
 
     internal static CheckoutSnapshot ToSnapshot(CheckoutGroup group) =>

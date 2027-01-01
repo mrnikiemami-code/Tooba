@@ -194,13 +194,15 @@ internal sealed class OrderHistoricalFinancialSnapshotStore(OrderDbContext db, I
                         || actualLine.QuantityDecimalPlacesSnapshot != line.Quantity.Scale
                         || actualLine.QuantityStepSnapshot != (line.Quantity.StepScaled is long step
                             ? OrderAcceptedV2Amounts.Quantity(step, line.Quantity.Scale) : (decimal?)null)
-                        || actualLine.ReservationId != line.InventoryReservationId || line.Taxes.Count != 1
-                        || actualLine.TaxRuleIdSnapshot != line.Taxes[0].RuleId || actualLine.TaxOutcomeSnapshot != line.Taxes[0].Outcome
+                        || actualLine.ReservationId != line.InventoryReservationId
+                        || !OrderPromotionCheckoutHistoryProducer.TryProjectLineTax(line.Taxes, line.Kind == OrderHistoricalLineKind.GiftBundle, out var projectedTax)
+                        || projectedTax is null || actualLine.TaxRuleIdSnapshot != projectedTax.RuleId
+                        || actualLine.TaxOutcomeSnapshot != projectedTax.Outcome
                         || actualLine.DutyAmountSnapshot != 0 || !actualLine.TaxExclusive) return false;
                     var gross = OrderAcceptedV2Amounts.Money(line.OriginalMinor, b.CurrencyScale);
                     var discount = OrderAcceptedV2Amounts.Money(line.DiscountMinor, b.CurrencyScale);
                     var net = OrderAcceptedV2Amounts.Money(line.NetMinor, b.CurrencyScale);
-                    var tax = OrderAcceptedV2Amounts.Money(line.Taxes[0].TaxMinor, b.CurrencyScale);
+                    var tax = OrderAcceptedV2Amounts.Money(line.Taxes.Sum(x => x.TaxMinor), b.CurrencyScale);
                     if (actualLine.LineTotalSnapshot != gross || actualLine.PreDiscountTaxExclusiveSnapshot != gross
                         || actualLine.DiscountAmountSnapshot != discount || actualLine.PostDiscountTaxExclusiveSnapshot != net
                         || actualLine.TaxAmountSnapshot != tax || actualLine.TaxInclusiveSnapshot != checked(net + tax)) return false;
