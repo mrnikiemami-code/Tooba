@@ -373,7 +373,8 @@ internal sealed class ReturnAdminOperationsAdapter(
                 .ToList(),
             snapshot.Correction is { } correction
                 ? new ReturnCorrectionAssessment(correction.CanReopenForReview, correction.BlockerCode)
-                : null);
+                : null,
+            snapshot.HistoricalMoney, snapshot.HistoricalShippingClaimedAmount, snapshot.HistoricalShippingReviewedAmount);
 
     /// <summary>
     /// TB-279: the reviewed resolution plan as the wire reports it. The approved amount is the policy's own number, so

@@ -44,7 +44,8 @@ public sealed class HistoricalReturnBasisReader(IEnumerable<IOrderHistoricalFina
             OrderHistoricalFinancialReadScope.SellerOrders, [order.SellerOrderId]), token);
         var basis = Validate(order, reply);
         if (basis.Status != HistoricalReturnBasisStatus.Verified || basis.Seller is not { } seller ||
-            basis.History is not { } history || !seller.Lines.Any(x => x.Taxes.Any(t => t.TaxMinor > 0))) return basis;
+            basis.History is not { } history || !seller.Lines.Any(x => x.Taxes.Any(t => t.TaxMinor > 0)) &&
+            !seller.ShippingGroups.Any(x => x.Taxes.Any(t => t.TaxMinor > 0))) return basis;
         var taxProviders = originalTaxReaders?.Take(2).ToArray() ?? [];
         if (taxProviders.Length != 1) return basis;
         var lookup = new TaxHistoricalReturnEvidenceLookup(history.CheckoutId, seller.SellerOrderId, seller.SellerPartyId,

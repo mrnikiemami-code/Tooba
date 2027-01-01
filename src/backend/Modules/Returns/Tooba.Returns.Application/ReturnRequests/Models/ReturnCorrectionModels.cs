@@ -206,6 +206,9 @@ public static class ReturnResolutionPolicy
                 });
             }
 
+            if (historical is not null)
+                approved += historical.ReviewedShippingMoney(items.ToDictionary(x => x.OrderLineId,
+                    x => lines.Single(l => l.ReturnItemId == x.ReturnItemId).Accepted));
             return new ReturnResolutionSnapshot(storedVersion, true, Math.Round(approved, 4, MidpointRounding.AwayFromZero), true, lines);
         }
 
@@ -252,6 +255,8 @@ public static class ReturnResolutionPolicy
                 0));
         }
 
+        if (historical is not null)
+            baselineApproved += historical.ReviewedShippingMoney(items.ToDictionary(x => x.OrderLineId, x => x.Quantity));
         return new ReturnResolutionSnapshot(0, true, Math.Round(baselineApproved, 4, MidpointRounding.AwayFromZero), false, baselineLines);
     }
 

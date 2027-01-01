@@ -6,10 +6,32 @@ namespace Tooba.Returns.Domain.ValueObjects;
 public sealed record HistoricalReturnPlan(Guid CheckoutId, Guid SellerOrderId, string SnapshotFingerprint,
     string SellerFingerprint, string PaymentFingerprint, Guid? PaymentId, Guid? PaymentAttemptId,
     string Currency, int CurrencyScale, Guid PolicyId, long PolicyVersion, string PolicyFingerprint, string D03Reference, string D06Reference,
-    HistoricalReturnResidualRule ResidualRule, IReadOnlyList<HistoricalReturnLinePlan> Lines)
+    HistoricalReturnResidualRule ResidualRule, IReadOnlyList<HistoricalReturnLinePlan> Lines,
+    IReadOnlyList<HistoricalReturnShippingPlan>? ShippingGroups = null)
 {
     /// <summary>Frozen sum of the exact payment allocation intervals, in original minor units.</summary>
-    public long TotalMinor() => checked(Lines.Sum(x => x.AmountFor(x.RequestedQuantity, ResidualRule)));
+    public long TotalMinor()
+    {
+        var groupRows = ShippingGroups ?? [];
+        if (groupRows.Count > 4096 || groupRows.Select(x => x.OrderShippingGroupId).Distinct().Count() != groupRows.Count)
+            throw new ArgumentException("returns.history.shipping_groups");
+        foreach (var group in groupRows) group.Validate(Lines);
+        var allAllocations = Lines.SelectMany(x => x.PaidSlices.Select(s => s.AllocationId)
+                .Concat(x.BuyerTax is null ? Array.Empty<Guid>() : new[] { x.BuyerTax.PaymentAllocationId }))
+            .Concat(groupRows.SelectMany(x => x.AllPaid().Select(s => s.AllocationId))).ToArray();
+        if (allAllocations.Distinct().Count() != allAllocations.Length)
+            throw new ArgumentException("returns.history.duplicate_paid_allocation");
+        return checked(Lines.Sum(x => x.AmountFor(x.RequestedQuantity, ResidualRule)) +
+            groupRows.Sum(x => x.AllPaid().Sum(s => s.PaidMinor)));
+    }
+
+    /// <summary>Exact group paid destinations for reviewed full-member returns; no group is inferred from line money.</summary>
+    public IReadOnlyList<HistoricalReturnPaidSlice> ReviewedShippingAllocations(IReadOnlyDictionary<Guid, decimal> accepted) =>
+        (ShippingGroups ?? []).Where(x => x.AllAccepted(Lines, accepted)).SelectMany(x => x.AllPaid()).ToArray();
+
+    /// <summary>Reviewed group amount (separate from per-line claims).</summary>
+    public decimal ReviewedShippingMoney(IReadOnlyDictionary<Guid, decimal> accepted) =>
+        Money(ReviewedShippingAllocations(accepted).Sum(x => x.PaidMinor));
 
     /// <summary>Converts minor units to the exact persisted amount, not a reconstructed price.</summary>
     public decimal Money(long minor)

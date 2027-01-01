@@ -34,6 +34,15 @@ public enum HistoricalBundleTreatment
     WholePackageVerifiedComponents = 1,
 }
 
+/// <summary>Explicit original D06 shipping entitlement; no proportional shipping guess.</summary>
+public enum HistoricalShippingTreatment
+{
+    /// <summary>Only eligible merchandise and approved buyer line Tax.</summary>
+    Unknown = 0,
+    /// <summary>Original actual group consideration only when every original member is fully accepted in one case.</summary>
+    FullGroupAllMembers = 1,
+}
+
 /// <summary>Owner-provided original policy binding, never supplied by a return caller. This source supports
 /// net merchandise only; positive line tax, shipping or other-charge entitlement requires their owner evidence.</summary>
 public sealed record HistoricalReturnPolicy(Guid PolicyId, long Version, string D03ApprovalReference,
@@ -42,7 +51,8 @@ public sealed record HistoricalReturnPolicy(Guid PolicyId, long Version, string 
     HistoricalReturnResidualRule ResidualRule, HistoricalGiftTreatment GiftTreatment, bool MerchandiseOnly,
     bool LowestReservedIntervalFirst,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HistoricalBuyerTaxTreatment BuyerTax = HistoricalBuyerTaxTreatment.Unknown,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HistoricalBundleTreatment BundleTreatment = HistoricalBundleTreatment.Unknown);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HistoricalBundleTreatment BundleTreatment = HistoricalBundleTreatment.Unknown,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HistoricalShippingTreatment ShippingTreatment = HistoricalShippingTreatment.Unknown);
 
 /// <summary>Reads an explicit, original snapshot-specific approval from Returns owner configuration.
 /// A new current policy is not a historical binding. No policy is seeded or inferred from Promotion rules.</summary>
@@ -82,7 +92,9 @@ public sealed class HistoricalReturnPolicyReader(IConfiguration configuration)
         return p.PolicyId != Guid.Empty && p.Version > 0 && !string.IsNullOrWhiteSpace(p.D03ApprovalReference) &&
             !string.IsNullOrWhiteSpace(p.D06ApprovalReference) && p.ApprovedAt != default &&
             p.ApprovedAt <= p.ValidFrom && p.ValidFrom <= history.AcceptedAt && history.AcceptedAt < p.ValidUntil &&
-            p.Currency == history.Currency && p.CurrencyScale == history.CurrencyScale && p.MerchandiseOnly &&
+            p.Currency == history.Currency && p.CurrencyScale == history.CurrencyScale &&
+            (p.MerchandiseOnly && p.ShippingTreatment == HistoricalShippingTreatment.Unknown ||
+                !p.MerchandiseOnly && p.ShippingTreatment == HistoricalShippingTreatment.FullGroupAllMembers) &&
             p.LowestReservedIntervalFirst &&
             (p.BuyerTax is HistoricalBuyerTaxTreatment.Unknown or HistoricalBuyerTaxTreatment.IncludeVerifiedOriginal) &&
             (p.BundleTreatment is HistoricalBundleTreatment.Unknown or HistoricalBundleTreatment.WholePackageVerifiedComponents) &&

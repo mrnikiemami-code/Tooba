@@ -1153,7 +1153,17 @@ public sealed partial class ReturnDirectory : IReturnDirectory
             resolutionVersion,
             request.RefundAmount,
             historical);
-        var withResolution = snapshot with { Resolution = resolution, HistoricalMoney = historical is not null };
+        var withResolution = snapshot with
+        {
+            Resolution = resolution,
+            HistoricalMoney = historical is not null,
+            HistoricalShippingClaimedAmount = historical is null ? null :
+                historical.Money((historical.ShippingGroups ?? []).Sum(x => x.AllPaid().Sum(slice => slice.PaidMinor))),
+            HistoricalShippingReviewedAmount = historical is not null && resolution.IsComplete
+                ? historical.ReviewedShippingMoney(items.ToDictionary(x => x.OrderLineId,
+                    x => resolution.Lines.SingleOrDefault(l => l.ReturnItemId == x.ReturnItemId)?.Accepted ?? 0m))
+                : null,
+        };
         var withDecision = withResolution with
         {
             // TB-279: whether an audited correction is available NOW, and the exact typed reason when it is not.

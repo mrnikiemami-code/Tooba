@@ -63,4 +63,6 @@ public sealed record ReturnSnapshot(
     // TB-279: whether an audited correction is available and the exact typed reason when it is not.
     ReturnCorrectionAssessment? Correction = null,
     // V2 requested/reviewed money is an interval claim, not a legacy unit price or executable refund.
-    bool HistoricalMoney = false);
+    bool HistoricalMoney = false,
+    decimal? HistoricalShippingClaimedAmount = null,
+    decimal? HistoricalShippingReviewedAmount = null);

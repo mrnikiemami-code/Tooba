@@ -102,7 +102,7 @@ public sealed partial class ReturnDirectory
             var plan = new HistoricalReturnPlan(history.CheckoutId, seller.SellerOrderId, history.SnapshotFingerprint,
                 seller.SellerSnapshotFingerprint, payment.PaymentEvidenceFingerprint, payment.PaymentId, payment.AttemptId,
                 history.Currency, history.CurrencyScale, policy.PolicyId, policy.Version, HistoricalReturnPolicyReader.Fingerprint(policy), policy.D03ApprovalReference,
-                policy.D06ApprovalReference, policy.ResidualRule, lines);
+                policy.D06ApprovalReference, policy.ResidualRule, lines, BuildHistoricalShipping(basis, policy, lines, occupying));
             _ = plan.Money(plan.TotalMinor());
             return plan;
         }
@@ -110,6 +110,32 @@ public sealed partial class ReturnDirectory
         {
             throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
         }
+    }
+
+    private static IReadOnlyList<HistoricalReturnShippingPlan> BuildHistoricalShipping(HistoricalReturnBasis basis,
+        HistoricalReturnPolicy policy, IReadOnlyList<HistoricalReturnLinePlan> lines, IReadOnlyList<HistoricalReturnPlan> occupying)
+    {
+        if (policy.ShippingTreatment != HistoricalShippingTreatment.FullGroupAllMembers) return [];
+        var entire = lines.Where(x => HistoricalReturnAllocation.ToNative(x.RequestedQuantity, x.Scale, x.Step) == x.OriginalQuantity)
+            .Select(x => x.OrderLineId).ToHashSet();
+        var groups = new List<HistoricalReturnShippingPlan>();
+        foreach (var group in basis.Seller!.ShippingGroups.OrderBy(x => x.OrderShippingGroupId))
+        {
+            if (group.OrderLineIds.Count == 0 || group.OrderLineIds.Distinct().Count() != group.OrderLineIds.Count)
+                throw new ArgumentException("returns.history.shipping_members");
+            if (!group.OrderLineIds.All(entire.Contains)) continue;
+            if (occupying.SelectMany(x => x.ShippingGroups ?? []).Any(x => x.OrderShippingGroupId == group.OrderShippingGroupId))
+                throw new ArgumentException("returns.history.shipping_occupied");
+            var slices = basis.PaidSeller!.Slices.Where(x => x.OrderShippingGroupId == group.OrderShippingGroupId && x.TaxSliceId is null)
+                .OrderBy(x => x.AllocationId).Select(x => new HistoricalReturnPaidSlice(x.AllocationId, x.PaidMinor)).ToArray();
+            if (slices.Sum(x => x.PaidMinor) != group.NetMinor)
+                throw new ArgumentException("returns.history.shipping_payment");
+            var tax = HistoricalReturnTaxBinder.BindGroup(basis, policy, group);
+            if (group.NetMinor == 0 && tax is null) continue;
+            groups.Add(new(group.OrderShippingGroupId, group.SourceShippingGroupId, group.AcceptedQuoteVersion,
+                group.OrderLineIds.Order().ToArray(), slices, tax));
+        }
+        return groups;
     }
 
     private async Task<IReadOnlyList<HistoricalReturnPlan>> ReadHistoricalOccupancyAsync(HistoricalReturnBasis basis,

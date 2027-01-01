@@ -143,7 +143,10 @@ public sealed record ReturnSnapshot(
     // TB-279: the recorded ACTUAL handbacks of rejected received goods to the owning customer.
     IReadOnlyList<ReturnCustodySnapshot>? Custody = null,
     // TB-279: whether an audited correction is available now and the exact typed reason when it is not.
-    ReturnCorrectionAssessment? Correction = null);
+    ReturnCorrectionAssessment? Correction = null,
+    bool HistoricalMoney = false,
+    decimal? HistoricalShippingClaimedAmount = null,
+    decimal? HistoricalShippingReviewedAmount = null);
 
 /// <summary>TB-279: one appended decision/correction fact of the case (the legacy baseline row is version 0).</summary>
 public sealed record ReturnDecisionRevisionSnapshot(
