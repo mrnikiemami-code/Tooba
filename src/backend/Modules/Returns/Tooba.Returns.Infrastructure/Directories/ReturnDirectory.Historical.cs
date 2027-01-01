@@ -206,12 +206,12 @@ public sealed partial class ReturnDirectory
             reservation == Guid.Empty || physical.ReservationId != reservation ||
             string.IsNullOrWhiteSpace(line.InventoryReceiptReference) ||
             line.Quantity.StepScaled is not { } step ||
-            line.Taxes.Any(x => x.TaxMinor != 0) ||
             line.Kind == OrderHistoricalLineKind.GiftItem && policy.GiftTreatment != HistoricalGiftTreatment.KeepOrReturnZero)
             throw new ArgumentException("returns.history.unsupported");
         if (HistoricalReturnAllocation.ToNative(physical.Quantity, line.Quantity.Scale, step) != line.Quantity.QuantityScaled)
             throw new ArgumentException("returns.history.physical_binding");
         var requested = HistoricalReturnAllocation.ToNative(quantity, line.Quantity.Scale, step);
+        var buyerTax = HistoricalReturnTaxBinder.BindLine(basis, policy, line);
         var slices = paid.Slices.Where(x => x.OrderLineId == line.OrderLineId && x.TaxSliceId is null)
             .OrderBy(x => x.AllocationId).Select(x => new HistoricalReturnPaidSlice(x.AllocationId, x.PaidMinor)).ToArray();
         if (slices.Sum(x => x.PaidMinor) != line.NetMinor) throw new ArgumentException("returns.history.payment");
@@ -219,13 +219,13 @@ public sealed partial class ReturnDirectory
         if (priorLines.Any(x => x.OriginalQuantity != line.Quantity.QuantityScaled || x.Step != step ||
             x.Scale != line.Quantity.Scale || x.InventoryReservationId != reservation ||
             x.OfferId != line.OfferId || x.UnitOfMeasureId != line.Quantity.UnitOfMeasureId ||
-            !x.PaidSlices.SequenceEqual(slices)))
+            !x.PaidSlices.SequenceEqual(slices) || x.BuyerTax != buyerTax))
             throw new ArgumentException("returns.history.prior_binding");
         var intervals = HistoricalReturnAllocation.Reserve(line.Quantity.QuantityScaled, step, requested,
             priorLines.SelectMany(x => x.Intervals).ToArray());
         return new HistoricalReturnLinePlan(line.OrderLineId, line.OfferId, line.Quantity.UnitOfMeasureId,
             reservation, line.InventoryReceiptReference, line.Gift?.GiftRowId, line.Gift?.EffectiveCommitmentId,
-            line.Quantity.Scale, step, line.Quantity.QuantityScaled, quantity, intervals, slices);
+            line.Quantity.Scale, step, line.Quantity.QuantityScaled, quantity, intervals, slices, buyerTax);
     }
 
     // Read-only estimate; creation recomputes under the owner seller-order lock. Original paid bound is NOT current
@@ -265,13 +265,16 @@ public sealed partial class ReturnDirectory
                 for (var i = 0; i < original.Quantity.Scale; i++) factor *= 10;
                 var quantity = available / factor;
                 var claim = BuildHistoricalLine(basis, policy, order, line.OrderLineId, quantity, occupying);
+                var allocation = claim.AllocationsFor(quantity, policy.ResidualRule);
+                var taxMinor = claim.BuyerTax is { } buyerTax
+                    ? allocation.Where(x => x.AllocationId == buyerTax.PaymentAllocationId).Sum(x => x.Minor) : 0;
                 lines.Add(line with
                 {
                     RemainingReturnableQuantity = quantity,
                     HistoricalMoney = new HistoricalReturnLineEligibility(claim.PaidSlices.Sum(x => x.PaidMinor),
-                        claim.AmountFor(quantity, policy.ResidualRule), basis.History!.CurrencyScale,
+                        allocation.Sum(x => x.Minor) - taxMinor, basis.History!.CurrencyScale,
                         original.Quantity.Scale, original.Quantity.QuantityScaled, occupied, available,
-                        original.Kind == OrderHistoricalLineKind.GiftItem),
+                        original.Kind == OrderHistoricalLineKind.GiftItem, claim.BuyerTax?.OriginalTaxMinor ?? 0, taxMinor),
                 });
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or OverflowException)

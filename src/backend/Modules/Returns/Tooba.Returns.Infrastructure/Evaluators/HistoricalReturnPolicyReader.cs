@@ -16,13 +16,23 @@ public enum HistoricalGiftTreatment
     KeepOrReturnZero = 2,
 }
 
+/// <summary>Explicit D06 customer tax entitlement; an original D02 proof is independently required.</summary>
+public enum HistoricalBuyerTaxTreatment
+{
+    /// <summary>No positive buyer tax adjustment admitted.</summary>
+    Unknown = 0,
+    /// <summary>Include exact original buyer tax under its frozen authorized D02 adjustment mode.</summary>
+    IncludeVerifiedOriginal = 1,
+}
+
 /// <summary>Owner-provided original policy binding, never supplied by a return caller. This source supports
 /// net merchandise only; positive line tax, shipping or other-charge entitlement requires their owner evidence.</summary>
 public sealed record HistoricalReturnPolicy(Guid PolicyId, long Version, string D03ApprovalReference,
     string D06ApprovalReference, DateTimeOffset ApprovedAt, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil,
     Guid CheckoutId, Guid SellerOrderId, string AcceptedSnapshotFingerprint, string Currency, int CurrencyScale,
     HistoricalReturnResidualRule ResidualRule, HistoricalGiftTreatment GiftTreatment, bool MerchandiseOnly,
-    bool LowestReservedIntervalFirst);
+    bool LowestReservedIntervalFirst,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HistoricalBuyerTaxTreatment BuyerTax = HistoricalBuyerTaxTreatment.Unknown);
 
 /// <summary>Reads an explicit, original snapshot-specific approval from Returns owner configuration.
 /// A new current policy is not a historical binding. No policy is seeded or inferred from Promotion rules.</summary>
@@ -64,6 +74,7 @@ public sealed class HistoricalReturnPolicyReader(IConfiguration configuration)
             p.ApprovedAt <= p.ValidFrom && p.ValidFrom <= history.AcceptedAt && history.AcceptedAt < p.ValidUntil &&
             p.Currency == history.Currency && p.CurrencyScale == history.CurrencyScale && p.MerchandiseOnly &&
             p.LowestReservedIntervalFirst &&
+            (p.BuyerTax is HistoricalBuyerTaxTreatment.Unknown or HistoricalBuyerTaxTreatment.IncludeVerifiedOriginal) &&
             (p.ResidualRule is HistoricalReturnResidualRule.FloorCumulative or HistoricalReturnResidualRule.NearestCumulative) &&
             (p.GiftTreatment is HistoricalGiftTreatment.KeepWithoutClawback or HistoricalGiftTreatment.KeepOrReturnZero)
             ? p : null;

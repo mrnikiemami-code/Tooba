@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using Tooba.Tax.Contracts.Ports;
 using Tooba.Order.Contracts.FinancialLifecycle;
 using Tooba.Order.Contracts.Returns;
 
@@ -21,11 +22,13 @@ public enum HistoricalReturnBasisStatus
 /// <summary>Owner-authenticated original facts, not permission to refund or proof of the remaining money ceiling.</summary>
 public sealed record HistoricalReturnBasis(HistoricalReturnBasisStatus Status,
     OrderHistoricalFinancialSnapshot? History = null, OrderHistoricalSellerFinancialSnapshot? Seller = null,
-    OrderHistoricalPaymentEvidence? Payment = null, OrderHistoricalPaidSellerAllocation? PaidSeller = null);
+    OrderHistoricalPaymentEvidence? Payment = null, OrderHistoricalPaidSellerAllocation? PaidSeller = null,
+    TaxHistoricalReturnEvidence? OriginalTax = null);
 
 /// <summary>Returns H2 consumer. Does not read another module's database or substitute catalog/pricing data.
 /// The owning Order read must independently authorize the current actor/service and verify the canonical snapshot.</summary>
-public sealed class HistoricalReturnBasisReader(IEnumerable<IOrderHistoricalFinancialReader> readers, IConfiguration? configuration = null)
+public sealed class HistoricalReturnBasisReader(IEnumerable<IOrderHistoricalFinancialReader> readers, IConfiguration? configuration = null,
+    IEnumerable<ITaxHistoricalReturnEvidenceReader>? originalTaxReaders = null)
 {
     /// <summary>Whether an H2 provider is registered; absence is pre-V2 only.</summary>
     public bool HasProvider => readers.Any() || string.Equals(configuration?["Returns:RequireHistoricalOrderClassification"], "true", StringComparison.OrdinalIgnoreCase);
@@ -39,7 +42,15 @@ public sealed class HistoricalReturnBasisReader(IEnumerable<IOrderHistoricalFina
             return new(HistoricalReturnBasisStatus.Denied);
         var reply = await providers[0].ReadAsync(new ReadOrderHistoricalFinancialRequest(order.CheckoutId,
             OrderHistoricalFinancialReadScope.SellerOrders, [order.SellerOrderId]), token);
-        return Validate(order, reply);
+        var basis = Validate(order, reply);
+        if (basis.Status != HistoricalReturnBasisStatus.Verified || basis.Seller is not { } seller ||
+            basis.History is not { } history || !seller.Lines.Any(x => x.Taxes.Any(t => t.TaxMinor > 0))) return basis;
+        var taxProviders = originalTaxReaders?.Take(2).ToArray() ?? [];
+        if (taxProviders.Length != 1) return basis;
+        var lookup = new TaxHistoricalReturnEvidenceLookup(history.CheckoutId, seller.SellerOrderId, seller.SellerPartyId,
+            history.SnapshotFingerprint);
+        var evidence = await taxProviders[0].ReadAsync(lookup, token);
+        return HistoricalReturnTaxBinder.Matches(basis, evidence) ? basis with { OriginalTax = evidence } : basis;
     }
 
     /// <summary>Validates the exact paid destinations of the authorized single seller, without re-hashing or

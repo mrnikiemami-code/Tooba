@@ -50,4 +50,5 @@ public sealed record ReturnLineEligibility(
 /// This excludes tax/shipping/funding and does not claim Payment-owner refund availability.</summary>
 public sealed record HistoricalReturnLineEligibility(long OriginalPaidMinor, long AvailableMerchandiseMinor,
     int CurrencyScale, int QuantityScale, long OriginalNativeQuantity, long OccupiedNativeQuantity,
-    long AvailableNativeQuantity, bool IsZeroPaidGift);
+    long AvailableNativeQuantity, bool IsZeroPaidGift,
+    long OriginalBuyerTaxMinor = 0, long AvailableBuyerTaxMinor = 0);

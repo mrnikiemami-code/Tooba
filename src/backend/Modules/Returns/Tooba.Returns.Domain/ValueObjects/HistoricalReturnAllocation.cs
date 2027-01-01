@@ -96,12 +96,17 @@ public static class HistoricalReturnAllocation
                 Target(slice.PaidMinor, interval.Offset + interval.Length) - Target(slice.PaidMinor, interval.Offset))))
             .ToArray();
 
-        long Target(long minor, long quantity)
-        {
-            var numerator = (Int128)minor * quantity;
-            if (rule == HistoricalReturnResidualRule.NearestCumulative)
-                numerator += original / 2;
-            return checked((long)(numerator / original));
-        }
+        long Target(long minor, long quantity) => CumulativeTarget(original, minor, quantity, rule);
+    }
+
+    /// <summary>Exact cumulative original allocation at an immutable native boundary.</summary>
+    public static long CumulativeTarget(long original, long minor, long quantity, HistoricalReturnResidualRule rule)
+    {
+        if (original <= 0 || minor < 0 || quantity < 0 || quantity > original ||
+            rule is not (HistoricalReturnResidualRule.FloorCumulative or HistoricalReturnResidualRule.NearestCumulative))
+            throw new ArgumentException("returns.history.target");
+        var numerator = (Int128)minor * quantity;
+        if (rule == HistoricalReturnResidualRule.NearestCumulative) numerator += original / 2;
+        return checked((long)(numerator / original));
     }
 }

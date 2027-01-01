@@ -62,10 +62,15 @@ public sealed record HistoricalReturnPlan(Guid CheckoutId, Guid SellerOrderId, s
 public sealed record HistoricalReturnLinePlan(Guid OrderLineId, Guid OfferId, Guid UnitOfMeasureId,
     Guid InventoryReservationId, string InventoryReceiptReference, Guid? GiftRowId, Guid? GiftCommitmentId,
     int Scale, long Step, long OriginalQuantity, decimal RequestedQuantity,
-    IReadOnlyList<HistoricalReturnInterval> Intervals, IReadOnlyList<HistoricalReturnPaidSlice> PaidSlices)
+    IReadOnlyList<HistoricalReturnInterval> Intervals, IReadOnlyList<HistoricalReturnPaidSlice> PaidSlices,
+    HistoricalReturnTaxPlan? BuyerTax = null)
 {
     /// <summary>Calculates the reviewed prefix of this claim against original cumulative amounts.</summary>
-    public long AmountFor(decimal accepted, HistoricalReturnResidualRule rule)
+    public long AmountFor(decimal accepted, HistoricalReturnResidualRule rule) =>
+        checked(AllocationsFor(accepted, rule).Sum(x => x.Minor));
+
+    /// <summary>Exact independently paid allocation identities and reviewed native interval amounts, including Tax.</summary>
+    public IReadOnlyList<HistoricalReturnMoneySlice> AllocationsFor(decimal accepted, HistoricalReturnResidualRule rule)
     {
         if (OrderLineId == Guid.Empty || OfferId == Guid.Empty || UnitOfMeasureId == Guid.Empty ||
             InventoryReservationId == Guid.Empty || string.IsNullOrWhiteSpace(InventoryReceiptReference) ||
@@ -91,7 +96,9 @@ public sealed record HistoricalReturnLinePlan(Guid OrderLineId, Guid OfferId, Gu
             PaidSlices.Select(x => x.AllocationId).Distinct().Count() != PaidSlices.Count ||
             GiftRowId is not null && PaidSlices.Any(x => x.PaidMinor != 0))
             throw new ArgumentException("returns.history.line");
-        if (accepted == 0 || PaidSlices.Count == 0) return 0;
+        if (BuyerTax is not null && GiftRowId is not null) throw new ArgumentException("returns.history.gift_tax");
+        BuyerTax?.Validate(PaidSlices);
+        if (accepted == 0 || PaidSlices.Count == 0) return [];
         var left = HistoricalReturnAllocation.ToNative(accepted, Scale, Step);
         var selected = new List<HistoricalReturnInterval>();
         foreach (var interval in Intervals.OrderBy(x => x.Offset))
@@ -102,7 +109,8 @@ public sealed record HistoricalReturnLinePlan(Guid OrderLineId, Guid OfferId, Gu
             left -= length;
         }
         if (left != 0) throw new ArgumentException("returns.history.capacity");
-        return checked(HistoricalReturnAllocation.Calculate(OriginalQuantity, Step, selected, PaidSlices, rule)
-            .Sum(x => x.Minor));
+        var merchandise = HistoricalReturnAllocation.Calculate(OriginalQuantity, Step, selected, PaidSlices, rule);
+        return BuyerTax is null ? merchandise :
+            merchandise.Concat(BuyerTax.Calculate(OriginalQuantity, Step, selected, PaidSlices, rule)).ToArray();
     }
 }

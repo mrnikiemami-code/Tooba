@@ -153,6 +153,12 @@ public sealed partial class ReturnDirectory
                     RequireHistoricalNative(historical, item.OrderLineId, portion, ReturnsErrorCodes.ResolutionPortionInvalid);
 
                 var accepted = acceptedUsable + acceptedDamaged;
+                if (historical is not null)
+                {
+                    try { _ = historical.ReviewedMoney(item.OrderLineId, accepted); }
+                    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or OverflowException)
+                    { throw new ContractOperationException(ReturnsErrorCodes.ResolutionPortionInvalid); }
+                }
                 var rejectedReceived = rejectedReceivedUsable + rejectedReceivedDamaged;
                 var rejected = rejectedReceived + rejectedUnreceived;
 

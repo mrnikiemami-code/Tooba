@@ -45,6 +45,7 @@ public sealed class TaxModule : IToobaModule
         services.AddScoped<TaxCheckoutPolicyCatalog>();
         services.AddScoped<ITaxCheckoutEvidenceCalculator, TaxCheckoutEvidenceCalculator>();
         services.AddScoped<ITaxHistoricalAdjustmentCalculator, TaxHistoricalAdjustmentCalculator>();
+        services.AddScoped<ITaxHistoricalReturnEvidenceProjector, TaxHistoricalReturnEvidenceProjector>();
         services.AddScoped<ITaxQueryGateway>(sp => (TaxDirectory)sp.GetRequiredService<ITaxDirectory>());
         services.AddScoped<ITaxDevelopmentSeedGateway, TaxDevelopmentSeedGateway>();
         services.AddScoped<ITaxSchemaMigrator, TaxSchemaMigrator>();
