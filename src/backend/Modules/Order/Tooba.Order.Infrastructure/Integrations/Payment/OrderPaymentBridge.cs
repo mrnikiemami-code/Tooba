@@ -67,6 +67,10 @@ public sealed class OrderPaymentBridge : IPayableCheckoutReader, IOrderPaymentPr
             throw new InvalidOperationException("دسترسی به تصویر قابل‌پرداخت بدون هویت مجاز رد شد.");
         }
 
+        // H2-backed checkouts require the exact V2 original owner vector, not the legacy seller total projection.
+        if (await _db.HistoricalFinancialSnapshots.AsNoTracking().AnyAsync(x => x.CheckoutId == checkoutId, cancellationToken))
+            return null;
+
         return new PayableCheckoutSnapshot(
             group.CheckoutId,
             group.Mode == OrderMode.OnlinePurchase ? OrderPaymentMode.OnlinePurchase : OrderPaymentMode.RequestToReserve,
@@ -97,6 +101,9 @@ public sealed class OrderPaymentBridge : IPayableCheckoutReader, IOrderPaymentPr
         CancellationToken cancellationToken)
     {
         _ = paymentId;
+        // A legacy success event cannot finalize a V2 checkout; original H4 owner proof is mandatory.
+        if (await _db.HistoricalFinancialSnapshots.AsNoTracking().AnyAsync(x => x.CheckoutId == checkoutId, cancellationToken))
+            throw new InvalidOperationException("order.payment.v2.original_evidence_required");
         var group = await _db.Checkouts
             .Include(x => x.SellerOrders)
             .ThenInclude(x => x.Lines)

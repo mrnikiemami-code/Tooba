@@ -31,6 +31,8 @@ public sealed class PaymentDbContext : DbContext
     /// </summary>
     public DbSet<CustomerPayment> Payments => Set<CustomerPayment>();
 
+    internal DbSet<PaymentV2InitiationRow> V2Initiations => Set<PaymentV2InitiationRow>();
+
     /// <summary>
     /// تلاش‌های درگاه.
     /// </summary>
@@ -69,6 +71,7 @@ public sealed class PaymentDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
+        PaymentV2InitiationMapping.Map(modelBuilder);
         modelBuilder.Entity<CustomerPayment>(entity =>
         {
             entity.ToTable("payments");

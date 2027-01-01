@@ -78,6 +78,9 @@ public sealed class PaymentDirectory : IPaymentDirectory
     {
         await _guard.EnsureCanMutateAsync(cancellationToken);
         var key = command.IdempotencyKey.Trim();
+        // V2 operation has an independent dispatch fence. Legacy retry must never bypass it.
+        if (await _db.V2Initiations.AsNoTracking().AnyAsync(x => x.CheckoutId == command.CheckoutId, cancellationToken))
+            throw new ContractOperationException("payment.v2.original_required");
         var existing = await _db.Payments.FirstOrDefaultAsync(x => x.IdempotencyKey == key, cancellationToken);
         if (existing is not null)
         {
