@@ -265,6 +265,65 @@ namespace Tooba.Cart.Infrastructure.Persistence.Migrations
                 {
                     b.Navigation("Lines");
                 });
+            modelBuilder.Entity("Tooba.Cart.Infrastructure.Persistence.PromotionCheckoutCartConversionRecord", b =>
+                {
+                    b.Property<Guid>("OperationId")
+                        .ValueGeneratedNever()
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<Guid>("CheckoutId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("checkout_id");
+
+                    b.Property<Guid>("CartId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cart_id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<int>("OriginalVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("original_version");
+
+                    b.Property<int>("ConvertedVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("converted_version");
+
+                    b.Property<string>("OriginalCaptureFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("original_capture_fingerprint");
+
+                    b.Property<string>("RequestFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_fingerprint");
+
+                    b.Property<DateTimeOffset>("ConvertedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("converted_at");
+
+                    b.HasKey("OperationId").HasName("pk_promotion_checkout_conversions");
+                    b.HasIndex("CartId").IsUnique().HasDatabaseName("ix_promotion_checkout_conversions_cart_id");
+                    b.HasIndex("CheckoutId").IsUnique().HasDatabaseName("ix_promotion_checkout_conversions_checkout_id");
+                    b.ToTable("promotion_checkout_conversions", "cart", t =>
+                        t.HasCheckConstraint("ck_promotion_checkout_conversion_version", "original_version > 0 AND converted_version > original_version"));
+                });
+
+            modelBuilder.Entity("Tooba.Cart.Infrastructure.Persistence.PromotionCheckoutCartConversionRecord", b =>
+                {
+                    b.HasOne("Tooba.Cart.Domain.ShoppingCart", null).WithMany().HasForeignKey("CartId")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_promotion_checkout_conversion_cart");
+                });
 #pragma warning restore 612, 618
         }
     }

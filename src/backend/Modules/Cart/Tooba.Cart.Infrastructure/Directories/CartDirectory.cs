@@ -36,7 +36,7 @@ public sealed class OpenCartUseCaseGuard : ICartUseCaseGuard
 /// سیاست شکست: اعتبارسنجی موجودی بدون رزرو سخت. رزرو تاریخی سبد فقط آزاد می‌شود و تمدید نمی‌شود.
 /// همکارهای تخصصی (quote/expiry/snapshot) در فایل‌های مجاور جدا شده‌اند.
 /// </summary>
-public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGateway
+public sealed partial class CartDirectory : ICartDirectory, CartContract.ICartQueryGateway
 {
     private readonly TimeSpan _persistenceTtl;
     private readonly CartDbContext _db;
@@ -397,7 +397,7 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
         await EnsureSellableAsync(line.OfferId, quantity, cancellationToken);
         if (line.ReservationId is { } oldId)
         {
-            await _inventory.ReleaseAsync(oldId, cancellationToken);
+            await ReleaseCartLineHoldAsync(cart, line, oldId, cancellationToken);
             line.ClearReservation();
         }
 
@@ -421,7 +421,7 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
     {
         if (line.ReservationId is { } reservationId)
         {
-            await _inventory.ReleaseAsync(reservationId, cancellationToken);
+            await ReleaseCartLineHoldAsync(cart, line, reservationId, cancellationToken);
             line.ClearReservation();
         }
 
@@ -509,7 +509,7 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
         {
             if (existing.ReservationId is { } oldId)
             {
-                await _inventory.ReleaseAsync(oldId, cancellationToken);
+                await ReleaseCartLineHoldAsync(target, existing, oldId, cancellationToken);
                 existing.ClearReservation();
             }
 
@@ -559,7 +559,7 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
         {
             if (line.ReservationId is { } reservationId)
             {
-                await _inventory.ReleaseAsync(reservationId, cancellationToken);
+                await ReleaseCartLineHoldAsync(cart, line, reservationId, cancellationToken);
                 line.ClearReservation();
             }
         }

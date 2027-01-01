@@ -72,6 +72,19 @@ public sealed class CartDbContext : DbContext
             entity.Property(x => x.MerchandisingCampaignId).HasColumnName("merchandising_campaign_id");
             entity.HasIndex(x => new { x.CartId, x.OfferId }).IsUnique();
         });
+        modelBuilder.Entity<PromotionCheckoutCartConversionRecord>(entity =>
+        {
+            entity.ToTable("promotion_checkout_conversions", t => t.HasCheckConstraint(
+                "ck_promotion_checkout_conversion_version", "original_version > 0 AND converted_version > original_version"));
+            entity.HasKey(x => x.OperationId).HasName("pk_promotion_checkout_conversions");
+            entity.Property(x => x.OperationId).ValueGeneratedNever();
+            entity.Property(x => x.OriginalCaptureFingerprint).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.RequestFingerprint).HasMaxLength(64).IsRequired();
+            entity.HasIndex(x => x.CartId).IsUnique();
+            entity.HasIndex(x => x.CheckoutId).IsUnique();
+            entity.HasOne<ShoppingCart>().WithMany().HasForeignKey(x => x.CartId)
+                .HasConstraintName("fk_promotion_checkout_conversion_cart").OnDelete(DeleteBehavior.Restrict);
+        });
         OutboxMessageMapping.Map(modelBuilder, Schema);
     }
 }
