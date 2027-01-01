@@ -8,13 +8,16 @@ internal sealed class OrderHistoricalFinancialSnapshotRow
 
     internal static OrderHistoricalFinancialSnapshotRow Create(Guid checkoutId, Guid operationId, Guid cartId,
         Guid actorUserId, Guid storeId, int schemaVersion, long acceptedPayableMinor, string originalCaptureFingerprint,
-        string snapshotFingerprint, string payloadFingerprint, string payload, long acceptedAtUtcTicks) =>
+        string snapshotFingerprint, string payloadFingerprint, string payload, long acceptedAtUtcTicks,
+        string taxEvidencePayload, string taxEvidencePayloadFingerprint, string taxOwnerEvidenceFingerprint) =>
         new()
         {
             CheckoutId = checkoutId, OperationId = operationId, CartId = cartId, ActorUserId = actorUserId,
             StoreId = storeId, SchemaVersion = schemaVersion, AcceptedPayableMinor = acceptedPayableMinor,
             OriginalCaptureFingerprint = originalCaptureFingerprint, SnapshotFingerprint = snapshotFingerprint,
-            PayloadFingerprint = payloadFingerprint, Payload = payload, AcceptedAtUtcTicks = acceptedAtUtcTicks
+            PayloadFingerprint = payloadFingerprint, Payload = payload, AcceptedAtUtcTicks = acceptedAtUtcTicks,
+            TaxEvidencePayload = taxEvidencePayload, TaxEvidencePayloadFingerprint = taxEvidencePayloadFingerprint,
+            TaxOwnerEvidenceFingerprint = taxOwnerEvidenceFingerprint
         };
 
     public Guid CheckoutId { get; private set; }
@@ -29,5 +32,8 @@ internal sealed class OrderHistoricalFinancialSnapshotRow
     public string PayloadFingerprint { get; private set; } = string.Empty;
     public string Payload { get; private set; } = string.Empty;
     public long AcceptedAtUtcTicks { get; private set; }
+    public string? TaxEvidencePayload { get; private set; }
+    public string? TaxEvidencePayloadFingerprint { get; private set; }
+    public string? TaxOwnerEvidenceFingerprint { get; private set; }
     public override string ToString() => nameof(OrderHistoricalFinancialSnapshotRow);
 }

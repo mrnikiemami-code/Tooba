@@ -1,3 +1,7 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Tooba.Tax.Contracts.Ports;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
@@ -31,7 +35,7 @@ internal sealed class OrderHistoricalFinancialSnapshotStore(OrderDbContext db, I
     /// aggregate and before the single owner SaveChanges. A failed/unknown commit is recovered
     /// by original key, not by regenerating H2 or minting another checkout identity.</summary>
     internal async Task<bool> StageOriginalAsync(OriginalOrderPromotionCheckoutCapture original,
-        OrderPromotionCheckoutAggregateCandidate candidate, int maxBytes, int rowBudget, CancellationToken token)
+        OrderPromotionCheckoutAggregateCandidate candidate, TaxCheckoutEvidence taxEvidence, int maxBytes, int rowBudget, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (original is null || candidate is null || !Owns(original) || maxBytes <= 0 || rowBudget <= 0
@@ -51,7 +55,9 @@ internal sealed class OrderHistoricalFinancialSnapshotStore(OrderDbContext db, I
         var encoded = OrderHistoricalFinancialSnapshotCodec.Encode(candidate.History,
             candidate.Checkout.SellerOrders.Select(s => s.SellerOrderId).ToArray(),
             original.Envelope.Capture.AcceptedPayableMinor, maxBytes, rowBudget);
-        if (encoded is null || !Current()) return false;
+        if (encoded is null || !Current() || !OrderPromotionCheckoutTaxEvidenceProducer.MatchesHistory(original, candidate.History, taxEvidence)) return false;
+        var taxPayload = JsonSerializer.Serialize(taxEvidence);
+        if (Encoding.UTF8.GetByteCount(taxPayload) > maxBytes) return false;
 
         // Recheck the independently read original H0 on the SAME primary/local transaction.
         // Immutable payload fingerprint and exact key/actor/scope must match. No race-dependent update.
@@ -70,7 +76,8 @@ internal sealed class OrderHistoricalFinancialSnapshotStore(OrderDbContext db, I
         db.HistoricalFinancialSnapshots.Add(OrderHistoricalFinancialSnapshotRow.Create(key.CheckoutId, key.OperationId,
             key.CartId, b.ActorUserId, b.Scope.StoreId, candidate.History.SchemaVersion,
             original.Envelope.Capture.AcceptedPayableMinor, original.Fingerprint, candidate.History.SnapshotFingerprint,
-            encoded.PayloadFingerprint, encoded.Payload, candidate.History.AcceptedAt.UtcDateTime.Ticks));
+            encoded.PayloadFingerprint, encoded.Payload, candidate.History.AcceptedAt.UtcDateTime.Ticks,
+            taxPayload, TaxPayloadDigest(taxPayload), taxEvidence.EvidenceFingerprint));
         return true; // only staged; not a committed receipt and never permission for payment.
     }
 
@@ -97,6 +104,7 @@ internal sealed class OrderHistoricalFinancialSnapshotStore(OrderDbContext db, I
                 AND h.cart_id = {key.CartId} AND h.actor_user_id = {b.ActorUserId} AND h.store_id = {b.Scope.StoreId}
                 AND h.original_capture_fingerprint = {original.Fingerprint} AND NOT pg_is_in_recovery()
                 AND octet_length(h.payload) <= {maxBytes}
+                AND octet_length(h.tax_evidence_payload) <= {maxBytes}
                 AND EXISTS (SELECT 1 FROM "order".checkouts c
                     WHERE c.checkout_id = h.checkout_id AND c.cart_id = h.cart_id AND c.placed_by_user_id = h.actor_user_id
                         AND c.currency = {b.Currency} AND c.market = {b.Scope.Market})
@@ -116,8 +124,26 @@ internal sealed class OrderHistoricalFinancialSnapshotStore(OrderDbContext db, I
         if (!Current() || ids.Count == 0 || ids.Count > rowBudget) return null;
         var history = OrderHistoricalFinancialSnapshotCodec.Decode(row.Payload, row.PayloadFingerprint,
             row.SnapshotFingerprint, ids, original.Envelope.Capture.AcceptedPayableMinor, maxBytes, rowBudget);
-        return history is not null && MatchesHeader(original, history) ? history : null;
+        return history is not null && MatchesHeader(original, history)
+            && DecodeTax(original, history, row, maxBytes) is not null ? history : null;
     }
+
+    internal static TaxCheckoutEvidence? DecodeTax(OriginalOrderPromotionCheckoutCapture original,
+        OrderHistoricalFinancialSnapshot history, OrderHistoricalFinancialSnapshotRow row, int maxBytes)
+    {
+        if (row.TaxEvidencePayload is not { } payload || Encoding.UTF8.GetByteCount(payload) > maxBytes
+            || row.TaxEvidencePayloadFingerprint != TaxPayloadDigest(payload)) return null;
+        try
+        {
+            var evidence = JsonSerializer.Deserialize<TaxCheckoutEvidence>(payload);
+            return evidence is not null && evidence.EvidenceFingerprint == row.TaxOwnerEvidenceFingerprint
+                && OrderPromotionCheckoutTaxEvidenceProducer.MatchesHistory(original, history, evidence) ? evidence : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    private static string TaxPayloadDigest(string payload) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
+
 
     private static bool MatchesHeader(OriginalOrderPromotionCheckoutCapture original, OrderHistoricalFinancialSnapshot history)
     {

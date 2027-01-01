@@ -443,10 +443,25 @@ namespace Tooba.Order.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("accepted_at_utc_ticks");
 
+                    b.Property<string>("TaxEvidencePayload")
+                        .HasColumnType("text")
+                        .HasColumnName("tax_evidence_payload");
+
+                    b.Property<string>("TaxEvidencePayloadFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("tax_evidence_payload_fingerprint");
+
+                    b.Property<string>("TaxOwnerEvidenceFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("tax_owner_evidence_fingerprint");
+
                     b.HasKey("CheckoutId").HasName("pk_order_historical_financial_snapshots");
                     b.HasIndex("OperationId").IsUnique().HasDatabaseName("ux_order_historical_financial_operation");
                     b.ToTable("historical_financial_snapshots", "order", t =>
                     {
+                        t.HasCheckConstraint("ck_order_original_checkout_tax_evidence", "(tax_evidence_payload IS NULL AND tax_evidence_payload_fingerprint IS NULL AND tax_owner_evidence_fingerprint IS NULL) OR (tax_evidence_payload IS NOT NULL AND octet_length(tax_evidence_payload) > 0 AND tax_evidence_payload_fingerprint IS NOT NULL AND tax_evidence_payload_fingerprint ~ '^[0-9a-f]{64}, "checkout_id <> '00000000-0000-0000-0000-000000000000' AND operation_id <> '00000000-0000-0000-0000-000000000000' AND cart_id <> '00000000-0000-0000-0000-000000000000' AND actor_user_id <> '00000000-0000-0000-0000-000000000000' AND store_id <> '00000000-0000-0000-0000-000000000000'");
                         t.HasCheckConstraint("ck_order_historical_financial_ids", "checkout_id <> '00000000-0000-0000-0000-000000000000' AND operation_id <> '00000000-0000-0000-0000-000000000000' AND cart_id <> '00000000-0000-0000-0000-000000000000' AND actor_user_id <> '00000000-0000-0000-0000-000000000000' AND store_id <> '00000000-0000-0000-0000-000000000000'");
                         t.HasCheckConstraint("ck_order_historical_financial_version", "schema_version = 1 AND accepted_payable_minor >= 0 AND accepted_at_utc_ticks > 0");
                         t.HasCheckConstraint("ck_order_historical_financial_digests", "original_capture_fingerprint ~ '^[0-9a-f]{64}$' AND snapshot_fingerprint ~ '^[0-9a-f]{64}$' AND payload_fingerprint ~ '^[0-9a-f]{64}$' AND octet_length(payload) > 0");

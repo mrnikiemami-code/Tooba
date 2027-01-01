@@ -1,3 +1,4 @@
+using Tooba.Tax.Contracts.Ports;
 using System.Data;
 using System.Security.Cryptography;
 using System.Text;
@@ -42,7 +43,7 @@ internal sealed class OrderPromotionCheckoutFinalizationStore(CheckoutDirectory 
     internal async Task<OrderPromotionCheckoutCommittedReceipt?> CommitNewAsync(
         OriginalOrderPromotionCheckoutCapture original, OrderPromotionReserveAuthority? authority,
         OrderPromotionReserveReceipt? reserve, PromotionClaimAllocationsSnapshot? h1,
-        OrderHistoricalFinancialSnapshot history, OrderPromotionCheckoutOwnerFacts owners,
+        OrderHistoricalFinancialSnapshot history, OrderPromotionCheckoutOwnerFacts owners, TaxCheckoutEvidence taxEvidence,
         int maximumCartLines, int maximumPreparationBytes, int maximumHistoryBytes, int rowBudget, CancellationToken token)
     {
         var cartRequest = CartRequest(original, maximumCartLines);
@@ -124,6 +125,10 @@ internal sealed class OrderPromotionCheckoutFinalizationStore(CheckoutDirectory 
             if (stock.Outcome != PromotionCheckoutStockOutcome.Live || stock.Receipt is not { } stockReceipt
                 || now == default || !Current())
                 return null;
+            var taxRequest = OrderPromotionCheckoutTaxEvidenceProducer.BuildRequest(original, authority, reserve, h1, now, rowBudget);
+            if (taxRequest is null || !OrderPromotionCheckoutTaxEvidenceProducer.MatchesRequest(original, taxRequest, taxEvidence)
+                || taxEvidence.Policy.ValidUntil <= now || !OrderPromotionCheckoutTaxEvidenceProducer.MatchesHistory(original, history, taxEvidence))
+                return null;
             var candidate = OrderPromotionCheckoutAggregateFactory.CreateWithStockReceipt(original, authority, reserve, h1,
                 history, owners, originalStockRequest, stock, now, rowBudget);
             if (candidate is null)
@@ -153,7 +158,7 @@ internal sealed class OrderPromotionCheckoutFinalizationStore(CheckoutDirectory 
                 $"cycle:{group.CheckoutId:N}:1", null);
             directory._abuseGate.PrepareInitialCommit(binding.ActorUserId, group.CheckoutId,
                 group.SellerOrders.Select(x => x.SellerOrderId).Order().First(), abuse, now);
-            if (!await HistoryStore.StageOriginalAsync(original, candidate, maximumHistoryBytes, rowBudget, token))
+            if (!await HistoryStore.StageOriginalAsync(original, candidate, taxEvidence, maximumHistoryBytes, rowBudget, token))
                 return null;
             process.MarkCartCommitting(now);
             var stagedCart = await cartFence.StageConversionAsync(token);
@@ -168,7 +173,7 @@ internal sealed class OrderPromotionCheckoutFinalizationStore(CheckoutDirectory 
             await Db.SaveChangesAsync(token);
             await directory._commitBarrier.OnAfterOrderWriteAsync(token);
             now = await DatabaseNowAsync(token);
-            if (!Current() || now == default || !Deadlines(original, reserve, originalStockRequest, now)
+            if (!Current() || now == default || taxEvidence.Policy.ValidUntil <= now || !Deadlines(original, reserve, originalStockRequest, now)
                 || !await ProveCreatedStateAsync(original, token))
                 return null;
             // Cart and Inventory owner wrappers never own this transaction. Reservation row locks
