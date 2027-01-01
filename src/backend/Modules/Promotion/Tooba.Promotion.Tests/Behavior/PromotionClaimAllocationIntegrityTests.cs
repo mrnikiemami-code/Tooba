@@ -168,4 +168,17 @@ public sealed class PromotionClaimAllocationIntegrityTests
         Assert.Throws<OperationCanceledException>(() =>
             PromotionClaimAllocationIntegrity.CaptureAtReserve(f.Claim, f.Campaign, f.Receipt, f.Rows, Budget(), cts.Token));
     }
+    [Fact]
+    public void Prevalidated_payloads_cannot_be_replaced_between_preflight_and_locked_capture()
+    {
+        var f = Create();
+        var prepared = Assert.IsType<PromotionClaimAllocationIntegrity.PreparedRows>(
+            PromotionClaimAllocationIntegrity.PrepareRows(f.Rows, Budget(), default));
+        Assert.Equal(Capture(f), PromotionClaimAllocationIntegrity.CaptureAtReserve(
+            f.Claim, f.Campaign, f.Receipt, f.Rows, Budget(), default, prepared));
+        SetPayload(f.Rows[0], "{\"changed\":true}");
+        Assert.Null(PromotionClaimAllocationIntegrity.CaptureAtReserve(
+            f.Claim, f.Campaign, f.Receipt, f.Rows, Budget(), default, prepared));
+        Assert.Null(PromotionClaimAllocationIntegrity.PrepareRows([f.Rows[0], f.Rows[0]], Budget(), default));
+    }
 }

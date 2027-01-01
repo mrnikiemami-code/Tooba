@@ -69,6 +69,7 @@ internal static class PromotionClaimAllocationEnvelopeReader
             result.Add(Finish(parent, shares, budget, token));
             return Array.AsReadOnly(result.ToArray());
         }
+        catch (CampaignCompositionBudgetExceededException) { throw; }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException
             or FormatException or OverflowException or ArgumentException)
         {
@@ -157,6 +158,7 @@ internal static class PromotionClaimAllocationEnvelopeReader
             && row.BenefitId == parent.Row.BenefitId && row.Dimension == parent.Row.Dimension
             && Int(a, "dimension") == row.Dimension && amount > 0 && amount == row.AmountMinor
             && row.FunderRole == role && row.ProviderId == provider && row.FundingAllocationId == allocation
+            && row.LineId is null && row.ComponentId is null && row.ShipmentGroupId is null
             && gift == parent.Gift && commitment == row.CommitmentId && commitment == parent.Row.CommitmentId
             && (gift.HasValue ? frozenShare.HasValue : !frozenShare.HasValue)
             && parent.Authored.TryGetValue(allocation, out var authored) && authored.Order == order

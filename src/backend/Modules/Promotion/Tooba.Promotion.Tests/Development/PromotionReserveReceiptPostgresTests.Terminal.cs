@@ -138,6 +138,18 @@ public sealed partial class PromotionReserveReceiptPostgresTests
         var reserveReplay = await Reserve(replayDb).ReserveAsync(f.Scope, f.Proof(f.Request, true), f.Subject, f.Request,
             _ => throw new InvalidOperationException("Exact reserve replay must not reprice."), Budget(), token);
         Assert.Equal(reserved, reserveReplay.Receipt);
+        await using var primary = provider.CreateContext(marketplace);
+        var originalStore = f.StoreFor(primary);
+        var h1 = await new PromotionClaimAllocationPrimaryReader(primary, originalStore).ReadAsync(
+            f.Bind(originalStore, replayOnly: true), Budget(), token);
+        if (commitFirst)
+        {
+            Assert.NotNull(h1);
+            Assert.Equal(reserved, h1.OriginalReserveReceipt);
+            Assert.Equal(PromotionClaimStatus.Consumed, h1.CurrentClaim.Status);
+            Assert.Equal(150_000L, Assert.Single(h1.Awards).AmountMinor);
+        }
+        else Assert.Null(h1); // release does not revive immutable original allocations
         Assert.Equal(6, await read.Set<PromotionCapacityMovementRow>().CountAsync(x => x.ClaimId == claimId, token));
     }
 }

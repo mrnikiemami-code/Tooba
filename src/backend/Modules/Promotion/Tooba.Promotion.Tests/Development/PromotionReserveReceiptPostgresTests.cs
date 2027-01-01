@@ -623,6 +623,7 @@ public sealed partial class PromotionReserveReceiptPostgresTests(PromotionV09Pos
             Assert.All(balances, x => { Assert.Equal(0L, (long)x.Reserved); Assert.Equal(0L, (long)x.Consumed); Assert.Equal(7L, x.Version); });
             Assert.False(await read.Set<PromotionClaimCampaignRow>().AnyAsync(x => x.ClaimId == f.Request.ClaimId, token));
             Assert.False(await read.Set<PromotionClaimAllocationRow>().AnyAsync(x => x.ClaimId == f.Request.ClaimId, token));
+            Assert.False(await read.Set<PromotionClaimAllocationManifestRow>().AnyAsync(x => x.ClaimId == f.Request.ClaimId, token));
             Assert.False(await read.Set<PromotionClaimDemandRow>().AnyAsync(x => x.ClaimId == f.Request.ClaimId, token));
         }
 
@@ -652,6 +653,48 @@ public sealed partial class PromotionReserveReceiptPostgresTests(PromotionV09Pos
             Assert.NotNull(receipt.Claim);
             Assert.Equal(f.Request.ClaimId, receipt.ClaimId);
         }
+        // Real primary H1 recovery after lost commit acknowledgement, with the
+        // exact original positive receipt and independently durable manifest.
+        await using (var primary = fixture.CreateContext(marketplace))
+        {
+            var store = f.StoreFor(primary);
+            var key = f.Bind(store, replayOnly: true);
+            var h1 = Assert.IsType<PromotionClaimAllocationsSnapshot>(await new PromotionClaimAllocationPrimaryReader(
+                primary, store).ReadAsync(key, Budget(), token));
+            Assert.Equal(receipt, h1.OriginalReserveReceipt);
+            Assert.Equal(PromotionClaimStatus.Reserved, h1.CurrentClaim.Status);
+            var award = Assert.Single(h1.Awards);
+            Assert.Equal(PromotionClaimAllocationDimension.Shipping, award.Dimension);
+            Assert.Equal(150_000L, award.AmountMinor);
+            var stored = await primary.Set<PromotionClaimAllocationManifestRow>().AsNoTracking()
+                .SingleAsync(x => x.ClaimId == f.Request.ClaimId, token);
+            Assert.Equal(h1.SnapshotFingerprint, stored.Fingerprint);
+            Assert.Equal(2, stored.RowCount);
+            Assert.Equal(receipt.EventId, stored.ReservedEventId);
+        }
+        await using (var immutable = fixture.CreateContext(marketplace))
+        {
+            var failure = await Assert.ThrowsAnyAsync<Exception>(() => immutable.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE promotion.promotion_claim_allocation_manifests SET fingerprint = fingerprint
+                WHERE claim_id = {f.Request.ClaimId}
+                """, token));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, Postgres(failure)?.SqlState);
+        }
+        // A different positive receipt for the same existing claim cannot commit
+        // without its own original manifest (which is unique and immutable).
+        await using (var bypass = fixture.CreateContext(marketplace))
+        {
+            var store = f.StoreFor(bypass);
+            var another = f.Request with { OperationId = Guid.NewGuid() };
+            var key = f.Bind(store, another);
+            await using var tx = await bypass.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+            var lease = await store.AcquireAsync(key, token);
+            Assert.Equal(ReserveReceiptDisposition.Acquired, lease.Disposition);
+            var forged = receipt with { OperationId = key.OperationId, EventId = key.ReservedEventId };
+            Assert.True(await store.FinalizeAsync(lease.Acquisition!, forged, token));
+            var failure = await Assert.ThrowsAnyAsync<Exception>(() => tx.CommitAsync(token));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, Postgres(failure)?.SqlState);
+        }
         // Even a legally bound second operation cannot take another hold on the same
         // checkout/order intent. A different operation AND claim identity exercises the indexes.
         var second = f.Request with { OperationId = Guid.NewGuid(), ClaimId = Guid.NewGuid() };
@@ -665,6 +708,7 @@ public sealed partial class PromotionReserveReceiptPostgresTests(PromotionV09Pos
         await using var check = fixture.CreateContext(marketplace);
         Assert.Equal(1, await check.Set<PromotionClaimRow>().CountAsync(x => x.CheckoutId == f.Request.CheckoutId, token));
         Assert.False(await check.Set<PromotionClaimRow>().AnyAsync(x => x.ClaimId == second.ClaimId, token));
+        Assert.False(await check.Set<PromotionClaimAllocationManifestRow>().AnyAsync(x => x.ClaimId == second.ClaimId, token));
         Assert.Equal(1, await check.Set<PromotionOperationReceiptRow>().CountAsync(x => x.OperationId == f.Request.OperationId, token));
         Assert.Equal(1, await check.Set<PromotionOperationReceiptRow>().CountAsync(x => x.OperationId == second.OperationId, token));
         Assert.Equal(1, await check.OutboxMessages.CountAsync(x => x.Id == receipt.EventId, token));

@@ -42,6 +42,7 @@ internal static partial class PromotionClaimAllocationDetailReader
         }
         var components = new List<PromotionClaimGiftComponent>();
         var seen = new HashSet<Guid>();
+        (string Responsibility, Guid ShippingType)? fulfillmentKind = null;
         foreach (var c in Items(g.GetProperty("components"), budget, token))
         {
             var offer = Id(c, "offerId"); var variant = Id(c, "variantId");
@@ -53,21 +54,27 @@ internal static partial class PromotionClaimAllocationDetailReader
             Need(seen.Add(offer) && owner == supplier && Enum.IsDefined(rounding)
                 && quantity == checked(granted * units) && (bundle is not null || offer == reference && units == 1m));
             var unitsScaled = Exact(units, precision); var quantityScaled = Exact(quantity, precision);
+            Need(unitsScaled > 0 && quantityScaled > 0);
             long? step = qp.GetProperty("step").ValueKind == JsonValueKind.Null
                 ? null : Exact(qp.GetProperty("step").GetDecimal(), precision);
+            Need(step is null || step > 0 && quantityScaled % step.Value == 0
+                && (bundle is null || unitsScaled % step.Value == 0));
             Need(fulfillment.Remove(offer, out var f) && Id(f, "variantId") == variant && Id(f, "supplierId") == owner);
             var responsibility = MaybeText(f, "responsibility"); var shippingType = MaybeId(f, "shippingTypeId");
             var weight = MaybeLong(f, "weightGrams");
-            // Store original fulfillment owner facts; the Inventory/Order owner, not
-            // this reader, determines whether they may be used for a physical hold.
-            Need(weight is null or > 0);
+            // The accepted physical gift source requires one known fulfillment mode
+            // and shipping type for the complete commitment. Do not infer absent facts.
+            Need(responsibility is "Seller" or "Platform" && shippingType.HasValue && weight is > 0);
+            fulfillmentKind ??= (responsibility!, shippingType!.Value);
+            Need(fulfillmentKind is { } ownerKind && ownerKind.Responsibility == responsibility
+                && ownerKind.ShippingType == shippingType);
             components.Add(new(offer, variant, owner, Id(qp, "unitOfMeasureId"), precision, unitsScaled, quantityScaled,
                 step, rounding.ToString(), responsibility, shippingType, weight));
         }
         Need(fulfillment.Count == 0 && (kind == "offer" ? components.Count == 1 : components.Count > 0 && seen.Contains(reference)));
         int scale = kind == "bundle" ? 0 : components[0].QuantityScale;
         var grantedScaled = Exact(granted, scale); var frozenScaled = Exact(frozen, scale);
-        Need(row.QuantityScale == scale && row.QuantityScaled == grantedScaled);
+        Need(grantedScaled > 0 && frozenScaled > 0 && row.QuantityScale == scale && row.QuantityScaled == grantedScaled);
 
         // Gift obligations preserve the original frozen share identities as well as
         // the positive actual funding rows; zero shares create no new liability.
@@ -101,7 +108,7 @@ internal static partial class PromotionClaimAllocationDetailReader
         Need(d.GetProperty("includesBenefitSlices").GetBoolean() == first);
         var paid = Slices(d.GetProperty("paidSlices"), "gift-paid", budget, token);
         var grant = Slices(d.GetProperty("grantSlices"), "gift-grant", budget, token);
-        Need(first || paid.Count == 0 && grant.Count == 0);
+        Need(first ? grant.Count > 0 : paid.Count == 0 && grant.Count == 0);
         var output = new PromotionClaimGiftAllocation(giftId, tier, original, effective, supplier,
             request, agreement, agreementHash, proposal, plan, Text(g, "authority"), reference, price, bundle, composition,
             grantedScaled, frozenScaled, scale, unit, total, cost, components.AsReadOnly());

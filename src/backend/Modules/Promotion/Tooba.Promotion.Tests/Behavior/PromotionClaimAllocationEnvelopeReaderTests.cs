@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Checkout.V2;
 using Tooba.Promotion.Domain.Policies;
 using Tooba.Promotion.Domain.ValueObjects;
@@ -256,5 +258,119 @@ public sealed class PromotionClaimAllocationEnvelopeReaderTests
         Assert.True(PromotionClaimAllocationsV2Reader.Valid(request));
         Assert.False(PromotionClaimAllocationsV2Reader.Valid(request with { ReserveOperationId = Guid.Empty }));
         Assert.False(PromotionClaimAllocationsV2Reader.Valid(request with { AcceptedPlanFingerprint = "unproved" }));
+    }
+
+    private static Fixture FullShipping(bool wrongMembership = false)
+    {
+        var f = Create(dimension: CampaignRewardCostDimension.Shipping);
+        var award = JsonNode.Parse(f.Rows[0].Snapshot)!.AsObject();
+        var groups = new List<CampaignRewardShippingAllocation>();
+        var slices = new List<object>();
+        foreach (var item in award["portions"]!.AsArray())
+        {
+            var p = item!.AsObject();
+            var seller = p["sellerId"]!.GetValue<Guid>();
+            var line = p["lineId"]!.GetValue<Guid>();
+            var minor = p["minor"]!.GetValue<long>();
+            var group = Guid.NewGuid();
+            p["lineId"] = null; p["priceId"] = null; p["groupId"] = JsonValue.Create(group);
+            var charge = new CampaignRewardShippingCharge(f.Claim.CartId, f.Claim.CartVersion, 12,
+                group, seller, "STD", "IRR", 0, seller, "seller", "fixture-capture", 1,
+                "fixture-quote", f.Claim.AcceptedFrom, f.Claim.ExpiresAt, 200);
+            groups.Add(new(charge, [line], minor));
+            var key = new CampaignCompositionResourceKey(CampaignCompositionResourceKind.ShipmentGroup, seller, group);
+            slices.Add(new { slice = new CampaignSelectedQuantitySlice(key, 0, 0, 1),
+                authority = new CampaignCompositionResourceAuthority(key, 0, 1, "fixture-group",
+                    [wrongMembership ? Guid.NewGuid() : line]) });
+        }
+        award["detail"] = JsonSerializer.SerializeToNode(new { groups, shipmentSlices = slices }, Json);
+        SetPayload(f.Rows[0], award.ToJsonString(Json));
+        return f;
+    }
+
+    [Fact]
+    public void Shipping_preserves_owner_capture_group_membership_and_exact_net_charge()
+    {
+        var f = FullShipping();
+        var result = Assert.IsType<PromotionClaimAllocationsSnapshot>(ReadTyped(f, Manifest(f)));
+        var award = Assert.Single(result.Awards);
+        Assert.Equal(new long[] { 60, 41 }, award.ShipmentGroups.Select(g => g.DiscountMinor).ToArray());
+        Assert.Equal(new long[] { 200, 200 }, award.ShipmentGroups.Select(g => g.ChargeMinor).ToArray());
+        Assert.Equal(2, award.QuantitySlices.Count);
+        var bad = FullShipping(true);
+        Assert.Null(ReadTyped(bad, Manifest(bad)));
+    }
+
+    private static Fixture FullGift(bool wrongComponent = false)
+    {
+        var f = Create(dimension: CampaignRewardCostDimension.GiftCost);
+        var awardRow = f.Rows[0]; var shareRow = f.Rows[1];
+        var award = JsonNode.Parse(awardRow.Snapshot)!.AsObject();
+        var share = JsonNode.Parse(shareRow.Snapshot)!.AsObject();
+        var actual = share["actualShare"]!.AsObject();
+        var supplier = actual["attributedSellerPartyId"]!.GetValue<Guid>();
+        var plan = actual["planId"]!.GetValue<Guid>();
+        var allocation = actual["allocationId"]!.GetValue<Guid>();
+        var gift = Guid.NewGuid(); var commitment = Guid.NewGuid(); var frozenShare = Guid.NewGuid();
+        var bundle = Guid.NewGuid(); var offer = Guid.NewGuid(); var otherOffer = Guid.NewGuid();
+        var variant = Guid.NewGuid(); var otherVariant = Guid.NewGuid();
+        var shippingType = Guid.NewGuid();
+        var qp = new CampaignRewardQuantityFact(Guid.NewGuid(), 0, 1m, QuantityRoundingMode.Nearest);
+        var giftRow = new CampaignRewardGiftAwardRow(gift, null, commitment, commitment, null, null, null, null,
+            supplier, plan, "fixture-supplier", "bundle", offer, bundle, 1, Hash, Guid.NewGuid(), 1m, 1m,
+            101, 101, 101, [new(frozenShare, allocation, 0, "platform", null, 10000, 101, 101)],
+            [new(offer, variant, supplier, 2m, 2m, qp), new(otherOffer, otherVariant, supplier, 3m, 3m, qp)]);
+        var key = new CampaignCompositionResourceKey(CampaignCompositionResourceKind.GrantDimension, supplier,
+            Guid.NewGuid(), Dimension: CampaignPlanDimension.GiftCost);
+        award["giftRowId"] = JsonValue.Create(gift);
+        award["portions"] = JsonSerializer.SerializeToNode(new[] { new
+        {
+            minor = 101L, sellerId = supplier, lineId = (Guid?)null, priceId = (Guid?)null, tierId = (Guid?)null,
+            componentId = (Guid?)null, groupId = (Guid?)null, giftRowId = gift
+        } }, Json);
+        award["detail"] = JsonSerializer.SerializeToNode(new
+        {
+            row = giftRow,
+            fulfillment = new[]
+            {
+                new { effectiveCommitmentId = commitment, offerId = offer, variantId = variant, supplierId = supplier,
+                    responsibility = "Seller", shippingTypeId = shippingType, weightGrams = (long?)10 },
+                new { effectiveCommitmentId = commitment, offerId = otherOffer, variantId = wrongComponent ? Guid.NewGuid() : otherVariant,
+                    supplierId = supplier, responsibility = "Seller", shippingTypeId = shippingType, weightGrams = (long?)20 }
+            },
+            includesBenefitSlices = true, paidSlices = Array.Empty<object>(),
+            grantSlices = new[] { new { slice = new CampaignSelectedQuantitySlice(key, 0, 0, 1),
+                authority = new CampaignCompositionResourceAuthority(key, 0, 1, "fixture-gift", []) } }
+        }, Json);
+        awardRow.CommitmentId = commitment; awardRow.QuantityScale = 0; awardRow.QuantityScaled = 1;
+        actual["minor"] = JsonValue.Create(101L); actual["giftRowId"] = JsonValue.Create(gift);
+        actual["effectiveCommitmentId"] = JsonValue.Create(commitment); actual["frozenShareId"] = JsonValue.Create(frozenShare);
+        shareRow.AmountMinor = 101; shareRow.CommitmentId = commitment; shareRow.ResidualMinor = 0;
+        SetPayload(awardRow, award.ToJsonString(Json)); SetPayload(shareRow, share.ToJsonString(Json));
+        return f with { Rows = [awardRow, shareRow] };
+    }
+
+    [Fact]
+    public void Gift_bundle_preserves_zero_consideration_original_share_and_normalized_component_quantities()
+    {
+        var f = FullGift();
+        var original = Manifest(f);
+        var result = Assert.IsType<PromotionClaimAllocationsSnapshot>(ReadTyped(f, original));
+        var award = Assert.Single(result.Awards);
+        var gift = Assert.IsType<PromotionClaimGiftAllocation>(award.Gift);
+        Assert.Equal(101L, award.AmountMinor);
+        Assert.Equal(new long[] { 2, 3 }, gift.Components.Select(c => c.GrantedQuantityScaled).ToArray());
+        Assert.NotNull(Assert.Single(award.FundingShares).FrozenShareId);
+        var bad = FullGift(true);
+        Assert.Null(ReadTyped(bad, Manifest(bad)));
+        // After consume, the original immutable proof remains readable, not
+        // a new gift award and not permission to repeat stock or funding effects.
+        f.Claim.Status = "consumed"; f.Claim.Version = 2;
+        f.Claim.ConsumedOrderId = Guid.NewGuid(); f.Claim.TerminalAt = f.Claim.CreatedAt.AddSeconds(1);
+        f.Campaign.OrderId = f.Claim.ConsumedOrderId;
+        var historical = Assert.IsType<PromotionClaimAllocationsSnapshot>(ReadTyped(f, original, f.Claim.ExpiresAt.AddDays(1)));
+        Assert.Equal(original.Fingerprint, historical.SnapshotFingerprint);
+        Assert.Equal(PromotionClaimStatus.Consumed, historical.CurrentClaim.Status);
+        Assert.Equal(f.Receipt, historical.OriginalReserveReceipt);
     }
 }

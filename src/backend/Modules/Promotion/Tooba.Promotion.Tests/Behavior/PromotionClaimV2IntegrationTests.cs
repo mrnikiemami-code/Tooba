@@ -261,4 +261,15 @@ public sealed class PromotionClaimV2IntegrationTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => port.ReserveAsync(f.Request, cancelled.Token));
         Assert.Equal(6, f.Execution.Calls);
     }
+    [Fact]
+    public void H1_owner_read_contract_is_registered_once_as_scoped_without_adding_an_execution_route()
+    {
+        var services = new ServiceCollection();
+        var config = new ConfigurationBuilder().Build();
+        new PromotionModule().AddServices(services, config, new Environment());
+        var registration = Assert.Single(services.Where(x => x.ServiceType == typeof(IPromotionClaimAllocationsV2)));
+        Assert.Equal(ServiceLifetime.Scoped, registration.Lifetime);
+        Assert.Equal(typeof(Tooba.Promotion.Infrastructure.Directories.PromotionClaimAllocationsV2Reader), registration.ImplementationType);
+        Assert.Single(services.Where(x => x.ServiceType == typeof(IPromotionClaimsV2)));
+    }
 }

@@ -40,6 +40,7 @@ public sealed class PromotionV09PostgresFixture : IAsyncLifetime
                 Assert.Contains("20261229133000_PromotionProtectedCouponLedger", await db.Database.GetAppliedMigrationsAsync());
                 Assert.Contains("20261229134000_PromotionCouponReconciliationIndex", await db.Database.GetAppliedMigrationsAsync());
                 Assert.Contains("20261230100000_PromotionCouponSharedRateBoundary", await db.Database.GetAppliedMigrationsAsync());
+                Assert.Contains("20270101020000_PromotionClaimAllocationManifest", await db.Database.GetAppliedMigrationsAsync());
             }
         }
         catch
