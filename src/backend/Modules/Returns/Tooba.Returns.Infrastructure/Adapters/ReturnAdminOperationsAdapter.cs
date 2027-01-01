@@ -249,7 +249,9 @@ internal sealed class ReturnAdminOperationsAdapter(
                     .Select(x => new CustomerReceiptLine(
                         x.ReturnItemId,
                         x.Quantity,
-                        ToDomainCondition(x.Condition)))
+                        ToDomainCondition(x.Condition),
+                        x.BundleComponents?.Select(c => new HistoricalBundleObservedComponent(c.ComponentId, c.QuantityScaled,
+                            c.Scale, ToDomainCondition(c.Condition))).ToArray()))
                     .ToList()),
             cancellationToken));
     }
@@ -296,7 +298,11 @@ internal sealed class ReturnAdminOperationsAdapter(
                     x.SourceShipmentId,
                     x.SourceReceiptId,
                     x.SaleableRestockedQuantity,
-                    x.UnitDecimalPlaces))
+                    x.UnitDecimalPlaces,
+                    x.HistoricalClaimedMinor,
+                    x.HistoricalCurrencyScale,
+                    x.HistoricalBundleComponents?.Select(c => new ReturnBundleComponentRequirement(c.ComponentId,
+                        c.OfferId, c.VariantId, c.UnitOfMeasureId, c.Scale, c.Step, c.QuantityScaled)).ToArray()))
                 .ToList(),
             snapshot.RefundAttempts
                 .Select(x => new RefundAttemptSnapshot(
@@ -335,7 +341,9 @@ internal sealed class ReturnAdminOperationsAdapter(
                         .Select(line => new ReturnReceiptLineSnapshot(
                             line.ReturnItemId,
                             line.Quantity,
-                            (ReturnItemConditionOption)line.Condition))
+                            (ReturnItemConditionOption)line.Condition,
+                            line.BundleComponents?.Select(c => new ReturnBundleComponentInspection(c.ComponentId,
+                                c.QuantityScaled, c.Scale, (ReturnItemConditionOption)c.Condition)).ToArray()))
                         .ToList()))
                 .ToList(),
             Map(snapshot.Work),
@@ -359,7 +367,9 @@ internal sealed class ReturnAdminOperationsAdapter(
                     (ReturnItemConditionOption)x.Condition,
                     x.RecipientUserId,
                     x.ProofReference,
-                    x.RecordedAt))
+                    x.RecordedAt,
+                    x.BundleComponents?.Select(c => new ReturnBundleComponentInspection(c.ComponentId,
+                        c.QuantityScaled, c.Scale, (ReturnItemConditionOption)c.Condition)).ToArray()))
                 .ToList(),
             snapshot.Correction is { } correction
                 ? new ReturnCorrectionAssessment(correction.CanReopenForReview, correction.BlockerCode)

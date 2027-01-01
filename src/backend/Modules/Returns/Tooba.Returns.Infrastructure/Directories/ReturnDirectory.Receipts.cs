@@ -71,6 +71,23 @@ public sealed partial class ReturnDirectory
                 throw new ContractOperationException(ReturnsErrorCodes.ReceiptOriginInvalid);
             }
 
+            var requestedItems = await _db.ReturnItems.AsNoTracking()
+                .Where(x => x.ReturnRequestId == command.ReturnRequestId)
+                .Select(x => new { x.ReturnItemId, x.OrderLineId, x.Quantity, x.Disposition })
+                .ToListAsync(cancellationToken);
+            var requestedById = requestedItems.ToDictionary(x => x.ReturnItemId, x => x.Quantity);
+
+            var historical = request.HistoricalAllocationEvidence is null ? null : DecodeHistorical(request);
+            var byItem = requestedItems.ToDictionary(x => x.ReturnItemId, x => x.OrderLineId);
+            var inspection = new Dictionary<(Guid, ReturnItemCondition), string?>();
+            foreach (var line in command.Items)
+            {
+                if (!byItem.TryGetValue(line.ReturnItemId, out var orderLine))
+                    throw new ContractOperationException(ReturnsErrorCodes.ReceiptLineInvalid);
+                inspection.Add((line.ReturnItemId, line.Condition), BuildBundleInspection(historical, orderLine,
+                    line.Quantity, line.Condition, line.BundleComponents, ReturnsErrorCodes.ReceiptLineInvalid));
+            }
+
             var stored = await _db.ReturnReceipts.AsNoTracking()
                 .SingleOrDefaultAsync(
                     x => x.ReturnRequestId == command.ReturnRequestId
@@ -80,7 +97,7 @@ public sealed partial class ReturnDirectory
             {
                 var storedLines = await _db.ReturnReceiptLines.AsNoTracking()
                     .Where(x => x.ReturnReceiptId == stored.ReturnReceiptId)
-                    .Select(x => new { x.ReturnItemId, x.Quantity, x.Condition })
+                    .Select(x => new { x.ReturnItemId, x.Quantity, x.Condition, x.HistoricalBundleInspection })
                     .ToListAsync(cancellationToken);
 
                 var storedIntent = storedLines
@@ -92,7 +109,8 @@ public sealed partial class ReturnDirectory
                 if (!storedIntent.SequenceEqual(lines.Select(x => (x.ReturnItemId, x.Quantity, x.Condition))
                         .OrderBy(x => x.ReturnItemId)
                         .ThenBy(x => x.Condition)
-                        .ThenBy(x => x.Quantity)))
+                        .ThenBy(x => x.Quantity)) || storedLines.Any(x =>
+                            !inspection.TryGetValue((x.ReturnItemId, x.Condition), out var exact) || x.HistoricalBundleInspection != exact))
                 {
                     // The same occurrence identity carrying a different inspected intent is never a replay.
                     throw new ContractOperationException(ReturnsErrorCodes.ReceiptConflict);
@@ -101,12 +119,6 @@ public sealed partial class ReturnDirectory
                 await CommitReceiptAsync(ownedTransaction, cancellationToken);
                 return await MapSnapshotAsync(request, cancellationToken);
             }
-
-            var requestedItems = await _db.ReturnItems.AsNoTracking()
-                .Where(x => x.ReturnRequestId == command.ReturnRequestId)
-                .Select(x => new { x.ReturnItemId, x.OrderLineId, x.Quantity, x.Disposition })
-                .ToListAsync(cancellationToken);
-            var requestedById = requestedItems.ToDictionary(x => x.ReturnItemId, x => x.Quantity);
 
             // TB-274-R1: the cumulative coverage is read through the SAME owning binding every read/action uses. If the
             // already-stored evidence is contradictory (borrowed receipt header, foreign item, non-positive or
@@ -154,7 +166,6 @@ public sealed partial class ReturnDirectory
                 requestedItems.Select(x => (x.ReturnItemId, x.OrderLineId)).ToArray(),
                 ReturnsErrorCodes.ReceiptUnitQuantityInvalid,
                 cancellationToken);
-            var historical = request.HistoricalAllocationEvidence is null ? null : DecodeHistorical(request);
             foreach (var line in lines)
             {
                 RequireHistoricalNative(historical, requestedItems.Single(x => x.ReturnItemId == line.ReturnItemId).OrderLineId,
@@ -185,7 +196,7 @@ public sealed partial class ReturnDirectory
                 occurrenceKey,
                 command.ActorUserId,
                 _clock.UtcNow,
-                lines.Select(x => (x.ReturnItemId, x.Quantity, x.Condition)));
+                lines.Select(x => (x.ReturnItemId, x.Quantity, x.Condition)), inspection);
 
             _db.ReturnReceipts.Add(receipt);
             _db.ReturnReceiptLines.AddRange(receipt.Lines);
@@ -238,7 +249,7 @@ public sealed partial class ReturnDirectory
     {
         var requestedItems = await _db.ReturnItems.AsNoTracking()
             .Where(x => x.ReturnRequestId == returnRequestId)
-            .Select(x => new { x.ReturnItemId, x.Quantity })
+            .Select(x => new { x.ReturnItemId, x.OrderLineId, x.Quantity })
             .ToListAsync(cancellationToken);
 
         var owningReceipts = await _db.ReturnReceipts.AsNoTracking()
@@ -248,21 +259,29 @@ public sealed partial class ReturnDirectory
 
         var recordedLines = await _db.ReturnReceiptLines.AsNoTracking()
             .Where(x => x.ReturnRequestId == returnRequestId)
-            .Select(x => new { x.ReturnReceiptId, x.ReturnItemId, x.Quantity, x.Condition })
+            .Select(x => new { x.ReturnReceiptId, x.ReturnItemId, x.Quantity, x.Condition, x.HistoricalBundleInspection })
             .ToListAsync(cancellationToken);
 
+        var owner = await _db.ReturnRequests.AsNoTracking().SingleAsync(x => x.ReturnRequestId == returnRequestId, cancellationToken);
+        var plan = owner.HistoricalAllocationEvidence is null ? null : DecodeHistorical(owner);
+        var itemLines = requestedItems.ToDictionary(x => x.ReturnItemId, x => x.OrderLineId);
+        var coherentComponents = recordedLines.All(x => itemLines.TryGetValue(x.ReturnItemId, out var orderLine) &&
+            VerifyBundleInspection(plan, orderLine, x.Quantity, x.Condition, x.HistoricalBundleInspection));
         var summary = ReturnReceivingSummary.Describe(
             requestedItems.Select(x => (x.ReturnItemId, x.Quantity)),
             recordedLines.Select(x => ((Guid?)x.ReturnReceiptId, x.ReturnItemId, x.Quantity, x.Condition)),
             owningReceipts.Select(x => x.ReturnReceiptId).ToArray());
 
+        if (!coherentComponents) summary = summary with { IsCoherent = false, IsComplete = false };
         var linesByReceipt = recordedLines
             .GroupBy(x => x.ReturnReceiptId)
             .ToDictionary(group => group.Key, group => group
                 .OrderBy(x => x.ReturnItemId)
                 .ThenBy(x => x.Condition)
                 .ThenBy(x => x.Quantity)
-                .Select(x => new ReturnReceiptLineSnapshot(x.ReturnItemId, x.Quantity, x.Condition))
+                .Select(x => new ReturnReceiptLineSnapshot(x.ReturnItemId, x.Quantity, x.Condition,
+                    coherentComponents && x.HistoricalBundleInspection is not null
+                        ? System.Text.Json.JsonSerializer.Deserialize<HistoricalBundleObservedComponent[]>(x.HistoricalBundleInspection) : null))
                 .ToArray());
 
         var occurrences = owningReceipts

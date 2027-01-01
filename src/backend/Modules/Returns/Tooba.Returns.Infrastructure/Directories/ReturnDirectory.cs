@@ -1018,6 +1018,11 @@ public sealed partial class ReturnDirectory : IReturnDirectory
                 item.Quantity == line.RequestedQuantity && item.ReservationId == line.InventoryReservationId &&
                 item.Currency == historical.Currency && item.UnitPriceSnapshot == 0m))))
             throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+        var byItem = items.ToDictionary(x => x.ReturnItemId, x => x.OrderLineId);
+        if ((historical is not null || custody.Any(x => x.HistoricalBundleInspection is not null)) && custody.Any(x => !byItem.TryGetValue(x.ReturnItemId, out var orderLine) ||
+            !Enum.TryParse<ReturnItemCondition>(x.Condition, out var condition) ||
+            !VerifyBundleInspection(historical, orderLine, x.Quantity, condition, x.HistoricalBundleInspection)))
+            throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
         var snapshot = new ReturnSnapshot(
             request.ReturnRequestId,
             request.SellerOrderId,
@@ -1062,7 +1067,9 @@ public sealed partial class ReturnDirectory : IReturnDirectory
                         : null),
                 HistoricalClaimedMinor: historical is null ? null : historical.Lines.Single(line => line.OrderLineId == x.OrderLineId)
                     .AmountFor(x.Quantity, historical.ResidualRule),
-                HistoricalCurrencyScale: historical?.CurrencyScale)).ToArray(),
+                HistoricalCurrencyScale: historical?.CurrencyScale,
+                HistoricalBundleComponents: historical?.Lines.Single(line => line.OrderLineId == x.OrderLineId) is { Bundle: { } bundle } package
+                    ? bundle.Requirements(package.OriginalQuantity, HistoricalReturnAllocation.ToNative(x.Quantity, package.Scale, package.Step)) : null)).ToArray(),
             attempts.Select(x => new RefundAttemptSnapshot(
                 x.RefundAttemptId,
                 x.PaymentId,
@@ -1102,7 +1109,9 @@ public sealed partial class ReturnDirectory : IReturnDirectory
                 x.RecipientUserId,
                 x.ProofReference,
                 x.RecordedAt,
-                x.ProofKind)).ToArray());
+                x.ProofKind,
+                x.HistoricalBundleInspection is null ? null :
+                    System.Text.Json.JsonSerializer.Deserialize<HistoricalBundleObservedComponent[]>(x.HistoricalBundleInspection))).ToArray());
 
         // TB-279: the reviewed resolution plan and the approved money it can lawfully name. Both are pure functions of
         // stored facts, so a read and a money action can never disagree about the amount.

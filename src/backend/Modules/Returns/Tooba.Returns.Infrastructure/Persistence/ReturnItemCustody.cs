@@ -27,6 +27,9 @@ public sealed class ReturnItemCustody
     /// <summary>وضعیت فیزیکی این مقدار: Usable | Damaged.</summary>
     public string Condition { get; init; } = string.Empty;
 
+    /// <summary>Canonical actually handed-back whole-package component inspection.</summary>
+    public string? HistoricalBundleInspection { get; init; }
+
     /// <summary>مشتری مالک که کالا به او تحویل داده شد.</summary>
     public Guid RecipientUserId { get; init; }
 

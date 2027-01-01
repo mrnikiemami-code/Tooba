@@ -290,6 +290,11 @@ public sealed partial class ReturnDirectory
             var request = await LoadMutableAsync(command.ReturnRequestId, cancellationToken);
             EnsureOwningSellerScope(request, command.SellerPartyId);
 
+            var custodyItem = request.Items.SingleOrDefault(x => x.ReturnItemId == command.ReturnItemId)
+                ?? throw new ContractOperationException(ReturnsErrorCodes.CustodyItemInvalid);
+            var custodyPlan = request.HistoricalAllocationEvidence is null ? null : DecodeHistorical(request);
+            var bundleInspection = BuildBundleInspection(custodyPlan, custodyItem.OrderLineId, command.Quantity,
+                command.Condition, command.BundleComponents, ReturnsErrorCodes.CustodyQuantityInvalid);
             var replay = await _db.ReturnItemCustodies.AsNoTracking()
                 .FirstOrDefaultAsync(
                     x => x.ReturnRequestId == request.ReturnRequestId
@@ -301,7 +306,8 @@ public sealed partial class ReturnDirectory
                     || replay.Quantity != command.Quantity
                     || replay.Condition != command.Condition.ToString()
                     || !string.Equals(replay.ProofReference, proof, StringComparison.Ordinal)
-                    || !string.Equals(replay.ProofKind, proofKind, StringComparison.Ordinal))
+                    || !string.Equals(replay.ProofKind, proofKind, StringComparison.Ordinal)
+                    || replay.HistoricalBundleInspection != bundleInspection)
                 {
                     throw new ContractOperationException(ReturnsErrorCodes.CustodyOccurrenceConflict);
                 }
@@ -365,7 +371,8 @@ public sealed partial class ReturnDirectory
                 request.RequestedByUserId,
                 proof,
                 recordedAt,
-                proofKind);
+                proofKind,
+                command.BundleComponents?.OrderBy(x => x.ComponentId).ToArray());
             _db.ReturnItemCustodies.Add(new ReturnItemCustody
             {
                 ReturnCustodyId = custodyId,
@@ -373,6 +380,7 @@ public sealed partial class ReturnDirectory
                 ReturnItemId = command.ReturnItemId,
                 Quantity = command.Quantity,
                 Condition = command.Condition.ToString(),
+                HistoricalBundleInspection = bundleInspection,
                 // The owning customer is the ONLY recipient of a handback; the server derives it from the case.
                 RecipientUserId = request.RequestedByUserId,
                 ProofReference = proof,

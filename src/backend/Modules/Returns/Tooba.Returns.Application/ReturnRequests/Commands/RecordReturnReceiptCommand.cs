@@ -32,7 +32,8 @@ public sealed record RecordReturnReceiptCommand(
 public sealed record CustomerReceiptLine(
     Guid ReturnItemId,
     decimal Quantity,
-    ReturnItemCondition Condition);
+    ReturnItemCondition Condition,
+    IReadOnlyList<HistoricalBundleObservedComponent>? BundleComponents = null);
 
 /// <summary>Handler — Result via the canonical typed-fault seam.</summary>
 public sealed class RecordReturnReceiptHandler(IReturnDirectory returns)

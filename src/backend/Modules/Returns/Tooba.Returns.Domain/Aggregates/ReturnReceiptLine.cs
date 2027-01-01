@@ -35,13 +35,16 @@ public sealed class ReturnReceiptLine
     /// <summary>وضعیت بازرسی‌شدهٔ این مقدار.</summary>
     public ReturnItemCondition Condition { get; init; }
 
+    /// <summary>Canonical persisted whole-package component inspection; null for non-bundle rows.</summary>
+    public string? HistoricalBundleInspection { get; init; }
+
     internal static ReturnReceiptLine Create(
         Guid returnReceiptLineId,
         Guid returnReceiptId,
         Guid returnRequestId,
         Guid returnItemId,
         decimal quantity,
-        ReturnItemCondition condition) =>
+        ReturnItemCondition condition, string? historicalBundleInspection = null) =>
         new()
         {
             ReturnReceiptLineId = returnReceiptLineId,
@@ -50,5 +53,6 @@ public sealed class ReturnReceiptLine
             ReturnItemId = returnItemId,
             Quantity = quantity,
             Condition = condition,
+            HistoricalBundleInspection = historicalBundleInspection,
         };
 }

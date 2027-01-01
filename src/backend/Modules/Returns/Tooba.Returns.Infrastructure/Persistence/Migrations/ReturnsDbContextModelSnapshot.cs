@@ -251,6 +251,10 @@ namespace Tooba.Returns.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("return_receipt_line_id");
 
+                    b.Property<string>("HistoricalBundleInspection")
+                        .HasColumnType("text")
+                        .HasColumnName("historical_bundle_inspection");
+
                     b.Property<string>("Condition")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -561,6 +565,10 @@ namespace Tooba.Returns.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ActorUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("actor_user_id");
+
+                    b.Property<string>("HistoricalBundleInspection")
+                        .HasColumnType("text")
+                        .HasColumnName("historical_bundle_inspection");
 
                     b.Property<string>("Condition")
                         .IsRequired()

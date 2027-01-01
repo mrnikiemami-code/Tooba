@@ -60,10 +60,10 @@ public sealed record HistoricalReturnPlan(Guid CheckoutId, Guid SellerOrderId, s
 
 /// <summary>Exact native claim and original paid destination slices. A zero-paid gift uses no fictitious allocation.</summary>
 public sealed record HistoricalReturnLinePlan(Guid OrderLineId, Guid OfferId, Guid UnitOfMeasureId,
-    Guid InventoryReservationId, string InventoryReceiptReference, Guid? GiftRowId, Guid? GiftCommitmentId,
+    Guid? InventoryReservationId, string? InventoryReceiptReference, Guid? GiftRowId, Guid? GiftCommitmentId,
     int Scale, long Step, long OriginalQuantity, decimal RequestedQuantity,
     IReadOnlyList<HistoricalReturnInterval> Intervals, IReadOnlyList<HistoricalReturnPaidSlice> PaidSlices,
-    HistoricalReturnTaxPlan? BuyerTax = null)
+    HistoricalReturnTaxPlan? BuyerTax = null, HistoricalReturnBundlePlan? Bundle = null)
 {
     /// <summary>Calculates the reviewed prefix of this claim against original cumulative amounts.</summary>
     public long AmountFor(decimal accepted, HistoricalReturnResidualRule rule) =>
@@ -73,13 +73,15 @@ public sealed record HistoricalReturnLinePlan(Guid OrderLineId, Guid OfferId, Gu
     public IReadOnlyList<HistoricalReturnMoneySlice> AllocationsFor(decimal accepted, HistoricalReturnResidualRule rule)
     {
         if (OrderLineId == Guid.Empty || OfferId == Guid.Empty || UnitOfMeasureId == Guid.Empty ||
-            InventoryReservationId == Guid.Empty || string.IsNullOrWhiteSpace(InventoryReceiptReference) ||
+            (Bundle is null ? InventoryReservationId is null || InventoryReservationId == Guid.Empty || string.IsNullOrWhiteSpace(InventoryReceiptReference)
+                : InventoryReservationId is not null || InventoryReceiptReference is not null || Scale != 0 || Step != 1) ||
             Scale is < 0 or > 6 || Step <= 0 || OriginalQuantity <= 0 || OriginalQuantity % Step != 0 ||
             Intervals is not { Count: > 0 and <= 4096 } || PaidSlices is not { Count: <= 4096 } ||
             (GiftRowId is null) != (GiftCommitmentId is null) || GiftRowId == Guid.Empty || GiftCommitmentId == Guid.Empty ||
             accepted < 0 || accepted > RequestedQuantity)
             throw new ArgumentException("returns.history.line");
         var requested = HistoricalReturnAllocation.ToNative(RequestedQuantity, Scale, Step);
+        if (Bundle is not null) _ = Bundle.Expected(OriginalQuantity, requested, ReturnItemCondition.Usable);
         // Validate the complete persisted interval set even for zero money.
         long cursor = 0;
         long total = 0;

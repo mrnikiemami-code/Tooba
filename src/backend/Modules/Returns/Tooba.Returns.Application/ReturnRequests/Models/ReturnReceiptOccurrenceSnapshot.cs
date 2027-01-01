@@ -18,4 +18,5 @@ public sealed record ReturnReceiptOccurrenceSnapshot(
 public sealed record ReturnReceiptLineSnapshot(
     Guid ReturnItemId,
     decimal Quantity,
-    ReturnItemCondition Condition);
+    ReturnItemCondition Condition,
+    IReadOnlyList<HistoricalBundleObservedComponent>? BundleComponents = null);

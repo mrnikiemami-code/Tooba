@@ -60,7 +60,8 @@ public sealed class ReturnReceipt
         string occurrenceKey,
         Guid receivedByUserId,
         DateTimeOffset recordedAt,
-        IEnumerable<(Guid ReturnItemId, decimal Quantity, ReturnItemCondition Condition)> lines)
+        IEnumerable<(Guid ReturnItemId, decimal Quantity, ReturnItemCondition Condition)> lines,
+        IReadOnlyDictionary<(Guid ReturnItemId, ReturnItemCondition Condition), string?>? bundleEvidence = null)
     {
         ArgumentNullException.ThrowIfNull(newId);
         ArgumentNullException.ThrowIfNull(lines);
@@ -110,7 +111,8 @@ public sealed class ReturnReceipt
                 returnRequestId,
                 line.ReturnItemId,
                 line.Quantity,
-                line.Condition));
+                line.Condition,
+                bundleEvidence?.GetValueOrDefault((line.ReturnItemId, line.Condition))));
         }
 
         return receipt;

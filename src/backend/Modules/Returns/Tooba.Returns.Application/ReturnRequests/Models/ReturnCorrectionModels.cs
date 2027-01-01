@@ -77,7 +77,8 @@ public sealed record ReturnCustodySnapshot(
     string ProofReference,
     DateTimeOffset RecordedAt,
     /// <summary>TB-279-R1: the reviewed proof kind of this handback (operator attestation or owning carrier fact).</summary>
-    string? ProofKind = null);
+    string? ProofKind = null,
+    IReadOnlyList<HistoricalBundleObservedComponent>? BundleComponents = null);
 
 /// <summary>
 /// TB-279: whether this case may lawfully be corrected, and the exact typed reason when it may not. The correction is

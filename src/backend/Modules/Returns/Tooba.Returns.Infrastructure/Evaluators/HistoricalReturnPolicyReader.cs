@@ -25,6 +25,15 @@ public enum HistoricalBuyerTaxTreatment
     IncludeVerifiedOriginal = 1,
 }
 
+/// <summary>Explicit D03 physical fixed-bundle handling. Unknown denies a bundle selection.</summary>
+public enum HistoricalBundleTreatment
+{
+    /// <summary>Missing approval.</summary>
+    Unknown = 0,
+    /// <summary>Only complete fixed whole packages, with exact same-condition component inspection and custody.</summary>
+    WholePackageVerifiedComponents = 1,
+}
+
 /// <summary>Owner-provided original policy binding, never supplied by a return caller. This source supports
 /// net merchandise only; positive line tax, shipping or other-charge entitlement requires their owner evidence.</summary>
 public sealed record HistoricalReturnPolicy(Guid PolicyId, long Version, string D03ApprovalReference,
@@ -32,7 +41,8 @@ public sealed record HistoricalReturnPolicy(Guid PolicyId, long Version, string 
     Guid CheckoutId, Guid SellerOrderId, string AcceptedSnapshotFingerprint, string Currency, int CurrencyScale,
     HistoricalReturnResidualRule ResidualRule, HistoricalGiftTreatment GiftTreatment, bool MerchandiseOnly,
     bool LowestReservedIntervalFirst,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HistoricalBuyerTaxTreatment BuyerTax = HistoricalBuyerTaxTreatment.Unknown);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HistoricalBuyerTaxTreatment BuyerTax = HistoricalBuyerTaxTreatment.Unknown,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HistoricalBundleTreatment BundleTreatment = HistoricalBundleTreatment.Unknown);
 
 /// <summary>Reads an explicit, original snapshot-specific approval from Returns owner configuration.
 /// A new current policy is not a historical binding. No policy is seeded or inferred from Promotion rules.</summary>
@@ -75,6 +85,7 @@ public sealed class HistoricalReturnPolicyReader(IConfiguration configuration)
             p.Currency == history.Currency && p.CurrencyScale == history.CurrencyScale && p.MerchandiseOnly &&
             p.LowestReservedIntervalFirst &&
             (p.BuyerTax is HistoricalBuyerTaxTreatment.Unknown or HistoricalBuyerTaxTreatment.IncludeVerifiedOriginal) &&
+            (p.BundleTreatment is HistoricalBundleTreatment.Unknown or HistoricalBundleTreatment.WholePackageVerifiedComponents) &&
             (p.ResidualRule is HistoricalReturnResidualRule.FloorCumulative or HistoricalReturnResidualRule.NearestCumulative) &&
             (p.GiftTreatment is HistoricalGiftTreatment.KeepWithoutClawback or HistoricalGiftTreatment.KeepOrReturnZero)
             ? p : null;

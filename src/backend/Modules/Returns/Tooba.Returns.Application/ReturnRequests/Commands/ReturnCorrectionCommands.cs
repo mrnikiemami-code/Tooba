@@ -81,7 +81,8 @@ public sealed record RecordReturnCustodyCommand(
     ReturnItemCondition Condition,
     string ProofReference,
     string? ProofKind = null,
-    Guid? SellerPartyId = null) : IRequest<Result<ReturnSnapshot>>;
+    Guid? SellerPartyId = null,
+    IReadOnlyList<HistoricalBundleObservedComponent>? BundleComponents = null) : IRequest<Result<ReturnSnapshot>>;
 
 /// <summary>Handler — seller scope then the owning corrections authority.</summary>
 public sealed class ReopenReturnForReviewHandler(IReturnDirectory returns)

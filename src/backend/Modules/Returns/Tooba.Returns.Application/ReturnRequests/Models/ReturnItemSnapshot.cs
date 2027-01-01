@@ -43,4 +43,5 @@ public sealed record ReturnItemSnapshot(
     decimal? DamagedRecordedQuantity = null,
     // Actual historical allocation claim, not unit price × quantity. Null only on the legacy lane.
     long? HistoricalClaimedMinor = null,
-    int? HistoricalCurrencyScale = null);
+    int? HistoricalCurrencyScale = null,
+    IReadOnlyList<HistoricalBundleComponentRequirement>? HistoricalBundleComponents = null);

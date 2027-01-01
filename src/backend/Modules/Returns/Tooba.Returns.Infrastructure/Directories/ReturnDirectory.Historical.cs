@@ -133,10 +133,10 @@ public sealed partial class ReturnDirectory
         // a rejected case. An orphan, ambiguous, incomplete or contradictory row keeps its interval reserved.
         var receiptRows = await _db.ReturnReceiptLines.AsNoTracking()
             .Where(x => releasedIds.Contains(x.ReturnRequestId))
-            .Select(x => new { x.ReturnRequestId, x.ReturnReceiptId, x.ReturnItemId, x.Quantity, x.Condition }).Take(16385).ToListAsync(token);
+            .Select(x => new { x.ReturnRequestId, x.ReturnReceiptId, x.ReturnItemId, x.Quantity, x.Condition, x.HistoricalBundleInspection }).Take(16385).ToListAsync(token);
         var custodyRows = await _db.ReturnItemCustodies.AsNoTracking()
             .Where(x => releasedIds.Contains(x.ReturnRequestId))
-            .Select(x => new { x.ReturnRequestId, x.ReturnItemId, x.Quantity, x.Condition, x.RecipientUserId, x.ProofReference })
+            .Select(x => new { x.ReturnRequestId, x.ReturnItemId, x.Quantity, x.Condition, x.RecipientUserId, x.ProofReference, x.HistoricalBundleInspection })
             .Take(16385).ToListAsync(token);
         if (receiptRows.Count > 16384 || custodyRows.Count > 16384)
             throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
@@ -176,6 +176,13 @@ public sealed partial class ReturnDirectory
             if (items.Length != plan.Lines.Count || plan.Lines.Any(line => !items.Any(item => item.OrderLineId == line.OrderLineId &&
                 item.Quantity == line.RequestedQuantity && item.ReservationId == line.InventoryReservationId && item.UnitPriceSnapshot == 0m)))
                 throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+            var orderLineByItem = items.ToDictionary(x => x.ReturnItemId, x => x.OrderLineId);
+            if (receiptsByCase[prior.ReturnRequestId].Any(x => !orderLineByItem.TryGetValue(x.ReturnItemId, out var orderLine) ||
+                !VerifyBundleInspection(plan, orderLine, x.Quantity, x.Condition, x.HistoricalBundleInspection)) ||
+                custodyByCase[prior.ReturnRequestId].Any(x => !orderLineByItem.TryGetValue(x.ReturnItemId, out var orderLine) ||
+                    !Enum.TryParse<ReturnItemCondition>(x.Condition, out var condition) ||
+                    !VerifyBundleInspection(plan, orderLine, x.Quantity, condition, x.HistoricalBundleInspection)))
+                heldIds.Add(prior.ReturnRequestId);
             if (items.Any(x => x.Disposition != ReturnItemDisposition.None || x.UsableRestockedQuantity is not null ||
                 x.DamagedRecordedQuantity is not null)) heldIds.Add(prior.ReturnRequestId);
             // Changing the current policy, payment evidence or snapshot cannot re-slice old allocations.
@@ -199,19 +206,37 @@ public sealed partial class ReturnDirectory
         var paid = basis.PaidSeller!;
         var line = seller.Lines.Single(x => x.OrderLineId == orderLineId);
         var physical = order.Lines.Single(x => x.OrderLineId == orderLineId);
-        // Current physical custody operates on one actual ordinary reservation, never a fake parent
-        // reservation for a bundle. Component custody/whole-package policy must be delivered by its owner.
-        if (line.Kind is not (OrderHistoricalLineKind.PaidItem or OrderHistoricalLineKind.GiftItem) ||
-            line.Bundle is not null || line.InventoryReservationId is not { } reservation ||
-            reservation == Guid.Empty || physical.ReservationId != reservation ||
-            string.IsNullOrWhiteSpace(line.InventoryReceiptReference) ||
-            line.Quantity.StepScaled is not { } step ||
-            line.Kind == OrderHistoricalLineKind.GiftItem && policy.GiftTreatment != HistoricalGiftTreatment.KeepOrReturnZero)
+        if (line.Quantity.StepScaled is not { } step ||
+            line.Kind is not (OrderHistoricalLineKind.PaidItem or OrderHistoricalLineKind.GiftItem or
+                OrderHistoricalLineKind.PaidBundle or OrderHistoricalLineKind.GiftBundle) ||
+            line.Kind is (OrderHistoricalLineKind.GiftItem or OrderHistoricalLineKind.GiftBundle) &&
+                policy.GiftTreatment != HistoricalGiftTreatment.KeepOrReturnZero)
             throw new ArgumentException("returns.history.unsupported");
+
+        HistoricalReturnBundlePlan? bundle = null;
+        Guid? reservation = line.InventoryReservationId;
+        if (line.Bundle is { } composition)
+        {
+            if (policy.BundleTreatment != HistoricalBundleTreatment.WholePackageVerifiedComponents ||
+                line.Quantity.Scale != 0 || step != 1 || reservation is not null || physical.ReservationId is not null ||
+                line.InventoryReceiptReference is not null || composition.Components.Count is 0 or > 256 ||
+                composition.Components.Any(x => x.SupplierPartyId != seller.SellerPartyId || x.Quantity.StepScaled is null))
+                throw new ArgumentException("returns.history.bundle_authority");
+            bundle = new HistoricalReturnBundlePlan(composition.BundleId, composition.BundleRevision,
+                composition.CompositionFingerprint, composition.Components.OrderBy(x => x.ComponentId)
+                    .Select(x => new HistoricalReturnBundleComponent(x.ComponentId, x.OfferId, x.VariantId, x.SupplierPartyId,
+                        x.Quantity.UnitOfMeasureId, x.Quantity.Scale, x.Quantity.StepScaled!.Value, x.Quantity.QuantityScaled,
+                        x.InventoryReservationId, x.InventoryReceiptReference)).ToArray());
+        }
+        else if (line.Kind is (OrderHistoricalLineKind.PaidBundle or OrderHistoricalLineKind.GiftBundle) ||
+            reservation is null || reservation == Guid.Empty || physical.ReservationId != reservation ||
+            string.IsNullOrWhiteSpace(line.InventoryReceiptReference))
+            throw new ArgumentException("returns.history.physical_binding");
         if (HistoricalReturnAllocation.ToNative(physical.Quantity, line.Quantity.Scale, step) != line.Quantity.QuantityScaled)
             throw new ArgumentException("returns.history.physical_binding");
         var requested = HistoricalReturnAllocation.ToNative(quantity, line.Quantity.Scale, step);
         var buyerTax = HistoricalReturnTaxBinder.BindLine(basis, policy, line);
+        if (bundle is not null) _ = bundle.Expected(line.Quantity.QuantityScaled, requested, ReturnItemCondition.Usable);
         var slices = paid.Slices.Where(x => x.OrderLineId == line.OrderLineId && x.TaxSliceId is null)
             .OrderBy(x => x.AllocationId).Select(x => new HistoricalReturnPaidSlice(x.AllocationId, x.PaidMinor)).ToArray();
         if (slices.Sum(x => x.PaidMinor) != line.NetMinor) throw new ArgumentException("returns.history.payment");
@@ -219,14 +244,50 @@ public sealed partial class ReturnDirectory
         if (priorLines.Any(x => x.OriginalQuantity != line.Quantity.QuantityScaled || x.Step != step ||
             x.Scale != line.Quantity.Scale || x.InventoryReservationId != reservation ||
             x.OfferId != line.OfferId || x.UnitOfMeasureId != line.Quantity.UnitOfMeasureId ||
-            !x.PaidSlices.SequenceEqual(slices) || x.BuyerTax != buyerTax))
+            !x.PaidSlices.SequenceEqual(slices) || x.BuyerTax != buyerTax || !SameBundle(x.Bundle, bundle)))
             throw new ArgumentException("returns.history.prior_binding");
         var intervals = HistoricalReturnAllocation.Reserve(line.Quantity.QuantityScaled, step, requested,
             priorLines.SelectMany(x => x.Intervals).ToArray());
         return new HistoricalReturnLinePlan(line.OrderLineId, line.OfferId, line.Quantity.UnitOfMeasureId,
             reservation, line.InventoryReceiptReference, line.Gift?.GiftRowId, line.Gift?.EffectiveCommitmentId,
-            line.Quantity.Scale, step, line.Quantity.QuantityScaled, quantity, intervals, slices, buyerTax);
+            line.Quantity.Scale, step, line.Quantity.QuantityScaled, quantity, intervals, slices, buyerTax, bundle);
     }
+
+    private static string? BuildBundleInspection(HistoricalReturnPlan? plan, Guid orderLineId, decimal quantity,
+        ReturnItemCondition condition, IReadOnlyList<HistoricalBundleObservedComponent>? observed, string errorCode)
+    {
+        try
+        {
+            var line = plan?.Lines.Single(x => x.OrderLineId == orderLineId);
+            if (line?.Bundle is null)
+            {
+                if (observed is { Count: > 0 }) throw new ArgumentException("returns.history.unexpected_components");
+                return null;
+            }
+            var native = HistoricalReturnAllocation.ToNative(quantity, line.Scale, line.Step);
+            return line.Bundle.EncodeInspection(line.OriginalQuantity, native, condition, observed);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or OverflowException)
+        { throw new ContractOperationException(errorCode); }
+    }
+
+    private static bool VerifyBundleInspection(HistoricalReturnPlan? plan, Guid orderLineId, decimal quantity,
+        ReturnItemCondition condition, string? evidence)
+    {
+        try
+        {
+            var line = plan?.Lines.Single(x => x.OrderLineId == orderLineId);
+            return line?.Bundle is null ? evidence is null :
+                line.Bundle.VerifyInspection(line.OriginalQuantity,
+                    HistoricalReturnAllocation.ToNative(quantity, line.Scale, line.Step), condition, evidence);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or OverflowException)
+        { return false; }
+    }
+
+    private static bool SameBundle(HistoricalReturnBundlePlan? a, HistoricalReturnBundlePlan? b) =>
+        a is null ? b is null : b is not null && a.BundleId == b.BundleId && a.Revision == b.Revision &&
+            a.CompositionFingerprint == b.CompositionFingerprint && a.Components.SequenceEqual(b.Components);
 
     // Read-only estimate; creation recomputes under the owner seller-order lock. Original paid bound is NOT current
     // Payment refund balance, and concurrent creation may change eligible quantity.
@@ -274,7 +335,7 @@ public sealed partial class ReturnDirectory
                     HistoricalMoney = new HistoricalReturnLineEligibility(claim.PaidSlices.Sum(x => x.PaidMinor),
                         allocation.Sum(x => x.Minor) - taxMinor, basis.History!.CurrencyScale,
                         original.Quantity.Scale, original.Quantity.QuantityScaled, occupied, available,
-                        original.Kind == OrderHistoricalLineKind.GiftItem, claim.BuyerTax?.OriginalTaxMinor ?? 0, taxMinor),
+                        original.Kind is OrderHistoricalLineKind.GiftItem or OrderHistoricalLineKind.GiftBundle, claim.BuyerTax?.OriginalTaxMinor ?? 0, taxMinor),
                 });
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or OverflowException)

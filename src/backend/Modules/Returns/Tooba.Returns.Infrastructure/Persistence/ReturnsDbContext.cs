@@ -200,6 +200,7 @@ public sealed class ReturnsDbContext : DbContext
                         "condition IN ('Usable', 'Damaged')");
                 });
             entity.HasKey(x => x.ReturnReceiptLineId).HasName("pk_customer_return_receipt_lines");
+            entity.Property(x => x.HistoricalBundleInspection).HasColumnName("historical_bundle_inspection").HasColumnType("text");
             entity.Property(x => x.ReturnReceiptLineId).ValueGeneratedNever().HasColumnName("return_receipt_line_id");
             entity.Property(x => x.ReturnReceiptId).HasColumnName("return_receipt_id");
             entity.Property(x => x.ReturnRequestId).HasColumnName("return_request_id");
@@ -335,6 +336,7 @@ public sealed class ReturnsDbContext : DbContext
                         "length(btrim(proof_reference)) > 0");
                 });
             entity.HasKey(x => x.ReturnCustodyId).HasName("pk_return_item_custody");
+            entity.Property(x => x.HistoricalBundleInspection).HasColumnName("historical_bundle_inspection").HasColumnType("text");
             entity.Property(x => x.ReturnCustodyId).ValueGeneratedNever().HasColumnName("return_custody_id");
             entity.Property(x => x.ReturnRequestId).HasColumnName("return_request_id");
             entity.Property(x => x.ReturnItemId).HasColumnName("return_item_id");

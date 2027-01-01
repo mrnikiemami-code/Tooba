@@ -66,7 +66,14 @@ public sealed record ReturnItemSnapshot(
     decimal? SaleableRestockedQuantity = null,
     // TB-277: the accepted Order line's fractional precision for this unit (0 = whole pieces). Null means the owning
     // line could not be answered — a consumer must then refuse to invent a step rather than assume whole units.
-    int? UnitDecimalPlaces = null);
+    int? UnitDecimalPlaces = null,
+    long? HistoricalClaimedMinor = null,
+    int? HistoricalCurrencyScale = null,
+    IReadOnlyList<ReturnBundleComponentRequirement>? HistoricalBundleComponents = null);
+
+/// <summary>Frozen original component identity and native quantity required for the whole-package inspection.</summary>
+public sealed record ReturnBundleComponentRequirement(Guid ComponentId, Guid OfferId, Guid VariantId,
+    Guid UnitOfMeasureId, int Scale, long Step, long QuantityScaled);
 
 /// <summary>One refund attempt of a return request.</summary>
 public sealed record RefundAttemptSnapshot(
@@ -178,7 +185,8 @@ public sealed record ReturnCustodySnapshot(
     ReturnItemConditionOption Condition,
     Guid RecipientUserId,
     string ProofReference,
-    DateTimeOffset RecordedAt);
+    DateTimeOffset RecordedAt,
+    IReadOnlyList<ReturnBundleComponentInspection>? BundleComponents = null);
 
 /// <summary>TB-279: whether an audited correction is available and the exact typed reason when it is not.</summary>
 public sealed record ReturnCorrectionAssessment(bool CanReopenForReview, string? BlockerCode);
@@ -209,7 +217,8 @@ public sealed record ReturnWorkSnapshot(
 public sealed record ReturnReceiptLineSnapshot(
     Guid ReturnItemId,
     decimal Quantity,
-    ReturnItemConditionOption Condition);
+    ReturnItemConditionOption Condition,
+    IReadOnlyList<ReturnBundleComponentInspection>? BundleComponents = null);
 
 /// <summary>TB-275: ONE recorded physical customer receipt (header + inspected lines), as an immutable occurrence.</summary>
 public sealed record ReturnReceiptOccurrenceSnapshot(
@@ -368,11 +377,15 @@ public interface IReturnAdminOperations
         CancellationToken cancellationToken);
 }
 
-/// <summary>TB-274: one inspected line of a customer receipt submitted through the admin operations contract.</summary>
+/// <summary>Actual whole-package component inspection at the native quantity scale.</summary>
+public sealed record ReturnBundleComponentInspection(Guid ComponentId, long QuantityScaled, int Scale, ReturnItemConditionOption Condition);
+
+/// <summary>One actual inspected return item.</summary>
 public sealed record CustomerReceiptLineCommand(
     Guid ReturnItemId,
     decimal Quantity,
-    ReturnItemConditionOption Condition);
+    ReturnItemConditionOption Condition,
+    IReadOnlyList<ReturnBundleComponentInspection>? BundleComponents = null);
 
 /// <summary>
 /// TB-274: reviewed receiving intent. <paramref name="OccurrenceKey"/> is the durable identity of the delivery, so a
