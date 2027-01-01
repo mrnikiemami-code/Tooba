@@ -11,8 +11,8 @@ using Tooba.Tax.Infrastructure.Persistence;
 
 namespace Tooba.Tax.Infrastructure.Adapters;
 
-// Isolated S16 D02 candidate. Deliberately not registered/activated until the
-// contract and actual Order/Tax policy boundary are approved. One calculation
+// Tax-owned net-line calculation evidence, not checkout acceptance or D02 policy approval.
+// One calculation
 // on the existing Tax directory and same routed owner context, no re-read of the
 // selected mutable rule, manual rate, inferred jurisdiction, or zero fallback.
 internal sealed class TaxPaidLineEvidenceCalculator(TaxDbContext db, ITaxDirectory directory,
@@ -33,7 +33,7 @@ internal sealed class TaxPaidLineEvidenceCalculator(TaxDbContext db, ITaxDirecto
             && request.At <= clock.UtcNow;
         if (!Current() || directory is not TaxDirectory owner || !owner.UsesContext(db)
             || !db.Database.IsNpgsql() || db.Database.CurrentTransaction is not null
-            || db.ChangeTracker.HasChanges()) return Unavailable();
+            || db.ChangeTracker.Entries().Any()) return Unavailable();
         try
         {
             bool Routed() => Current() && string.Equals(db.Database.GetConnectionString(),

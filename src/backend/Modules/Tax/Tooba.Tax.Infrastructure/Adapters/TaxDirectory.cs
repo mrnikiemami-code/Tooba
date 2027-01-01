@@ -171,7 +171,43 @@ public sealed class TaxDirectory : ITaxDirectory, ITaxQueryGateway
             return (Fail(request, TaxOutcome.CalculationError, exclusive), null);
         }
 
-        var rule = effective[0];
+        return (CalculateResolvedRule(request, effective[0]), effective[0]);
+    }
+
+    // Bounded owner reads for an entire V2 checkout in a single read-only
+    // primary snapshot. Category selection remains exactly the legacy maximum
+    // specificity / tie-deny rule; no per-line query or arbitrary winner.
+    internal async Task<IReadOnlyDictionary<Guid, Guid>> ReadOfferCategoriesAsync(
+        Guid[] offerIds, CancellationToken token)
+    {
+        var rows = await _db.OfferClassifications.AsNoTracking()
+            .Where(x => offerIds.Contains(x.OfferId)).ToArrayAsync(token);
+        return rows.ToDictionary(x => x.OfferId, x => x.CategoryId);
+    }
+
+    internal async Task<IReadOnlyDictionary<Guid, TaxRule[]>> ReadEffectiveRulesAsync(Guid[] categoryIds,
+        string jurisdiction, string market, DateTimeOffset at, CancellationToken token)
+    {
+        // A lateral index-bounded top-two for each real category. Each result
+        // contains no more than two active/effective rule rows per category.
+        var rows = await _db.Rules.FromSqlInterpolated($"""
+            SELECT r.* FROM unnest(CAST({categoryIds} AS uuid[])) AS c(category_id)
+            CROSS JOIN LATERAL (
+                SELECT t.* FROM tax.rules t
+                WHERE t.category_id = c.category_id AND t.jurisdiction = {jurisdiction}
+                    AND t.market = {market} AND t.status = 'Active'
+                    AND t.effective_from <= {at} AND (t.effective_to IS NULL OR {at} < t.effective_to)
+                ORDER BY t.specificity DESC LIMIT 2
+            ) r
+            """).AsNoTracking().ToArrayAsync(token);
+        return rows.GroupBy(x => x.CategoryId).ToDictionary(g => g.Key,
+            g => g.OrderByDescending(x => x.Specificity).ToArray());
+    }
+
+    internal static TaxCalculationResult CalculateResolvedRule(TaxCalculationRequest request, TaxRule rule)
+    {
+        var at = request.At;
+        var exclusive = request.TaxExclusiveAmount;
         var rate = rule.Rate;
         if (request.AllowTrustedOverride
             && request.TrustedOverrideRate is { } trusted
@@ -179,7 +215,7 @@ public sealed class TaxDirectory : ITaxDirectory, ITaxQueryGateway
         {
             if (trusted < 0 || trusted > 1)
             {
-                return (Fail(request, TaxOutcome.CalculationError, exclusive), null);
+                return Fail(request, TaxOutcome.CalculationError, exclusive);
             }
 
             rate = trusted;
@@ -206,7 +242,7 @@ public sealed class TaxDirectory : ITaxDirectory, ITaxQueryGateway
                 break;
         }
 
-        return (new TaxCalculationResult(
+        return new TaxCalculationResult(
             outcome,
             lineExclusive,
             rate,
@@ -214,8 +250,8 @@ public sealed class TaxDirectory : ITaxDirectory, ITaxQueryGateway
             lineExclusive + taxAmount,
             request.Currency.Trim().ToUpperInvariant(),
             rule.RuleId,
-            classification.CategoryId,
-            at), rule);
+            rule.CategoryId,
+            at);
     }
 
     internal bool UsesContext(TaxDbContext context) => ReferenceEquals(_db, context);

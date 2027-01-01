@@ -49,7 +49,7 @@ public sealed record TaxPaidLineEvidenceResult(TaxPaidLineEvidenceStatus Status,
 
 /// <summary>Read-only Tax-owned evidence for the existing net-goods calculation.
 /// Never substitutes for D02 owner approval, Order acceptance, payment, or refund authorization.
-/// This additive candidate does not enable other tax dimensions or modify ITaxCalculator.</summary>
+/// This additive owner calculation does not enable other tax dimensions or modify ITaxCalculator.</summary>
 public interface ITaxPaidLineEvidenceCalculator
 {
     /// <summary>Returns exact versioned evidence from the same classified rule calculation.</summary>
