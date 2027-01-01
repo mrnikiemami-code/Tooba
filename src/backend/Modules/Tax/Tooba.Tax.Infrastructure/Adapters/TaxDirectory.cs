@@ -188,7 +188,7 @@ public sealed class TaxDirectory : ITaxDirectory, ITaxQueryGateway
     internal async Task<IReadOnlyDictionary<Guid, TaxRule[]>> ReadEffectiveRulesAsync(Guid[] categoryIds,
         string jurisdiction, string market, DateTimeOffset at, CancellationToken token)
     {
-        // A lateral index-bounded top-two for each real category. Each result
+        // A lateral top-two using the existing category/effective-window index filter for each real category. Each result
         // contains no more than two active/effective rule rows per category.
         var rows = await _db.Rules.FromSqlInterpolated($"""
             SELECT r.* FROM unnest(CAST({categoryIds} AS uuid[])) AS c(category_id)

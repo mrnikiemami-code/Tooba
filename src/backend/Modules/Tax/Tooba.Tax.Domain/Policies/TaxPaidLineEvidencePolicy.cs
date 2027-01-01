@@ -30,7 +30,7 @@ public static class TaxPaidLineEvidencePolicy
         && b.NetMinor == b.OriginalMinor - b.DiscountMinor && Utc(b.At)
         && Enum.IsDefined(b.RoundingMode);
 
-    private static bool ValidScope(TaxEvidenceScope? scope) =>
+    internal static bool ValidScope(TaxEvidenceScope? scope) =>
         scope is not null && Text(scope.DeploymentId)
         && (scope.Edition == ToobaEdition.Marketplace && scope.TenantId is null
             || scope.Edition == ToobaEdition.SingleStore && Text(scope.TenantId));
@@ -43,16 +43,9 @@ public static class TaxPaidLineEvidencePolicy
     {
         if (!ValidRequest(basis) || !ValidScope(scope) || rule is null || result is null
             || rule.Status != TaxRuleStatus.Active || !Enum.IsDefined(rule.OverridePolicy)) return null;
-        var outcome = rule.Kind switch
-        {
-            TaxRuleKind.Percentage => TaxOutcome.Taxable,
-            TaxRuleKind.Exempt => TaxOutcome.Exempt,
-            TaxRuleKind.ZeroRated => TaxOutcome.ZeroRated,
-            _ => TaxOutcome.CalculationError
-        };
-        var frozen = new TaxFrozenRuleEvidence(rule.RuleId, rule.CategoryId, rule.Jurisdiction, rule.Market,
-            outcome, rule.Rate, rule.EffectiveFrom, rule.EffectiveTo, rule.Specificity,
-            rule.OverridePolicy == TaxOverridePolicy.TrustedInternal, rule.CreatedAt, rule.UpdatedAt);
+        var frozen = FreezeRule(rule);
+        if (frozen is null) return null;
+        var outcome = frozen.Outcome;
         if (!ValidRule(frozen, basis) || result.Outcome != outcome || result.RuleId != rule.RuleId
             || result.CategoryId != rule.CategoryId || result.CalculatedAt != basis.At || result.Currency != basis.Currency
             || result.TaxRate != frozen.ConfiguredRate) return null; // no trusted manual override in this path
@@ -68,6 +61,21 @@ public static class TaxPaidLineEvidencePolicy
             return evidence with { EvidenceFingerprint = EvidenceHash(evidence) };
         }
         catch (OverflowException) { return null; }
+    }
+
+    internal static TaxFrozenRuleEvidence? FreezeRule(TaxRule rule)
+    {
+        if (rule is null || rule.Status != TaxRuleStatus.Active || !Enum.IsDefined(rule.OverridePolicy)) return null;
+        var outcome = rule.Kind switch
+        {
+            TaxRuleKind.Percentage => TaxOutcome.Taxable,
+            TaxRuleKind.Exempt => TaxOutcome.Exempt,
+            TaxRuleKind.ZeroRated => TaxOutcome.ZeroRated,
+            _ => TaxOutcome.CalculationError
+        };
+        return new TaxFrozenRuleEvidence(rule.RuleId, rule.CategoryId, rule.Jurisdiction, rule.Market,
+            outcome, rule.Rate, rule.EffectiveFrom, rule.EffectiveTo, rule.Specificity,
+            rule.OverridePolicy == TaxOverridePolicy.TrustedInternal, rule.CreatedAt, rule.UpdatedAt);
     }
 
     /// <summary>Verifies original persisted bytes against an independently retained expected
@@ -104,15 +112,18 @@ public static class TaxPaidLineEvidencePolicy
     }
 
     private static bool ValidRule(TaxFrozenRuleEvidence? rule, TaxPaidLineEvidenceRequest basis) =>
+        ValidRule(rule, basis.Jurisdiction, basis.Market, basis.At);
+
+    internal static bool ValidRule(TaxFrozenRuleEvidence? rule, string jurisdiction, string market, DateTimeOffset at) =>
         rule is not null && rule.RuleId != Guid.Empty && rule.CategoryId != Guid.Empty
-        && rule.Jurisdiction == basis.Jurisdiction && rule.Market == basis.Market
-        && Utc(rule.EffectiveFrom) && rule.EffectiveFrom <= basis.At
-        && (rule.EffectiveTo is null || Utc(rule.EffectiveTo.Value) && basis.At < rule.EffectiveTo.Value
+        && rule.Jurisdiction == jurisdiction && rule.Market == market
+        && Utc(rule.EffectiveFrom) && rule.EffectiveFrom <= at
+        && (rule.EffectiveTo is null || Utc(rule.EffectiveTo.Value) && at < rule.EffectiveTo.Value
             && rule.EffectiveFrom < rule.EffectiveTo.Value)
         && Utc(rule.CreatedAt) && Utc(rule.UpdatedAt) && rule.CreatedAt <= rule.UpdatedAt
         // Current config is not historical rule storage. A newer mutable row
         // cannot produce evidence for an earlier acceptance instant.
-        && rule.UpdatedAt <= basis.At
+        && rule.UpdatedAt <= at
         && (rule.Outcome switch
         {
             TaxOutcome.Taxable => rule.ConfiguredRate is >= 0m and <= 1m,
@@ -120,21 +131,25 @@ public static class TaxPaidLineEvidencePolicy
             _ => false
         });
 
-    private static bool ValidAmounts(TaxPaidLineEvidenceRequest basis, TaxFrozenRuleEvidence rule, long tax, long inclusive)
+    private static bool ValidAmounts(TaxPaidLineEvidenceRequest basis, TaxFrozenRuleEvidence rule, long tax, long inclusive) =>
+        ValidAmounts(basis.NetMinor, basis.CurrencyScale, basis.RoundingMode, rule, tax, inclusive);
+
+    internal static bool ValidAmounts(long basisMinor, int scale, QuantityRoundingMode rounding,
+        TaxFrozenRuleEvidence rule, long tax, long inclusive)
     {
-        if (tax < 0 || inclusive != checked(basis.NetMinor + tax)) return false;
+        if (basisMinor < 0 || tax < 0 || inclusive != checked(basisMinor + tax)) return false;
         if (rule.Outcome is TaxOutcome.Exempt or TaxOutcome.ZeroRated) return tax == 0;
         // Reconcile the original result with the same central rounding function and
         // the FROZEN rate/scale; never create a new result or query live Tax.
-        var factor = Factor(basis.CurrencyScale);
-        var rounded = FinancialRounder.Round(basis.NetMinor / factor * rule.ConfiguredRate,
-            basis.CurrencyScale, basis.RoundingMode);
-        return TryMinor(rounded, basis.CurrencyScale, out var minor) && minor == tax;
+        var factor = Factor(scale);
+        var rounded = FinancialRounder.Round(basisMinor / factor * rule.ConfiguredRate,
+            scale, rounding);
+        return TryMinor(rounded, scale, out var minor) && minor == tax;
     }
 
-    private static decimal Factor(int scale) => scale == 0 ? 1m : 100m;
+    internal static decimal Factor(int scale) => scale == 0 ? 1m : 100m;
 
-    private static bool TryMinor(decimal value, int scale, out long minor)
+    internal static bool TryMinor(decimal value, int scale, out long minor)
     {
         minor = 0;
         if (value < 0 || scale is not (0 or 2)) return false;
@@ -144,16 +159,16 @@ public static class TaxPaidLineEvidencePolicy
         return true;
     }
 
-    private static bool Text(string? value) => value is { Length: > 0 and <= 256 }
+    internal static bool Text(string? value) => value is { Length: > 0 and <= 256 }
         && value == value.Trim() && !value.Any(char.IsControl);
-    private static bool Utc(DateTimeOffset time) => time != default && time.Offset == TimeSpan.Zero;
-    private static bool Fingerprint(string? value) => value is { Length: 64 }
+    internal static bool Utc(DateTimeOffset time) => time != default && time.Offset == TimeSpan.Zero;
+    internal static bool Fingerprint(string? value) => value is { Length: 64 }
         && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     // Explicit versioned field sequence; do not hash mutable CLR/EF entities or
     // culture-dependent decimal formatting. Purpose separation makes a rule hash
     // unusable as the complete line-evidence hash.
-    private static string RuleHash(TaxEvidenceScope scope, TaxFrozenRuleEvidence r) => Hash(new
+    internal static string RuleHash(TaxEvidenceScope scope, TaxFrozenRuleEvidence r) => Hash(new
     {
         Purpose = "tooba.tax.frozen-rule.v1", scope.DeploymentId, Edition = (int)scope.Edition, scope.TenantId,
         Rule = r.RuleId.ToString("N"), Category = r.CategoryId.ToString("N"), r.Jurisdiction, r.Market,
