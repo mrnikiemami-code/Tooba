@@ -119,48 +119,59 @@ public sealed class TaxDirectory : ITaxDirectory, ITaxQueryGateway
     }
 
     /// <inheritdoc />
-    public async Task<TaxCalculationResult> CalculateAsync(TaxCalculationRequest request, CancellationToken cancellationToken)
+    public async Task<TaxCalculationResult> CalculateAsync(TaxCalculationRequest request, CancellationToken cancellationToken) =>
+        (await CalculateWithRuleAsync(request, cancellationToken)).Result;
+
+    // One calculation and one selected rule object. The legacy port returns exactly
+    // the same result; the isolated historical candidate can freeze this rule without
+    // a second lookup (which could select a newer version after a concurrent update).
+    internal async Task<(TaxCalculationResult Result, TaxRule? Rule)> CalculateWithRuleAsync(
+        TaxCalculationRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var at = request.At;
         var exclusive = request.TaxExclusiveAmount;
         if (string.IsNullOrWhiteSpace(request.Jurisdiction))
         {
-            return Fail(request, TaxOutcome.CalculationError, exclusive);
+            return (Fail(request, TaxOutcome.CalculationError, exclusive), null);
         }
 
         if (string.IsNullOrWhiteSpace(request.Currency) || request.Quantity <= 0 || exclusive < 0)
         {
-            return Fail(request, TaxOutcome.CalculationError, exclusive);
+            return (Fail(request, TaxOutcome.CalculationError, exclusive), null);
         }
 
         var classification = await _db.OfferClassifications.AsNoTracking()
             .SingleOrDefaultAsync(x => x.OfferId == request.OfferId, cancellationToken);
         if (classification is null)
         {
-            return Fail(request, TaxOutcome.NoApplicableRule, exclusive);
+            return (Fail(request, TaxOutcome.NoApplicableRule, exclusive), null);
         }
 
-        var candidates = await _db.Rules.AsNoTracking()
+        // The same half-open TaxRule.IsEffectiveAt window and maximum
+        // specificity policy, applied before materialization. Two rows are
+        // sufficient to detect an ambiguous maximum: no arbitrary first winner.
+        var effectiveAt = at.ToUniversalTime();
+        var effective = await _db.Rules.AsNoTracking()
             .Where(x => x.Status == TaxRuleStatus.Active
                         && x.Jurisdiction == request.Jurisdiction.Trim()
                         && x.Market == request.Market.Trim()
-                        && x.CategoryId == classification.CategoryId)
-            .ToListAsync(cancellationToken);
-        var effective = candidates.Where(x => x.IsEffectiveAt(at)).ToList();
-        if (effective.Count == 0)
+                        && x.CategoryId == classification.CategoryId
+                        && x.EffectiveFrom <= effectiveAt && (x.EffectiveTo == null || effectiveAt < x.EffectiveTo))
+            .OrderByDescending(x => x.Specificity)
+            .Take(2).ToArrayAsync(cancellationToken);
+        if (effective.Length == 0)
         {
-            return Fail(request, TaxOutcome.NoApplicableRule, exclusive);
+            return (Fail(request, TaxOutcome.NoApplicableRule, exclusive), null);
         }
 
-        var maxSpecificity = effective.Max(x => x.Specificity);
-        var winners = effective.Where(x => x.Specificity == maxSpecificity).ToList();
-        if (winners.Count != 1)
+        if (effective.Length == 2 && effective[0].Specificity == effective[1].Specificity
+            || !effective[0].IsEffectiveAt(at))
         {
-            return Fail(request, TaxOutcome.CalculationError, exclusive);
+            return (Fail(request, TaxOutcome.CalculationError, exclusive), null);
         }
 
-        var rule = winners[0];
+        var rule = effective[0];
         var rate = rule.Rate;
         if (request.AllowTrustedOverride
             && request.TrustedOverrideRate is { } trusted
@@ -168,7 +179,7 @@ public sealed class TaxDirectory : ITaxDirectory, ITaxQueryGateway
         {
             if (trusted < 0 || trusted > 1)
             {
-                return Fail(request, TaxOutcome.CalculationError, exclusive);
+                return (Fail(request, TaxOutcome.CalculationError, exclusive), null);
             }
 
             rate = trusted;
@@ -195,7 +206,7 @@ public sealed class TaxDirectory : ITaxDirectory, ITaxQueryGateway
                 break;
         }
 
-        return new TaxCalculationResult(
+        return (new TaxCalculationResult(
             outcome,
             lineExclusive,
             rate,
@@ -204,8 +215,10 @@ public sealed class TaxDirectory : ITaxDirectory, ITaxQueryGateway
             request.Currency.Trim().ToUpperInvariant(),
             rule.RuleId,
             classification.CategoryId,
-            at);
+            at), rule);
     }
+
+    internal bool UsesContext(TaxDbContext context) => ReferenceEquals(_db, context);
 
     private static TaxCalculationResult Fail(TaxCalculationRequest request, TaxOutcome outcome, decimal exclusive) =>
         new(
