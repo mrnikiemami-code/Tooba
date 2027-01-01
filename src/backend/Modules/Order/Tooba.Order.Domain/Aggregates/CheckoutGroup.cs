@@ -1,6 +1,7 @@
 ﻿using Tooba.BuildingBlocks;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Order.Domain.Enums;
+using Tooba.Order.Domain.Checkout;
 using Tooba.Order.Domain.Events;
 
 namespace Tooba.Order.Domain.Aggregates;
@@ -192,7 +193,71 @@ public sealed class CheckoutGroup : IHasDomainEvents
         string customerNote = "",
         string recipientFirstName = "",
         string recipientLastName = "",
-        IReadOnlyList<OrderShippingGroup>? shippingGroups = null)
+        IReadOnlyList<OrderShippingGroup>? shippingGroups = null) =>
+        SubmitCore(checkoutId, idempotencyKey, cartId, mode, buyerPartyId, placedByUserId, market, currency, channel,
+            sellerOrders, now, recipientName, contactMobile, provinceName, cityName, postalAddress, postalCode,
+            shippingMethodCode, shippingMethodLabel, shippingAmount, minimumDeliveryDate, requestedDeliveryDate,
+            requestedDeliveryTimeWindow, customerNote, recipientFirstName, recipientLastName, shippingGroups);
+
+    /// <summary>Build the actual V2 checkout aggregate from exact seller and shipping snapshots.
+    /// No fresh pricing and no legacy shipping total substitution. H2 remains the full original
+    /// per-group/line/gift/benefit financial authority and must be written in the same owner transaction.</summary>
+    public static CheckoutGroup SubmitAcceptedV2(OrderAcceptedV2CheckoutFacts facts,
+        IReadOnlyList<SellerOrder> sellerOrders, OrderAcceptedV2ShippingResult shipping)
+    {
+        if (facts is null || shipping is null || sellerOrders is null || sellerOrders.Count == 0
+            || facts.CheckoutId == Guid.Empty || facts.CartId == Guid.Empty || facts.BuyerPartyId == Guid.Empty
+            || facts.ActorUserId == Guid.Empty || string.IsNullOrWhiteSpace(facts.Market)
+            || string.IsNullOrWhiteSpace(facts.Currency) || facts.CreatedAt == default
+            || shipping.NetAmount < 0 || shipping.NetAmount > OrderShippingGroupMaterializer.SumShippingCharge(shipping.Groups)
+            || sellerOrders.Any(s => s.CheckoutId != facts.CheckoutId || s.Currency != facts.Currency)
+            || sellerOrders.Select(s => s.SellerOrderId).Distinct().Count() != sellerOrders.Count
+            || sellerOrders.Select(s => s.SellerPartyId).Distinct().Count() != sellerOrders.Count
+            || shipping.Groups.Any(g => g.CheckoutId != facts.CheckoutId || g.Currency != facts.Currency)
+            || checked(sellerOrders.Sum(s => s.GrandTotalSnapshot) + shipping.NetAmount)
+                != OrderAcceptedV2Amounts.Money(facts.AcceptedPayableMinor, facts.CurrencyScale))
+            throw new ContractOperationException("order.v2.material.invalid");
+        // Single-group labels are the original owner plan; multiple shipping groups use the
+        // canonical group snapshots and no fabricated root method.
+        var single = shipping.Groups.Count == 1 ? shipping.Groups[0] : null;
+        return SubmitCore(facts.CheckoutId, facts.IdempotencyKey, facts.CartId, facts.Mode, facts.BuyerPartyId,
+            facts.ActorUserId, facts.Market, facts.Currency, facts.Channel, sellerOrders, facts.CreatedAt,
+            facts.RecipientName, facts.ContactMobile, facts.ProvinceName, facts.CityName, facts.PostalAddress,
+            facts.PostalCode, single?.MethodCode ?? string.Empty, single?.MethodLabel ?? string.Empty,
+            shipping.NetAmount, single?.MinimumDeliveryDate, single?.RequestedDeliveryDate,
+            single?.RequestedDeliveryTimeWindow ?? string.Empty, facts.CustomerNote, facts.RecipientFirstName,
+            facts.RecipientLastName, shipping.Groups, shipping.NetAmount);
+    }
+
+    private static CheckoutGroup SubmitCore(
+        Guid checkoutId,
+        string idempotencyKey,
+        Guid cartId,
+        OrderMode mode,
+        Guid? buyerPartyId,
+        Guid placedByUserId,
+        string market,
+        string currency,
+        SalesChannel channel,
+        IReadOnlyList<SellerOrder> sellerOrders,
+        DateTimeOffset now,
+        string recipientName = "",
+        string contactMobile = "",
+        string provinceName = "",
+        string cityName = "",
+        string postalAddress = "",
+        string postalCode = "",
+        string shippingMethodCode = "",
+        string shippingMethodLabel = "",
+        decimal shippingAmount = 0m,
+        DateOnly? minimumDeliveryDate = null,
+        DateOnly? requestedDeliveryDate = null,
+        string requestedDeliveryTimeWindow = "",
+        string customerNote = "",
+        string recipientFirstName = "",
+        string recipientLastName = "",
+        IReadOnlyList<OrderShippingGroup>? shippingGroups = null,
+        decimal? acceptedV2ShippingNet = null)
     {
         if (string.IsNullOrWhiteSpace(idempotencyKey))
         {
@@ -211,9 +276,9 @@ public sealed class CheckoutGroup : IHasDomainEvents
 
         var acceptedGroups = shippingGroups ?? [];
         // The payable is the sum of committed group charges, counted exactly once.
-        var payableShippingAmount = acceptedGroups.Count > 0
+        var payableShippingAmount = acceptedV2ShippingNet ?? (acceptedGroups.Count > 0
             ? OrderShippingGroupMaterializer.SumShippingCharge(acceptedGroups)
-            : Math.Max(0m, shippingAmount);
+            : Math.Max(0m, shippingAmount));
         var multiGroup = acceptedGroups.Count > 1;
 
         var group = new CheckoutGroup

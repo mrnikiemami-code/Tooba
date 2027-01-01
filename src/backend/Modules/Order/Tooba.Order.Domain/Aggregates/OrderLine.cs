@@ -1,5 +1,6 @@
 ﻿using Tooba.BuildingBlocks;
 using Tooba.Order.Domain.Enums;
+using Tooba.Order.Domain.Checkout;
 
 namespace Tooba.Order.Domain.Aggregates;
 
@@ -280,6 +281,58 @@ public sealed class OrderLine
             ReturnWindowDaysSnapshot = returnWindowDaysSnapshot,
             ReturnPolicySourceSnapshot = returnPolicySourceSnapshot,
             ReturnPolicyLabelSnapshot = policyLabel,
+        };
+    }
+
+    /// <summary>V2 factory: use the original allocated minor totals, not unit price × quantity,
+    /// random IDs, current Tax or default return policy. Bundle parents have no direct stock hold.</summary>
+    public static OrderLine FromAcceptedV2(OrderAcceptedV2LineFacts facts)
+    {
+        if (facts is null || facts.OrderLineId == Guid.Empty || facts.SellerOrderId == Guid.Empty
+            || facts.SellerPartyId == Guid.Empty || facts.OfferId == Guid.Empty || facts.VariantId == Guid.Empty
+            || facts.ReferencePriceId == Guid.Empty || facts.UnitOfMeasureId == Guid.Empty
+            || string.IsNullOrWhiteSpace(facts.UnitCode) || string.IsNullOrWhiteSpace(facts.UnitDisplay)
+            || string.IsNullOrWhiteSpace(facts.Currency) || facts.Currency.Length != 3
+            || facts.QuantityScaled <= 0 || facts.QuantityScale is < 0 or > 6
+            || facts.StepScaled is <= 0 || facts.StepScaled is long step && facts.QuantityScaled % step != 0
+            || facts.UnitPrice < 0 || facts.OriginalMinor < 0 || facts.DiscountMinor < 0
+            || facts.DiscountMinor > facts.OriginalMinor || facts.NetMinor != facts.OriginalMinor - facts.DiscountMinor
+            || facts.IsGift && (facts.UnitPrice != 0 || facts.OriginalMinor != 0 || facts.DiscountMinor != 0 || facts.NetMinor != 0)
+            || facts.TaxRuleId == Guid.Empty || facts.TaxOutcome is not ("Taxable" or "Exempt" or "ZeroRated")
+            || facts.TaxRate < 0 || facts.TaxMinor < 0 || facts.DutyMinor < 0
+            || facts.TaxOutcome is ("Exempt" or "ZeroRated") && facts.TaxMinor != 0
+            || facts.IsBundle && facts.ReservationId is not null
+            || !facts.IsBundle && (facts.ReservationId is not Guid hold || hold == Guid.Empty)
+            || facts.ReturnWindowDays < 0 || !facts.IsReturnable && facts.ReturnWindowDays != 0
+            || string.IsNullOrWhiteSpace(facts.ReturnPolicySource) || string.IsNullOrWhiteSpace(facts.ReturnPolicyLabel)
+            || facts.AcceptedAt == default || facts.AcceptedAt.Offset != TimeSpan.Zero)
+            throw new ContractOperationException("order.v2.material.invalid");
+
+        var original = OrderAcceptedV2Amounts.Money(facts.OriginalMinor, facts.CurrencyScale);
+        var discount = OrderAcceptedV2Amounts.Money(facts.DiscountMinor, facts.CurrencyScale);
+        var net = OrderAcceptedV2Amounts.Money(facts.NetMinor, facts.CurrencyScale);
+        var tax = OrderAcceptedV2Amounts.Money(facts.TaxMinor, facts.CurrencyScale);
+        var duty = OrderAcceptedV2Amounts.Money(facts.DutyMinor, facts.CurrencyScale);
+        var quantity = OrderAcceptedV2Amounts.Quantity(facts.QuantityScaled, facts.QuantityScale);
+        return new OrderLine
+        {
+            LineId = facts.OrderLineId, SellerOrderId = facts.SellerOrderId, SellerPartyId = facts.SellerPartyId,
+            OfferId = facts.OfferId, CatalogVariantId = facts.VariantId, PriceId = facts.ReferencePriceId,
+            Quantity = quantity, UnitOfMeasureIdSnapshot = facts.UnitOfMeasureId,
+            UnitCodeSnapshot = facts.UnitCode, UnitDisplaySnapshot = facts.UnitDisplay,
+            QuantityDecimalPlacesSnapshot = facts.QuantityScale,
+            QuantityStepSnapshot = facts.StepScaled is long scaled ? OrderAcceptedV2Amounts.Quantity(scaled, facts.QuantityScale) : null,
+            UnitPriceSnapshot = facts.UnitPrice, LineTotalSnapshot = original, Currency = facts.Currency,
+            TaxExclusive = true, ReservationId = facts.ReservationId,
+            TaxOutcomeSnapshot = facts.TaxOutcome, TaxRateSnapshot = facts.TaxRate,
+            TaxAmountSnapshot = tax, DutyAmountSnapshot = duty, TaxInclusiveSnapshot = checked(net + tax + duty),
+            TaxRuleIdSnapshot = facts.TaxRuleId, DiscountAmountSnapshot = discount,
+            PreDiscountTaxExclusiveSnapshot = original, PostDiscountTaxExclusiveSnapshot = net,
+            PromotionAppliedAtSnapshot = facts.DiscountMinor > 0 || facts.IsGift ? facts.AcceptedAt : null,
+            // No single legacy PromotionId/code/kind is invented from a multi-benefit H2 snapshot.
+            CategoryIdSnapshot = facts.CategoryId, IsReturnableSnapshot = facts.IsReturnable,
+            ReturnWindowDaysSnapshot = facts.ReturnWindowDays, ReturnPolicySourceSnapshot = facts.ReturnPolicySource,
+            ReturnPolicyLabelSnapshot = facts.ReturnPolicyLabel,
         };
     }
 
