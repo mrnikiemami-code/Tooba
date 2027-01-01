@@ -10,17 +10,25 @@ using ReturnStatusOverlayRow = Tooba.Returns.Contracts.Operations.ReturnStatusOv
 namespace Tooba.Returns.Infrastructure.Adapters;
 
 /// <summary>
-/// Contract-facing adapter over <see cref="IReturnDirectory"/> and <see cref="IReturnEligibilityEvaluator"/>
+/// Contract-facing adapter over the authoritative <see cref="IReturnDirectory"/>
 /// so admin order callers never reference Returns Application/Domain types.
 /// The module's internal port consumes the authoritative MediatR request shapes, so this adapter composes
 /// the seller scope from the owning snapshot (admin callers never carry it) and never duplicates a
 /// command record. Expected failures originate as <see cref="ContractOperationException"/> at the owning
 /// Directory; this adapter does not parse Message or promote InvalidOperationException.
 /// </summary>
-internal sealed class ReturnAdminOperationsAdapter(
-    IReturnDirectory directory,
-    IReturnEligibilityEvaluator eligibility) : IReturnAdminOperations
+internal sealed class ReturnAdminOperationsAdapter : IReturnAdminOperations
 {
+    private readonly IReturnDirectory directory;
+
+    // Retain existing composition/constructor compatibility; eligibility is now always read through Directory,
+    // which applies both physical and historical money/quantity gates.
+    public ReturnAdminOperationsAdapter(IReturnDirectory directory, IReturnEligibilityEvaluator eligibility)
+    {
+        this.directory = directory;
+        ArgumentNullException.ThrowIfNull(eligibility);
+    }
+
     public async Task<IReadOnlyList<ReturnSnapshot>> ListBySellerOrderIdsAsync(
         IReadOnlyList<Guid> sellerOrderIds,
         CancellationToken cancellationToken)
@@ -42,7 +50,7 @@ internal sealed class ReturnAdminOperationsAdapter(
     public async Task<ReturnEligibilityResult> EvaluateEligibilityAsync(
         Guid sellerOrderId,
         CancellationToken cancellationToken) =>
-        Map(await eligibility.EvaluateAsync(sellerOrderId, cancellationToken));
+        Map(await directory.EvaluateEligibilityAsync(sellerOrderId, cancellationToken));
 
     public async Task<ReturnSnapshot> CreateAdminInitiatedAsync(
         CreateAdminReturnCommand command,
@@ -471,6 +479,12 @@ internal sealed class ReturnAdminOperationsAdapter(
                     x.OrderLineId,
                     x.DeliveredQuantity,
                     x.AlreadyReturnedQuantity,
-                    x.RemainingReturnableQuantity))
+                    x.RemainingReturnableQuantity,
+                    x.BlockerCode,
+                    x.HistoricalMoney is { } money ? new HistoricalReturnLineEligibility(
+                        money.OriginalPaidMinor, money.AvailableMerchandiseMinor, money.CurrencyScale,
+                        money.QuantityScale, money.OriginalNativeQuantity, money.OccupiedNativeQuantity,
+                        money.AvailableNativeQuantity, money.IsZeroPaidGift, money.OriginalBuyerTaxMinor,
+                        money.AvailableBuyerTaxMinor) : null))
                 .ToList());
 }

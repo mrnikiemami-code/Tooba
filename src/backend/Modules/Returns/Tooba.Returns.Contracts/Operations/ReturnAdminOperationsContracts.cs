@@ -255,7 +255,14 @@ public sealed record ReturnLineEligibility(
     Guid OrderLineId,
     decimal DeliveredQuantity,
     decimal AlreadyReturnedQuantity,
-    decimal RemainingReturnableQuantity);
+    decimal RemainingReturnableQuantity,
+    string? BlockerCode = null,
+    HistoricalReturnLineEligibility? HistoricalMoney = null);
+
+/// <summary>Exact historical paid/native preview, NOT Payment-owner available refund authority.</summary>
+public sealed record HistoricalReturnLineEligibility(long OriginalPaidMinor, long AvailableMerchandiseMinor,
+    int CurrencyScale, int QuantityScale, long OriginalNativeQuantity, long OccupiedNativeQuantity,
+    long AvailableNativeQuantity, bool IsZeroPaidGift, long OriginalBuyerTaxMinor, long AvailableBuyerTaxMinor);
 
 /// <summary>Authoritative return eligibility of one seller order.</summary>
 public sealed record ReturnEligibilityResult(

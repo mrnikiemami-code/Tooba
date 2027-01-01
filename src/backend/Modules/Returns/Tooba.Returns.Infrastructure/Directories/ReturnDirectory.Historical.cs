@@ -75,7 +75,9 @@ public sealed partial class ReturnDirectory
         var plan = DecodeHistorical(request);
         return plan.SnapshotFingerprint == basis.History!.SnapshotFingerprint &&
             plan.SellerFingerprint == basis.Seller!.SellerSnapshotFingerprint &&
-            plan.PaymentFingerprint == basis.Payment!.PaymentEvidenceFingerprint;
+            plan.PaymentFingerprint == basis.Payment!.PaymentEvidenceFingerprint &&
+            plan.PaymentId == basis.Payment.PaymentId && plan.PaymentAttemptId == basis.Payment.AttemptId &&
+            plan.CurrencyScale == basis.History.CurrencyScale && plan.Currency == basis.History.Currency;
     }
 
     // Only Returns-owned facts are read inside the existing seller-order serialization scope.
@@ -139,7 +141,7 @@ public sealed partial class ReturnDirectory
     }
 
     private async Task<IReadOnlyList<HistoricalReturnPlan>> ReadHistoricalOccupancyAsync(HistoricalReturnBasis basis,
-        HistoricalReturnPolicy policy, Guid sellerOrderId, CancellationToken token)
+        HistoricalReturnPolicy policy, Guid sellerOrderId, CancellationToken token, Guid? excludeCaseId = null)
     {
         var history = basis.History!;
         var seller = basis.Seller!;
@@ -213,12 +215,15 @@ public sealed partial class ReturnDirectory
                 x.DamagedRecordedQuantity is not null)) heldIds.Add(prior.ReturnRequestId);
             // Changing the current policy, payment evidence or snapshot cannot re-slice old allocations.
             if (plan.SnapshotFingerprint != history.SnapshotFingerprint || plan.SellerFingerprint != seller.SellerSnapshotFingerprint ||
-                plan.PaymentFingerprint != payment.PaymentEvidenceFingerprint || plan.PolicyId != policy.PolicyId ||
+                plan.PaymentFingerprint != payment.PaymentEvidenceFingerprint || plan.PaymentId != payment.PaymentId ||
+                plan.PaymentAttemptId != payment.AttemptId || plan.Currency != history.Currency || plan.CurrencyScale != history.CurrencyScale ||
+                plan.PolicyId != policy.PolicyId ||
                 plan.PolicyVersion != policy.Version || plan.PolicyFingerprint != HistoricalReturnPolicyReader.Fingerprint(policy) || plan.ResidualRule != policy.ResidualRule ||
                 plan.D03Reference != policy.D03ApprovalReference || plan.D06Reference != policy.D06ApprovalReference)
                 throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
-            if (prior.Status is not (ReturnRequestStatus.Rejected or ReturnRequestStatus.Cancelled) ||
-                heldIds.Contains(prior.ReturnRequestId))
+            if (prior.ReturnRequestId != excludeCaseId &&
+                (prior.Status is not (ReturnRequestStatus.Rejected or ReturnRequestStatus.Cancelled) ||
+                heldIds.Contains(prior.ReturnRequestId)))
                 occupying.Add(plan);
         }
 
@@ -269,6 +274,8 @@ public sealed partial class ReturnDirectory
         var priorLines = occupying.SelectMany(x => x.Lines).Where(x => x.OrderLineId == line.OrderLineId).ToArray();
         if (priorLines.Any(x => x.OriginalQuantity != line.Quantity.QuantityScaled || x.Step != step ||
             x.Scale != line.Quantity.Scale || x.InventoryReservationId != reservation ||
+            x.InventoryReceiptReference != line.InventoryReceiptReference || x.GiftRowId != line.Gift?.GiftRowId ||
+            x.GiftCommitmentId != line.Gift?.EffectiveCommitmentId ||
             x.OfferId != line.OfferId || x.UnitOfMeasureId != line.Quantity.UnitOfMeasureId ||
             !x.PaidSlices.SequenceEqual(slices) || x.BuyerTax != buyerTax || !SameBundle(x.Bundle, bundle)))
             throw new ArgumentException("returns.history.prior_binding");

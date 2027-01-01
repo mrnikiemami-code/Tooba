@@ -33,6 +33,55 @@ public sealed record HistoricalReturnPlan(Guid CheckoutId, Guid SellerOrderId, s
     public decimal ReviewedShippingMoney(IReadOnlyDictionary<Guid, decimal> accepted) =>
         Money(ReviewedShippingAllocations(accepted).Sum(x => x.PaidMinor));
 
+    /// <summary>Reopening a rejected case may only reacquire its original intervals and whole-group claims,
+    /// never a different free interval. The caller must hold the seller-order lock and exclude only this case.
+    /// This does not grant a payment occurrence.</summary>
+    public void EnsureCanReoccupy(IReadOnlyList<HistoricalReturnPlan> others)
+    {
+        _ = TotalMinor();
+        foreach (var other in others)
+        {
+            _ = other.TotalMinor();
+            if (CheckoutId != other.CheckoutId || SellerOrderId != other.SellerOrderId ||
+                SnapshotFingerprint != other.SnapshotFingerprint || SellerFingerprint != other.SellerFingerprint ||
+                PaymentFingerprint != other.PaymentFingerprint || PaymentId != other.PaymentId ||
+                PaymentAttemptId != other.PaymentAttemptId || Currency != other.Currency || CurrencyScale != other.CurrencyScale ||
+                PolicyId != other.PolicyId || PolicyVersion != other.PolicyVersion || PolicyFingerprint != other.PolicyFingerprint ||
+                D03Reference != other.D03Reference || D06Reference != other.D06Reference || ResidualRule != other.ResidualRule)
+                throw new ArgumentException("returns.history.reoccupy_binding");
+            if ((ShippingGroups ?? []).Any(g => (other.ShippingGroups ?? []).Any(o => o.OrderShippingGroupId == g.OrderShippingGroupId)))
+                throw new ArgumentException("returns.history.reoccupy_shipping");
+            foreach (var line in Lines)
+            {
+                var sibling = other.Lines.SingleOrDefault(x => x.OrderLineId == line.OrderLineId);
+                if (sibling is null) continue;
+                if (sibling.OfferId != line.OfferId || sibling.UnitOfMeasureId != line.UnitOfMeasureId ||
+                    sibling.Scale != line.Scale || sibling.Step != line.Step || sibling.OriginalQuantity != line.OriginalQuantity ||
+                    sibling.InventoryReservationId != line.InventoryReservationId || sibling.InventoryReceiptReference != line.InventoryReceiptReference ||
+                    sibling.GiftRowId != line.GiftRowId || sibling.GiftCommitmentId != line.GiftCommitmentId ||
+                    !sibling.PaidSlices.SequenceEqual(line.PaidSlices) || sibling.BuyerTax != line.BuyerTax ||
+                    JsonSerializer.Serialize(sibling.Bundle) != JsonSerializer.Serialize(line.Bundle))
+                    throw new ArgumentException("returns.history.reoccupy_line");
+            }
+        }
+        // Validate the whole combined set, including overlap between siblings, without choosing a new interval.
+        foreach (var line in Lines)
+        {
+            var combined = line.Intervals.Concat(others.SelectMany(x => x.Lines)
+                .Where(x => x.OrderLineId == line.OrderLineId).SelectMany(x => x.Intervals)).OrderBy(x => x.Offset).ToArray();
+            if (combined.Length > 4096) throw new ArgumentException("returns.history.reoccupy_intervals");
+            long cursor = 0;
+            foreach (var interval in combined)
+            {
+                if (interval.Offset < cursor || interval.Offset % line.Step != 0 || interval.Length <= 0 ||
+                    interval.Length % line.Step != 0 || interval.Offset > line.OriginalQuantity ||
+                    interval.Length > line.OriginalQuantity - interval.Offset)
+                    throw new ArgumentException("returns.history.reoccupy_intervals");
+                cursor = interval.Offset + interval.Length;
+            }
+        }
+    }
+
     /// <summary>Converts minor units to the exact persisted amount, not a reconstructed price.</summary>
     public decimal Money(long minor)
     {

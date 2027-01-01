@@ -6,6 +6,7 @@ using Tooba.Returns.Contracts.Errors;
 using Tooba.Returns.Domain.Aggregates;
 using Tooba.Returns.Domain.ValueObjects;
 using Tooba.Returns.Infrastructure.Persistence;
+using Tooba.Returns.Infrastructure.Evaluators;
 
 namespace Tooba.Returns.Infrastructure.Directories;
 
@@ -293,6 +294,28 @@ public sealed partial class ReturnDirectory
             throw new ContractOperationException(ReturnsErrorCodes.CorrectionActorRequired);
         }
 
+        // For a stored historical case, resolve original owner evidence and policy before opening the
+        // Returns transaction. A correction never uses a new policy or re-prices the original claim.
+        HistoricalReturnBasis? historicalBasis = null;
+        HistoricalReturnPolicy? historicalPolicy = null;
+        var originalCase = await _db.ReturnRequests.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.ReturnRequestId == command.ReturnRequestId, cancellationToken);
+        if (originalCase?.HistoricalAllocationEvidence is not null)
+        {
+            EnsureOwningSellerScope(originalCase, command.SellerPartyId);
+            RefuseConstrainedTransaction();
+            if (!_db.Database.IsRelational()) throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+            var originalOrder = await _orders.GetReturnContextAsync(originalCase.SellerOrderId, cancellationToken)
+                ?? throw new ContractOperationException(ReturnsErrorCodes.Missing);
+            if (originalOrder.CheckoutId != originalCase.CheckoutId || originalOrder.SellerPartyId != originalCase.SellerPartyId)
+                throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+            historicalBasis = await ReadHistoricalBasisAsync(originalOrder, cancellationToken);
+            historicalPolicy = _historicalPolicies?.Read(historicalBasis);
+            if (historicalBasis.Status != HistoricalReturnBasisStatus.Verified || historicalPolicy is null ||
+                !HistoricalReplayMatches(originalCase, historicalBasis))
+                throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+        }
+
         // TB-279 (B): the correction and a concurrent first-refund serialize on the SAME case row and the SAME owning
         // seller order. No external call is made inside this transaction and it commits before anything else runs.
         var relational = _db.Database.IsRelational();
@@ -323,9 +346,9 @@ public sealed partial class ReturnDirectory
 
             var request = await LoadMutableAsync(command.ReturnRequestId, cancellationToken);
             EnsureOwningSellerScope(request, command.SellerPartyId);
-            // Re-opening a rejected historical case would need to reacquire its exact native intervals, not only
-            // the legacy delivery capacity. Until that atomic owner transition exists, leave the case rejected.
-            if (request.HistoricalAllocationEvidence is not null)
+            if (request.HistoricalAllocationEvidence is not null &&
+                (historicalBasis is null || historicalPolicy is null ||
+                !HistoricalReplayMatches(request, historicalBasis)))
                 throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
 
             var state = await ReadDecisionStateAsync(request.ReturnRequestId, cancellationToken);
@@ -358,6 +381,18 @@ public sealed partial class ReturnDirectory
 
             var now = _clock.UtcNow;
             var wasRejected = request.Status == ReturnRequestStatus.Rejected;
+
+            // Under the SAME seller-order lock as creation, a historical case reclaims only its own immutable
+            // native intervals and complete shipping group, or fails before changing the case/revision.
+            if (request.HistoricalAllocationEvidence is not null)
+            {
+                var plan = DecodeHistorical(request);
+                var occupying = await ReadHistoricalOccupancyAsync(historicalBasis!, historicalPolicy!,
+                    request.SellerOrderId, cancellationToken, request.ReturnRequestId);
+                try { plan.EnsureCanReoccupy(occupying); }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or OverflowException)
+                { throw new ContractOperationException(ReturnsErrorCodes.CorrectionCapacityConflict); }
+            }
 
             // The request itself goes back to review (its previous decision row/revisons are untouched) ...
             request.ReopenForReview(now);
