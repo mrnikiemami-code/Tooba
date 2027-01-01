@@ -197,6 +197,9 @@ public sealed class StorefrontPromotionAcceptanceHandoff(
         var authority = new OrderPromotionReserveAuthority(key.OperationId, key.IntentId, key.ClaimId, key.CheckoutId, key.CartId,
             record.CartVersion, record.IntentSchemaVersion, record.CustomerId, record.ActorUserId,
             record.AcceptedPlanFingerprint, record.PolicyVersion, material, clock.UtcNow >= material.ValidUntil);
+        // Strict recovery must not transition Accepted -> ReservePending or dispatch an unresolved
+        // ReservePending operation. A later explicit same-original resubmission is a separate command.
+        if (request.PromotionRecoveryOnly && (record.Status is "Accepted" or "ReservePending")) return Unavailable();
         if (!await paths[0].CanResumeAsync(authority, token) || !Current()) return Unavailable();
         var reserved = await coordinator.ReserveAcceptedAsync(key, token);
         if (!Current() || reserved.Outcome != OrderPromotionReserveOutcome.Reserved
