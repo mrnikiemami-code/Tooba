@@ -14,6 +14,7 @@ using Tooba.Returns.Contracts.Errors;
 using Tooba.Returns.Domain.Aggregates;
 using Tooba.Returns.Domain.ValueObjects;
 using Tooba.Returns.Infrastructure.Persistence;
+using Tooba.Returns.Infrastructure.Evaluators;
 using Tooba.Returns.Infrastructure.Observability;
 using Tooba.Wallet.Contracts.Dtos;
 using Tooba.Wallet.Contracts.Payments;
@@ -42,6 +43,8 @@ public sealed partial class ReturnDirectory : IReturnDirectory
     private readonly ILogger<ReturnDirectory> _logger;
     private readonly IClock _clock;
     private readonly IIdGenerator _ids;
+    private readonly HistoricalReturnBasisReader? _historicalBasis;
+    private readonly HistoricalReturnPolicyReader? _historicalPolicies;
 
     /// <summary>
     /// دایرکتوری را به schema returns و درز Order/Payment/Wallet و evaluator وصل می‌کند.
@@ -61,7 +64,9 @@ public sealed partial class ReturnDirectory : IReturnDirectory
         IIdGenerator ids,
         IFulfillmentCourierReturnSource? courierSource = null,
         IOrderReturnObligationClosure? obligationClosure = null,
-        IFulfillmentAdminOperations? fulfillment = null)
+        IFulfillmentAdminOperations? fulfillment = null,
+        HistoricalReturnBasisReader? historicalBasis = null,
+        HistoricalReturnPolicyReader? historicalPolicies = null)
     {
         _db = db;
         _guard = guard;
@@ -78,6 +83,8 @@ public sealed partial class ReturnDirectory : IReturnDirectory
         _logger = logger;
         _clock = clock;
         _ids = ids;
+        _historicalBasis = historicalBasis;
+        _historicalPolicies = historicalPolicies;
     }
 
     /// <inheritdoc />
@@ -210,6 +217,7 @@ public sealed partial class ReturnDirectory : IReturnDirectory
 
         // The case's FIXED payment binding is part of the lawful approval decision (the later first-refund intent
         // names no payment of its own); reading it moves no money.
+        await RequireLegacyMoneyAsync(request, cancellationToken);
         var payment = await ResolvePaymentAsync(request, cancellationToken)
             ?? throw new ContractOperationException(ReturnsErrorCodes.RefundPaymentMissing);
         if (!string.Equals(payment.Status, "Succeeded", StringComparison.Ordinal))
@@ -1081,6 +1089,7 @@ public sealed partial class ReturnDirectory : IReturnDirectory
 
         // TB-279: the reviewed resolution plan and the approved money it can lawfully name. Both are pure functions of
         // stored facts, so a read and a money action can never disagree about the amount.
+        var historical = request.HistoricalAllocationEvidence is null ? null : DecodeHistorical(request);
         var resolutionVersion = storedLines.Count == 0 ? 0 : storedLines.Max(x => x.Version);
         // TB-279-R1 (F3): a case that was rejected/cancelled with goods physically in hand has no reviewed partial
         // plan, yet it still owes every received unit back to the owning customer. The honest plan of that case accepts
@@ -1117,8 +1126,9 @@ public sealed partial class ReturnDirectory : IReturnDirectory
                         && x.RejectedUnreceivedQuantity is not null))
                 .ToArray(),
             resolutionVersion,
-            request.RefundAmount);
-        var withResolution = snapshot with { Resolution = resolution };
+            request.RefundAmount,
+            historical);
+        var withResolution = snapshot with { Resolution = resolution, HistoricalMoney = historical is not null };
         var withDecision = withResolution with
         {
             // TB-279: whether an audited correction is available NOW, and the exact typed reason when it is not.

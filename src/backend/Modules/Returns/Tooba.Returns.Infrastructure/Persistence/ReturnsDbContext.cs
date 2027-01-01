@@ -85,6 +85,7 @@ public sealed class ReturnsDbContext : DbContext
             entity.Property(x => x.Reason).HasMaxLength(512);
             entity.Property(x => x.Currency).HasMaxLength(8);
             entity.Property(x => x.RefundAmount).HasPrecision(18, 4);
+            entity.Property(x => x.HistoricalAllocationEvidence).HasColumnName("historical_allocation_evidence").HasColumnType("text");
             // TB-279: the reviewed approved money, frozen before the first money step; null = never frozen (legacy).
             // TB-279-R1 (F4): the column name is pinned to the module's canonical snake_case so the model and the applied
             // schema can never disagree again (the original migration wrote "ApprovedAmount" and needed a repair).

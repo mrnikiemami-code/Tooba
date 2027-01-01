@@ -105,6 +105,10 @@ public static class ReturnRecoveryPolicy
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
+        if (snapshot.HistoricalMoney && snapshot.Status is not (ReturnRequestStatus.Requested or ReturnRequestStatus.Rejected or ReturnRequestStatus.Cancelled))
+            return new ReturnRecoveryDescription(ReturnRecoveryPhase.Blocked, null, null,
+                ReturnsErrorCodes.RecoveryEvidenceConflict, false, false);
+
         var allItemsDisposed = snapshot.Items.Count > 0
             && snapshot.Items.All(x => x.Disposition != ReturnItemDisposition.None);
 

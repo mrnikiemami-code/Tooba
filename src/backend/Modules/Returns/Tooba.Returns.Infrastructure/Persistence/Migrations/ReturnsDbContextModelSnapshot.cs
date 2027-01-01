@@ -346,6 +346,10 @@ namespace Tooba.Returns.Infrastructure.Persistence.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
 
+                    b.Property<string>("HistoricalAllocationEvidence")
+                        .HasColumnType("text")
+                        .HasColumnName("historical_allocation_evidence");
+
                     b.Property<decimal>("RefundAmount")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");

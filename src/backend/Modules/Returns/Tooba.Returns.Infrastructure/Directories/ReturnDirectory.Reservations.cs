@@ -54,6 +54,7 @@ public sealed partial class ReturnDirectory
         ReturnRequest request,
         CancellationToken cancellationToken)
     {
+        await RequireLegacyMoneyAsync(request, cancellationToken);
         var payment = request.PaymentId is { } bound && bound != Guid.Empty
             ? await _payments.GetAsync(bound, request.RequestedByUserId, null, cancellationToken)
             : await _payments.GetLatestForCheckoutAsync(request.CheckoutId, request.RequestedByUserId, null, cancellationToken);

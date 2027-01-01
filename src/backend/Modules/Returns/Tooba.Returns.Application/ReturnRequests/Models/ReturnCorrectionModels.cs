@@ -114,7 +114,8 @@ public static class ReturnResolutionPolicy
         ReturnReceivingSummary? receiving,
         IReadOnlyList<ReturnResolutionLineSnapshot> storedLines,
         int storedVersion,
-        decimal originalAmount)
+        decimal originalAmount,
+        HistoricalReturnPlan? historical = null)
     {
         if (origin == ReturnOrigin.CourierOrigin)
         {
@@ -193,7 +194,8 @@ public static class ReturnResolutionPolicy
                     return new ReturnResolutionSnapshot(storedVersion, false, 0m, true, storedLines, ReturnsErrorCodes.ResolutionPortionInvalid);
                 }
 
-                approved += MoneyOf(item.UnitPriceSnapshot, stored.Accepted);
+                approved += historical is null ? MoneyOf(item.UnitPriceSnapshot, stored.Accepted)
+                    : historical.ReviewedMoney(item.OrderLineId, stored.Accepted);
                 lines.Add(stored with
                 {
                     Requested = requested,
@@ -232,7 +234,8 @@ public static class ReturnResolutionPolicy
                 return new ReturnResolutionSnapshot(0, false, 0m, false, [], ReturnsErrorCodes.ResolutionRequired);
             }
 
-            baselineApproved += MoneyOf(item.UnitPriceSnapshot, requested);
+            baselineApproved += historical is null ? MoneyOf(item.UnitPriceSnapshot, requested)
+                : historical.ReviewedMoney(item.OrderLineId, requested);
             baselineLines.Add(new ReturnResolutionLineSnapshot(
                 item.ReturnItemId,
                 requested,
@@ -299,6 +302,8 @@ public static class ReturnResolutionPolicy
     public static ReturnResolutionSnapshot Resolve(ReturnSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        if (snapshot.HistoricalMoney && snapshot.Resolution is null)
+            return new ReturnResolutionSnapshot(0, false, 0m, false, [], ReturnsErrorCodes.RecoveryEvidenceConflict);
         return snapshot.Resolution
             ?? Describe(
                 snapshot.Origin,
@@ -479,6 +484,9 @@ public static class ReturnCorrectionPolicy
     public static ReturnCorrectionAssessment Describe(ReturnSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+
+        if (snapshot.HistoricalMoney)
+            return new ReturnCorrectionAssessment(false, ReturnsErrorCodes.RecoveryEvidenceConflict);
 
         if (snapshot.Origin != ReturnOrigin.CustomerDelivered)
         {

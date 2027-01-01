@@ -38,6 +38,9 @@ public sealed partial class ReturnDirectory
 
         var request = await LoadMutableAsync(command.ReturnRequestId, cancellationToken);
 
+        if (command.Kind == ReturnRecoveryKind.ResumePendingRefund)
+            await RequireLegacyMoneyAsync(request, cancellationToken);
+
         // ONE read description over the STORED facts (the same policy every admin read projection returns).
         var snapshot = await MapSnapshotAsync(request, cancellationToken);
         var description = ReturnRecoveryPolicy.Describe(snapshot);

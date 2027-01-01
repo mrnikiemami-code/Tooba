@@ -26,6 +26,9 @@ public sealed record HistoricalReturnBasis(HistoricalReturnBasisStatus Status,
 /// The owning Order read must independently authorize the current actor/service and verify the canonical snapshot.</summary>
 public sealed class HistoricalReturnBasisReader(IEnumerable<IOrderHistoricalFinancialReader> readers)
 {
+    /// <summary>Whether an H2 provider is registered; absence is pre-V2 only.</summary>
+    public bool HasProvider => readers.Any();
+
     /// <summary>Exact single seller; caller must first validate the physical order identity and caller authority.</summary>
     public async Task<HistoricalReturnBasis> ReadAsync(OrderReturnContextSnapshot order, CancellationToken token)
     {

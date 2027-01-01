@@ -61,6 +61,9 @@ public sealed partial class ReturnDirectory
             throw new ContractOperationException(ReturnsErrorCodes.NotOwner);
         }
 
+        // V2 courier claims need component/physical history; never claim Fulfillment before that authority exists.
+        RequireLegacy(await ReadHistoricalBasisAsync(orderContext, cancellationToken));
+
         var lineSnapshots = new List<(Guid OrderLineId, decimal Quantity, decimal UnitPriceSnapshot, Guid? ReservationId, ReturnItemCondition Condition)>();
         foreach (var item in items)
         {

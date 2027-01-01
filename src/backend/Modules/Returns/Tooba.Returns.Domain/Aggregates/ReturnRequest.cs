@@ -78,6 +78,9 @@ public sealed class ReturnRequest : IHasDomainEvents
     /// <summary>مبلغ refund محاسبه‌شده از snapshot خطوط.</summary>
     public decimal RefundAmount { get; private set; }
 
+    /// <summary>Immutable Returns-owned V2 native interval and historical Payment allocation claim; null for legacy.</summary>
+    public string? HistoricalAllocationEvidence { get; private set; }
+
     /// <summary>
     /// TB-279: the reviewed APPROVED money of this case, frozen before the first financial attempt. It is derived from
     /// the accepted quantities of the reviewed resolution plan (<c>accepted × stored unit price</c>) — never from the
@@ -176,6 +179,24 @@ public sealed class ReturnRequest : IHasDomainEvents
                 .ToArray(),
             now,
             refundDestination);
+    }
+
+    /// <summary>Builds the existing physical case with an independent historical paid-allocation claim.
+    /// No legacy unit price can represent a cumulative residual, so it is intentionally zero on this lane.
+    /// The original payment and actual refund occurrence belong to the owner proof, not this factory.</summary>
+    public static ReturnRequest CreateHistorical(Guid returnRequestId, Func<Guid> newId, Guid sellerPartyId,
+        Guid requestedByUserId, string idempotencyKey, string? reason, HistoricalReturnPlan plan, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var encoded = plan.Encode();
+        plan = HistoricalReturnPlan.Decode(encoded);
+        var request = Create(returnRequestId, newId, plan.SellerOrderId, plan.CheckoutId, sellerPartyId,
+            requestedByUserId, idempotencyKey, reason, plan.Currency,
+            plan.Lines.Select(x => (x.OrderLineId, x.RequestedQuantity, 0m, (Guid?)x.InventoryReservationId)),
+            now, RefundDestination.OriginalPayment);
+        request.RefundAmount = plan.Money(plan.TotalMinor());
+        request.HistoricalAllocationEvidence = encoded;
+        return request;
     }
 
     /// <summary>
@@ -397,6 +418,8 @@ public sealed class ReturnRequest : IHasDomainEvents
     /// <summary>درخواست را تأیید می‌کند.</summary>
     public void Approve(Guid paymentId, DateTimeOffset now, RefundDestination? destinationOverride = null, decimal? approvedAmount = null)
     {
+        if (HistoricalAllocationEvidence is not null)
+            throw new ContractOperationException("return.recovery.evidence_conflict");
         EnsureStatus(ReturnRequestStatus.Requested);
         Status = ReturnRequestStatus.Approved;
         PaymentId = paymentId;
@@ -504,6 +527,8 @@ public sealed class ReturnRequest : IHasDomainEvents
     /// </para>
     public RefundAttempt BeginRefundAttempt(Guid refundAttemptId, Guid paymentId, string idempotencyKey, DateTimeOffset now)
     {
+        if (HistoricalAllocationEvidence is not null)
+            throw new ContractOperationException("return.recovery.evidence_conflict");
         var amount = ApprovedAmount ?? RefundAmount;
         var attempt = RefundAttempt.CreatePending(refundAttemptId, ReturnRequestId, paymentId, amount, Currency, idempotencyKey, now);
         _refundAttempts.Add(attempt);

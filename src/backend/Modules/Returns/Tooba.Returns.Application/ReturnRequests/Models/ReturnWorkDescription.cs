@@ -150,7 +150,8 @@ public sealed record ReturnWorkDescription(
     // TB-279: the reviewed per-item accepted/rejected split may be published for this claim.
     bool CanPublishResolution = false,
     // TB-279: rejected received goods of this case still owe an actual handback to the owning customer.
-    bool CanRecordCustody = false)
+    bool CanRecordCustody = false,
+    bool CanRejectHistorical = false)
 {
     /// <summary>True while the case still owns open work in the queue's active set.</summary>
     public bool IsOpen => Category is not (ReturnWorkCategory.Closed or ReturnWorkCategory.Settled);
@@ -182,6 +183,7 @@ public sealed record ReturnWorkDescription(
                 codes.Add(ReturnWorkActionCodes.Reject);
             }
 
+            if (CanRejectHistorical && !CanDecide) codes.Add(ReturnWorkActionCodes.Reject);
             if (CanReopenForReview) codes.Add(ReturnWorkActionCodes.ReopenForReview);
             if (CanStartRefund) codes.Add(ReturnWorkActionCodes.StartRefund);
             if (CanResumeRefund) codes.Add(ReturnWorkActionCodes.ResumeRefund);
@@ -275,6 +277,8 @@ public static class ReturnWorkPolicy
             && effectiveResolution.Lines.Any(line => ReturnResolutionPolicy.OwedCustody(line, snapshot.Custody) > 0m);
 
         var (category, blocker, pending, failed) = Classify(snapshot, recovery, coverageComplete);
+        if (snapshot.HistoricalMoney && snapshot.Status == ReturnRequestStatus.Requested && coverageComplete)
+            blocker = ReturnsErrorCodes.RecoveryEvidenceConflict;
 
         return new ReturnWorkDescription(
             category,
@@ -282,14 +286,15 @@ public static class ReturnWorkPolicy
             pending,
             failed,
             canRecordReceipt,
-            canDecide,
-            canResumeRefund,
+            canDecide && !snapshot.HistoricalMoney,
+            canResumeRefund && !snapshot.HistoricalMoney,
             canRetryRefund,
             canSettlePhysical,
             canStartRefund,
             canReopenForReview,
             canPublishResolution,
-            canRecordCustody);
+            canRecordCustody,
+            CanRejectHistorical: snapshot.HistoricalMoney && canDecide);
     }
 
     private static (ReturnWorkCategory Category, string? Blocker, Guid? Pending, Guid? Failed) Classify(

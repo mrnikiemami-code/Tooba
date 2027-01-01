@@ -7,6 +7,7 @@ using Tooba.Returns.Application.ReturnRequests.Models;
 using Tooba.Returns.Contracts.Errors;
 using Tooba.Returns.Domain.Aggregates;
 using Tooba.Returns.Domain.ValueObjects;
+using Tooba.Returns.Infrastructure.Evaluators;
 
 namespace Tooba.Returns.Infrastructure.Directories;
 
@@ -76,6 +77,13 @@ public sealed partial class ReturnDirectory
             }
         }
 
+        // H2 is a foreign read: resolve before the owner transaction. No VerifiedV2 can fall back to list price.
+        var historical = await ReadHistoricalBasisAsync(orderContext, cancellationToken);
+        if (historical.Status == HistoricalReturnBasisStatus.Denied)
+            throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+        var policy = historical.Status == HistoricalReturnBasisStatus.Verified
+            ? _historicalPolicies?.Read(historical) : null;
+
         var intent = OrdinaryCreationIntent.Capture(orderContext, command);
         var idempotencyKey = command.IdempotencyKey.Trim();
 
@@ -101,6 +109,11 @@ public sealed partial class ReturnDirectory
                 .SingleOrDefaultAsync(x => x.IdempotencyKey == idempotencyKey, cancellationToken);
             if (stored is not null)
             {
+                if ((stored.HistoricalAllocationEvidence is not null) != (historical.Status == HistoricalReturnBasisStatus.Verified))
+                    throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+                if (stored.HistoricalAllocationEvidence is not null &&
+                    DecodeHistorical(stored).SnapshotFingerprint != historical.History!.SnapshotFingerprint)
+                    throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
                 var replay = await AnswerStoredCreationAsync(stored, intent, cancellationToken);
                 await CommitCreationAsync(ownedTransaction, cancellationToken);
                 return replay;
@@ -136,11 +149,20 @@ public sealed partial class ReturnDirectory
                     throw new ContractOperationException(ReturnsErrorCodes.QuantityUnitInvalid);
                 }
 
-                lineSnapshots.Add((item.OrderLineId, item.Quantity, orderLine.UnitPriceSnapshot, orderLine.ReservationId));
+                lineSnapshots.Add((item.OrderLineId, item.Quantity, historical.Status == HistoricalReturnBasisStatus.Verified ? 0m : orderLine.UnitPriceSnapshot, orderLine.ReservationId));
             }
 
             var now = _clock.UtcNow;
-            var request = ReturnRequest.Create(
+            HistoricalReturnPlan? plan = null;
+            if (historical.Status == HistoricalReturnBasisStatus.Verified)
+            {
+                if (policy is null) throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+                plan = await BuildHistoricalPlanAsync(historical, policy, orderContext, command, cancellationToken);
+            }
+            var request = plan is not null
+                ? ReturnRequest.CreateHistorical(_ids.NewId(), () => _ids.NewId(), orderContext.SellerPartyId,
+                    orderContext.PlacedByUserId, idempotencyKey, command.Reason, plan, now)
+                : ReturnRequest.Create(
                 _ids.NewId(),
                 () => _ids.NewId(),
                 orderContext.SellerOrderId,
@@ -203,6 +225,10 @@ public sealed partial class ReturnDirectory
             var winner = await _db.ReturnRequests.AsNoTracking()
                 .SingleOrDefaultAsync(x => x.IdempotencyKey == idempotencyKey, cancellationToken)
                 ?? throw new ContractOperationException(ReturnsErrorCodes.Stale);
+            if ((winner.HistoricalAllocationEvidence is not null) != (historical.Status == HistoricalReturnBasisStatus.Verified)
+                || winner.HistoricalAllocationEvidence is not null &&
+                DecodeHistorical(winner).SnapshotFingerprint != historical.History!.SnapshotFingerprint)
+                throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
             return await AnswerStoredCreationAsync(winner, intent, cancellationToken);
         }
     }

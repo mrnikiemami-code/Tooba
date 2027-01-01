@@ -323,6 +323,10 @@ public sealed partial class ReturnDirectory
 
             var request = await LoadMutableAsync(command.ReturnRequestId, cancellationToken);
             EnsureOwningSellerScope(request, command.SellerPartyId);
+            // Re-opening a rejected historical case would need to reacquire its exact native intervals, not only
+            // the legacy delivery capacity. Until that atomic owner transition exists, leave the case rejected.
+            if (request.HistoricalAllocationEvidence is not null)
+                throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
 
             var state = await ReadDecisionStateAsync(request.ReturnRequestId, cancellationToken);
             var replay = state.Revisions.FirstOrDefault(x =>
