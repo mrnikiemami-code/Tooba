@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Tooba.BuildingBlocks;
+using Tooba.Inventory.Contracts.Checkout;
 using Tooba.Order.Application.Checkout.Process;
 using Tooba.Order.Contracts.FinancialLifecycle;
 using Tooba.Order.Contracts.Storefront;
@@ -39,6 +40,18 @@ internal static class OrderPromotionCheckoutAggregateFactory
 {
     private static readonly JsonSerializerOptions ShippingJson = new()
     { Converters = { new OrderPromotionCheckoutCaptureShippingCodec() } };
+
+    /// <summary>Physical materialization candidate with independent exact committed Inventory
+    /// evidence; the final Order owner transaction still must prove the Cart/process fence.</summary>
+    internal static OrderPromotionCheckoutAggregateCandidate? CreateWithStockReceipt(
+        OriginalOrderPromotionCheckoutCapture original, OrderPromotionReserveAuthority? authority,
+        OrderPromotionReserveReceipt? reserve, PromotionClaimAllocationsSnapshot? h1,
+        OrderHistoricalFinancialSnapshot history, OrderPromotionCheckoutOwnerFacts owners,
+        PromotionCheckoutStockRequest stockRequest, PromotionCheckoutStockResult stockResult,
+        DateTimeOffset now, int rowBudget) =>
+        OrderPromotionCheckoutStockReceiptBinding.Matches(original, h1, stockRequest, stockResult,
+            history, owners, now, rowBudget)
+            ? Create(original, authority, reserve, h1, history, owners, now, rowBudget) : null;
 
     internal static OrderPromotionCheckoutAggregateCandidate? Create(OriginalOrderPromotionCheckoutCapture original,
         OrderPromotionReserveAuthority? authority, OrderPromotionReserveReceipt? reserve, PromotionClaimAllocationsSnapshot? h1,

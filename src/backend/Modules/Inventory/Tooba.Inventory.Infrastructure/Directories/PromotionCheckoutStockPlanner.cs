@@ -63,7 +63,7 @@ internal static class PromotionCheckoutStockPlanner
                     || (component.QuantityStep is { } step && (!Representable(step)
                         || decimal.Round(step, component.QuantityScale) != step || component.Quantity % step != 0))
                     || (bundle ? component.ComponentId is not { } id || id == Guid.Empty
-                        || !componentIds.Add(id) || component.OfferId == line.ReferenceOfferId
+                        || !componentIds.Add(id)
                         : component.ComponentId.HasValue || component.OfferId != line.ReferenceOfferId
                         || component.Quantity != line.Quantity)
                     || (component.ExistingReservationId is { } hold && (hold == Guid.Empty
