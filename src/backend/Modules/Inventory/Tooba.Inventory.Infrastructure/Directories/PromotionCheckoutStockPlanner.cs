@@ -13,7 +13,7 @@ internal static class PromotionCheckoutStockPlanner
         Guid SellerPartyId, PromotionCheckoutStockComponent Component);
     internal sealed record Pool(Guid StockItemId, Guid OfferId, Guid VariantId, decimal Available);
     internal sealed record Assignment(Obligation Obligation, Guid StockItemId, Guid? ReusedReservationId);
-    internal sealed record Vector(string Fingerprint, IReadOnlyList<Obligation> Obligations);
+    internal sealed record Vector(string Fingerprint, PromotionCheckoutStockRequest Request, IReadOnlyList<Obligation> Obligations);
 
     internal static Vector? Capture(PromotionCheckoutStockRequest request, int maximumRows)
     {
@@ -84,7 +84,7 @@ internal static class PromotionCheckoutStockPlanner
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(purpose);
         hash.AppendData(bytes);
-        return new Vector(Convert.ToHexString(hash.GetHashAndReset()), obligations);
+        return new Vector(Convert.ToHexString(hash.GetHashAndReset()), canonical, obligations.ToArray());
     }
 
     /// <summary>Plan all new quantities against the SAME remaining stock and offer cap;

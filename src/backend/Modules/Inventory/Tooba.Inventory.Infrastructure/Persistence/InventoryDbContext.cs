@@ -135,6 +135,8 @@ public sealed class InventoryDbContext : DbContext
             entity.Property(x => x.Outcome).HasMaxLength(32);
             entity.HasIndex(x => x.ReservationId);
         });
+        modelBuilder.ApplyConfiguration(new PromotionCheckoutStockReceiptConfiguration());
+        modelBuilder.ApplyConfiguration(new PromotionCheckoutStockHoldConfiguration());
         modelBuilder.ApplyConfiguration(new InventoryChangeFactConfiguration());
         modelBuilder.ApplyConfiguration(new OfferAllocationConfiguration());
         OutboxMessageMapping.Map(modelBuilder, Schema);

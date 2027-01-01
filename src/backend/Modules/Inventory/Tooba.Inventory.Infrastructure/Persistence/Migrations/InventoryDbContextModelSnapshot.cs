@@ -362,6 +362,124 @@ namespace Tooba.Inventory.Infrastructure.Persistence.Migrations
 
                     b.ToTable("outbox_messages", "inventory");
                 });
+            modelBuilder.Entity("Tooba.Inventory.Infrastructure.Persistence.PromotionCheckoutStockReceiptRecord", b =>
+                {
+                    b.Property<Guid>("OperationId")
+                        .ValueGeneratedNever()
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<Guid>("CheckoutId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("checkout_id");
+
+                    b.Property<Guid>("CartId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cart_id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<string>("ScopeFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("scope_fingerprint");
+
+                    b.Property<string>("RequestFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_fingerprint");
+
+                    b.Property<string>("ReceiptFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("receipt_fingerprint");
+
+                    b.Property<int>("HoldCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("hold_count");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.HasKey("OperationId").HasName("pk_promotion_checkout_stock_receipts");
+                    b.HasIndex("CheckoutId").IsUnique().HasDatabaseName("ix_promotion_checkout_stock_receipts_checkout_id");
+                    b.HasIndex("CartId").IsUnique().HasDatabaseName("ix_promotion_checkout_stock_receipts_cart_id");
+                    b.ToTable("promotion_checkout_stock_receipts", "inventory", t =>
+                        t.HasCheckConstraint("ck_promotion_checkout_stock_receipts_count", "hold_count > 0"));
+                });
+
+            modelBuilder.Entity("Tooba.Inventory.Infrastructure.Persistence.PromotionCheckoutStockHoldRecord", b =>
+                {
+                    b.Property<Guid>("ReservationId")
+                        .ValueGeneratedNever()
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<Guid>("OrderLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_line_id");
+
+                    b.Property<Guid?>("ComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("component_id");
+
+                    b.Property<Guid>("SellerPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seller_party_id");
+
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("offer_id");
+
+                    b.Property<Guid>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
+                    b.Property<Guid>("UnitOfMeasureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_of_measure_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("StockItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stock_item_id");
+
+                    b.Property<bool>("Reused")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reused");
+
+                    b.HasKey("ReservationId").HasName("pk_promotion_checkout_stock_holds");
+                    b.HasIndex("OperationId").HasDatabaseName("ix_promotion_checkout_stock_holds_operation_id");
+                    b.HasIndex("StockItemId").HasDatabaseName("ix_promotion_checkout_stock_holds_stock_item_id");
+                    b.ToTable("promotion_checkout_stock_holds", "inventory", t =>
+                        t.HasCheckConstraint("ck_promotion_checkout_stock_holds_quantity", "quantity > 0"));
+                });
+
+            modelBuilder.Entity("Tooba.Inventory.Infrastructure.Persistence.PromotionCheckoutStockHoldRecord", b =>
+                {
+                    b.HasOne("Tooba.Inventory.Infrastructure.Persistence.PromotionCheckoutStockReceiptRecord", null)
+                        .WithMany().HasForeignKey("OperationId").OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired().HasConstraintName("fk_promotion_stock_hold_receipt");
+                    b.HasOne("Tooba.Inventory.Domain.StockReservation", null)
+                        .WithMany().HasForeignKey("ReservationId").OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired().HasConstraintName("fk_promotion_stock_hold_reservation");
+                    b.HasOne("Tooba.Inventory.Domain.StockPosition", null)
+                        .WithMany().HasForeignKey("StockItemId").OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired().HasConstraintName("fk_promotion_stock_hold_position");
+                });
 #pragma warning restore 612, 618
         }
     }
