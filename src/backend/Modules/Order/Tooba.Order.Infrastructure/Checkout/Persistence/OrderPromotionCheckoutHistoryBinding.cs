@@ -147,11 +147,21 @@ internal static class OrderPromotionCheckoutHistoryBinding
         var shares = new Dictionary<int, (int Award, PromotionClaimFundingShare Share)>();
         var rounds = new Dictionary<(int Award, Guid Allocation), PromotionClaimFundingRounding>();
         var intervals = new HashSet<(int Award, Guid Subject, Guid Seller, int Scale, long Offset, long Quantity)>();
+        var usedIntervals = new HashSet<(int Award, int Portion, Guid Subject, int Scale, long Offset, long Quantity)>();
         long work = h1.Awards.Count;
         foreach (var award in h1.Awards)
         {
-            work = checked(work + award.Portions.Count + award.FundingShares.Count + award.FundingRounding.Count + award.QuantitySlices.Count);
+            work = checked(work + award.Portions.Count + award.FundingShares.Count + award.FundingRounding.Count
+                + award.QuantitySlices.Count + award.PaidLines.Count);
             if (work > rowBudget) return false;
+            foreach (var paidDetail in award.PaidLines)
+            {
+                if (!paid.TryGetValue(paidDetail.LineId, out var destination)
+                    || !lines.TryGetValue(destination.OrderLineId, out var line)
+                    || paidDetail.OfferId is Guid offer && line.OfferId != offer
+                    || paidDetail.Bundle is { } bundle && (line.Bundle?.BundleId != bundle.BundleId
+                        || line.Bundle?.BundleRevision != bundle.BundleRevision)) return false;
+            }
             foreach (var q in award.QuantitySlices)
                 intervals.Add((award.AwardOrdinal, q.SubjectId, q.SellerId, q.QuantityScale, q.OffsetScaled, q.QuantityScaled));
             for (var i = 0; i < award.Portions.Count; i++)
@@ -192,7 +202,8 @@ internal static class OrderPromotionCheckoutHistoryBinding
                 }
                 else return false;
                 if (slice.QuantityScale is int scale && (subject is not Guid sourceId || slice.OffsetScaled is not long offset
-                    || slice.QuantityScaled is not long quantity || !intervals.Contains((award.AwardOrdinal, sourceId, seller.SellerPartyId, scale, offset, quantity)))) return false;
+                    || slice.QuantityScaled is not long quantity || !intervals.Contains((award.AwardOrdinal, sourceId, seller.SellerPartyId, scale, offset, quantity))
+                    || !usedIntervals.Add((award.AwardOrdinal, slice.SourcePortionOrdinal, sourceId, scale, offset, quantity)))) return false;
                 totals[key] = checked(totals.GetValueOrDefault(key) + slice.AmountMinor);
             }
             foreach (var share in seller.FundingShares)
