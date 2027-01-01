@@ -78,6 +78,7 @@ public sealed partial class ReturnDirectory
         }
 
         // H2 is a foreign read: resolve before the owner transaction. No VerifiedV2 can fall back to list price.
+        if (_historicalBasis?.HasProvider == true) RefuseConstrainedTransaction();
         var historical = await ReadHistoricalBasisAsync(orderContext, cancellationToken);
         if (historical.Status == HistoricalReturnBasisStatus.Denied)
             throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
@@ -112,7 +113,7 @@ public sealed partial class ReturnDirectory
                 if ((stored.HistoricalAllocationEvidence is not null) != (historical.Status == HistoricalReturnBasisStatus.Verified))
                     throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
                 if (stored.HistoricalAllocationEvidence is not null &&
-                    DecodeHistorical(stored).SnapshotFingerprint != historical.History!.SnapshotFingerprint)
+                    !HistoricalReplayMatches(stored, historical))
                     throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
                 var replay = await AnswerStoredCreationAsync(stored, intent, cancellationToken);
                 await CommitCreationAsync(ownedTransaction, cancellationToken);
@@ -227,7 +228,7 @@ public sealed partial class ReturnDirectory
                 ?? throw new ContractOperationException(ReturnsErrorCodes.Stale);
             if ((winner.HistoricalAllocationEvidence is not null) != (historical.Status == HistoricalReturnBasisStatus.Verified)
                 || winner.HistoricalAllocationEvidence is not null &&
-                DecodeHistorical(winner).SnapshotFingerprint != historical.History!.SnapshotFingerprint)
+                !HistoricalReplayMatches(winner, historical))
                 throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
             return await AnswerStoredCreationAsync(winner, intent, cancellationToken);
         }

@@ -42,4 +42,12 @@ public sealed record ReturnLineEligibility(
     decimal RemainingReturnableQuantity,
     DateTimeOffset? ReturnableUntil = null,
     string? BlockerCode = null,
-    IReadOnlyList<ReturnLineDeliveryAvailability>? Slices = null);
+    IReadOnlyList<ReturnLineDeliveryAvailability>? Slices = null,
+    HistoricalReturnLineEligibility? HistoricalMoney = null);
+
+
+/// <summary>Read-only exact original paid consideration and current Returns native interval estimate.
+/// This excludes tax/shipping/funding and does not claim Payment-owner refund availability.</summary>
+public sealed record HistoricalReturnLineEligibility(long OriginalPaidMinor, long AvailableMerchandiseMinor,
+    int CurrencyScale, int QuantityScale, long OriginalNativeQuantity, long OccupiedNativeQuantity,
+    long AvailableNativeQuantity, bool IsZeroPaidGift);

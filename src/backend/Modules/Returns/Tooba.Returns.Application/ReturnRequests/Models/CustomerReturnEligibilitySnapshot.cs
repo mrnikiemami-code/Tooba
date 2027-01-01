@@ -31,7 +31,8 @@ public sealed record CustomerReturnEligibilityLine(
     bool IsReturnable,
     int ReturnWindowDays,
     DateTimeOffset? ReturnableUntil,
-    string? BlockerCode)
+    string? BlockerCode,
+    HistoricalReturnLineEligibility? HistoricalMoney = null)
 {
     /// <summary>True when this exact line can fund a new customer selection.</summary>
     public bool Selectable => BlockerCode is null && RemainingReturnableQuantity > 0 && UnitDecimalPlaces is not null;

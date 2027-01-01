@@ -96,10 +96,18 @@ public sealed partial class ReturnDirectory : IReturnDirectory
         CreateInternalAsync(command, requireOwner: false, cancellationToken);
 
     /// <inheritdoc />
-    public Task<ReturnEligibilityResult> EvaluateEligibilityAsync(
+    public async Task<ReturnEligibilityResult> EvaluateEligibilityAsync(
         Guid sellerOrderId,
-        CancellationToken cancellationToken) =>
-        _eligibility.EvaluateAsync(sellerOrderId, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var physical = await _eligibility.EvaluateAsync(sellerOrderId, cancellationToken);
+        if (_historicalBasis is null || !_historicalBasis.HasProvider || physical.CheckoutId == Guid.Empty)
+            return physical;
+        var order = await _orders.GetReturnContextAsync(sellerOrderId, cancellationToken);
+        if (order is null || order.CheckoutId != physical.CheckoutId)
+            return physical with { Eligible = false, ReasonCode = ReturnEligibilityReasonCodes.OrderMissing, Lines = [] };
+        return await ApplyHistoricalEligibilityAsync(physical, order, cancellationToken);
+    }
 
     // TB-272: ordinary creation lives in ReturnDirectory.Creation.cs (authority → intent → one serialized decision).
 

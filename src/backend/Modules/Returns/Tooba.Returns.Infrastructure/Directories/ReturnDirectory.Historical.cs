@@ -56,6 +56,14 @@ public sealed partial class ReturnDirectory
         }
     }
 
+    private static bool HistoricalReplayMatches(ReturnRequest request, HistoricalReturnBasis basis)
+    {
+        var plan = DecodeHistorical(request);
+        return plan.SnapshotFingerprint == basis.History!.SnapshotFingerprint &&
+            plan.SellerFingerprint == basis.Seller!.SellerSnapshotFingerprint &&
+            plan.PaymentFingerprint == basis.Payment!.PaymentEvidenceFingerprint;
+    }
+
     // Only Returns-owned facts are read inside the existing seller-order serialization scope.
     private async Task<HistoricalReturnPlan> BuildHistoricalPlanAsync(HistoricalReturnBasis basis,
         HistoricalReturnPolicy policy, OrderReturnContextSnapshot order, CreateReturnCommand command, CancellationToken token)
@@ -63,83 +71,17 @@ public sealed partial class ReturnDirectory
         var history = basis.History!;
         var seller = basis.Seller!;
         var payment = basis.Payment!;
-        var paid = basis.PaidSeller!;
         if (command.RefundDestination != RefundDestination.OriginalPayment || !_db.Database.IsRelational())
             throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
 
-        var previous = await _db.ReturnRequests.AsNoTracking().Where(x => x.SellerOrderId == order.SellerOrderId)
-            .Take(4097).ToListAsync(token);
-        if (previous.Count > 4096 || previous.Any(x => x.HistoricalAllocationEvidence is null))
-            throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
-        var releasedIds = previous.Where(x => x.Status is ReturnRequestStatus.Rejected or ReturnRequestStatus.Cancelled)
-            .Select(x => x.ReturnRequestId).ToArray();
-        var live = await _db.ReturnDeliveryAllocations.AsNoTracking()
-            .Where(x => releasedIds.Contains(x.ReturnRequestId) && x.ReleasedAt == null)
-            .Select(x => x.ReturnRequestId).Distinct().ToListAsync(token);
-        var attempts = await _db.RefundAttempts.AsNoTracking().Where(x => releasedIds.Contains(x.ReturnRequestId))
-            .Select(x => x.ReturnRequestId).Distinct().ToListAsync(token);
-        // A rejected/cancelled case with any physical receipt remains reserved until physical custody is proved
-        // complete by the existing owner projection. No released status alone frees a monetary interval.
-        var withReceipts = await _db.ReturnReceipts.AsNoTracking().Where(x => releasedIds.Contains(x.ReturnRequestId))
-            .Select(x => x.ReturnRequestId).Distinct().ToListAsync(token);
-        var heldIds = live.Concat(attempts).ToHashSet();
-        foreach (var id in withReceipts.Where(x => !heldIds.Contains(x)))
-        {
-            var prior = previous.Single(x => x.ReturnRequestId == id);
-            var snapshot = await MapSnapshotAsync(prior, token);
-            if (snapshot.Receiving is not { IsCoherent: true } || snapshot.Resolution is not { IsComplete: true } resolution ||
-                resolution.Lines.Any(x => x.Accepted > 0 || ReturnResolutionPolicy.OwedCustody(x, snapshot.Custody) > 0))
-                heldIds.Add(id);
-        }
-        var occupying = new List<HistoricalReturnPlan>();
-        foreach (var prior in previous)
-        {
-            var plan = DecodeHistorical(prior);
-            // Changing the current policy, payment evidence or snapshot cannot re-slice old allocations.
-            if (plan.SnapshotFingerprint != history.SnapshotFingerprint || plan.SellerFingerprint != seller.SellerSnapshotFingerprint ||
-                plan.PaymentFingerprint != payment.PaymentEvidenceFingerprint || plan.PolicyId != policy.PolicyId ||
-                plan.PolicyVersion != policy.Version || plan.PolicyFingerprint != HistoricalReturnPolicyReader.Fingerprint(policy) || plan.ResidualRule != policy.ResidualRule ||
-                plan.D03Reference != policy.D03ApprovalReference || plan.D06Reference != policy.D06ApprovalReference)
-                throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
-            if (prior.Status is not (ReturnRequestStatus.Rejected or ReturnRequestStatus.Cancelled) ||
-                heldIds.Contains(prior.ReturnRequestId))
-                occupying.Add(plan);
-        }
+        var occupying = await ReadHistoricalOccupancyAsync(basis, policy, order.SellerOrderId, token);
 
         var lines = new List<HistoricalReturnLinePlan>();
         try
         {
             foreach (var item in command.Items.OrderBy(x => x.OrderLineId))
             {
-                var line = seller.Lines.Single(x => x.OrderLineId == item.OrderLineId);
-                var physical = order.Lines.Single(x => x.OrderLineId == item.OrderLineId);
-                // Current physical custody operates on one actual ordinary reservation, never a fake parent
-                // reservation for a bundle. Component custody/whole-package policy must be delivered by its owner.
-                if (line.Kind is not (OrderHistoricalLineKind.PaidItem or OrderHistoricalLineKind.GiftItem) ||
-                    line.Bundle is not null || line.InventoryReservationId is not { } reservation ||
-                    reservation == Guid.Empty || physical.ReservationId != reservation ||
-                    string.IsNullOrWhiteSpace(line.InventoryReceiptReference) ||
-                    line.Quantity.StepScaled is not { } step ||
-                    line.Taxes.Any(x => x.TaxMinor != 0) ||
-                    line.Kind == OrderHistoricalLineKind.GiftItem && policy.GiftTreatment != HistoricalGiftTreatment.KeepOrReturnZero)
-                    throw new ArgumentException("returns.history.unsupported");
-                if (HistoricalReturnAllocation.ToNative(physical.Quantity, line.Quantity.Scale, step) != line.Quantity.QuantityScaled)
-                    throw new ArgumentException("returns.history.physical_binding");
-                var requested = HistoricalReturnAllocation.ToNative(item.Quantity, line.Quantity.Scale, step);
-                var slices = paid.Slices.Where(x => x.OrderLineId == line.OrderLineId && x.TaxSliceId is null)
-                    .OrderBy(x => x.AllocationId).Select(x => new HistoricalReturnPaidSlice(x.AllocationId, x.PaidMinor)).ToArray();
-                if (slices.Sum(x => x.PaidMinor) != line.NetMinor) throw new ArgumentException("returns.history.payment");
-                var priorLines = occupying.SelectMany(x => x.Lines).Where(x => x.OrderLineId == line.OrderLineId).ToArray();
-                if (priorLines.Any(x => x.OriginalQuantity != line.Quantity.QuantityScaled || x.Step != step ||
-                    x.Scale != line.Quantity.Scale || x.InventoryReservationId != reservation ||
-                    x.OfferId != line.OfferId || x.UnitOfMeasureId != line.Quantity.UnitOfMeasureId ||
-                    !x.PaidSlices.SequenceEqual(slices)))
-                    throw new ArgumentException("returns.history.prior_binding");
-                var intervals = HistoricalReturnAllocation.Reserve(line.Quantity.QuantityScaled, step, requested,
-                    priorLines.SelectMany(x => x.Intervals).ToArray());
-                lines.Add(new HistoricalReturnLinePlan(line.OrderLineId, line.OfferId, line.Quantity.UnitOfMeasureId,
-                    reservation, line.InventoryReceiptReference, line.Gift?.GiftRowId, line.Gift?.EffectiveCommitmentId,
-                    line.Quantity.Scale, step, line.Quantity.QuantityScaled, item.Quantity, intervals, slices));
+                lines.Add(BuildHistoricalLine(basis, policy, order, item.OrderLineId, item.Quantity, occupying));
             }
             var plan = new HistoricalReturnPlan(history.CheckoutId, seller.SellerOrderId, history.SnapshotFingerprint,
                 seller.SellerSnapshotFingerprint, payment.PaymentEvidenceFingerprint, payment.PaymentId, payment.AttemptId,
@@ -152,5 +94,183 @@ public sealed partial class ReturnDirectory
         {
             throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
         }
+    }
+
+    private async Task<IReadOnlyList<HistoricalReturnPlan>> ReadHistoricalOccupancyAsync(HistoricalReturnBasis basis,
+        HistoricalReturnPolicy policy, Guid sellerOrderId, CancellationToken token)
+    {
+        var history = basis.History!;
+        var seller = basis.Seller!;
+        var payment = basis.Payment!;
+        var previous = await _db.ReturnRequests.AsNoTracking().Where(x => x.SellerOrderId == sellerOrderId)
+            .Take(4097).ToListAsync(token);
+        if (previous.Count > 4096 || previous.Any(x => x.HistoricalAllocationEvidence is null))
+            throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+        var releasedIds = previous.Where(x => x.Status is ReturnRequestStatus.Rejected or ReturnRequestStatus.Cancelled)
+            .Select(x => x.ReturnRequestId).ToArray();
+        var live = await _db.ReturnDeliveryAllocations.AsNoTracking()
+            .Where(x => releasedIds.Contains(x.ReturnRequestId) && x.ReleasedAt == null)
+            .Select(x => x.ReturnRequestId).Distinct().ToListAsync(token);
+        var attempts = await _db.RefundAttempts.AsNoTracking().Where(x => releasedIds.Contains(x.ReturnRequestId))
+            .Select(x => x.ReturnRequestId).Distinct().ToListAsync(token);
+        // Batch read all physical receipts and actual handbacks; only exact per-item/condition equality releases
+        // a rejected case. An orphan, ambiguous, incomplete or contradictory row keeps its interval reserved.
+        var receiptRows = await _db.ReturnReceiptLines.AsNoTracking()
+            .Where(x => releasedIds.Contains(x.ReturnRequestId))
+            .Select(x => new { x.ReturnRequestId, x.ReturnReceiptId, x.ReturnItemId, x.Quantity, x.Condition }).Take(16385).ToListAsync(token);
+        var custodyRows = await _db.ReturnItemCustodies.AsNoTracking()
+            .Where(x => releasedIds.Contains(x.ReturnRequestId))
+            .Select(x => new { x.ReturnRequestId, x.ReturnItemId, x.Quantity, x.Condition, x.RecipientUserId, x.ProofReference })
+            .Take(16385).ToListAsync(token);
+        if (receiptRows.Count > 16384 || custodyRows.Count > 16384)
+            throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+        var receiptHeaders = await _db.ReturnReceipts.AsNoTracking().Where(x => releasedIds.Contains(x.ReturnRequestId))
+            .Select(x => new { x.ReturnRequestId, x.ReturnReceiptId }).Take(16385).ToListAsync(token);
+        if (receiptHeaders.Count > 16384) throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+        var heldIds = live.Concat(attempts).ToHashSet();
+        var headersWithLines = receiptRows.Select(x => (x.ReturnRequestId, x.ReturnReceiptId)).ToHashSet();
+        var headers = receiptHeaders.Select(x => (x.ReturnRequestId, x.ReturnReceiptId)).ToHashSet();
+        foreach (var header in headers.Where(x => !headersWithLines.Contains(x))) heldIds.Add(header.ReturnRequestId);
+        foreach (var row in receiptRows.Where(x => !headers.Contains((x.ReturnRequestId, x.ReturnReceiptId)) ||
+            x.Quantity <= 0 || x.Condition is not (ReturnItemCondition.Usable or ReturnItemCondition.Damaged)))
+            heldIds.Add(row.ReturnRequestId);
+        var owners = previous.ToDictionary(x => x.ReturnRequestId, x => x.RequestedByUserId);
+        var receiptsByCase = receiptRows.ToLookup(x => x.ReturnRequestId);
+        var custodyByCase = custodyRows.ToLookup(x => x.ReturnRequestId);
+        foreach (var id in receiptRows.Select(x => x.ReturnRequestId).Concat(custodyRows.Select(x => x.ReturnRequestId)).Distinct())
+        {
+            var received = receiptsByCase[id]
+                .GroupBy(x => (x.ReturnItemId, Condition: x.Condition.ToString())).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+            var returnedRows = custodyByCase[id].ToArray();
+            var returned = returnedRows.GroupBy(x => (x.ReturnItemId, x.Condition)).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+            if (received.Count != returned.Count || received.Any(x => x.Value <= 0 || returned.GetValueOrDefault(x.Key) != x.Value) ||
+                returnedRows.Any(x => x.Quantity <= 0 || x.Condition is not (nameof(ReturnItemCondition.Usable) or nameof(ReturnItemCondition.Damaged)) || x.RecipientUserId != owners[id] || string.IsNullOrWhiteSpace(x.ProofReference)))
+                heldIds.Add(id);
+        }
+        var previousIds = owners.Keys.ToArray();
+        var previousItems = await _db.ReturnItems.AsNoTracking().Where(x => previousIds.Contains(x.ReturnRequestId))
+            .Take(16385).ToListAsync(token);
+        if (previousItems.Count > 16384) throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+        var itemsByCase = previousItems.ToLookup(x => x.ReturnRequestId);
+        var occupying = new List<HistoricalReturnPlan>();
+        foreach (var prior in previous)
+        {
+            var plan = DecodeHistorical(prior);
+            var items = itemsByCase[prior.ReturnRequestId].ToArray();
+            if (items.Length != plan.Lines.Count || plan.Lines.Any(line => !items.Any(item => item.OrderLineId == line.OrderLineId &&
+                item.Quantity == line.RequestedQuantity && item.ReservationId == line.InventoryReservationId && item.UnitPriceSnapshot == 0m)))
+                throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+            // Changing the current policy, payment evidence or snapshot cannot re-slice old allocations.
+            if (plan.SnapshotFingerprint != history.SnapshotFingerprint || plan.SellerFingerprint != seller.SellerSnapshotFingerprint ||
+                plan.PaymentFingerprint != payment.PaymentEvidenceFingerprint || plan.PolicyId != policy.PolicyId ||
+                plan.PolicyVersion != policy.Version || plan.PolicyFingerprint != HistoricalReturnPolicyReader.Fingerprint(policy) || plan.ResidualRule != policy.ResidualRule ||
+                plan.D03Reference != policy.D03ApprovalReference || plan.D06Reference != policy.D06ApprovalReference)
+                throw new ContractOperationException(ReturnsErrorCodes.RecoveryEvidenceConflict);
+            if (prior.Status is not (ReturnRequestStatus.Rejected or ReturnRequestStatus.Cancelled) ||
+                heldIds.Contains(prior.ReturnRequestId))
+                occupying.Add(plan);
+        }
+
+        return occupying;
+    }
+
+    private static HistoricalReturnLinePlan BuildHistoricalLine(HistoricalReturnBasis basis, HistoricalReturnPolicy policy,
+        OrderReturnContextSnapshot order, Guid orderLineId, decimal quantity, IReadOnlyList<HistoricalReturnPlan> occupying)
+    {
+        var seller = basis.Seller!;
+        var paid = basis.PaidSeller!;
+        var line = seller.Lines.Single(x => x.OrderLineId == orderLineId);
+        var physical = order.Lines.Single(x => x.OrderLineId == orderLineId);
+        // Current physical custody operates on one actual ordinary reservation, never a fake parent
+        // reservation for a bundle. Component custody/whole-package policy must be delivered by its owner.
+        if (line.Kind is not (OrderHistoricalLineKind.PaidItem or OrderHistoricalLineKind.GiftItem) ||
+            line.Bundle is not null || line.InventoryReservationId is not { } reservation ||
+            reservation == Guid.Empty || physical.ReservationId != reservation ||
+            string.IsNullOrWhiteSpace(line.InventoryReceiptReference) ||
+            line.Quantity.StepScaled is not { } step ||
+            line.Taxes.Any(x => x.TaxMinor != 0) ||
+            line.Kind == OrderHistoricalLineKind.GiftItem && policy.GiftTreatment != HistoricalGiftTreatment.KeepOrReturnZero)
+            throw new ArgumentException("returns.history.unsupported");
+        if (HistoricalReturnAllocation.ToNative(physical.Quantity, line.Quantity.Scale, step) != line.Quantity.QuantityScaled)
+            throw new ArgumentException("returns.history.physical_binding");
+        var requested = HistoricalReturnAllocation.ToNative(quantity, line.Quantity.Scale, step);
+        var slices = paid.Slices.Where(x => x.OrderLineId == line.OrderLineId && x.TaxSliceId is null)
+            .OrderBy(x => x.AllocationId).Select(x => new HistoricalReturnPaidSlice(x.AllocationId, x.PaidMinor)).ToArray();
+        if (slices.Sum(x => x.PaidMinor) != line.NetMinor) throw new ArgumentException("returns.history.payment");
+        var priorLines = occupying.SelectMany(x => x.Lines).Where(x => x.OrderLineId == line.OrderLineId).ToArray();
+        if (priorLines.Any(x => x.OriginalQuantity != line.Quantity.QuantityScaled || x.Step != step ||
+            x.Scale != line.Quantity.Scale || x.InventoryReservationId != reservation ||
+            x.OfferId != line.OfferId || x.UnitOfMeasureId != line.Quantity.UnitOfMeasureId ||
+            !x.PaidSlices.SequenceEqual(slices)))
+            throw new ArgumentException("returns.history.prior_binding");
+        var intervals = HistoricalReturnAllocation.Reserve(line.Quantity.QuantityScaled, step, requested,
+            priorLines.SelectMany(x => x.Intervals).ToArray());
+        return new HistoricalReturnLinePlan(line.OrderLineId, line.OfferId, line.Quantity.UnitOfMeasureId,
+            reservation, line.InventoryReceiptReference, line.Gift?.GiftRowId, line.Gift?.EffectiveCommitmentId,
+            line.Quantity.Scale, step, line.Quantity.QuantityScaled, quantity, intervals, slices);
+    }
+
+    // Read-only estimate; creation recomputes under the owner seller-order lock. Original paid bound is NOT current
+    // Payment refund balance, and concurrent creation may change eligible quantity.
+    private async Task<ReturnEligibilityResult> ApplyHistoricalEligibilityAsync(ReturnEligibilityResult physical,
+        OrderReturnContextSnapshot order, CancellationToken token)
+    {
+        var basis = await ReadHistoricalBasisAsync(order, token);
+        if (basis.Status is HistoricalReturnBasisStatus.Legacy or HistoricalReturnBasisStatus.NotConfigured)
+            return physical;
+        var policy = _historicalPolicies?.Read(basis);
+        if (policy is null || !_db.Database.IsRelational()) return BlockAll();
+        IReadOnlyList<HistoricalReturnPlan> occupying;
+        try { occupying = await ReadHistoricalOccupancyAsync(basis, policy, order.SellerOrderId, token); }
+        catch (ContractOperationException) { return BlockAll(); }
+        var lines = new List<ReturnLineEligibility>();
+        foreach (var line in physical.Lines)
+        {
+            var original = basis.Seller!.Lines.SingleOrDefault(x => x.OrderLineId == line.OrderLineId);
+            if (!physical.Eligible || line.RemainingReturnableQuantity <= 0)
+            {
+                lines.Add(line);
+                continue;
+            }
+            try
+            {
+                if (original is null || original.Quantity.StepScaled is not { } step)
+                    throw new ArgumentException("returns.history.quantity");
+                var occupied = occupying.SelectMany(x => x.Lines).Where(x => x.OrderLineId == line.OrderLineId)
+                    .SelectMany(x => x.Intervals).Sum(x => x.Length);
+                if (occupied < 0 || occupied >= original.Quantity.QuantityScaled)
+                    throw new ArgumentException("returns.history.capacity");
+                var physicalNative = HistoricalReturnAllocation.ToNative(line.RemainingReturnableQuantity,
+                    original.Quantity.Scale, step);
+                var available = Math.Min(physicalNative, original.Quantity.QuantityScaled - occupied);
+                decimal factor = 1;
+                for (var i = 0; i < original.Quantity.Scale; i++) factor *= 10;
+                var quantity = available / factor;
+                var claim = BuildHistoricalLine(basis, policy, order, line.OrderLineId, quantity, occupying);
+                lines.Add(line with
+                {
+                    RemainingReturnableQuantity = quantity,
+                    HistoricalMoney = new HistoricalReturnLineEligibility(claim.PaidSlices.Sum(x => x.PaidMinor),
+                        claim.AmountFor(quantity, policy.ResidualRule), basis.History!.CurrencyScale,
+                        original.Quantity.Scale, original.Quantity.QuantityScaled, occupied, available,
+                        original.Kind == OrderHistoricalLineKind.GiftItem),
+                });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or OverflowException)
+            {
+                lines.Add(line with { RemainingReturnableQuantity = 0,
+                    BlockerCode = ReturnEligibilityReasonCodes.NonReturnable });
+            }
+        }
+        var eligible = physical.Eligible && lines.Any(x => x.RemainingReturnableQuantity > 0);
+        return physical with { Eligible = eligible, Lines = lines,
+            ReasonCode = physical.Eligible && !eligible ? ReturnEligibilityReasonCodes.NonReturnable : physical.ReasonCode };
+
+        ReturnEligibilityResult BlockAll() => physical with
+        {
+            Eligible = false, ReasonCode = ReturnEligibilityReasonCodes.NonReturnable,
+            Lines = physical.Lines.Select(x => x with { RemainingReturnableQuantity = 0,
+                BlockerCode = ReturnEligibilityReasonCodes.NonReturnable }).ToArray(),
+        };
     }
 }

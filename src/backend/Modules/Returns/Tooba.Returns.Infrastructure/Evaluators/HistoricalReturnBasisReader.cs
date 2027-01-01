@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Tooba.Order.Contracts.FinancialLifecycle;
 using Tooba.Order.Contracts.Returns;
 
@@ -24,16 +25,16 @@ public sealed record HistoricalReturnBasis(HistoricalReturnBasisStatus Status,
 
 /// <summary>Returns H2 consumer. Does not read another module's database or substitute catalog/pricing data.
 /// The owning Order read must independently authorize the current actor/service and verify the canonical snapshot.</summary>
-public sealed class HistoricalReturnBasisReader(IEnumerable<IOrderHistoricalFinancialReader> readers)
+public sealed class HistoricalReturnBasisReader(IEnumerable<IOrderHistoricalFinancialReader> readers, IConfiguration? configuration = null)
 {
     /// <summary>Whether an H2 provider is registered; absence is pre-V2 only.</summary>
-    public bool HasProvider => readers.Any();
+    public bool HasProvider => readers.Any() || string.Equals(configuration?["Returns:RequireHistoricalOrderClassification"], "true", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Exact single seller; caller must first validate the physical order identity and caller authority.</summary>
     public async Task<HistoricalReturnBasis> ReadAsync(OrderReturnContextSnapshot order, CancellationToken token)
     {
         var providers = readers.Take(2).ToArray();
-        if (providers.Length == 0) return new(HistoricalReturnBasisStatus.NotConfigured);
+        if (providers.Length == 0) return new(HasProvider ? HistoricalReturnBasisStatus.Denied : HistoricalReturnBasisStatus.NotConfigured);
         if (providers.Length != 1 || order.CheckoutId == Guid.Empty || order.SellerOrderId == Guid.Empty)
             return new(HistoricalReturnBasisStatus.Denied);
         var reply = await providers[0].ReadAsync(new ReadOrderHistoricalFinancialRequest(order.CheckoutId,
@@ -45,6 +46,13 @@ public sealed class HistoricalReturnBasisReader(IEnumerable<IOrderHistoricalFina
     /// recalculating the accepted Order snapshot. Missing independent payment is never an assumed zero.</summary>
     public static HistoricalReturnBasis Validate(OrderReturnContextSnapshot order, OrderHistoricalFinancialReadResult? result)
     {
+        try { return ValidateCore(order, result); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or OverflowException or NullReferenceException)
+        { return new(HistoricalReturnBasisStatus.Denied); }
+    }
+
+    private static HistoricalReturnBasis ValidateCore(OrderReturnContextSnapshot order, OrderHistoricalFinancialReadResult? result)
+    {
         var denied = new HistoricalReturnBasis(HistoricalReturnBasisStatus.Denied);
         if (result is null) return denied;
         if (result.Status == OrderHistoricalFinancialStatus.Legacy && result.History is null && result.Payment is null)
@@ -52,6 +60,9 @@ public sealed class HistoricalReturnBasisReader(IEnumerable<IOrderHistoricalFina
         if (result.Status != OrderHistoricalFinancialStatus.VerifiedV2 || result.History is not { } history ||
             result.Payment is not { } payment || history.SchemaVersion != 1 || history.CheckoutId != order.CheckoutId ||
             history.Sellers is not { Count: 1 } || payment.Sellers is not { Count: 1 } ||
+            history.Scope is not { } scope || scope.StoreId == Guid.Empty || !Present(scope.DeploymentId) ||
+            !Present(scope.Edition) || !Present(scope.Market) || history.AcceptedAt == default || history.PolicyVersion <= 0 ||
+            !Present(history.AcceptanceReference) || history.FundingRounding is not { Count: 0 } ||
             history.CurrencyScale is < 0 or > 4 || history.Currency != order.Currency ||
             history.PaymentMethodId == Guid.Empty || !Present(history.SnapshotFingerprint) ||
             !Present(history.PayableFingerprint) || !Present(history.PolicyFingerprint) ||
@@ -91,7 +102,8 @@ public sealed class HistoricalReturnBasisReader(IEnumerable<IOrderHistoricalFina
             var gift = line.Kind is OrderHistoricalLineKind.GiftItem or OrderHistoricalLineKind.GiftBundle;
             var bundle = line.Kind is OrderHistoricalLineKind.PaidBundle or OrderHistoricalLineKind.GiftBundle;
             if (gift != (line.Gift is not null) || bundle != (line.Bundle is not null) ||
-                gift && (line.NetMinor != 0 || line.Gift!.GiftRowId == Guid.Empty ||
+                !gift && (line.CartLineId is null || line.CartLineId == Guid.Empty || line.PriceId is null || line.PriceId == Guid.Empty) ||
+                gift && (history.IsNoEligible || line.OriginalMinor != 0 || line.DiscountMinor != 0 || line.NetMinor != 0 || line.Gift!.GiftRowId == Guid.Empty ||
                     line.Gift.EffectiveCommitmentId == Guid.Empty || line.Gift.EconomicCostMinor < 0) ||
                 bundle && (line.Bundle!.BundleId == Guid.Empty || line.Bundle.BundleRevision <= 0 ||
                     !Present(line.Bundle.CompositionFingerprint) || line.Bundle.Components is not { Count: > 0 } ||

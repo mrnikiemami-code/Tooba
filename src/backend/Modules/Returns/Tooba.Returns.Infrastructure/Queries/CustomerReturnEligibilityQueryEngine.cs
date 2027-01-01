@@ -34,7 +34,8 @@ public sealed class CustomerReturnEligibilityQueryEngine(
     IOrderReturnReader orders,
     IReturnEligibilityEvaluator eligibility,
     IOrderGridEnrichmentReader enrichment,
-    ICatalogVariantLookup catalog) : ICustomerReturnEligibilityQuery
+    ICatalogVariantLookup catalog,
+    IReturnDirectory? returnDirectory = null) : ICustomerReturnEligibilityQuery
 {
     private static readonly int FallbackWindowDays = (int)ReturnEligibilityEvaluator.ReturnWindow.TotalDays;
 
@@ -57,7 +58,9 @@ public sealed class CustomerReturnEligibilityQueryEngine(
             throw new ContractOperationException(ReturnsErrorCodes.NotOwner);
         }
 
-        var result = await eligibility.EvaluateAsync(sellerOrderId, cancellationToken);
+        var result = returnDirectory is null
+            ? await eligibility.EvaluateAsync(sellerOrderId, cancellationToken)
+            : await returnDirectory.EvaluateEligibilityAsync(sellerOrderId, cancellationToken);
         if (result.Lines.Count == 0)
         {
             return new CustomerReturnEligibilitySnapshot(
@@ -121,7 +124,8 @@ public sealed class CustomerReturnEligibilityQueryEngine(
                     line.ReturnableUntil,
                     // An owning read that did not answer a unit quantum blocks the line honestly: the customer can
                     // never be offered a fractional quantity nobody can receive.
-                    unitDecimalPlaces is null ? ReturnEligibilityReasonCodes.UnitPrecisionUnavailable : line.BlockerCode);
+                    unitDecimalPlaces is null ? ReturnEligibilityReasonCodes.UnitPrecisionUnavailable : line.BlockerCode,
+                    line.HistoricalMoney);
             })
             .ToArray();
 
